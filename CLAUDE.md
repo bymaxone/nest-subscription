@@ -1,6 +1,6 @@
 # @bymax-one/nest-subscription — Agent Quick Reference
 
-> **Type:** npm public library (not an application) · **Runtime:** Node.js 26+, NestJS 11 · **Dependencies:** zero direct
+> **Type:** npm public library (not an application) · **Runtime:** Node.js 24+, NestJS 11 · **Dependencies:** zero direct
 
 This file points; it does not repeat. The rules are in [AGENTS.md](./AGENTS.md) (design principles, security specification, testing strategy, packaging invariants, pitfalls, code review rules), the product is in [docs/spec.md](./docs/spec.md), and the order of work is in [docs/plan.md](./docs/plan.md) and [docs/tasks/](./docs/tasks/README.md).
 

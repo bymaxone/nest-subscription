@@ -3,8 +3,9 @@
 #
 # The generic library jobs (lint, typecheck, unit and end-to-end coverage, mutation) run through
 # `node-lib-ci.yml`. What stays here is what is specific to this package: the build, its output
-# integrity across every subpath, the packaging, size and documentation gates, and the `docs`
-# job that checks the required documents exist and that their relative links resolve.
+# integrity across every subpath, the packaging, size and documentation gates, the `docs`
+# job that checks the required documents exist and that their relative links resolve, and the
+# `secret-scan` job.
 #
 # The aggregate job keeps the name `CI passed`: it is the one check the
 # organisation ruleset requires in every repository, matched by literal name.
@@ -18,7 +19,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -79,6 +80,9 @@ jobs:
       run-format-check: false
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # Type-check and unit tests again, with each peer named here installed at the lowest version
+      # its range in `peerDependencies` declares.
+      peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core'
       run-mutation: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental and finishes in minutes; this ceiling is for the cold
@@ -108,6 +112,8 @@ jobs:
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
         with:
           node-version: '24'
+      - name: TruffleHog runs the release its pin names
+        run: pnpm check:trufflehog-version
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
       - name: Documentation snippets reference symbols that exist
@@ -177,6 +183,24 @@ jobs:
       - name: Bundle size budget
         run: pnpm size
 
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Depth 1 on a manual or scheduled run scans the checked-out tree. A pull request or a
+          # push keeps the history, which holds the range the scanner reads.
+          fetch-depth: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 1 || 0 }}
+          persist-credentials: false
+      - name: Scan for secrets
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
+        with:
+          # The action runs the scanner image tagged by this input, which defaults to `latest`.
+          version: 3.100.1
+
   security:
     if: github.event_name == 'pull_request' && github.event.repository.visibility == 'public'
     uses: bymaxone/.github/.github/workflows/security.yml@v1
@@ -202,7 +226,7 @@ jobs:
   ci-pass:
     name: CI passed
     if: always()
-    needs: [docs, ci, verify, security]
+    needs: [docs, ci, verify, secret-scan, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
