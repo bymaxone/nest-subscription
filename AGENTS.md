@@ -271,7 +271,7 @@ What the repository runs today: the lint rule set, the no-socket gate for unit t
 - **Mappings are table-driven:** one row per provider value, so a value added to a table without a row fails.
 - **Every `it()` carries a scenario comment**, and its title states only what its assertions establish. Every spec opens with a header naming its purpose and layer (`pnpm check:spec-headers`).
 - **An equivalent mutant** is documented in the source as `// Stryker disable next-line <Mutator>: <reason>` and enforced by `pnpm check:mutants`.
-- **A spec that judges no mutant** (it runs a script as a child process and imports nothing from `src/`) is listed with its reason in `scripts/mutation-inventory.exempt.json`.
+- **The unit suite holds only specs that judge a mutant.** A check of the repository's own tooling is a `node:test` file under `scripts/`, or a spec that `jest.config.ts` leaves out and `jest.repository.config.ts` runs (`pnpm test:repository`); `pnpm lint` runs both. An expectation about types only is a compile-time test under `test/types`, run by `pnpm typecheck`. None of these is listed in `scripts/mutation-inventory.exempt.json`.
 
 ## 8. Packaging invariants
 
