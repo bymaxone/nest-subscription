@@ -80,6 +80,9 @@ jobs:
       run-format-check: false
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # Type-check and unit tests again, with each peer named here installed at the lowest version
+      # its range in `peerDependencies` declares.
+      peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core'
       run-mutation: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental and finishes in minutes; this ceiling is for the cold
