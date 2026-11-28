@@ -154,14 +154,15 @@ export default [
   // Base recommended config
   js.configs.recommended,
 
-  // TypeScript production files (Node-only library; no DOM, no JSX)
+  // TypeScript production files (Node-only library; no DOM, no JSX), and the type tests of
+  // `test/types`, which are held to the same rules.
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'test/types/**/*.ts'],
     ignores: ['**/*.spec.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
-        project: './tsconfig.json',
+        project: ['./tsconfig.json', './tsconfig.types.json'],
         tsconfigRootDir: import.meta.dirname,
         ecmaVersion: 2022,
         sourceType: 'module'

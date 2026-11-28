@@ -1,10 +1,21 @@
 import type { Config } from 'jest'
 
+/**
+ * The specs of the repository's own tooling. They run no code of `src/`, so no mutant is theirs to
+ * judge: they stay out of the unit suite, which the mutation run is held to, and run through
+ * `jest.repository.config.ts`.
+ */
+const REPOSITORY_SPECS = [
+  '<rootDir>/check-function-length(\\.baseline|\\.key)?\\.spec\\.ts$',
+  '<rootDir>/socket-gate\\.spec\\.ts$'
+]
+
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: 'src',
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
+  testPathIgnorePatterns: ['/node_modules/', ...REPOSITORY_SPECS],
   moduleFileExtensions: ['ts', 'js', 'json'],
   // A unit spec opens no socket: the resolver refuses `supertest` and the setup stops `listen`, for
   // a spec under `src/` only, whatever way the spec spells it.
