@@ -38,10 +38,10 @@ export default function globalTeardown(): void {
   const leaks = results.flatMap((result) =>
     result.leaks.map((leak) => `${result.file}: ${leak.place} ${String(leak.index)}`)
   )
-  console.log(
+  process.stdout.write(
     `Sentinel sweep: ${String(sentinels)} sentinels searched in ${String(lines)} log lines, ` +
       `${String(payloads)} observer payloads, ${String(bodies)} response bodies and ` +
-      `${String(errors)} error messages across ${String(results.length)} test files.`
+      `${String(errors)} error messages across ${String(results.length)} test files.\n`
   )
   if (leaks.length > 0) throw new Error(`The sentinel sweep found leaks: ${leaks.join('; ')}.`)
   const wholeRun = results.length >= specFileCount()

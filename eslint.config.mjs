@@ -33,6 +33,13 @@ const LOADS_SUPERTEST = [
   `ImportExpression[source.quasis.0.value.cooked=${SUPERTEST}]`
 ]
 
+// A name that starts with an underscore is unused on purpose.
+const UNUSED_VARS = {
+  argsIgnorePattern: '^_',
+  varsIgnorePattern: '^_',
+  caughtErrorsIgnorePattern: '^_'
+}
+
 // The packages the crypto guard-rail refuses, shared by every block that restates the rule.
 const CRYPTO_PATHS = [
   { name: 'crypto', message: "Use 'node:crypto' with the node: prefix instead." },
@@ -143,11 +150,7 @@ export default [
       '**/dist/**',
       '**/coverage/**',
       '**/reports/**',
-      '**/.stryker-tmp/**',
-      // A declaration file the README-snippet gate copies into its compile fixture. No
-      // block here gives `scripts/` a TypeScript parser, so the default parser would
-      // reject it; Prettier still checks its formatting.
-      '**/scripts/**/*.d.ts'
+      '**/.stryker-tmp/**'
     ]
   },
 
@@ -202,14 +205,7 @@ export default [
       // TypeScript — strict (zero `any`; explicit return types on exports)
       'no-undef': 'off',
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': [
-        'warn',
-        {
-          argsIgnorePattern: '^_',
-          varsIgnorePattern: '^_',
-          caughtErrorsIgnorePattern: '^_'
-        }
-      ],
+      '@typescript-eslint/no-unused-vars': ['warn', UNUSED_VARS],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
@@ -226,7 +222,7 @@ export default [
       // Code quality
       'prefer-const': 'error',
       'no-var': 'error',
-      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-empty': 'error',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
 
       // Security — block dynamic code evaluation
@@ -367,7 +363,21 @@ export default [
     }
   },
 
-  // Test files — Jest + Node globals, relaxed rules.
+  // The declaration file the README-snippet gate compiles its snippets with.
+  {
+    files: ['scripts/**/*.d.ts'],
+    languageOptions: { parser: tsParser },
+    plugins: { '@typescript-eslint': tsPlugin },
+    rules: {
+      // The base rule misreads a global declaration:
+      // https://typescript-eslint.io/rules/no-unused-vars/
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', UNUSED_VARS],
+      '@typescript-eslint/no-explicit-any': 'error'
+    }
+  },
+
+  // Test files — Jest + Node globals.
   {
     // `**/*.spec.ts` does not match `foo.e2e-spec.ts` — a glob needs the literal
     // `.spec.ts`, and the hyphen breaks it. Unmatched, those files reach no block
@@ -395,14 +405,17 @@ export default [
         ...globals.node
       }
     },
+    plugins: { '@typescript-eslint': tsPlugin },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'off',
-      '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/explicit-module-boundary-types': 'off',
-      '@typescript-eslint/no-unused-vars': 'off',
-      'no-unused-vars': 'off',
+      // TypeScript reports an undefined name itself, and the base unused-vars rule misreads types:
+      // https://typescript-eslint.io/troubleshooting/faqs/eslint/
+      // https://typescript-eslint.io/rules/no-unused-vars/
       'no-undef': 'off',
-      'no-console': 'off'
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', UNUSED_VARS],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/explicit-module-boundary-types': 'error',
+      'no-console': ['error', { allow: ['warn', 'error'] }]
     }
   },
 

@@ -6,7 +6,6 @@
  * @layer core
  */
 import {
-  SubscriptionError,
   encodeAccountKey,
   type AccountReference,
   type SubscriptionStore
