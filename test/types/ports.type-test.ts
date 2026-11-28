@@ -218,6 +218,7 @@ export type StoreShape = Expect<
   >
 >
 
+/** The clock as a whole: one method that answers the current instant. */
 export type ClockShape = Expect<Equal<Clock, { now(): Date }>>
 
 /** What each port answers with, and the implementations that must be refused. */
