@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -129,6 +129,19 @@ describe('the spec-header gate', () => {
     const { status, output } = run({ 'src/core/a.spec.ts': GOOD, 'src/core/b.test.ts': GOOD })
     assert.equal(status, 0, output)
     assert.match(output, /Every spec file \(2\)/)
+  })
+
+  it('checks when it is started through a symlinked path', () => {
+    // Scenario: the script is reached through a link, so the path Node was given is not the module's.
+    const root = mkdtempSync(join(tmpdir(), 'spec-headers-'))
+    roots.push(root)
+    mkdirSync(join(root, 'src'))
+    writeFileSync(join(root, 'src', 'b.spec.ts'), 'it()\n')
+    const link = join(root, 'gate.mjs')
+    symlinkSync(SCRIPT, link)
+    const { status, stderr } = spawnSync(process.execPath, [link, root], { encoding: 'utf8' })
+    assert.equal(status, 1)
+    assert.match(stderr, /src\/b\.spec\.ts: does not open with/)
   })
 
   it('fails when there is no spec to check', () => {
