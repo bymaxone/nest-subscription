@@ -72,6 +72,21 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(await alone.verifyWebhook(built)).toMatchObject({ accepted: true })
   })
 
+  it('lists each flaw, in order', () => {
+    // Scenario: a host runs its refusal tests once per entry, so an entry that is dropped, added,
+    // renamed or moved changes what those tests cover.
+    expect(REVENUECAT_REQUEST_FLAWS).toStrictEqual([
+      'wrong_signature',
+      'malformed_signature',
+      'missing_signature',
+      'stale_timestamp',
+      'future_timestamp',
+      'altered_body',
+      'wrong_authorization',
+      'missing_authorization'
+    ])
+  })
+
   it.each(REVENUECAT_REQUEST_FLAWS)(
     'builds a request with the flaw %s that the adapter refuses',
     async (flaw) => {
