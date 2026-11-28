@@ -1,18 +1,29 @@
 /**
  * @fileoverview Type-level expectations for the two ports and the clock: a host implements each
- * with nothing but type imports, and a signature that changes fails to compile here.
+ * with nothing but type imports, and each type of the ports is pinned as a whole.
  * @layer internal
  */
-import type { SubscriptionRecord, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
+import type {
+  NonRenewingPurchaseRecord,
+  SubscriptionChange,
+  SubscriptionEnvironment,
+  SubscriptionRecord,
+  SubscriptionSnapshot
+} from '@bymax-one/nest-subscription/shared'
 
 import type { Assignable, Equal, Expect } from './equal'
 import type { Clock } from '../../src/internal/clock'
 import type {
   AccountReference,
+  ExtendReason,
+  ExtendRequest,
   ManagedRecord,
+  ManagementOperation,
   OperationResult,
   SourceCapabilities,
+  SourceNotification,
   SubscriptionSource,
+  WebhookRequest,
   WebhookVerification
 } from '../../src/internal/source.port'
 import type { KeyPage, StoredSnapshot, SubscriptionStore } from '../../src/internal/store.port'
@@ -64,6 +75,150 @@ export async function callThePorts(): Promise<void> {
   const now: Date = clock.now()
   void [verified, able, stopped, stored, put, stale, now]
 }
+
+/** The data the ports exchange, each type as a whole. */
+export type PortDataShapes = [
+  Expect<
+    Equal<AccountReference, { readonly tenantId?: string | undefined; readonly accountId: string }>
+  >,
+  Expect<
+    Equal<
+      WebhookRequest,
+      {
+        readonly rawBody: Uint8Array
+        readonly headers: Readonly<Record<string, string | undefined>>
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      SourceNotification,
+      {
+        readonly eventId: string
+        readonly accountIds: readonly string[]
+        readonly kind: string
+        readonly eventTime: string
+        readonly environment: SubscriptionEnvironment
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      WebhookVerification,
+      | { readonly accepted: false }
+      | { readonly accepted: true; readonly notification: SourceNotification }
+    >
+  >,
+  Expect<
+    Equal<ManagementOperation, 'stop_renewal' | 'resume' | 'change_product' | 'extend' | 'refund'>
+  >,
+  Expect<
+    Equal<
+      ManagedRecord,
+      | { readonly kind: 'subscription'; readonly record: SubscriptionRecord }
+      | { readonly kind: 'purchase'; readonly record: NonRenewingPurchaseRecord }
+    >
+  >,
+  Expect<
+    Equal<
+      SourceCapabilities,
+      {
+        readonly operations: readonly ManagementOperation[]
+        readonly managementReference: string | null
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      ExtendReason,
+      'undeclared' | 'customer_satisfaction' | 'other' | 'service_issue_or_outage'
+    >
+  >,
+  Expect<
+    Equal<ExtendRequest, { readonly days: number; readonly reason?: ExtendReason | undefined }>
+  >,
+  Expect<
+    Equal<
+      OperationResult,
+      | { readonly outcome: 'accepted' }
+      | {
+          readonly outcome: 'customer_action_required'
+          readonly managementReference: string | null
+        }
+    >
+  >,
+  Expect<
+    Equal<
+      StoredSnapshot,
+      {
+        readonly snapshot: SubscriptionSnapshot
+        readonly pendingChanges: readonly SubscriptionChange[]
+      }
+    >
+  >,
+  Expect<Equal<KeyPage, { readonly keys: readonly string[]; readonly nextCursor: string | null }>>
+]
+
+/** The source port as a whole: its members, which are optional and what each takes. */
+export type SourceShape = Expect<
+  Equal<
+    SubscriptionSource,
+    {
+      readonly name: string
+      readonly admitsSandbox?: boolean
+      readAccount(account: AccountReference): Promise<SubscriptionSnapshot>
+      verifyWebhook(request: WebhookRequest): Promise<WebhookVerification>
+      capabilities(account: AccountReference, target: ManagedRecord): Promise<SourceCapabilities>
+      stopRenewal(
+        account: AccountReference,
+        subscription: SubscriptionRecord
+      ): Promise<OperationResult>
+      resume?(account: AccountReference, subscription: SubscriptionRecord): Promise<OperationResult>
+      changeProduct?(
+        account: AccountReference,
+        subscription: SubscriptionRecord,
+        productReference: string
+      ): Promise<OperationResult>
+      extend?(
+        account: AccountReference,
+        subscription: SubscriptionRecord,
+        extension: ExtendRequest
+      ): Promise<OperationResult>
+      refund?(account: AccountReference, target: ManagedRecord): Promise<OperationResult>
+    }
+  >
+>
+
+/** The store port as a whole. */
+export type StoreShape = Expect<
+  Equal<
+    SubscriptionStore,
+    {
+      getSnapshot(key: string): Promise<StoredSnapshot | null>
+      putSnapshot(
+        key: string,
+        snapshot: SubscriptionSnapshot,
+        pendingChanges: readonly SubscriptionChange[],
+        sourceUpdatedAt: string
+      ): Promise<boolean>
+      replaceSnapshot?(
+        key: string,
+        expectedFetchedAt: string | null,
+        snapshot: SubscriptionSnapshot,
+        pendingChanges: readonly SubscriptionChange[],
+        sourceUpdatedAt: string
+      ): Promise<boolean>
+      clearPendingChanges(key: string, changeKeys: readonly string[]): Promise<void>
+      listKeysWithPendingChanges(limit: number, cursor: string | null): Promise<KeyPage>
+      markEventProcessed(source: string, eventId: string, receivedAt: string): Promise<boolean>
+      forgetEvent(source: string, eventId: string): Promise<void>
+      deleteEventsOlderThan(instant: string): Promise<void>
+      listStaleKeys(olderThan: string, limit: number, cursor: string | null): Promise<KeyPage>
+    }
+  >
+>
+
+export type ClockShape = Expect<Equal<Clock, { now(): Date }>>
 
 /** What each port answers with, and the implementations that must be refused. */
 export type PortExpectations = [

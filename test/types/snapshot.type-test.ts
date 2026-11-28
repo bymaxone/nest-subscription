@@ -1,16 +1,24 @@
 /**
- * @fileoverview Type-level expectations for the snapshot model: a renamed or retyped field fails
- * to compile here.
+ * @fileoverview Type-level expectations for the snapshot model: values a host could write, the
+ * exact shape of each type and values the model must refuse.
  * @layer shared
  */
 import type { Assignable, Equal, Expect } from './equal'
 import type { SubscriptionChange } from '../../src/shared/change.types'
 import type {
   EntitlementState,
+  NonRenewingPurchaseRecord,
   SourceCustomerReference,
   SubscriptionRecord,
   SubscriptionSnapshot
 } from '../../src/shared/snapshot.types'
+import type {
+  ChangeKind,
+  SubscriptionEnvironment,
+  SubscriptionOrigin,
+  SubscriptionStatus,
+  WillRenew
+} from '../../src/shared/values'
 
 /** Every documented field of a record; omitting or renaming one fails to compile. */
 export const record: SubscriptionRecord = {
@@ -59,6 +67,81 @@ export const change: SubscriptionChange = { kind: 'started', key: 'k' }
 
 /** Access is a flag of its own: a status that reads as access-less can carry it set. */
 export const flagged: SubscriptionRecord = { ...record, status: 'unknown', givesAccess: true }
+
+/**
+ * Each type as a whole: a member added, removed, widened, narrowed or made optional fails here,
+ * and the entry says which type it was.
+ */
+export type ModelShapes = [
+  Expect<Equal<SourceCustomerReference, { readonly id: string }>>,
+  Expect<
+    Equal<
+      SubscriptionRecord,
+      {
+        readonly subscriptionReference: string
+        readonly status: SubscriptionStatus
+        readonly givesAccess: boolean
+        readonly willRenew: WillRenew
+        readonly origin: SubscriptionOrigin
+        readonly environment: SubscriptionEnvironment
+        readonly productReference: string
+        readonly billingInterval: string
+        readonly currentPeriodStart: string
+        readonly currentPeriodEnd: string
+        readonly accessUntil: string | null
+        readonly billingIssueSince: string | null
+        readonly cancelledAt: string | null
+        readonly refundedAt: string | null
+        readonly managementReference: string | null
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      NonRenewingPurchaseRecord,
+      {
+        readonly purchaseReference: string
+        readonly entitlementNames: readonly string[]
+        readonly givesAccess: boolean
+        readonly origin: SubscriptionOrigin
+        readonly environment: SubscriptionEnvironment
+        readonly productReference: string
+        readonly purchasedAt: string
+        readonly accessUntil: string | null
+        readonly refundedAt: string | null
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      EntitlementState,
+      {
+        readonly name: string
+        readonly active: boolean
+        readonly until: string | null
+        readonly grantingSubscriptionReference: string | null
+        readonly grantingSubscriptionReferences: readonly string[]
+      }
+    >
+  >,
+  Expect<
+    Equal<
+      SubscriptionSnapshot,
+      {
+        readonly accountId: string
+        readonly tenantId?: string
+        readonly entitlements: readonly EntitlementState[]
+        readonly subscriptions: readonly SubscriptionRecord[]
+        readonly nonRenewingPurchases?: readonly NonRenewingPurchaseRecord[]
+        readonly source: string
+        readonly sourceCustomer: SourceCustomerReference | null
+        readonly fetchedAt: string
+        readonly sourceUpdatedAt: string | null
+      }
+    >
+  >,
+  Expect<Equal<SubscriptionChange, { readonly kind: ChangeKind; readonly key: string }>>
+]
 
 /** The types read back, and the values that must be refused. */
 export type SnapshotExpectations = [
