@@ -14,8 +14,6 @@ import {
 import {
   SUBSCRIPTION_ERROR_CODES,
   createEmptySnapshot,
-  type SubscriptionChange,
-  type SubscriptionRecord,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 import {
@@ -24,32 +22,13 @@ import {
   ManualClock
 } from '@bymax-one/nest-subscription/testing'
 
-import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { ObserverBridge } from '../observer/observer-bridge'
 import { resolveOptions } from '../options/resolve-options'
-import type { SubscriptionChangeNotification } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { Reconciler } from './reconciler'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const DAY = 86_400_000
-const SUBSCRIPTION: SubscriptionRecord = {
-  subscriptionReference: 'sub-1',
-  status: 'active',
-  givesAccess: true,
-  willRenew: 'yes',
-  origin: 'app_store',
-  environment: 'production',
-  productReference: 'pro_monthly',
-  billingInterval: 'P1M',
-  currentPeriodStart: T0,
-  currentPeriodEnd: '2026-02-01T00:00:00.000Z',
-  accessUntil: '2026-02-01T00:00:00.000Z',
-  billingIssueSince: null,
-  cancelledAt: null,
-  refundedAt: null,
-  managementReference: null
-}
 
 /** A snapshot of an account fetched at the given instant. */
 function fetchedAt(
@@ -205,7 +184,7 @@ describe('Reconciler', () => {
   it('pages through the store to the end when the batch is larger than a page', async () => {
     // Scenario: two hundred and fifty stale accounts and a large batch; three pages are read and
     // every account is refreshed once.
-    const { source, store, clock, reconciler } = setup()
+    const { source, store, clock } = setup()
     await seed(store, 250)
     clock.advance(2 * DAY)
     const listed: number[] = []

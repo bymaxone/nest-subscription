@@ -15,7 +15,6 @@ import {
 import {
   SUBSCRIPTION_ERROR_CODES,
   createEmptySnapshot,
-  type SubscriptionRecord,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 import {
@@ -25,13 +24,8 @@ import {
 } from '@bymax-one/nest-subscription/testing'
 
 import { SnapshotCache } from '../cache/snapshot-cache'
-import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { ObserverBridge } from '../observer/observer-bridge'
-import type { SubscriptionObserver } from '../observer/observer.types'
-import type {
-  SubscriptionCache,
-  SubscriptionChangeNotification
-} from '../options/subscription-options.types'
+import type { SubscriptionCache } from '../options/subscription-options.types'
 import { SnapshotRefresher } from './snapshot-refresher'
 
 const ACCOUNT: AccountReference = { accountId: 'acc-1' }

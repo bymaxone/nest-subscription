@@ -21,7 +21,6 @@
     "resolveJsonModule": true,
     "outDir": "./dist",
     "rootDir": "./src",
-    "skipLibCheck": true,
     "paths": {
       "@bymax-one/nest-subscription": ["./src/core/index.ts"],
       "@bymax-one/nest-subscription/shared": ["./src/shared/index.ts"],

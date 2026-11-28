@@ -32,10 +32,7 @@ interface FakeRequest {
 }
 
 /** The pieces of one controller. */
-function build(
-  adapterType: string | null = 'express',
-  withHost = true
-): {
+function build(): {
   controller: SubscriptionWebhookController
   process: jest.SpyInstance
   capture: ReturnType<typeof createCapture>
