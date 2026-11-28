@@ -3,7 +3,7 @@
 Every file here is JSON that a test reads; none holds a real identifier, token or secret. Every
 identifier is an obvious placeholder (`customer_PLACEHOLDER_a`, `sub_PLACEHOLDER_1`,
 `entl_PLACEHOLDER_premium`, `proj_PLACEHOLDER`, `user_PLACEHOLDER_a`). The check in
-`src/revenuecat/fixtures-are-sanitized.spec.ts` fails on a real-looking identifier, an email, a
+`scripts/check-fixtures-sanitized.test.mjs` fails on a real-looking identifier, an email, a
 key, a signature, a UUID or an identifier of the sandbox project the recordings came from.
 
 A **customer fixture** holds the customer's identifier and, as the version 2 API returned them, the
