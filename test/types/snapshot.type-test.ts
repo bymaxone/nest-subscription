@@ -68,6 +68,39 @@ export const change: SubscriptionChange = { kind: 'started', key: 'k' }
 /** Access is a flag of its own: a status that reads as access-less can carry it set. */
 export const flagged: SubscriptionRecord = { ...record, status: 'unknown', givesAccess: true }
 
+/** The closed value sets, spelled out: the shapes below name them, so each is pinned first. */
+export type ValueSets = [
+  Expect<
+    Equal<
+      SubscriptionStatus,
+      'trialing' | 'active' | 'in_grace' | 'on_hold' | 'paused' | 'expired' | 'unknown'
+    >
+  >,
+  Expect<Equal<WillRenew, 'yes' | 'no' | 'changes_product' | 'pauses' | 'unknown'>>,
+  Expect<Equal<SubscriptionOrigin, 'app_store' | 'play_store' | 'web' | 'promotional' | 'other'>>,
+  Expect<Equal<SubscriptionEnvironment, 'production' | 'sandbox'>>,
+  Expect<
+    Equal<
+      ChangeKind,
+      | 'started'
+      | 'renewed'
+      | 'trial_converted'
+      | 'will_not_renew'
+      | 'will_renew_again'
+      | 'entered_grace'
+      | 'put_on_hold'
+      | 'recovered'
+      | 'paused'
+      | 'resumed'
+      | 'product_changed'
+      | 'expired'
+      | 'refunded'
+      | 'transferred'
+      | 'overlap_detected'
+    >
+  >
+]
+
 /**
  * Each type as a whole: a member added, removed, widened, narrowed or made optional fails here,
  * and the entry says which type it was.
