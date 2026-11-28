@@ -182,6 +182,8 @@ jobs:
 
   secret-scan:
     name: Secret scan
+    # A manual run would scan the whole history, which holds strings the scanner reports.
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
