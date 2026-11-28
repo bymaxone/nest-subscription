@@ -19,7 +19,7 @@ on:
     branches: [main]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -182,15 +182,15 @@ jobs:
 
   secret-scan:
     name: Secret scan
-    # A manual run would scan the whole history, which holds strings the scanner reports.
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # Depth 1 on a manual or scheduled run scans the checked-out tree. A pull request or a
+          # push keeps the history, which holds the range the scanner reads.
+          fetch-depth: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 1 || 0 }}
           persist-credentials: false
       - name: Scan for secrets
         uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
