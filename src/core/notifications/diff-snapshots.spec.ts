@@ -7,6 +7,7 @@
  */
 import {
   CHANGE_KINDS,
+  createEmptySnapshot,
   resolveEntitlements,
   type ChangeKind,
   type SubscriptionRecord,
@@ -38,7 +39,11 @@ function record(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord
   return { ...BASE, ...overrides }
 }
 
-/** A snapshot holding the given subscriptions. */
+/**
+ * A snapshot holding the given subscriptions. The fields of the empty snapshot are written out: the
+ * tables call this while Jest collects the tests, where a library call that throws stops the whole
+ * file from loading. A test below holds them equal to what `createEmptySnapshot` returns.
+ */
 function snapshotOf(
   subscriptions: readonly SubscriptionRecord[],
   fetchedAt = '2026-01-01T00:00:00.000Z',
@@ -145,6 +150,16 @@ function kindsOf(previous: SubscriptionSnapshot | null, current: SubscriptionSna
 }
 
 describe('diffCandidates', () => {
+  it('builds its snapshots from the fields of the empty snapshot of the library', () => {
+    // Scenario: a field added to, removed from or changed in the empty snapshot of the library
+    // makes the written-out fixture differ from it.
+    const fetchedAt = '2026-01-05T00:00:00.000Z'
+    expect(snapshotOf([], fetchedAt, 'cust-9')).toStrictEqual({
+      ...createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt }),
+      sourceCustomer: { id: 'cust-9' }
+    })
+  })
+
   it('has a table row for every change kind of the model', () => {
     // Scenario: a kind added to the model without a row here fails this test, so it cannot go
     // untested.
