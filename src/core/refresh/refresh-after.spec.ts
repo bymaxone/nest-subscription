@@ -124,8 +124,12 @@ function endingAt(end: string, sourceUpdatedAt: string): SubscriptionSnapshot {
   }
 }
 
-const PRE_EVENT = endingAt('2026-02-01T00:00:00.000Z', BEFORE)
-const POST_EVENT = endingAt('2026-03-01T00:00:00.000Z', AFTER)
+let PRE_EVENT: SubscriptionSnapshot
+let POST_EVENT: SubscriptionSnapshot
+beforeAll(() => {
+  PRE_EVENT = endingAt('2026-02-01T00:00:00.000Z', BEFORE)
+  POST_EVENT = endingAt('2026-03-01T00:00:00.000Z', AFTER)
+})
 
 describe('a verified webhook while another refresh is in flight', () => {
   it('stores the state after the event, and answers success only then', async () => {

@@ -7,7 +7,6 @@
  */
 import {
   CHANGE_KINDS,
-  createEmptySnapshot,
   resolveEntitlements,
   type ChangeKind,
   type SubscriptionRecord,
@@ -46,9 +45,13 @@ function snapshotOf(
   customer = 'cust-1'
 ): SubscriptionSnapshot {
   return {
-    ...createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt }),
+    accountId: 'a',
+    entitlements: [],
     subscriptions,
-    sourceCustomer: { id: customer }
+    source: 's',
+    sourceCustomer: { id: customer },
+    fetchedAt,
+    sourceUpdatedAt: null
   }
 }
 

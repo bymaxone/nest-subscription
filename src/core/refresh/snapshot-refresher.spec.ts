@@ -720,7 +720,10 @@ describe('SnapshotRefresher with a stored snapshot that cannot be read', () => {
     return { store, refresher, seed }
   }
 
-  const MEANWHILE = { ...snapshotOf(ACCOUNT, T10, 'meanwhile'), fetchedAt: T10 }
+  let MEANWHILE: SubscriptionSnapshot
+  beforeAll(() => {
+    MEANWHILE = { ...snapshotOf(ACCOUNT, T10, 'meanwhile'), fetchedAt: T10 }
+  })
 
   it.each([['a snapshot was stored'], ['nothing was stored']])(
     'compares again with what another process wrote when %s before the read',

@@ -57,7 +57,10 @@ describe('contestedBy', () => {
 })
 
 describe('isContested', () => {
-  const contested = contestedBy([grantor({ entitlements: [premium, { id: null, name: 'extra' }] })])
+  let contested: ReturnType<typeof contestedBy>
+  beforeAll(() => {
+    contested = contestedBy([grantor({ entitlements: [premium, { id: null, name: 'extra' }] })])
+  })
 
   it.each([
     ['an identifier a grantor names', { id: 'e1', name: 'something' }, true],

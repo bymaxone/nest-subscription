@@ -203,7 +203,10 @@ describe('FakeSubscriptionSource reads', () => {
 })
 
 describe('FakeSubscriptionSource webhooks', () => {
-  const source = new FakeSubscriptionSource({ clock })
+  let source: FakeSubscriptionSource
+  beforeAll(() => {
+    source = new FakeSubscriptionSource({ clock })
+  })
 
   it('accepts a request it built and returns the notification', async () => {
     // Scenario: the round trip of a notification through its own signed request.

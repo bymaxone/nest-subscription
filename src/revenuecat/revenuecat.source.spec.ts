@@ -243,7 +243,10 @@ describe('revenueCatSource options', () => {
 })
 
 describe('revenueCatSource webhooks', () => {
-  const body = encode(loadFixture('webhook-initial-purchase'))
+  let body: Uint8Array
+  beforeAll(() => {
+    body = encode(loadFixture('webhook-initial-purchase'))
+  })
 
   it('accepts a request with the right header and returns the notification', async () => {
     // Scenario: the header method alone.

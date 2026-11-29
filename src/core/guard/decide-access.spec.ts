@@ -35,67 +35,67 @@ function entitlement(active: boolean, until: string | null, name = 'premium'): E
 
 describe('decideAccess', () => {
   it.each([
-    ['active with no end', snapshotWith(entitlement(true, null)), 'premium', 'allow'],
+    ['active with no end', () => snapshotWith(entitlement(true, null)), 'premium', 'allow'],
     [
       'active until a later instant',
-      snapshotWith(entitlement(true, '2026-01-01T00:00:00.001Z')),
+      () => snapshotWith(entitlement(true, '2026-01-01T00:00:00.001Z')),
       'premium',
       'allow'
     ],
     [
       'active until exactly now',
-      snapshotWith(entitlement(true, '2026-01-01T00:00:00.000Z')),
+      () => snapshotWith(entitlement(true, '2026-01-01T00:00:00.000Z')),
       'premium',
       'no_access'
     ],
     [
       'active until an earlier instant',
-      snapshotWith(entitlement(true, '2025-12-31T23:59:59.999Z')),
+      () => snapshotWith(entitlement(true, '2025-12-31T23:59:59.999Z')),
       'premium',
       'no_access'
     ],
     [
       'active with an unreadable end',
-      snapshotWith(entitlement(true, 'not-a-date')),
+      () => snapshotWith(entitlement(true, 'not-a-date')),
       'premium',
       'no_access'
     ],
-    ['inactive with no end', snapshotWith(entitlement(false, null)), 'premium', 'no_access'],
+    ['inactive with no end', () => snapshotWith(entitlement(false, null)), 'premium', 'no_access'],
     [
       'inactive even though its end is in the future',
-      snapshotWith(entitlement(false, '2027-01-01T00:00:00.000Z')),
+      () => snapshotWith(entitlement(false, '2027-01-01T00:00:00.000Z')),
       'premium',
       'no_access'
     ],
     [
       'only another entitlement is held',
-      snapshotWith(entitlement(true, null, 'basic')),
+      () => snapshotWith(entitlement(true, null, 'basic')),
       'premium',
       'no_subscription'
     ],
     [
       'another entitlement is held and the asked one is not',
-      snapshotWith(entitlement(true, null, 'basic'), entitlement(false, null, 'premium')),
+      () => snapshotWith(entitlement(true, null, 'basic'), entitlement(false, null, 'premium')),
       'premium',
       'no_access'
     ],
     [
       'two entries share the name and one is held',
-      snapshotWith(entitlement(false, null), entitlement(true, null)),
+      () => snapshotWith(entitlement(false, null), entitlement(true, null)),
       'premium',
       'allow'
     ],
-    ['an empty snapshot', snapshotWith(), 'premium', 'no_subscription'],
+    ['an empty snapshot', () => snapshotWith(), 'premium', 'no_subscription'],
     [
       'the name differs only by case',
-      snapshotWith(entitlement(true, null, 'Premium')),
+      () => snapshotWith(entitlement(true, null, 'Premium')),
       'premium',
       'no_subscription'
     ]
   ] as const)('answers %s', (_title, snapshot, name, expected) => {
     // Scenario: each row is one snapshot, one entitlement name and the instant NOW; the row names
     // the answer, so a change to any branch of the rule changes one row.
-    expect(decideAccess(snapshot, name, NOW)).toBe(expected)
+    expect(decideAccess(snapshot(), name, NOW)).toBe(expected)
   })
 
   it('does not change the snapshot it reads', () => {

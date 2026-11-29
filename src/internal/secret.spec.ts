@@ -107,7 +107,10 @@ describe('Secret', () => {
   })
 
   describe('matches', () => {
-    const secret = new Secret(CURRENT, PREVIOUS)
+    let secret: Secret
+    beforeAll(() => {
+      secret = new Secret(CURRENT, PREVIOUS)
+    })
 
     it.each([
       ['the current value', CURRENT, true],
@@ -140,7 +143,10 @@ describe('Secret', () => {
   })
 
   describe('serialization, copying, inspection and coercion', () => {
-    const secret = new Secret(CURRENT, PREVIOUS)
+    let secret: Secret
+    beforeAll(() => {
+      secret = new Secret(CURRENT, PREVIOUS)
+    })
 
     it('shows the placeholder through toJSON and JSON.stringify', () => {
       // Scenario: the secret sits inside a larger object that is serialized.

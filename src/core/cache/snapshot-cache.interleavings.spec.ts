@@ -140,7 +140,10 @@ describe('SnapshotCache interleavings', () => {
   describe('with a host cache whose calls settle when the test says', () => {
     const controlled = (): ControlledCache => new ControlledCache()
 
-    const KEY = `subscription:snapshot:${encodeAccountKey(ACCOUNT)}`
+    let KEY: string
+    beforeAll(() => {
+      KEY = `subscription:snapshot:${encodeAccountKey(ACCOUNT)}`
+    })
     const OLD = (): SubscriptionSnapshot => snapshotOf(ACCOUNT, 'old')
     const NEW = (): SubscriptionSnapshot => snapshotOf(ACCOUNT, 'new')
 

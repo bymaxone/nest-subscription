@@ -77,13 +77,16 @@ function mapCache(entries: Map<string, string>): SubscriptionCache {
   }
 }
 
-const KEY = `subscription:snapshot:${encodeAccountKey(ACCOUNT)}`
+let KEY: string
+beforeAll(() => {
+  KEY = `subscription:snapshot:${encodeAccountKey(ACCOUNT)}`
+})
 
 describe('SubscriptionService with a cache that holds an unreadable snapshot', () => {
   it.each([
-    ['fetch instant', { ...snapshotOf(false), fetchedAt: 'invalid' }],
-    ['source instant', { ...snapshotOf(false), sourceUpdatedAt: 'later' }],
-    ['entitlement until', withEntitlement({ active: false, until: 'not-a-date' })]
+    ['fetch instant', () => ({ ...snapshotOf(false), fetchedAt: 'invalid' })],
+    ['source instant', () => ({ ...snapshotOf(false), sourceUpdatedAt: 'later' })],
+    ['entitlement until', () => withEntitlement({ active: false, until: 'not-a-date' })]
   ])(
     'answers the store snapshot, and does not reject, for an unreadable %s',
     async (_name, cached) => {
@@ -93,7 +96,7 @@ describe('SubscriptionService with a cache that holds an unreadable snapshot', (
       const { service, source } = await build(mapCache(entries))
       source.setAccount(ACCOUNT, snapshotOf(true))
       await service.refresh(ACCOUNT)
-      entries.set(KEY, JSON.stringify(cached))
+      entries.set(KEY, JSON.stringify(cached()))
       await expect(service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(true)
       await expect(service.getSnapshot(ACCOUNT)).resolves.toMatchObject({ accountId: 'acc-1' })
     }

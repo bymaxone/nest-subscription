@@ -75,29 +75,29 @@ describe('verifySignature', () => {
   })
 
   it.each([
-    ['a wrong secret', valid, { secret: new Secret('another-secret') }],
+    ['a wrong secret', valid, () => ({ secret: new Secret('another-secret') })],
     [
       'a digest with one digit changed',
       `t=${String(T)},v1=${digestOf(SECRET, String(T), BODY).replace(/.$/, (c) => (c === '0' ? '1' : '0'))}`,
-      {}
+      () => ({})
     ],
     [
       'a body altered after signing',
       valid,
-      {
+      () => ({
         body: new TextEncoder().encode('{"api_version":"1.0","event":{"id":"event_PLACEHOLDER_2"}}')
-      }
+      })
     ],
-    ['a body with one byte appended', valid, { body: Uint8Array.from([...BODY, 0x20]) }],
+    ['a body with one byte appended', valid, () => ({ body: Uint8Array.from([...BODY, 0x20]) })],
     [
       'a timestamp that was not signed',
       `t=${String(T + 1)},v1=${digestOf(SECRET, String(T), BODY)}`,
-      { nowMs: NOW_MS + 1000 }
+      () => ({ nowMs: NOW_MS + 1000 })
     ],
-    ['no header at all', undefined, {}]
+    ['no header at all', undefined, () => ({})]
   ])('refuses %s', (_label, header, options) => {
     // Scenario: each way a signature can be wrong yields a refusal and no exception.
-    expect(check(header, options)).toBe(false)
+    expect(check(header, options())).toBe(false)
   })
 
   describe('the timestamp', () => {
@@ -141,7 +141,10 @@ describe('verifySignature', () => {
   })
 
   describe('rotation', () => {
-    const pair = new Secret(SECRET, PREVIOUS)
+    let pair: Secret
+    beforeAll(() => {
+      pair = new Secret(SECRET, PREVIOUS)
+    })
 
     it.each([
       ['the current secret', SECRET, true],

@@ -211,7 +211,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
 }
 
 describe('storeConformanceCases', () => {
-  const cases = storeConformanceCases()
+  let cases: readonly StoreConformanceCase[]
+  beforeAll(() => {
+    cases = storeConformanceCases()
+  })
 
   it('gives every case a distinct, non-empty name that this suite knows', () => {
     // Scenario: a failure is reported by name, so the names identify the guarantee uniquely.
