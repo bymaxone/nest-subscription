@@ -13,12 +13,12 @@
   <a href="https://www.npmjs.com/package/@bymax-one/nest-subscription"><img src="https://img.shields.io/npm/v/@bymax-one/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@bymax-one/nest-subscription"><img src="https://img.shields.io/npm/dm/@bymax-one/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="npm downloads" /></a>
   <a href="https://github.com/bymaxone/nest-subscription/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bymaxone/nest-subscription/ci.yml?branch=main&style=flat-square&colorA=000000&label=CI" alt="CI status" /></a>
-  <a href="docs/mutation_testing_results.md"><img src="https://img.shields.io/badge/mutation-100%25-brightgreen?style=flat-square&colorA=000000" alt="mutation score 100%, measured on 2026-11-28" /></a>
+  <a href="docs/mutation_testing_results.md"><img src="https://img.shields.io/badge/mutation-100%25-brightgreen?style=flat-square&colorA=000000" alt="mutation score 100%, measured on 2026-11-29" /></a>
   <a href="docs/acceptance.md"><img src="https://img.shields.io/badge/coverage-100%25-brightgreen?style=flat-square&colorA=000000" alt="coverage 100%, measured on 2026-11-26" /></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/bymaxone/nest-subscription"><img src="https://api.scorecard.dev/projects/github.com/bymaxone/nest-subscription/badge?style=flat-square" alt="OpenSSF Scorecard" /></a>
   <a href="https://github.com/bymaxone/nest-subscription/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
   <a href="https://nestjs.com/"><img src="https://img.shields.io/badge/NestJS-11-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" /></a>
 </p>
 
@@ -666,7 +666,7 @@ Not listed because the repository does not run them: a dynamic scan of a deploye
 The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm test:cov:all && pnpm build`), and before a pull request is opened for a phase, `pnpm mutation`, `pnpm check:exports`, `pnpm check:runtime`, `pnpm check:api`, `pnpm check:docs`, `pnpm check:published` and `pnpm size`.
 
 - **Coverage:** 100% of statements, branches, functions and lines in the unit suite, in the end-to-end suite and in both together.
-- **Mutation testing:** a full, non-incremental run of the `1.0.1` source on 2026-11-28 scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
+- **Mutation testing:** a full, non-incremental run of the source on 2026-11-29 (commit `985d9e8`) scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
 - **Acceptance:** every acceptance criterion points at a named, passing test in [`docs/acceptance.md`](docs/acceptance.md). The Finance run of the source-parity criterion and the Appendix B half of the mapping criterion belong to the Finance adapter and are not claimed.
 - **Packaging:** the entry points are loaded from the packed tarball in ESM and CommonJS, a bundle-size budget is held per subpath, and the public declarations are compared with the previous published version.
 - **Documentation:** every snippet in this README is compiled against the built package.
