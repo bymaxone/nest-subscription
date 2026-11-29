@@ -55,70 +55,70 @@ describe('an empty body', () => {
 })
 
 describe('isAuthentic', () => {
-  const both = optionsWith({ webhookAuthorization: HEADER, webhookSigningSecret: SIGNING })
+  const both = { webhookAuthorization: HEADER, webhookSigningSecret: SIGNING }
 
   it.each([
     [
       'header only configured, header right',
-      optionsWith({ webhookAuthorization: HEADER }),
-      { authorization: HEADER },
-      true
+      true,
+      { webhookAuthorization: HEADER },
+      { authorization: HEADER }
     ],
     [
       'header only configured, header wrong',
-      optionsWith({ webhookAuthorization: HEADER }),
-      { authorization: 'x' },
-      false
+      false,
+      { webhookAuthorization: HEADER },
+      { authorization: 'x' }
     ],
     [
       'header only configured, signature right and header missing',
-      optionsWith({ webhookAuthorization: HEADER }),
-      { 'x-revenuecat-webhook-signature': SIGNATURE },
-      false
+      false,
+      { webhookAuthorization: HEADER },
+      { 'x-revenuecat-webhook-signature': SIGNATURE }
     ],
     [
       'signature only configured, signature right',
-      optionsWith({ webhookSigningSecret: SIGNING }),
-      { 'x-revenuecat-webhook-signature': SIGNATURE },
-      true
+      true,
+      { webhookSigningSecret: SIGNING },
+      { 'x-revenuecat-webhook-signature': SIGNATURE }
     ],
     [
       'signature only configured, signature missing',
-      optionsWith({ webhookSigningSecret: SIGNING }),
-      { authorization: HEADER },
-      false
+      false,
+      { webhookSigningSecret: SIGNING },
+      { authorization: HEADER }
     ],
     [
       'both configured, both right',
+      true,
       both,
-      { authorization: HEADER, 'x-revenuecat-webhook-signature': SIGNATURE },
-      true
+      { authorization: HEADER, 'x-revenuecat-webhook-signature': SIGNATURE }
     ],
     [
       'both configured, header wrong',
+      false,
       both,
-      { authorization: 'x', 'x-revenuecat-webhook-signature': SIGNATURE },
-      false
+      { authorization: 'x', 'x-revenuecat-webhook-signature': SIGNATURE }
     ],
     [
       'both configured, signature wrong',
+      false,
       both,
       {
         authorization: HEADER,
         'x-revenuecat-webhook-signature': `t=${String(T)},v1=${'0'.repeat(64)}`
-      },
-      false
+      }
     ],
-    ['both configured, only the header sent', both, { authorization: HEADER }, false],
+    ['both configured, only the header sent', false, both, { authorization: HEADER }],
     [
       'neither configured, both sent right',
-      optionsWith({}),
-      { authorization: HEADER, 'x-revenuecat-webhook-signature': SIGNATURE },
-      false
+      false,
+      {},
+      { authorization: HEADER, 'x-revenuecat-webhook-signature': SIGNATURE }
     ]
-  ])('with %s the request is authentic: %s', (_label, options, headers, expected) => {
+  ])('with %s the request is authentic: %s', (_label, expected, methods, headers) => {
     // Scenario: every configured method must pass, and with no method configured nothing does.
-    expect(isAuthentic(options, request(headers))).toBe(expected)
+    expect(isAuthentic(optionsWith(methods), request(headers))).toBe(expected)
   })
 
   it('uses the injected clock and the configured tolerance for the signature', () => {
@@ -229,6 +229,13 @@ describe('reportWeakMethod', () => {
     reportWeakMethod(optionsWith({ ...extra, logger: { warn } }))
     expect(warn).toHaveBeenCalledTimes(expected)
     if (expected > 0) expect(warn).toHaveBeenCalledWith(HEADER_ONLY_WARNING)
+  })
+
+  it('words the report so that the host knows which setting adds the signature check', () => {
+    // Scenario: the sentence the host reads in its log, written out.
+    expect(HEADER_ONLY_WARNING).toBe(
+      'RevenueCat webhooks are verified by the static authorization header only; configure the signing secret to verify the HMAC signature as well.'
+    )
   })
 
   it('writes nothing, and does not fail, without a logger', () => {

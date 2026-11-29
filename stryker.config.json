@@ -15,7 +15,6 @@
     "prioritizePerformanceOverAccuracy": true
   },
   "disableTypeChecks": "src/**/*.ts",
-  "ignoreStatic": true,
   "mutate": [
     "src/**/*.ts",
     "!src/**/*.spec.ts",

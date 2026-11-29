@@ -17,13 +17,21 @@ import {
 } from './requires-entitlement.decorator'
 
 /** A controller whose class names one entitlement and whose handlers name none, or another. */
-@RequiresEntitlement('class-level')
-class Guarded {
-  inherits(): void {}
+function defineGuarded() {
+  @RequiresEntitlement('class-level')
+  class Guarded {
+    inherits(): void {}
 
-  @RequiresEntitlement('handler-level')
-  overrides(): void {}
+    @RequiresEntitlement('handler-level')
+    overrides(): void {}
+  }
+  return Guarded
 }
+
+let Guarded: ReturnType<typeof defineGuarded>
+beforeAll(() => {
+  Guarded = defineGuarded()
+})
 
 /** A controller with no decorator anywhere. */
 class Bare {

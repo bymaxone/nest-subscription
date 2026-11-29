@@ -26,7 +26,10 @@ import type { SubscriptionChangeNotification } from '../options/subscription-opt
 import { ChangeDispatcher } from './change-dispatcher'
 
 const ACCOUNT: AccountReference = { accountId: 'sentinel-account', tenantId: 'sentinel-tenant' }
-const KEY = encodeAccountKey(ACCOUNT)
+let KEY: string
+beforeAll(() => {
+  KEY = encodeAccountKey(ACCOUNT)
+})
 const T0 = '2026-01-01T00:00:00.000Z'
 const CHANGES: readonly SubscriptionChange[] = [
   { kind: 'renewed', key: 'key-1' },

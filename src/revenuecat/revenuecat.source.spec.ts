@@ -243,7 +243,10 @@ describe('revenueCatSource options', () => {
 })
 
 describe('revenueCatSource webhooks', () => {
-  const body = encode(loadFixture('webhook-initial-purchase'))
+  let body: Uint8Array
+  beforeAll(() => {
+    body = encode(loadFixture('webhook-initial-purchase'))
+  })
 
   it('accepts a request with the right header and returns the notification', async () => {
     // Scenario: the header method alone.
@@ -327,6 +330,9 @@ describe('revenueCatSource webhooks', () => {
     expect(result).toMatchObject({ accepted: true, notification: { accountIds: [] } })
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(UNIDENTIFIED_EVENT_LINE)
+    expect(UNIDENTIFIED_EVENT_LINE).toBe(
+      'A RevenueCat event named only anonymous identifiers, so no account was refreshed.'
+    )
     expect(onUnidentifiedEvent).toHaveBeenCalledTimes(1)
     expect(onUnidentifiedEvent).toHaveBeenCalledWith({
       kind: 'initial_purchase',

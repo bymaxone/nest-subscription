@@ -21,7 +21,10 @@ import type { SubscriptionChangeNotification } from '../options/subscription-opt
 import { SnapshotRefresher } from './snapshot-refresher'
 
 const ACCOUNT = { accountId: 'acc-1' }
-const KEY = encodeAccountKey(ACCOUNT)
+let KEY: string
+beforeAll(() => {
+  KEY = encodeAccountKey(ACCOUNT)
+})
 const T0 = '2026-01-01T00:00:00.000Z'
 const T1 = '2026-01-01T00:00:01.000Z'
 const T9 = '2026-01-01T00:00:09.000Z'

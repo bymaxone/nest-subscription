@@ -211,7 +211,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
 }
 
 describe('storeConformanceCases', () => {
-  const cases = storeConformanceCases()
+  let cases: readonly StoreConformanceCase[]
+  beforeAll(() => {
+    cases = storeConformanceCases()
+  })
 
   it('gives every case a distinct, non-empty name that this suite knows', () => {
     // Scenario: a failure is reported by name, so the names identify the guarantee uniquely.
@@ -428,5 +431,138 @@ describe('what the overlap and conditional-write cases put a store through', () 
       'replaceSnapshot lets exactly one of two overlapping writes of one state through'
     ).run(create)
     await expect(run).rejects.toThrow('two writes replaced one state')
+  })
+})
+
+/** The arguments the named case hands to one method of an in-memory store. */
+async function handed<
+  Method extends 'putSnapshot' | 'clearPendingChanges' | 'markEventProcessed' | 'forgetEvent'
+>(name: string, method: Method): Promise<unknown[][]> {
+  const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const spy = jest.spyOn(store, method)
+  await caseNamed(name).run(() => store)
+  return spy.mock.calls
+}
+
+describe('the values the cases hand to a store', () => {
+  it.each([CASE.equalReplaces, CASE.newerReplaces])(
+    'names two sources of snapshots in "%s"',
+    async (name) => {
+      // Scenario: the second write replaces the first, and a host tells them apart by the source.
+      const calls = await handed(name, 'putSnapshot')
+      expect(calls.map((args) => Reflect.get(Object(args[1]), 'source'))).toStrictEqual([
+        'conformance',
+        'replacement'
+      ])
+    }
+  )
+
+  it('marks one identifier under two sources', async () => {
+    // Scenario: the two marks differ by their source alone.
+    const calls = await handed(CASE.twoSources, 'markEventProcessed')
+    expect(calls.map((args) => args.slice(0, 2))).toStrictEqual([
+      ['first', 'evt'],
+      ['second', 'evt']
+    ])
+  })
+
+  it('forgets an identifier of the source that marked it and of a source that never did', async () => {
+    // Scenario: the second call must reach a store with a source it has not seen.
+    expect(await handed(CASE.forgetOnlyNamed, 'forgetEvent')).toStrictEqual([
+      ['src', 'evt'],
+      ['never-seen', 'evt']
+    ])
+  })
+
+  it('clears two pending keys together with one the store does not hold', async () => {
+    // Scenario: an unknown change key among known ones must be accepted.
+    const calls = await handed(CASE.clearsNamed, 'clearPendingChanges')
+    expect(calls.map((args) => args[1])).toStrictEqual([['c1', 'c3', 'unknown']])
+  })
+
+  it('marks identifiers that differ by case, by a trailing space and at their end', async () => {
+    // Scenario: five identifiers, the last two alike for two hundred characters.
+    const long = 'x'.repeat(200)
+    const calls = await handed(CASE.exactEventIds, 'markEventProcessed')
+    expect(calls.map((args) => args[1])).toStrictEqual([
+      'Event',
+      'event',
+      'event ',
+      `${long}a`,
+      `${long}b`
+    ])
+  })
+})
+
+/** The broken store with that defect, which the fixture is known to hold. */
+function broken(defect: string): ReturnType<StoreFactory> {
+  const create = BROKEN_STORES[defect]
+  if (create === undefined) throw new Error(`no broken store ${defect}`)
+  return create()
+}
+
+describe('the sentence a failing case gives', () => {
+  it.each([
+    ['pendingListingIgnoresLimit', CASE.pendingPaged, 'a page holds more keys than the limit'],
+    [
+      'pendingListingNeverEnds',
+      CASE.pendingPaged,
+      'the listing did not end within its page budget'
+    ],
+    [
+      'lostUpdateWhenWritesOverlap',
+      CASE.overlapKeepsChanges,
+      'a pending change was lost when two writes overlapped'
+    ],
+    [
+      'clearingDoesNothing',
+      CASE.twoClears,
+      'a clear that overlapped another operation was lost or lost a change'
+    ]
+  ])('with the %s store, says what "%s" found', async (defect, name, sentence) => {
+    // Scenario: the host reads the sentence to know which guarantee its store lacks.
+    const run = caseNamed(name).run(() => broken(defect))
+    await expect(run).rejects.toThrow(sentence)
+  })
+})
+
+describe('what the broken stores answer', () => {
+  const at = '2026-01-01T00:00:00.000Z'
+
+  it('stays quiet while it is built', async () => {
+    // Scenario: none of these stores raises the process warning of a store built without a logger.
+    const emit = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined)
+    for (const create of Object.values(BROKEN_STORES)) await create()
+    expect(emit).not.toHaveBeenCalled()
+  })
+
+  it('keeps every account under the one shared key when keys collapse', async () => {
+    // Scenario: a write for one account is listed under the shared key.
+    const store = await broken('allKeysCollide')
+    const snapshot = createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt: at })
+    await store.putSnapshot('a', snapshot, [{ kind: 'started', key: 'c1' }], at)
+    expect((await store.listKeysWithPendingChanges(2, null)).keys).toStrictEqual(['shared'])
+  })
+
+  it('gives a cursor with the first page of a listing that never ends', async () => {
+    // Scenario: an empty listing still asks the reader to go on.
+    const store = await broken('pendingListingNeverEnds')
+    expect((await store.listKeysWithPendingChanges(2, null)).nextCursor).toBe('more')
+  })
+
+  it('invents a whole snapshot for a key nobody wrote', async () => {
+    // Scenario: the answer is a snapshot, where the port says null.
+    const store = await broken('inventsAnUnknownSnapshot')
+    const fetchedAt = '9999-12-31T00:00:00.000Z'
+    expect(await store.getSnapshot('nobody')).toStrictEqual({
+      snapshot: createEmptySnapshot({ accountId: 'x', source: 's', fetchedAt }),
+      pendingChanges: []
+    })
+  })
+
+  it('fails a clear of a key it holds nothing for, saying the key is unknown', async () => {
+    // Scenario: the defect is the refusal itself.
+    const store = await broken('clearingAnUnknownKeyFails')
+    await expect(store.clearPendingChanges('nobody', ['c1'])).rejects.toThrow('unknown key')
   })
 })

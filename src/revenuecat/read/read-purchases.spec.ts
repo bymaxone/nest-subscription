@@ -164,8 +164,12 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
 })
 
 describe('readRevenueCatAccount with a subscription and a purchase', () => {
-  const subscriptions = fixtureFetch('active-subscription')
-  const purchases = fixtureFetch('lifetime-purchase')
+  let subscriptions: RevenueCatFetch
+  let purchases: RevenueCatFetch
+  beforeAll(() => {
+    subscriptions = fixtureFetch('active-subscription')
+    purchases = fixtureFetch('lifetime-purchase')
+  })
   const mixed: RevenueCatFetch = (url, init) =>
     new URL(url).pathname.endsWith('/subscriptions')
       ? subscriptions(url, init)

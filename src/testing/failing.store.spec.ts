@@ -11,7 +11,10 @@ import { InMemorySubscriptionStore } from './in-memory.store'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const KEY = 'acc-1'
-const SNAPSHOT = createEmptySnapshot({ accountId: 'acc-1', source: 'fake', fetchedAt: AT })
+let SNAPSHOT: ReturnType<typeof createEmptySnapshot>
+beforeAll(() => {
+  SNAPSHOT = createEmptySnapshot({ accountId: 'acc-1', source: 'fake', fetchedAt: AT })
+})
 
 /** A fresh in-memory store that stays quiet. */
 function inner(): InMemorySubscriptionStore {

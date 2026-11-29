@@ -22,14 +22,14 @@ describe('changeKey', () => {
   })
 
   it.each([
-    ['the account key', changeKey('other', rawChange('renewed', 'sub-1', 'f'))],
-    ['the kind', changeKey(ACCOUNT, rawChange('expired', 'sub-1', 'f'))],
-    ['the subscription', changeKey(ACCOUNT, rawChange('renewed', 'sub-2', 'f'))],
-    ['a fact', changeKey(ACCOUNT, rawChange('renewed', 'sub-1', 'g'))],
-    ['the number of facts', changeKey(ACCOUNT, rawChange('renewed', 'sub-1', 'f', ''))]
+    ['the account key', () => changeKey('other', rawChange('renewed', 'sub-1', 'f'))],
+    ['the kind', () => changeKey(ACCOUNT, rawChange('expired', 'sub-1', 'f'))],
+    ['the subscription', () => changeKey(ACCOUNT, rawChange('renewed', 'sub-2', 'f'))],
+    ['a fact', () => changeKey(ACCOUNT, rawChange('renewed', 'sub-1', 'g'))],
+    ['the number of facts', () => changeKey(ACCOUNT, rawChange('renewed', 'sub-1', 'f', ''))]
   ])('gives another key when %s differs', (_name, other) => {
     // Scenario: each input of the key is changed alone against the same base change.
-    expect(other).not.toBe(changeKey(ACCOUNT, rawChange('renewed', 'sub-1', 'f')))
+    expect(other()).not.toBe(changeKey(ACCOUNT, rawChange('renewed', 'sub-1', 'f')))
   })
 
   it('tells a change of the whole account from one of a subscription named like it', () => {
@@ -69,17 +69,17 @@ describe('changeKey', () => {
   it.each([
     [
       'a subscription change',
-      rawChange('renewed', 'sub-1', '2026-03-01T00:00:00.000Z'),
+      () => rawChange('renewed', 'sub-1', '2026-03-01T00:00:00.000Z'),
       '7294e4816a7b76e844308f1e02888ee8716b9efa815b00e40060b2e6e032af4d'
     ],
     [
       'an account change',
-      rawChange('transferred', null, 'cust-2', 'a'),
+      () => rawChange('transferred', null, 'cust-2', 'a'),
       '8c6364fca81e2ee0d7971ddb4d18b7f441fe4e48ea466de606c5eac9c22ff1ad'
     ]
   ])('keeps the key of %s the same across versions', (_name, change, pinned) => {
     // Scenario: a host stores keys to make its reaction idempotent, so the construction (SHA-256
     // of each field, joined by a colon, hashed again) must not change; the digests are pinned.
-    expect(changeKey(ACCOUNT, change)).toBe(pinned)
+    expect(changeKey(ACCOUNT, change())).toBe(pinned)
   })
 })

@@ -215,17 +215,18 @@ describe('the operation specs', () => {
     stopRenewal: () => Promise.resolve({ outcome: 'accepted' })
   }
   const specs = [
-    STOP_RENEWAL,
-    RESUME,
-    changeProductSpec('pro_annual'),
-    extendSpec({ days: 1 }),
-    REFUND
-  ]
+    { operation: 'stop_renewal', build: () => STOP_RENEWAL },
+    { operation: 'resume', build: () => RESUME },
+    { operation: 'change_product', build: () => changeProductSpec('pro_annual') },
+    { operation: 'extend', build: () => extendSpec({ days: 1 }) },
+    { operation: 'refund', build: () => REFUND }
+  ] as const
 
   it.each(specs)(
     'answers that $operation does not apply to a record or an adapter it lacks',
-    async (spec) => {
+    async ({ build }) => {
       // Scenario: the fallback answer is the person's, with no reference, and `applies` agrees.
+      const spec = build()
       const lacking = spec.operation === 'stop_renewal' ? purchase : subscription
       expect(await spec.ask(minimal, ACCOUNT, lacking)).toStrictEqual({
         outcome: 'customer_action_required',
@@ -240,7 +241,7 @@ describe('the operation specs', () => {
     expect(STOP_RENEWAL.applies(minimal, 'subscription')).toBe(true)
     expect(STOP_RENEWAL.applies(minimal, 'purchase')).toBe(false)
     const full = new FakeSubscriptionSource()
-    for (const spec of specs.slice(1, 4)) {
+    for (const spec of specs.slice(1, 4).map(({ build }) => build())) {
       expect(spec.applies(full, 'subscription')).toBe(true)
       expect(spec.applies(full, 'purchase')).toBe(false)
     }

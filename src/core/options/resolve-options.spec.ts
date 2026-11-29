@@ -131,6 +131,11 @@ describe('resolveOptions', () => {
     expect(resolveOptions(minimal()).logger).toBeInstanceOf(Logger)
   })
 
+  it('names its default logger after the library', () => {
+    // Scenario: the context is what a host sees before each line the library logs.
+    expect(resolveOptions(minimal()).logger).toStrictEqual(new Logger('NestSubscription'))
+  })
+
   it('freezes the resolved object', () => {
     // Scenario: a write to the resolved object is refused.
     const resolved = resolveOptions(minimal())

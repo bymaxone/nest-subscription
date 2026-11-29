@@ -75,29 +75,29 @@ describe('verifySignature', () => {
   })
 
   it.each([
-    ['a wrong secret', valid, { secret: new Secret('another-secret') }],
+    ['a wrong secret', valid, () => ({ secret: new Secret('another-secret') })],
     [
       'a digest with one digit changed',
       `t=${String(T)},v1=${digestOf(SECRET, String(T), BODY).replace(/.$/, (c) => (c === '0' ? '1' : '0'))}`,
-      {}
+      () => ({})
     ],
     [
       'a body altered after signing',
       valid,
-      {
+      () => ({
         body: new TextEncoder().encode('{"api_version":"1.0","event":{"id":"event_PLACEHOLDER_2"}}')
-      }
+      })
     ],
-    ['a body with one byte appended', valid, { body: Uint8Array.from([...BODY, 0x20]) }],
+    ['a body with one byte appended', valid, () => ({ body: Uint8Array.from([...BODY, 0x20]) })],
     [
       'a timestamp that was not signed',
       `t=${String(T + 1)},v1=${digestOf(SECRET, String(T), BODY)}`,
-      { nowMs: NOW_MS + 1000 }
+      () => ({ nowMs: NOW_MS + 1000 })
     ],
-    ['no header at all', undefined, {}]
+    ['no header at all', undefined, () => ({})]
   ])('refuses %s', (_label, header, options) => {
     // Scenario: each way a signature can be wrong yields a refusal and no exception.
-    expect(check(header, options)).toBe(false)
+    expect(check(header, options())).toBe(false)
   })
 
   describe('the timestamp', () => {
@@ -141,7 +141,10 @@ describe('verifySignature', () => {
   })
 
   describe('rotation', () => {
-    const pair = new Secret(SECRET, PREVIOUS)
+    let pair: Secret
+    beforeAll(() => {
+      pair = new Secret(SECRET, PREVIOUS)
+    })
 
     it.each([
       ['the current secret', SECRET, true],
@@ -194,5 +197,14 @@ describe('parseSignature', () => {
     const parsed = parseSignature(`t=0001795000000,v1=${digest}`)
     expect(parsed?.timestamp).toBe('0001795000000')
     expect(parsed?.digest.toString('hex')).toBe(digest)
+  })
+
+  it.each([
+    ['a letter before its digits', 'x1795000000'],
+    ['a letter after its digits', '1795000000x'],
+    ['sixteen digits', '1'.repeat(16)]
+  ])('reads no signature from a timestamp with %s', (_label, timestamp) => {
+    // Scenario: the timestamp is one to fifteen digits and nothing else; the digest is well formed.
+    expect(parseSignature(`t=${timestamp},v1=${digestOf(SECRET, timestamp, BODY)}`)).toBeNull()
   })
 })

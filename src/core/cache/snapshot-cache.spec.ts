@@ -223,35 +223,35 @@ describe('SnapshotCache', () => {
   })
 
   it.each([
-    ['text that is not JSON', 'not json'],
-    ['JSON null', 'null'],
-    ['a JSON array', '[]'],
-    ['a JSON string', '"x"'],
-    ['an object without the snapshot fields', '{"accountId":"acc-1"}'],
+    ['text that is not JSON', () => 'not json'],
+    ['JSON null', () => 'null'],
+    ['a JSON array', () => '[]'],
+    ['a JSON string', () => '"x"'],
+    ['an object without the snapshot fields', () => '{"accountId":"acc-1"}'],
     [
       'an object whose lists are not lists',
-      JSON.stringify({ ...snapshotOf(ACCOUNT), entitlements: 'x' })
+      () => JSON.stringify({ ...snapshotOf(ACCOUNT), entitlements: 'x' })
     ],
     [
       'an object whose subscriptions are not a list',
-      JSON.stringify({ ...snapshotOf(ACCOUNT), subscriptions: {} })
+      () => JSON.stringify({ ...snapshotOf(ACCOUNT), subscriptions: {} })
     ],
     [
       'an object whose source is not a string',
-      JSON.stringify({ ...snapshotOf(ACCOUNT), source: 3 })
+      () => JSON.stringify({ ...snapshotOf(ACCOUNT), source: 3 })
     ],
     [
       'an object whose fetch instant is not a string',
-      JSON.stringify({ ...snapshotOf(ACCOUNT), fetchedAt: 3 })
+      () => JSON.stringify({ ...snapshotOf(ACCOUNT), fetchedAt: 3 })
     ],
     [
       'an object whose account is not a string',
-      JSON.stringify({ ...snapshotOf(ACCOUNT), accountId: 3 })
+      () => JSON.stringify({ ...snapshotOf(ACCOUNT), accountId: 3 })
     ]
   ])('treats %s as a miss and loads', async (_name, poisoned) => {
     // Scenario: the cache returns something that is not a snapshot; it is not trusted.
     const host = mapCache()
-    host.entries.set(`subscription:snapshot:${encodeAccountKey(ACCOUNT)}`, poisoned)
+    host.entries.set(`subscription:snapshot:${encodeAccountKey(ACCOUNT)}`, poisoned())
     const load = jest.fn(() => Promise.resolve(snapshotOf(ACCOUNT, 'loaded')))
     const result = await new SnapshotCache(
       host,

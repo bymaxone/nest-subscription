@@ -31,12 +31,20 @@ import type { SubscriptionObserver } from '../observer/observer.types'
 const T0 = '2026-01-01T00:00:00.000Z'
 
 /** A controller with one protected handler, one unprotected one and a class-level default. */
-class Controller {
-  @RequiresEntitlement('premium')
-  protectedHandler(): void {}
+function defineController() {
+  class Controller {
+    @RequiresEntitlement('premium')
+    protectedHandler(): void {}
 
-  openHandler(): void {}
+    openHandler(): void {}
+  }
+  return Controller
 }
+
+let Controller: ReturnType<typeof defineController>
+beforeAll(() => {
+  Controller = defineController()
+})
 
 /** An execution context of the given type for one handler of `Controller`. */
 function contextOf(
@@ -634,15 +642,15 @@ describe('EntitlementGuard observer', () => {
   })
 
   it.each([
-    ['no subscription', snapshotWith(), SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED],
+    ['no subscription', () => snapshotWith(), SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED],
     [
       'a subscription that gives no access',
-      snapshotWith(premium(false)),
+      () => snapshotWith(premium(false)),
       SUBSCRIPTION_ERROR_CODES.NO_ACCESS
     ]
   ])('reports a refusal with the catalogue code for %s', async (_title, snapshot, code) => {
     // Scenario: the two refusals of the decision.
-    expect(await decisions({ accountId: 'acc-1' }, snapshot)).toStrictEqual([['refused', code]])
+    expect(await decisions({ accountId: 'acc-1' }, snapshot())).toStrictEqual([['refused', code]])
   })
 
   it('reports a refusal as unauthenticated when no account resolves', async () => {

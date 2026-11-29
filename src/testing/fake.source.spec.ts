@@ -203,7 +203,10 @@ describe('FakeSubscriptionSource reads', () => {
 })
 
 describe('FakeSubscriptionSource webhooks', () => {
-  const source = new FakeSubscriptionSource({ clock })
+  let source: FakeSubscriptionSource
+  beforeAll(() => {
+    source = new FakeSubscriptionSource({ clock })
+  })
 
   it('accepts a request it built and returns the notification', async () => {
     // Scenario: the round trip of a notification through its own signed request.
@@ -211,6 +214,13 @@ describe('FakeSubscriptionSource webhooks', () => {
       accepted: true,
       notification
     })
+  })
+
+  it('puts one header on a request it builds, named x-fake-signature', () => {
+    // Scenario: a host that forwards the headers of a built request needs the name of this one.
+    expect(Object.keys(source.buildRequest(notification).headers)).toStrictEqual([
+      'x-fake-signature'
+    ])
   })
 
   it('refuses a request whose body changed after it was signed', async () => {
