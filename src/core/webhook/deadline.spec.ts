@@ -28,6 +28,50 @@ function manualWait(): {
   return { wait, expire: () => expire(), signals, durations }
 }
 
+/**
+ * A promise that records, for itself and for every promise derived from it, whether it rejected
+ * and whether a handler was attached. A rejected promise with no handler is what Node reports as
+ * unhandled, so `unheard` counts the branches the code under test left that way.
+ */
+function heardPromise<T>(
+  executor: (resolve: (value: T) => void, reject: (reason: Error) => void) => void
+): { promise: Promise<T>; unheard: () => number } {
+  const entries: Array<{ heard: boolean; rejected: boolean }> = []
+  class Heard<V> extends Promise<V> {
+    readonly #entry: { heard: boolean; rejected: boolean }
+
+    constructor(
+      inner: (
+        resolve: (value: V | PromiseLike<V>) => void,
+        reject: (reason?: unknown) => void
+      ) => void
+    ) {
+      const entry = { heard: false, rejected: false }
+      super((resolve, reject) => {
+        inner(resolve, (reason) => {
+          entry.rejected = true
+          reject(reason)
+        })
+      })
+      this.#entry = entry
+      entries.push(entry)
+    }
+
+    override then<A = V, B = never>(
+      onFulfilled?: ((value: V) => A | PromiseLike<A>) | null,
+      onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null
+    ): Promise<A | B> {
+      this.#entry.heard = true
+      return super.then(onFulfilled, onRejected)
+    }
+  }
+  const promise = new Heard<T>(executor)
+  return {
+    promise,
+    unheard: () => entries.filter((entry) => entry.rejected && !entry.heard).length
+  }
+}
+
 describe('withDeadline', () => {
   it('returns the value of work that finishes before the wait', async () => {
     // Scenario: the work wins the race, so the value comes back and the wait was told to stop.
@@ -72,21 +116,19 @@ describe('withDeadline', () => {
   })
 
   it('handles the rejection of work that fails after the timeout', async () => {
-    // Scenario: late failure of abandoned work must not become an unhandled rejection.
+    // Scenario: late failure of abandoned work must not become an unhandled rejection: every promise
+    // the race derives from the work has a handler by the time the work rejects.
     const { wait, expire } = manualWait()
     let fail = (_reason: Error): void => undefined
-    const slow = new Promise<void>((_resolve, reject) => {
+    const slow = heardPromise<void>((_resolve, reject) => {
       fail = reject
     })
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
-    const racing = withDeadline(slow, 10, wait)
+    const racing = withDeadline(slow.promise, 10, wait)
     expire()
-    await racing
+    await expect(racing).resolves.toStrictEqual({ timedOut: true })
     fail(new Error('late'))
     await new Promise((resolve) => setImmediate(resolve))
-    process.off('unhandledRejection', unhandled)
-    expect(unhandled).toHaveBeenCalledTimes(0)
+    expect(slow.unheard()).toBe(0)
   })
 
   it('rejects when the work fails before the wait', async () => {

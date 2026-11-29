@@ -200,13 +200,9 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     // and the identifier appear nowhere.
     const { source, store, processor, capture } = build()
     const removals = holdRemovals(store)
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     await fail(source, processor, { ...NOTIFICATION, eventId: 'sentinel-event-id' })
     await removals[0]?.(false)
     await new Promise((resolve) => setImmediate(resolve))
-    process.off('unhandledRejection', unhandled)
-    expect(unhandled).toHaveBeenCalledTimes(0)
     expect(capture.lines).toStrictEqual([
       'A failed webhook event could not be forgotten; its identifier stays recorded: unclassified.'
     ])

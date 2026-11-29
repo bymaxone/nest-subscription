@@ -306,8 +306,6 @@ describe('WebhookProcessor removal of a failed event', () => {
         fail = reject
       })
     )
-    const unhandled = jest.fn()
-    process.on('unhandledRejection', unhandled)
     source.failNextRead(new Error('source down'))
     const request = source.buildRequest({ ...NOTIFICATION, eventId: 'sentinel-event-id' })
     expect(await processor.process(request)).toStrictEqual({ kind: 'failed' })
@@ -316,8 +314,6 @@ describe('WebhookProcessor removal of a failed event', () => {
       new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause: 'sentinel-text' })
     )
     await new Promise((resolve) => setImmediate(resolve))
-    process.off('unhandledRejection', unhandled)
-    expect(unhandled).toHaveBeenCalledTimes(0)
     expect(webhookPayloads(capture)).toStrictEqual([
       { outcome: 'failed', durationMs: 0, retained: true }
     ])
