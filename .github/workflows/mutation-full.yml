@@ -38,8 +38,9 @@ jobs:
       # an under-tight one costs the whole run and leaves the week without a measured baseline.
       timeout-minutes: 150
       # Three Stryker workers, not the four of stryker.config.json. A test-runner worker grows to
-      # about 4.5 GiB before it restarts, so four at their peak need about 18 GiB, more than the
-      # 16 GB of the runner; three leave room for the checker and the parent process. pnpm
+      # about 4.5 GiB, where it runs out of heap and Stryker replaces it, so four at their peak need
+      # about 18 GiB, more than the 16 GB of the runner; three leave room for the parent process.
+      # The checkers count against the same number but are gone by the time the runners peak. pnpm
       # appends the flag to the script's final `stryker run`, and the CLI flag overrides the file.
       # The reusable's `concurrency` input is not used here: it applies only when `shards` is above 1.
       full-command: pnpm mutation:full --concurrency 3
