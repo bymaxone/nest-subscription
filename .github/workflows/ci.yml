@@ -84,12 +84,23 @@ jobs:
       # its range in `peerDependencies` declares.
       peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core'
       run-mutation: true
+      mutation-inventory: enforce
+      mutation-dispatch: true
       mutation-source-globs: '^(src/)'
-      # The per-push run is incremental and finishes in minutes; this ceiling is for the cold
-      # one: the first run after enabling incremental, and any run whose baseline expired.
-      # The job is CANCELLED rather than failed when the ceiling lands, which reads as an
+      # The per-push run is incremental and finishes in minutes.
+      # On the default branch a run that would be cold is not made here: full-mutation starts
+      # mutation-full instead. Only a manual dispatch of another branch makes a cold run in this job.
+      # A job that reaches the ceiling is CANCELLED rather than failed, which reads as an
       # infrastructure blip instead of a budget.
       mutation-timeout-minutes: 150
+
+  # On the default branch a run that would be cold is left to mutation-full, which this job starts.
+  full-mutation:
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.outputs.mutation-full-needed == 'true' }}
+    permissions:
+      actions: write
+    uses: bymaxone/.github/.github/workflows/mutation-dispatch.yml@v1
 
   # Package-specific verification: full build, output integrity across every subpath, the
   # packaging and documentation gates, and the brotli bundle-size budget.
