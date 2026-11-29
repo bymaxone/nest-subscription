@@ -163,6 +163,9 @@ describe('FakeSubscriptionSource reads', () => {
     const done: string[] = []
     const first = source.readAccount({ accountId: 'a' }).then(() => done.push('first'))
     const second = source.readAccount({ accountId: 'b' }).then(() => done.push('second'))
+    // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
+    void first.catch(() => undefined)
+    void second.catch(() => undefined)
     releaseSecond()
     await settle()
     expect(done).toEqual(['second'])

@@ -189,6 +189,8 @@ describe('refreshAfter', () => {
     const older = context.refresher.refresh(ACCOUNT)
     await tick()
     const after = context.refresher.refreshAfter(ACCOUNT)
+    // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
+    void after.catch(() => undefined)
     release()
     await expect(older).rejects.toMatchObject({ code: 'SUBSCRIPTION_SOURCE_UNAVAILABLE' })
     expect((await after).current.subscriptions[0]?.currentPeriodEnd).toBe(

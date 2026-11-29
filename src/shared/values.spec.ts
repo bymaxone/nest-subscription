@@ -15,13 +15,20 @@ import {
   type SubscriptionStatus
 } from './values'
 
+/** The statuses the specification fixes, written out so the cases below do not depend on the set they test. */
+const STATUS_NAMES: readonly SubscriptionStatus[] = [
+  'trialing',
+  'active',
+  'in_grace',
+  'on_hold',
+  'paused',
+  'expired',
+  'unknown'
+]
+
 describe('value sets', () => {
   const sets: ReadonlyArray<readonly [string, readonly string[], readonly string[]]> = [
-    [
-      'SUBSCRIPTION_STATUSES',
-      SUBSCRIPTION_STATUSES,
-      ['trialing', 'active', 'in_grace', 'on_hold', 'paused', 'expired', 'unknown']
-    ],
+    ['SUBSCRIPTION_STATUSES', SUBSCRIPTION_STATUSES, STATUS_NAMES],
     ['WILL_RENEW_VALUES', WILL_RENEW_VALUES, ['yes', 'no', 'changes_product', 'pauses', 'unknown']],
     [
       'SUBSCRIPTION_ORIGINS',
@@ -89,9 +96,7 @@ describe('status and access', () => {
     ])
   })
 
-  it.each(
-    SUBSCRIPTION_STATUSES.flatMap((status) => [[status, true] as const, [status, false] as const])
-  )(
+  it.each(STATUS_NAMES.flatMap((status) => [[status, true] as const, [status, false] as const]))(
     'resolves status %s with the access flag %s to the flag, not to the name',
     (status, givesAccess) => {
       // Scenario: every status with either flag value; the entitlement is active exactly when the

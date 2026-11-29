@@ -503,6 +503,8 @@ describe('SnapshotCache', () => {
       cache.read(ACCOUNT, () => first.promise),
       cache.read(ACCOUNT, () => second.promise)
     ]
+    // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
+    for (const read of reads) void read.catch(() => undefined)
     await flush()
     expect(cache.pendingLoads).toBe(2)
     expect(cache.pendingAccounts).toBe(1)
@@ -528,6 +530,8 @@ describe('SnapshotCache', () => {
     const second = deferred<SubscriptionSnapshot | null>()
     const firstRead = cache.read(ACCOUNT, () => first.promise)
     const secondRead = cache.read(ACCOUNT, () => second.promise)
+    // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
+    void secondRead.catch(() => undefined)
     await flush()
     first.resolve(snapshotOf(ACCOUNT, 'first'))
     await firstRead
