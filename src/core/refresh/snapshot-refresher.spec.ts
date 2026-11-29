@@ -107,6 +107,15 @@ async function stored(
   return (await store.getSnapshot(encodeAccountKey(account)))?.snapshot ?? null
 }
 
+/**
+ * A promise a test awaits only after other steps. It is marked as handled when it is made, so a
+ * rejection that arrives before the await fails that test and leaves the worker running.
+ */
+function later<Value>(promise: Promise<Value>): Promise<Value> {
+  void promise.catch(() => undefined)
+  return promise
+}
+
 describe('SnapshotRefresher', () => {
   it('reads the source, stamps the fetch instant from the clock and stores the snapshot', async () => {
     // Scenario: a first refresh of an account with nothing stored.
@@ -138,7 +147,7 @@ describe('SnapshotRefresher', () => {
     const { source, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     const release = source.delayNextRead()
-    const callers = Array.from({ length: 100 }, () => refresher.refresh(ACCOUNT))
+    const callers = Array.from({ length: 100 }, () => later(refresher.refresh(ACCOUNT)))
     await flush()
     release()
     const results = await Promise.all(callers)
@@ -153,7 +162,7 @@ describe('SnapshotRefresher', () => {
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     source.setAccount(other, snapshotOf(other, T10))
     const release = source.delayNextRead()
-    const held = refresher.refresh(ACCOUNT)
+    const held = later(refresher.refresh(ACCOUNT))
     await flush()
     await expect(refresher.refresh(other)).resolves.toMatchObject({ written: true })
     expect(source.readCount(other)).toBe(1)
@@ -169,7 +178,7 @@ describe('SnapshotRefresher', () => {
     source.setAccount(one, snapshotOf(one, T10, 'one'))
     source.setAccount(two, snapshotOf(two, T10, 'two'))
     const release = source.delayNextRead()
-    const held = refresher.refresh(one)
+    const held = later(refresher.refresh(one))
     await flush()
     await refresher.refresh(two)
     release()
@@ -265,7 +274,7 @@ describe('SnapshotRefresher', () => {
     )
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10, 'older'))
     const release = source.delayNextRead()
-    const slowRefresh = slow.refresh(ACCOUNT)
+    const slowRefresh = later(slow.refresh(ACCOUNT))
     await flush()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T20, 'newer'))
     await expect(fast.refresh(ACCOUNT)).resolves.toMatchObject({ written: true })
@@ -285,7 +294,7 @@ describe('SnapshotRefresher', () => {
       new SnapshotRefresher(source, store, clock, null, null, new ObserverBridge(null, clock))
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, null, 'older'))
     const release = source.delayNextRead()
-    const slowRefresh = build().refresh(ACCOUNT)
+    const slowRefresh = later(build().refresh(ACCOUNT))
     await flush()
     clock.set(T10)
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, null, 'newer'))
@@ -392,7 +401,7 @@ describe('SnapshotRefresher', () => {
     const { source, refresher } = setup()
     expect(refresher.inFlight).toBe(0)
     const release = source.delayNextRead()
-    const held = refresher.refresh(ACCOUNT)
+    const held = later(refresher.refresh(ACCOUNT))
     await flush()
     expect(refresher.inFlight).toBe(1)
     release()

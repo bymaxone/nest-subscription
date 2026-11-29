@@ -198,4 +198,13 @@ describe('parseSignature', () => {
     expect(parsed?.timestamp).toBe('0001795000000')
     expect(parsed?.digest.toString('hex')).toBe(digest)
   })
+
+  it.each([
+    ['a letter before its digits', 'x1795000000'],
+    ['a letter after its digits', '1795000000x'],
+    ['sixteen digits', '1'.repeat(16)]
+  ])('reads no signature from a timestamp with %s', (_label, timestamp) => {
+    // Scenario: the timestamp is one to fifteen digits and nothing else; the digest is well formed.
+    expect(parseSignature(`t=${timestamp},v1=${digestOf(SECRET, timestamp, BODY)}`)).toBeNull()
+  })
 })

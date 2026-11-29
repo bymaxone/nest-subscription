@@ -330,6 +330,9 @@ describe('revenueCatSource webhooks', () => {
     expect(result).toMatchObject({ accepted: true, notification: { accountIds: [] } })
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalledWith(UNIDENTIFIED_EVENT_LINE)
+    expect(UNIDENTIFIED_EVENT_LINE).toBe(
+      'A RevenueCat event named only anonymous identifiers, so no account was refreshed.'
+    )
     expect(onUnidentifiedEvent).toHaveBeenCalledTimes(1)
     expect(onUnidentifiedEvent).toHaveBeenCalledWith({
       kind: 'initial_purchase',

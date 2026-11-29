@@ -33,7 +33,10 @@ describe('InMemorySubscriptionStore', () => {
     const store = new InMemorySubscriptionStore({ logger: (message) => messages.push(message) })
     void store
     expect(messages).toHaveLength(1)
-    expect(messages[0]).toContain('not for production')
+    expect(messages[0]).toBe(
+      'InMemorySubscriptionStore is for tests and development only and is not for production: ' +
+        'it persists nothing and shares nothing between processes.'
+    )
   })
 
   it('warns through a process warning when no logger is given', () => {

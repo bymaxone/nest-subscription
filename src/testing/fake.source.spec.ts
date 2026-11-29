@@ -216,6 +216,13 @@ describe('FakeSubscriptionSource webhooks', () => {
     })
   })
 
+  it('signs the requests it builds in the x-fake-signature header', () => {
+    // Scenario: a host that forwards the headers of a built request needs the name of this one.
+    expect(Object.keys(source.buildRequest(notification).headers)).toStrictEqual([
+      'x-fake-signature'
+    ])
+  })
+
   it('refuses a request whose body changed after it was signed', async () => {
     // Scenario: one byte of the body differs from the signed one.
     const request = source.buildRequest(notification)

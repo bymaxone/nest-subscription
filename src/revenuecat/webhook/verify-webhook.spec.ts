@@ -231,6 +231,13 @@ describe('reportWeakMethod', () => {
     if (expected > 0) expect(warn).toHaveBeenCalledWith(HEADER_ONLY_WARNING)
   })
 
+  it('words the report so that the host knows which setting adds the signature check', () => {
+    // Scenario: the sentence the host reads in its log, written out.
+    expect(HEADER_ONLY_WARNING).toBe(
+      'RevenueCat webhooks are verified by the static authorization header only; configure the signing secret to verify the HMAC signature as well.'
+    )
+  })
+
   it('writes nothing, and does not fail, without a logger', () => {
     // Scenario: no logger was given.
     expect(() => reportWeakMethod(optionsWith({ webhookAuthorization: HEADER }))).not.toThrow()
