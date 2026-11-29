@@ -538,14 +538,24 @@ describe('diffSnapshots', () => {
   })
 })
 
-/** A snapshot whose entitlements are resolved from the subscriptions and the grants given. */
+/**
+ * A snapshot whose entitlements are resolved from the subscriptions and the grants given. They are
+ * resolved when a test first reads them: the tables call this while Jest collects the tests, and
+ * code of the library that throws there stops the whole file from loading.
+ */
 function grantingSnapshot(
   subscriptions: readonly Partial<SubscriptionRecord>[],
   grants: Readonly<Record<string, readonly string[]>>
 ): SubscriptionSnapshot {
   const records = subscriptions.map((overrides) => record(overrides))
-  const { entitlements } = resolveEntitlements(records, new Map(Object.entries(grants)))
-  return { ...snapshotOf(records), entitlements }
+  let resolved: SubscriptionSnapshot['entitlements'] | undefined
+  return {
+    ...snapshotOf(records),
+    get entitlements() {
+      resolved ??= resolveEntitlements(records, new Map(Object.entries(grants))).entitlements
+      return resolved
+    }
+  }
 }
 
 const APP = { subscriptionReference: 'app' }
