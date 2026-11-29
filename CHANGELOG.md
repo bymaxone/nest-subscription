@@ -18,6 +18,20 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Changed
+
+- **The store conformance cases of `@bymax-one/nest-subscription/testing` encode an account key when a case asks for it**, not while the module loads. The keys and the cases `storeConformanceCases()` returns are unchanged, and importing the module calls no encoder.
+
+**Apply to a derived backend:** nothing.
+
+- **The timeout error of a cache call carries no message.** The two calls that can raise it catch it and treat the cache as a miss or the delete as failed, so nothing public surfaces it.
+
+**Apply to a derived backend:** nothing.
+
+### Fixed
+
+- The Node.js badge of the README says 24+, the floor `engines` already declared.
+
 ## [1.0.2] - 2026-11-28
 
 ### Changed
