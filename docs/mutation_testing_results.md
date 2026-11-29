@@ -32,7 +32,7 @@ first, so no result of an earlier run is reused.
 | Did not compile (not run)                          |     2381 |
 | **Generated in all**                               | **5269** |
 
-The mutants that did not compile are the ones the TypeScript checker rejects (a mutation that breaks a type is not a behaviour change a test could see); they are not counted in the score, as Stryker does not count them. No mutant is ignored as static: each one is run against the tests that cover it. The split between killed and timed out moves between runs with machine timing; the score does not.
+The mutants that did not compile are the ones the TypeScript checker rejects (a mutation that breaks a type is not a behaviour change a test could see); they are not counted in the score, as Stryker does not count them. No mutant is ignored as static. The split between killed and timed out moves between runs with machine timing; the score does not.
 
 ## No mutant is ignored by a comment
 
@@ -74,8 +74,6 @@ A Jest test-runner process grows as it runs mutants, and when it runs out of hea
 | `46256860312` | `7afd162` |           4 |   53 min |                      0 |
 | `46267840527` | `2622fd2` |           4 |   82 min |                      0 |
 | `46274919325` | `985d9e8` |           3 |   82 min |                      9 |
-
-Three workers took as long as four and had nine restarts where four had none.
 
 ## Reproducing it
 
