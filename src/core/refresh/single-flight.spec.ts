@@ -49,6 +49,8 @@ describe('SingleFlight', () => {
     const gate = deferred<number>()
     const failure = new Error('boom')
     const callers = [1, 2, 3].map(() => flights.run('k', () => gate.promise))
+    // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
+    for (const caller of callers) void caller.catch(() => undefined)
     gate.reject(failure)
     for (const caller of callers) await expect(caller).rejects.toBe(failure)
   })

@@ -494,6 +494,8 @@ describe('WebhookProcessor default wait', () => {
     const { source, processor } = build(timerWait)
     const release = source.delayNextRead()
     const answer = processor.process(source.buildRequest(NOTIFICATION))
+    // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
+    void answer.catch(() => undefined)
     await flush()
     expect(jest.getTimerCount()).toBe(1)
     jest.advanceTimersByTime(DEADLINE_MS)
