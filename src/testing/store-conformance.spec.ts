@@ -544,7 +544,7 @@ describe('what the broken stores answer', () => {
     expect((await store.listKeysWithPendingChanges(2, null)).keys).toStrictEqual(['shared'])
   })
 
-  it('always gives a cursor when its listing never ends', async () => {
+  it('gives a cursor with the first page of a listing that never ends', async () => {
     // Scenario: an empty listing still asks the reader to go on.
     const store = await broken('pendingListingNeverEnds')
     expect((await store.listKeysWithPendingChanges(2, null)).nextCursor).toBe('more')
