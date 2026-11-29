@@ -24,7 +24,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 **Apply to a derived backend:** nothing.
 
-- **The timeout error of a cache call carries no message.** The two calls that can raise it catch it and treat the cache as a miss or the delete as failed, so nothing public surfaces it.
+- **The timeout error of a cache call carries no message.** Each call that can raise it catches it and treats the cache as a miss or the delete as failed, so nothing public surfaces it.
 
 **Apply to a derived backend:** nothing.
 
