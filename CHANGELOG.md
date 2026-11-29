@@ -18,6 +18,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-11-29
+
 ### Changed
 
 - **The store conformance cases of `@bymax-one/nest-subscription/testing` encode an account key when a case asks for it**, not while the module loads. The keys and the cases `storeConformanceCases()` returns are unchanged, and importing the module calls no encoder.
@@ -214,7 +216,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/bymaxone/nest-subscription/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/bymaxone/nest-subscription/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/bymaxone/nest-subscription/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/bymaxone/nest-subscription/releases/tag/v1.0.0
