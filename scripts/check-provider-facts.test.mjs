@@ -8,7 +8,8 @@
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -142,13 +143,9 @@ describe('the comparison with the provider', () => {
 
 describe('the exit code of the script', () => {
   /** Runs the script with `fetch` replaced by the given source text, and returns its status. */
-  function exitCodeWith(fetchSource) {
+  function exitCodeWith(fetchSource, script = join(ROOT, 'scripts', 'check-provider-facts.mjs')) {
     const preload = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = ${fetchSource}`)}`
-    const run = spawnSync(
-      process.execPath,
-      ['--import', preload, join(ROOT, 'scripts', 'check-provider-facts.mjs')],
-      { encoding: 'utf8' }
-    )
+    const run = spawnSync(process.execPath, ['--import', preload, script], { encoding: 'utf8' })
     return run.status
   }
 
@@ -161,5 +158,15 @@ describe('the exit code of the script', () => {
   it('stays 1 when a page answers with a failing HTTP status', () => {
     // Scenario: the provider answered, and what it answered is a change (a page that went away).
     assert.equal(exitCodeWith("() => Promise.resolve(new Response('', { status: 404 }))"), 1)
+  })
+
+  it('compares when it is started through a symlinked path', (t) => {
+    // Scenario: the script is reached through a link, so the path Node was given is not the module's.
+    const dir = mkdtempSync(join(tmpdir(), 'provider-facts-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    const link = join(dir, 'facts.mjs')
+    symlinkSync(join(ROOT, 'scripts', 'check-provider-facts.mjs'), link)
+    const gone = "() => Promise.resolve(new Response('', { status: 404 }))"
+    assert.equal(exitCodeWith(gone, link), 1)
   })
 })

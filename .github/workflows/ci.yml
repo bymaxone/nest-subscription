@@ -114,6 +114,8 @@ jobs:
           node-version: '24'
       - name: TruffleHog runs the release its pin names
         run: pnpm check:trufflehog-version
+      - name: Every spec boot sets abortOnError false
+        run: pnpm check:abort-on-error
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
       - name: Documentation snippets reference symbols that exist

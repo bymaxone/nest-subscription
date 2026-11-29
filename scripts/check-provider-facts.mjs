@@ -29,9 +29,9 @@
  * differs from the facts file), and 2 when it could not compare: a page gave no answer at all
  * (network, DNS or timeout), or the script itself failed. Only 1 means the provider changed.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -192,6 +192,16 @@ async function main() {
   return 1
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Whether Node was started on this module, comparing real paths so a symlinked spelling counts. */
+function isEntryPoint() {
+  const entry = process.argv[1]
+  return (
+    entry !== undefined &&
+    existsSync(entry) &&
+    realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  )
+}
+
+if (isEntryPoint()) {
   process.exit(await main().catch(() => 2))
 }
