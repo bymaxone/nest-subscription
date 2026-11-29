@@ -50,8 +50,8 @@ function snapshotOf(
   return createEmptySnapshot({ accountId, source, fetchedAt })
 }
 
-// The data of the cases is fixed when the module loads, so every case reads the same instants,
-// keys and changes, and none of them depends on a clock.
+// The data of the cases is fixed, so every case reads the same instants, keys and changes, and
+// none of them depends on a clock. An account key is encoded when a case asks for it.
 const T1 = at(1)
 const T2 = at(2)
 const T3 = at(3)
@@ -69,16 +69,16 @@ const REPLACEMENT_SOURCE = 'replacement'
 const SOURCE_FIRST = 'first'
 const SOURCE_SECOND = 'second'
 const SOURCE_UNSEEN = 'never-seen'
-const ACC_KEY = keyOf(ACC)
-const NOBODY_KEY = keyOf('nobody')
-const TENANT_A_KEY = keyOf(ACC, 'tenant-a')
-const TENANT_B_KEY = keyOf(ACC, 'tenant-b')
+const accKey = (): string => keyOf(ACC)
+const nobodyKey = (): string => keyOf('nobody')
+const tenantAKey = (): string => keyOf(ACC, 'tenant-a')
+const tenantBKey = (): string => keyOf(ACC, 'tenant-b')
 const SOURCE = 'src'
 const EVENT = 'evt'
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
-const LETTER_KEYS = LETTERS.map((letter) => keyOf(letter))
+const letterKeys = (): string[] => LETTERS.map((letter) => keyOf(letter))
 const CLEAR_KEYS = ['c1', 'c3', 'unknown']
-const PAGE_BUDGET = Array.from({ length: 50 }, (_, page) => page)
+const PAGE_BUDGET = Array.from({ length: 50 })
 const NEVER_ENDS = 'the listing did not end within its page budget'
 const OVER_LIMIT = 'a page holds more keys than the limit'
 const CHANGE_LOST = 'a pending change was lost when two writes overlapped'
@@ -146,9 +146,9 @@ async function collect(list: Lister, limit: number): Promise<string[]> {
 async function interleave(createStore: StoreFactory, instants: readonly string[]): Promise<void> {
   const store = await createStore()
   await Promise.all(
-    instants.map((instant) => store.putSnapshot(ACC_KEY, snapshotOf(ACC, instant), [], instant))
+    instants.map((instant) => store.putSnapshot(accKey(), snapshotOf(ACC, instant), [], instant))
   )
-  assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T8), []))
+  assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T8), []))
 }
 
 /**
@@ -163,11 +163,11 @@ async function overlapWithChanges(
 ): Promise<void> {
   const store = await createStore()
   const answers = await Promise.all(
-    [first, second].map((added) => store.putSnapshot(ACC_KEY, snapshotOf(ACC, T5), [added], T5))
+    [first, second].map((added) => store.putSnapshot(accKey(), snapshotOf(ACC, T5), [added], T5))
   )
   assert.deepEqual(answers, [true, true])
   // Which write the store applied first is its own choice, so both orders of the changes are valid.
-  const stored = await store.getSnapshot(ACC_KEY)
+  const stored = await store.getSnapshot(accKey())
   const valid = [
     held(snapshotOf(ACC, T5), [first, second]),
     held(snapshotOf(ACC, T5), [second, first])
@@ -183,15 +183,15 @@ const snapshotCases: readonly StoreConformanceCase[] = [
     name: 'returns null for a key never written',
     run: async (createStore): Promise<void> => {
       const store = await createStore()
-      assert.equal(await store.getSnapshot(NOBODY_KEY), null)
+      assert.equal(await store.getSnapshot(nobodyKey()), null)
     }
   },
   {
     name: 'reads back the snapshot and the pending changes it was given',
     run: async (createStore): Promise<void> => {
       const store = await createStore()
-      await store.putSnapshot(ACC_KEY, snapshotOf(ACC, T1), [C1], T1)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T1), [C1]))
+      await store.putSnapshot(accKey(), snapshotOf(ACC, T1), [C1], T1)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T1), [C1]))
     }
   },
   {
@@ -208,10 +208,10 @@ const snapshotCases: readonly StoreConformanceCase[] = [
     name: 'keeps the same account of two tenants apart',
     run: async (createStore): Promise<void> => {
       const store = await createStore()
-      await store.putSnapshot(TENANT_A_KEY, snapshotOf(ACC, T1), [C1], T1)
-      await store.putSnapshot(TENANT_B_KEY, snapshotOf(ACC, T2), [C2], T2)
-      assert.deepEqual(await store.getSnapshot(TENANT_A_KEY), held(snapshotOf(ACC, T1), [C1]))
-      assert.deepEqual(await store.getSnapshot(TENANT_B_KEY), held(snapshotOf(ACC, T2), [C2]))
+      await store.putSnapshot(tenantAKey(), snapshotOf(ACC, T1), [C1], T1)
+      await store.putSnapshot(tenantBKey(), snapshotOf(ACC, T2), [C2], T2)
+      assert.deepEqual(await store.getSnapshot(tenantAKey()), held(snapshotOf(ACC, T1), [C1]))
+      assert.deepEqual(await store.getSnapshot(tenantBKey()), held(snapshotOf(ACC, T2), [C2]))
     }
   }
 ]
@@ -222,8 +222,8 @@ const orderingCases: readonly StoreConformanceCase[] = [
     run: async (createStore): Promise<void> => {
       const store = await createStore()
       await seed(store, ACC, T5, [])
-      assert.equal(await store.putSnapshot(ACC_KEY, snapshotOf(ACC, T9), [], T2), false)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T5), []))
+      assert.equal(await store.putSnapshot(accKey(), snapshotOf(ACC, T9), [], T2), false)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T5), []))
     }
   },
   {
@@ -232,8 +232,8 @@ const orderingCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       await seed(store, ACC, T5, [C1])
       const replacement = snapshotOf(ACC, T5, REPLACEMENT_SOURCE)
-      assert.equal(await store.putSnapshot(ACC_KEY, replacement, [C2], T5), true)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(replacement, [C1, C2]))
+      assert.equal(await store.putSnapshot(accKey(), replacement, [C2], T5), true)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(replacement, [C1, C2]))
     }
   },
   {
@@ -242,8 +242,8 @@ const orderingCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       await seed(store, ACC, T5, [C1])
       const replacement = snapshotOf(ACC, T6, REPLACEMENT_SOURCE)
-      assert.equal(await store.putSnapshot(ACC_KEY, replacement, [C2], T6), true)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(replacement, [C1, C2]))
+      assert.equal(await store.putSnapshot(accKey(), replacement, [C2], T6), true)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(replacement, [C1, C2]))
     }
   },
   {
@@ -251,8 +251,8 @@ const orderingCases: readonly StoreConformanceCase[] = [
     run: async (createStore): Promise<void> => {
       const store = await createStore()
       await seed(store, ACC, T5, [C1])
-      assert.equal(await store.putSnapshot(ACC_KEY, snapshotOf(ACC, T1), [C2], T1), false)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T5), [C1]))
+      assert.equal(await store.putSnapshot(accKey(), snapshotOf(ACC, T1), [C2], T1), false)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T5), [C1]))
     }
   },
   {
@@ -278,7 +278,7 @@ const pendingCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       await seed(store, ACC, T1, [C1, C2])
       await seed(store, ACC, T2, [C2, C3])
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T2), [C1, C2, C3]))
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T2), [C1, C2, C3]))
     }
   },
   {
@@ -286,16 +286,16 @@ const pendingCases: readonly StoreConformanceCase[] = [
     run: async (createStore): Promise<void> => {
       const store = await createStore()
       await seed(store, ACC, T1, [C1, C2, C3])
-      await store.clearPendingChanges(ACC_KEY, CLEAR_KEYS)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T1), [C2]))
+      await store.clearPendingChanges(accKey(), CLEAR_KEYS)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T1), [C2]))
     }
   },
   {
     name: 'ignores clearing on a key that holds nothing',
     run: async (createStore): Promise<void> => {
       const store = await createStore()
-      await store.clearPendingChanges(NOBODY_KEY, CLEAR_KEYS)
-      assert.equal(await store.getSnapshot(NOBODY_KEY), null)
+      await store.clearPendingChanges(nobodyKey(), CLEAR_KEYS)
+      assert.equal(await store.getSnapshot(nobodyKey()), null)
     }
   },
   {
@@ -305,7 +305,7 @@ const pendingCases: readonly StoreConformanceCase[] = [
       for (const letter of LETTERS) await seed(store, letter, T1, [C1])
       await seed(store, 'none', T1, [])
       const keys = await collect((cursor) => store.listKeysWithPendingChanges(2, cursor), 2)
-      assert.deepEqual(keys, LETTER_KEYS)
+      assert.deepEqual(keys, letterKeys())
     }
   },
   {
@@ -326,7 +326,7 @@ const pendingCases: readonly StoreConformanceCase[] = [
       assert.equal(cursor, null, NEVER_ENDS)
       assert.deepEqual(
         rest.sort(),
-        LETTER_KEYS.filter((key) => !first.keys.includes(key))
+        letterKeys().filter((key) => !first.keys.includes(key))
       )
     }
   },
@@ -359,7 +359,7 @@ const concurrencyCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       await seed(store, ACC, T1, [C1])
       await seed(store, ACC, T2, [])
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T2), [C1]))
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T2), [C1]))
     }
   },
   {
@@ -368,11 +368,11 @@ const concurrencyCases: readonly StoreConformanceCase[] = [
       for (const clearFirst of [true, false]) {
         const store = await createStore()
         await seed(store, ACC, T1, [C1])
-        const clear = (): Promise<void> => store.clearPendingChanges(ACC_KEY, [C1.key])
+        const clear = (): Promise<void> => store.clearPendingChanges(accKey(), [C1.key])
         const write = (): Promise<boolean> =>
-          store.putSnapshot(ACC_KEY, snapshotOf(ACC, T2), [C2], T2)
+          store.putSnapshot(accKey(), snapshotOf(ACC, T2), [C2], T2)
         await Promise.all(clearFirst ? [clear(), write()] : [write(), clear()])
-        assert.deepEqual(await pendingKeys(store, ACC_KEY), [C2.key], CLEAR_LOST)
+        assert.deepEqual(await pendingKeys(store, accKey()), [C2.key], CLEAR_LOST)
       }
     }
   },
@@ -381,8 +381,8 @@ const concurrencyCases: readonly StoreConformanceCase[] = [
     run: async (createStore): Promise<void> => {
       const store = await createStore()
       await seed(store, ACC, T1, [C1, C2, C3])
-      await Promise.all([C1, C2].map((one) => store.clearPendingChanges(ACC_KEY, [one.key])))
-      assert.deepEqual(await pendingKeys(store, ACC_KEY), [C3.key], CLEAR_LOST)
+      await Promise.all([C1, C2].map((one) => store.clearPendingChanges(accKey(), [one.key])))
+      assert.deepEqual(await pendingKeys(store, accKey()), [C3.key], CLEAR_LOST)
     }
   },
   {
@@ -391,9 +391,9 @@ const concurrencyCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       await seed(store, ACC, T1, [C1])
       await Promise.all(
-        [C2, C3].map((one) => store.putSnapshot(ACC_KEY, snapshotOf(ACC, T2), [one], T2))
+        [C2, C3].map((one) => store.putSnapshot(accKey(), snapshotOf(ACC, T2), [one], T2))
       )
-      assert.deepEqual(await pendingKeys(store, ACC_KEY), [C1.key, C2.key, C3.key], CHANGE_LOST)
+      assert.deepEqual(await pendingKeys(store, accKey()), [C1.key, C2.key, C3.key], CHANGE_LOST)
     }
   }
 ]
@@ -425,9 +425,9 @@ const exactnessCases: readonly StoreConformanceCase[] = [
     run: async (createStore): Promise<void> => {
       const store = await createStore()
       await seed(store, ACC, MS2, [])
-      assert.equal(await store.putSnapshot(ACC_KEY, snapshotOf(ACC, MS3), [], MS1), false)
+      assert.equal(await store.putSnapshot(accKey(), snapshotOf(ACC, MS3), [], MS1), false)
       assert.deepEqual(await store.listStaleKeys(MS2, 10, null), { keys: [], nextCursor: null })
-      assert.deepEqual((await store.listStaleKeys(MS3, 10, null)).keys, [ACC_KEY])
+      assert.deepEqual((await store.listStaleKeys(MS3, 10, null)).keys, [accKey()])
       await store.markEventProcessed(SOURCE, 'before', MS1)
       await store.markEventProcessed(SOURCE, 'at', MS2)
       await store.deleteEventsOlderThan(MS2)
@@ -459,14 +459,14 @@ const conditionalCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       const replace = conditionalWrite(store)
       if (replace === null) return
-      assert.equal(await replace(ACC_KEY, T1, snapshotOf(ACC, T2), [C2], T2), false)
-      assert.equal(await store.getSnapshot(ACC_KEY), null)
-      assert.equal(await replace(ACC_KEY, null, snapshotOf(ACC, T1), [C1], T1), true)
-      assert.equal(await replace(ACC_KEY, null, snapshotOf(ACC, T2), [C2], T2), false)
-      assert.equal(await replace(ACC_KEY, T2, snapshotOf(ACC, T3), [C3], T3), false)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T1), [C1]))
-      assert.equal(await replace(ACC_KEY, T1, snapshotOf(ACC, T2), [C2], T2), true)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T2), [C1, C2]))
+      assert.equal(await replace(accKey(), T1, snapshotOf(ACC, T2), [C2], T2), false)
+      assert.equal(await store.getSnapshot(accKey()), null)
+      assert.equal(await replace(accKey(), null, snapshotOf(ACC, T1), [C1], T1), true)
+      assert.equal(await replace(accKey(), null, snapshotOf(ACC, T2), [C2], T2), false)
+      assert.equal(await replace(accKey(), T2, snapshotOf(ACC, T3), [C3], T3), false)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T1), [C1]))
+      assert.equal(await replace(accKey(), T1, snapshotOf(ACC, T2), [C2], T2), true)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T2), [C1, C2]))
     }
   },
   {
@@ -476,8 +476,8 @@ const conditionalCases: readonly StoreConformanceCase[] = [
       const replace = conditionalWrite(store)
       if (replace === null) return
       await seed(store, ACC, T5, [C1])
-      assert.equal(await replace(ACC_KEY, T5, snapshotOf(ACC, T6), [C2], T2), false)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, T5), [C1]))
+      assert.equal(await replace(accKey(), T5, snapshotOf(ACC, T6), [C2], T2), false)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, T5), [C1]))
     }
   },
   {
@@ -489,7 +489,9 @@ const conditionalCases: readonly StoreConformanceCase[] = [
         if (replace === null) return
         if (stored !== null) await seed(store, ACC, stored, [])
         const answers = await Promise.all(
-          [T2, T3].map((instant) => replace(ACC_KEY, stored, snapshotOf(ACC, instant), [], instant))
+          [T2, T3].map((instant) =>
+            replace(accKey(), stored, snapshotOf(ACC, instant), [], instant)
+          )
         )
         assert.equal(answers.filter(Boolean).length, 1, 'two writes replaced one state')
       }
@@ -502,11 +504,11 @@ const conditionalCases: readonly StoreConformanceCase[] = [
       const replace = conditionalWrite(store)
       if (replace === null) return
       await seed(store, ACC, MS1, [])
-      assert.equal(await replace(ACC_KEY, MS1, snapshotOf(ACC, MS2), [C1], MS2), true)
-      assert.equal(await replace(ACC_KEY, MS1, snapshotOf(ACC, MS3), [C2], MS3), false)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, MS2), [C1]))
-      assert.equal(await replace(ACC_KEY, MS2, snapshotOf(ACC, MS3), [C3], MS3), true)
-      assert.deepEqual(await store.getSnapshot(ACC_KEY), held(snapshotOf(ACC, MS3), [C1, C3]))
+      assert.equal(await replace(accKey(), MS1, snapshotOf(ACC, MS2), [C1], MS2), true)
+      assert.equal(await replace(accKey(), MS1, snapshotOf(ACC, MS3), [C2], MS3), false)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, MS2), [C1]))
+      assert.equal(await replace(accKey(), MS2, snapshotOf(ACC, MS3), [C3], MS3), true)
+      assert.deepEqual(await store.getSnapshot(accKey()), held(snapshotOf(ACC, MS3), [C1, C3]))
     }
   }
 ]
@@ -611,7 +613,7 @@ const staleCases: readonly StoreConformanceCase[] = [
       const first = await store.listStaleKeys(T5, 3, null)
       assert.notEqual(first.nextCursor, null)
       const keys = await collect((cursor) => store.listStaleKeys(T5, 3, cursor), 3)
-      assert.deepEqual(keys, LETTER_KEYS)
+      assert.deepEqual(keys, letterKeys())
     }
   },
   {
@@ -636,7 +638,7 @@ const staleCases: readonly StoreConformanceCase[] = [
       assert.equal(cursor, null, NEVER_ENDS)
       assert.deepEqual(
         rest.sort(),
-        LETTER_KEYS.filter((key) => !first.keys.includes(key))
+        letterKeys().filter((key) => !first.keys.includes(key))
       )
     }
   },
