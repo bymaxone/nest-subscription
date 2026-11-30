@@ -17,8 +17,15 @@ import type {
   WebhookOutcomeKind
 } from './observer.types'
 
+/** One reader per observer method, each returning that method or `undefined`. */
+type ObserverPickers = {
+  readonly [K in keyof SubscriptionObserver]-?: (
+    observer: SubscriptionObserver
+  ) => SubscriptionObserver[K]
+}
+
 /** Reads one method of an observer. Declared once, so reporting an event allocates no closure. */
-const PICK = {
+const PICK: ObserverPickers = {
   onRefresh: (observer: SubscriptionObserver) => observer.onRefresh,
   onSourceError: (observer: SubscriptionObserver) => observer.onSourceError,
   onCacheLookup: (observer: SubscriptionObserver) => observer.onCacheLookup,
@@ -27,7 +34,7 @@ const PICK = {
   onWebhook: (observer: SubscriptionObserver) => observer.onWebhook,
   onBackgroundRefreshFailure: (observer: SubscriptionObserver) =>
     observer.onBackgroundRefreshFailure
-} as const
+}
 
 /**
  * Calls the observer's methods safely. A call site reads {@link ObserverBridge.mark} when it
