@@ -59,6 +59,14 @@ describe('affectedAccounts', () => {
     ).toStrictEqual({ accountIds: ['ok', 'y'.repeat(1500)], anonymousCount: 0 })
   })
 
+  it('reads no field beyond the five it names', () => {
+    // Scenario: a field that holds identifiers but is not one of the five names no account, so the
+    // set of fields read is fixed and a sixth cannot be added without this case failing.
+    expect(
+      affectedAccounts({ extra: ['x'], previous_app_user_ids: ['y'], original_aliases: ['z'] })
+    ).toStrictEqual({ accountIds: [], anonymousCount: 0 })
+  })
+
   it('names nothing for an event that has no identifier', () => {
     // Scenario: an event with no identifier field names no account.
     expect(affectedAccounts({})).toStrictEqual({ accountIds: [], anonymousCount: 0 })

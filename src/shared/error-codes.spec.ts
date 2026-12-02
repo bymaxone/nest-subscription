@@ -11,7 +11,7 @@ describe('SUBSCRIPTION_ERROR_CODES', () => {
   it('covers each case the specification names, and no other', () => {
     // Scenario: refused webhook, unknown account, unauthenticated request, entitlement required, no access, source
     // unavailable, operation not possible and the configuration errors, plus invalid input.
-    expect(SUBSCRIPTION_ERROR_CODES).toEqual({
+    expect(SUBSCRIPTION_ERROR_CODES).toStrictEqual({
       WEBHOOK_REFUSED: 'SUBSCRIPTION_WEBHOOK_REFUSED',
       ACCOUNT_UNKNOWN: 'SUBSCRIPTION_ACCOUNT_UNKNOWN',
       UNAUTHENTICATED: 'SUBSCRIPTION_UNAUTHENTICATED',
