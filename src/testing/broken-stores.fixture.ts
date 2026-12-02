@@ -310,7 +310,8 @@ const pendingDefects: Readonly<Record<string, () => SubscriptionStore>> = {
       putSnapshot: async (key, snapshot, changes, at) => {
         const written = await base.putSnapshot(key, snapshot, [], at)
         // The snapshot is stored by now, accepted or not, so the read is never empty.
-        const held = (await base.getSnapshot(key)) as StoredSnapshot
+        const stored = await base.getSnapshot(key)
+        const held = stored as StoredSnapshot
         await base.putSnapshot(key, held.snapshot, changes, held.snapshot.fetchedAt)
         return written
       }

@@ -4,7 +4,7 @@
  * counted and kept out.
  * @layer revenuecat
  */
-import { ANONYMOUS_PREFIX, affectedAccounts } from './affected-accounts'
+import { ANONYMOUS_PREFIX, LIST_FIELDS, SINGLE_FIELDS, affectedAccounts } from './affected-accounts'
 
 describe('affectedAccounts', () => {
   it('names the last seen identifier, the first one and every alias, once each, in order', () => {
@@ -59,8 +59,29 @@ describe('affectedAccounts', () => {
     ).toStrictEqual({ accountIds: ['ok', 'y'.repeat(1500)], anonymousCount: 0 })
   })
 
+  it('reads no field beyond the five it names', () => {
+    // Scenario: a field that holds identifiers but is not one of the five names no account, so the
+    // set of fields read is fixed and a sixth cannot be added without this case failing.
+    expect(
+      affectedAccounts({ extra: ['x'], previous_app_user_ids: ['y'], original_aliases: ['z'] })
+    ).toStrictEqual({ accountIds: [], anonymousCount: 0 })
+  })
+
   it('names nothing for an event that has no identifier', () => {
     // Scenario: an event with no identifier field names no account.
     expect(affectedAccounts({})).toStrictEqual({ accountIds: [], anonymousCount: 0 })
+  })
+})
+
+describe('the event fields an account is read from', () => {
+  it('lists the fields that hold one identifier, in order', () => {
+    // Scenario: the order of the fields is the order accounts first appear in, so a field that is
+    // dropped, added, renamed or moved changes which accounts an event names.
+    expect(SINGLE_FIELDS).toStrictEqual(['app_user_id', 'original_app_user_id'])
+  })
+
+  it('lists the fields that hold a list of identifiers, in order', () => {
+    // Scenario: the same for the list fields, which are read after the single ones.
+    expect(LIST_FIELDS).toStrictEqual(['aliases', 'transferred_from', 'transferred_to'])
   })
 })

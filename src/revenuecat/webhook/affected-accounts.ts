@@ -15,10 +15,10 @@ export const ANONYMOUS_PREFIX = '$RCAnonymousID:'
 const MAX_IDENTIFIER_LENGTH = 1500
 
 /** The fields of an event that hold one identifier. */
-const SINGLE_FIELDS = ['app_user_id', 'original_app_user_id'] as const
+export const SINGLE_FIELDS = ['app_user_id', 'original_app_user_id'] as const
 
 /** The fields of an event that hold a list of identifiers. */
-const LIST_FIELDS = ['aliases', 'transferred_from', 'transferred_to'] as const
+export const LIST_FIELDS = ['aliases', 'transferred_from', 'transferred_to'] as const
 
 /** The accounts an event names. */
 export interface AffectedAccounts {

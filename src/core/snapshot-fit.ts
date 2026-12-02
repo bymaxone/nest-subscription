@@ -82,7 +82,8 @@ const isEntitlement: Check = (value) => {
   if (!hasFields(value, ENTITLEMENT_FIELDS)) return false
   const decisive: unknown = Reflect.get(value as object, 'grantingSubscriptionReference')
   // The field check above has made it a list of strings.
-  const grantors = Reflect.get(value as object, 'grantingSubscriptionReferences') as string[]
+  const grantorsField: unknown = Reflect.get(value as object, 'grantingSubscriptionReferences')
+  const grantors = grantorsField as string[]
   return decisive === null || grantors.includes(decisive as string)
 }
 

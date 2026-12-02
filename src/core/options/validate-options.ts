@@ -18,10 +18,15 @@ type Candidate = object
 type Rule = (options: Candidate) => string | undefined
 
 /** The methods of the source port; a source is recognised by them and never called. */
-const SOURCE_METHODS = ['readAccount', 'verifyWebhook', 'capabilities', 'stopRenewal'] as const
+export const SOURCE_METHODS = [
+  'readAccount',
+  'verifyWebhook',
+  'capabilities',
+  'stopRenewal'
+] as const
 
 /** The methods of the store port. */
-const STORE_METHODS = [
+export const STORE_METHODS = [
   'getSnapshot',
   'putSnapshot',
   'clearPendingChanges',
@@ -33,7 +38,7 @@ const STORE_METHODS = [
 ] as const
 
 /** The methods of the optional cache. */
-const CACHE_METHODS = ['get', 'set', 'delete'] as const
+export const CACHE_METHODS = ['get', 'set', 'delete'] as const
 
 /** The values of the fail policy. */
 const FAIL_POLICIES: readonly unknown[] = ['refuse', 'last_known_state']

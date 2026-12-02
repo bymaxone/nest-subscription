@@ -62,7 +62,7 @@ describe('value sets', () => {
   it.each(sets)('%s lists exactly the specified members, in order', (_name, actual, expected) => {
     // Scenario: each set is compared with the members the specification fixes; an added, removed
     // or renamed member fails the case.
-    expect([...actual]).toEqual([...expected])
+    expect(actual).toStrictEqual(expected)
   })
 
   it.each(sets)('%s is frozen', (_name, actual) => {
