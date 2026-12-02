@@ -11,7 +11,7 @@ import {
   FakeSubscriptionSource,
   InMemorySubscriptionStore
 } from '@bymax-one/nest-subscription/testing'
-import { validateOptions } from './validate-options'
+import { CACHE_METHODS, SOURCE_METHODS, STORE_METHODS, validateOptions } from './validate-options'
 
 const SENTINEL = 'sentinel-value-7f3a91c2'
 
@@ -510,5 +510,37 @@ describe('validateOptions', () => {
       expect(Object.entries(options)).toStrictEqual(entries)
       expect(options.cache).toStrictEqual(cacheBefore)
     })
+  })
+})
+
+describe('the method tables a port is recognised by', () => {
+  it('lists each method of the source port, in order', () => {
+    // Scenario: a source is recognised by these names, so one that is dropped, added, renamed or
+    // moved changes which objects pass for a source.
+    expect(SOURCE_METHODS).toStrictEqual([
+      'readAccount',
+      'verifyWebhook',
+      'capabilities',
+      'stopRenewal'
+    ])
+  })
+
+  it('lists each method of the store port, in order', () => {
+    // Scenario: the same for the store port, whose eight methods a store must all have.
+    expect(STORE_METHODS).toStrictEqual([
+      'getSnapshot',
+      'putSnapshot',
+      'clearPendingChanges',
+      'listKeysWithPendingChanges',
+      'markEventProcessed',
+      'forgetEvent',
+      'deleteEventsOlderThan',
+      'listStaleKeys'
+    ])
+  })
+
+  it('lists each method of the cache, in order', () => {
+    // Scenario: the same for the optional cache.
+    expect(CACHE_METHODS).toStrictEqual(['get', 'set', 'delete'])
   })
 })
