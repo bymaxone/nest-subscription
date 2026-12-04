@@ -125,6 +125,7 @@
     "check:spec-headers": "node scripts/check-spec-headers.mjs",
     "check:abort-on-error": "node scripts/check-abort-on-error.mjs",
     "lint": "eslint src scripts test '*.config.ts' '*.config.mjs' '*.config.cjs' && pnpm check:socket-gate && pnpm check:spec-headers && pnpm check:abort-on-error && node --test scripts/check-abort-on-error.test.mjs scripts/check-spec-headers.test.mjs scripts/check-dist-fresh.test.mjs scripts/check-size-wiring.test.mjs scripts/check-import-boundaries.test.mjs scripts/check-readme-error-codes.test.mjs scripts/check-api-surface.test.mjs scripts/check-acceptance.test.mjs scripts/check-provider-facts.test.mjs scripts/check-fixtures-sanitized.test.mjs scripts/check-mutation-directives.test.mjs scripts/check-trufflehog-version.test.mjs scripts/git-env-isolation.test.mjs && pnpm test:repository",
+    "format:check": "prettier --check .",
     "lint:fix": "eslint src scripts test '*.config.ts' '*.config.mjs' '*.config.cjs' --fix",
     "mutation": "stryker run",
     "mutation:full": "node -e \"require('node:fs').rmSync('reports/stryker-incremental.json',{force:true,recursive:true})\" && stryker run",
