@@ -494,9 +494,9 @@ export default [
   // spec blocks. Formatting has to be able to fail the build without dragging an
   // unrelated rule up with it.
   //
-  // `ci.yml` passes `run-format-check: false` and points here for the guarantee,
-  // so this rule is the only thing gating formatting in CI. It has to cover every
-  // path `pnpm lint` passes — a rule declared for a path the invocation never
+  // `ci.yml` also runs `pnpm format:check` over every file type, but this rule is
+  // what fails a badly formatted source file inside the Lint job. It has to cover
+  // every path `pnpm lint` passes — a rule declared for a path the invocation never
   // reaches gates nothing.
   //
   // Options stay in `.prettierrc`; passing them here would let the two disagree.
