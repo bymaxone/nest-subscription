@@ -33,11 +33,11 @@ function guardArguments() {
 function pkg(files, mtimes = {}) {
   const root = mkdtempSync(join(tmpdir(), 'size-wiring-'))
   roots.push(root)
-  const seconds = { 'src/a.ts': 100, 'dist/a.mjs': 200, ...mtimes }
+  const seconds = new Map(Object.entries({ 'src/a.ts': 100, 'dist/a.mjs': 200, ...mtimes }))
   for (const path of ['src/a.ts', 'dist/a.mjs', ...files]) {
     mkdirSync(join(root, dirname(path)), { recursive: true })
     writeFileSync(join(root, path), 'x')
-    const time = seconds[path] ?? 100
+    const time = seconds.get(path) ?? 100
     utimesSync(join(root, path), time, time)
   }
   return root

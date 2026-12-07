@@ -5,9 +5,12 @@
  */
 import { SUBSCRIPTION_ERROR_MESSAGES, type SubscriptionErrorCode } from './error-codes'
 
+/** The catalogue as a map, so a code is looked up and never used as an object key. */
+const FIXED_MESSAGES = new Map(Object.entries(SUBSCRIPTION_ERROR_MESSAGES))
+
 /** The fixed message of a code, followed by the option paths when there are any. */
 function composeMessage(code: SubscriptionErrorCode, optionPaths: readonly string[]): string {
-  const fixed = SUBSCRIPTION_ERROR_MESSAGES[code]
+  const fixed = String(FIXED_MESSAGES.get(code))
   return optionPaths.length === 0 ? fixed : `${fixed} Offending options: ${optionPaths.join(', ')}.`
 }
 
