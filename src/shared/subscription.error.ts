@@ -10,8 +10,10 @@ const FIXED_MESSAGES = new Map(Object.entries(SUBSCRIPTION_ERROR_MESSAGES))
 
 /** The fixed message of a code, followed by the option paths when there are any. */
 function composeMessage(code: SubscriptionErrorCode, optionPaths: readonly string[]): string {
-  const fixed = String(FIXED_MESSAGES.get(code))
-  return optionPaths.length === 0 ? fixed : `${fixed} Offending options: ${optionPaths.join(', ')}.`
+  const fixed = FIXED_MESSAGES.get(code)
+  // A code outside the catalogue, which only untyped code can pass, gives an empty message.
+  if (optionPaths.length === 0) return fixed ?? ''
+  return `${String(fixed)} Offending options: ${optionPaths.join(', ')}.`
 }
 
 /**
