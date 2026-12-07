@@ -13,8 +13,8 @@ function composeMessage(
   code: SubscriptionErrorCode,
   optionPaths: readonly string[]
 ): string | undefined {
-  // A code outside the catalogue, which only untyped code can pass, gives `undefined` here,
-  // and `Error` then keeps its empty message.
+  // A code outside the catalogue, which only untyped code can pass, gives `undefined` here when
+  // there are no option paths, and `Error` then keeps its empty message.
   const fixed = FIXED_MESSAGES.get(code)
   return optionPaths.length === 0
     ? fixed
