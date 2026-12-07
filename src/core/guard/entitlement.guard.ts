@@ -63,6 +63,12 @@ function isResolvedAccount(value: unknown): value is ResolvedAccount {
  * The guard works for HTTP contexts. For any other context type a decorated route is refused
  * as unauthenticated and the resolver is not called.
  *
+ * It protects only where Nest runs it. By default Nest runs no guard on a GraphQL field resolver,
+ * so a decorated `@ResolveField` is served unless the application sets
+ * `fieldResolverEnhancers: ['guards']`. An `APP_GUARD` registration alone reaches neither a
+ * WebSocket gateway nor a microservice handler of a hybrid application connected without
+ * `inheritAppConfig: true`.
+ *
  * The decision never waits for the billing source: it reads the snapshot through the service,
  * which answers from the store and starts a refresh of a stale snapshot in the background.
  */

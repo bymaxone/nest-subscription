@@ -18,11 +18,17 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-07
+
 ### Changed
 
 - **A RevenueCat `EXPERIMENT_EXPOSURE` event reads nothing.** It is reported as an event that changes nothing, as `EXPERIMENT_ENROLLMENT` is, instead of as an unknown kind that reads the accounts it names.
 
-**Apply to a derived backend:** nothing.
+### Documentation
+
+- **Where the guard does not protect.** The guard decides HTTP requests only and refuses a decorated handler of any other kind. Nest does not run it on a GraphQL field resolver without `fieldResolverEnhancers: ['guards']`, nor, through `APP_GUARD` alone, on a WebSocket gateway or on a hybrid application's microservice handlers connected without `inheritAppConfig: true`; a decorated handler there is served.
+
+**Apply to a derived backend:** if it decorates a GraphQL field resolver, a WebSocket handler or a hybrid microservice handler with `@RequiresEntitlement`, check that the guard runs there; the README names the remedy for each.
 
 ## [1.0.3] - 2026-11-29
 
@@ -222,7 +228,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/bymaxone/nest-subscription/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/bymaxone/nest-subscription/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/bymaxone/nest-subscription/compare/v1.0.0...v1.0.1

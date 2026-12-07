@@ -13,8 +13,8 @@
   <a href="https://www.npmjs.com/package/@bymax-one/nest-subscription"><img src="https://img.shields.io/npm/v/@bymax-one/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="npm version" /></a>
   <a href="https://www.npmjs.com/package/@bymax-one/nest-subscription"><img src="https://img.shields.io/npm/dm/@bymax-one/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="npm downloads" /></a>
   <a href="https://github.com/bymaxone/nest-subscription/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/bymaxone/nest-subscription/ci.yml?branch=main&style=flat-square&colorA=000000&label=CI" alt="CI status" /></a>
-  <a href="docs/mutation_testing_results.md"><img src="https://img.shields.io/badge/mutation-100%25-brightgreen?style=flat-square&colorA=000000" alt="mutation score 100%, measured on 2026-11-29" /></a>
-  <a href="docs/acceptance.md"><img src="https://img.shields.io/badge/coverage-100%25-brightgreen?style=flat-square&colorA=000000" alt="coverage 100%, measured on 2026-11-26" /></a>
+  <a href="docs/mutation_testing_results.md"><img src="https://img.shields.io/badge/mutation-100%25-brightgreen?style=flat-square&colorA=000000" alt="mutation score 100%, measured on 2026-12-07" /></a>
+  <a href="docs/acceptance.md"><img src="https://img.shields.io/badge/coverage-100%25-brightgreen?style=flat-square&colorA=000000" alt="coverage 100%, measured on 2026-12-07" /></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/bymaxone/nest-subscription"><img src="https://api.scorecard.dev/projects/github.com/bymaxone/nest-subscription/badge?style=flat-square" alt="OpenSSF Scorecard" /></a>
   <a href="https://github.com/bymaxone/nest-subscription/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
@@ -308,6 +308,16 @@ export class PlanService {
 | The snapshot cannot be shown current and the policy refuses                                   | `503`   | `SUBSCRIPTION_SOURCE_UNAVAILABLE`   |
 
 The body of a refusal is the catalogue's code and fixed message and nothing else: no account, tenant or entitlement name. An HTTP exception the host's own resolver throws (status 400 to 599) passes through unchanged.
+
+**HTTP only.** The guard decides HTTP requests. Where Nest runs it on any other kind of handler it refuses every decorated call, entitled or not. To serve entitled accounts there, leave the decorator off and call `hasEntitlement` inside the handler; it applies no fail policy.
+
+**The guard protects only where Nest runs it.** These decorated shapes are **served to everyone** under Nest's defaults:
+
+| Shape                                                                                                                       | Remedy                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| A GraphQL `@ResolveField`, even with `@UseGuards`                                                                           | Refuse with `fieldResolverEnhancers: ['guards']` in `GraphQLModule.forRoot`, or call `hasEntitlement` inside the resolver |
+| A WebSocket `@SubscribeMessage` handler under a global `APP_GUARD` alone                                                    | Add `@UseGuards(EntitlementGuard)` to the handler to refuse it, or call `hasEntitlement` inside it                        |
+| A TCP `@MessagePattern` handler of a hybrid application connected without `inheritAppConfig: true`, under `APP_GUARD` alone | Add `@UseGuards(EntitlementGuard)` to the handler to refuse it, or call `hasEntitlement` inside it                        |
 
 **The fail policy, and its limit.** The guard never waits for the source. `refuse` (default) denies access when the store cannot be read or the stored snapshot is older than `maxSnapshotAgeMs`. `last_known_state` trusts a stored snapshot that is strictly younger than `lastKnownStateToleranceMs` (72 hours by default) when it cannot be shown current. That **extends access during an outage, including for an account whose subscription was refunded or cancelled during it**, until the snapshot is refreshed or ages past the tolerance. Choose it only where that exposure is acceptable. A store that answers with no record is not a failure: the account has no subscription, and both values refuse it as such.
 
@@ -667,7 +677,7 @@ Not listed because the repository does not run them: a dynamic scan of a deploye
 The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm test:cov:all && pnpm build`), and before a pull request is opened for a phase, `pnpm mutation`, `pnpm check:exports`, `pnpm check:runtime`, `pnpm check:api`, `pnpm check:docs`, `pnpm check:published` and `pnpm size`.
 
 - **Coverage:** 100% of statements, branches, functions and lines in the unit suite, in the end-to-end suite and in both together.
-- **Mutation testing:** a full, non-incremental run of the source on 2026-11-29 (commit `985d9e8`) scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
+- **Mutation testing:** a full, non-incremental run of the source on 2026-12-07 (commit `d310c43`) scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
 - **Acceptance:** every acceptance criterion points at a named, passing test in [`docs/acceptance.md`](docs/acceptance.md). The Finance run of the source-parity criterion and the Appendix B half of the mapping criterion belong to the Finance adapter and are not claimed.
 - **Packaging:** the entry points are loaded from the packed tarball in ESM and CommonJS, a bundle-size budget is held per subpath, and the public declarations are compared with the previous published version.
 - **Documentation:** every snippet in this README is compiled against the built package.
