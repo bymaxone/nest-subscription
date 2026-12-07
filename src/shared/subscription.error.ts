@@ -5,10 +5,20 @@
  */
 import { SUBSCRIPTION_ERROR_MESSAGES, type SubscriptionErrorCode } from './error-codes'
 
+/** The catalogue as a map, so a code is looked up and never used as an object key. */
+const FIXED_MESSAGES = new Map(Object.entries(SUBSCRIPTION_ERROR_MESSAGES))
+
 /** The fixed message of a code, followed by the option paths when there are any. */
-function composeMessage(code: SubscriptionErrorCode, optionPaths: readonly string[]): string {
-  const fixed = SUBSCRIPTION_ERROR_MESSAGES[code]
-  return optionPaths.length === 0 ? fixed : `${fixed} Offending options: ${optionPaths.join(', ')}.`
+function composeMessage(
+  code: SubscriptionErrorCode,
+  optionPaths: readonly string[]
+): string | undefined {
+  // A code outside the catalogue, which only untyped code can pass, gives `undefined` here when
+  // there are no option paths, and `Error` then keeps its empty message.
+  const fixed = FIXED_MESSAGES.get(code)
+  return optionPaths.length === 0
+    ? fixed
+    : `${String(fixed)} Offending options: ${optionPaths.join(', ')}.`
 }
 
 /**

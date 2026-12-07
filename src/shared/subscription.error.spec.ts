@@ -72,4 +72,10 @@ describe('SubscriptionError', () => {
     expect(error.optionPaths).toEqual(['store'])
     expect(Object.isFrozen(error.optionPaths)).toBe(true)
   })
+
+  it('has an empty message for a code outside the catalogue', () => {
+    // Scenario: an untyped caller passes a code the type forbids, with no option paths.
+    const error: unknown = Reflect.construct(SubscriptionError, ['NOT_IN_THE_CATALOGUE'])
+    expect(error).toHaveProperty('message', '')
+  })
 })

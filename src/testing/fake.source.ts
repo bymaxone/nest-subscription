@@ -233,7 +233,7 @@ export class FakeSubscriptionSource implements SubscriptionSource {
 
   verifyWebhook(request: WebhookRequest): Promise<WebhookVerification> {
     const notification =
-      request.headers[SIGNATURE_HEADER] === sign(request.rawBody)
+      new Map(Object.entries(request.headers)).get(SIGNATURE_HEADER) === sign(request.rawBody)
         ? parseNotification(request.rawBody)
         : undefined
     return Promise.resolve(
