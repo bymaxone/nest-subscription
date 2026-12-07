@@ -537,6 +537,7 @@ Rules that are easy to get wrong:
 - `PRODUCT_CHANGE` does not mean the new product is in effect.
 - `TRANSFER` names the identifiers that lost and gained the purchases.
 - The event's `environment` is `SANDBOX` or `PRODUCTION`.
+- `EXPERIMENT_EXPOSURE`, on the provider's page as read on 2026-12-07, is not in the list above: it has no row of its own, so it is handled as an unknown kind and triggers a refresh.
 
 ### A.3 Status mapping (REST API version 2)
 
