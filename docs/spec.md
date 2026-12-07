@@ -227,7 +227,7 @@ Both need the unparsed request body. The documentation says how to obtain it in 
 
 **FR28. Service.** Read an account's snapshot. Ask whether an account has a named entitlement now. Both answer from the store and never wait for the source, unless a refresh is requested.
 
-**FR29. Guard and decorator.** A decorator marks a route as needing an entitlement by name, and a guard enforces it. The guard obtains the account from the request through a resolver the host supplies. A request with no account is refused as unauthenticated, not as unsubscribed.
+**FR29. Guard and decorator.** A decorator marks a route as needing an entitlement by name, and a guard enforces it. The guard obtains the account from the request through a resolver the host supplies. A request with no account is refused as unauthenticated, not as unsubscribed. The guard decides HTTP requests only: a decorated handler of any other context type is refused. It protects only where Nest runs it, and the documentation states where Nest does not by default.
 
 **FR30. Refusal.** A refused request gets a stable error code and no detail about another account. The response distinguishes "no subscription" from "subscription exists and gives no access" (for example on hold), so a client can show the right screen.
 
