@@ -677,7 +677,7 @@ Not listed because the repository does not run them: a dynamic scan of a deploye
 The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm test:cov:all && pnpm build`), and before a pull request is opened for a phase, `pnpm mutation`, `pnpm check:exports`, `pnpm check:runtime`, `pnpm check:api`, `pnpm check:docs`, `pnpm check:published` and `pnpm size`.
 
 - **Coverage:** 100% of statements, branches, functions and lines in the unit suite, in the end-to-end suite and in both together.
-- **Mutation testing:** a full, non-incremental run of the source on 2026-11-29 (commit `985d9e8`) scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
+- **Mutation testing:** a full, non-incremental run of the source on 2026-12-07 (commit `d310c43`) scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
 - **Acceptance:** every acceptance criterion points at a named, passing test in [`docs/acceptance.md`](docs/acceptance.md). The Finance run of the source-parity criterion and the Appendix B half of the mapping criterion belong to the Finance adapter and are not claimed.
 - **Packaging:** the entry points are loaded from the packed tarball in ESM and CommonJS, a bundle-size budget is held per subpath, and the public declarations are compared with the previous published version.
 - **Documentation:** every snippet in this README is compiled against the built package.
