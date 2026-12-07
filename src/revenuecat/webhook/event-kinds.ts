@@ -10,12 +10,17 @@ export const UNKNOWN_KIND = 'unknown'
 
 /**
  * The kind reported for an event that cannot change a subscription: a test, an experiment
- * enrollment, a virtual currency transaction. It names no account, so nothing is read.
+ * enrollment or exposure, a virtual currency transaction. It names no account, so nothing is read.
  */
 export const CHANGES_NOTHING_KIND = 'changes_nothing'
 
 /** The event types that cannot change the state of a subscription. */
-const CHANGES_NOTHING = new Set(['TEST', 'EXPERIMENT_ENROLLMENT', 'VIRTUAL_CURRENCY_TRANSACTION'])
+const CHANGES_NOTHING = new Set([
+  'TEST',
+  'EXPERIMENT_ENROLLMENT',
+  'EXPERIMENT_EXPOSURE',
+  'VIRTUAL_CURRENCY_TRANSACTION'
+])
 
 /** The event types of Appendix A.2 that can change a subscription, and the kind each reports. */
 export const EVENT_KINDS: ReadonlyMap<string, string> = new Map([

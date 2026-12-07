@@ -17,14 +17,19 @@ function specTypes(): string[] {
   return [...section.matchAll(/`([A-Z_]+)`/g)].map((match) => match[1] ?? '')
 }
 
-const CHANGES_NOTHING = ['TEST', 'EXPERIMENT_ENROLLMENT', 'VIRTUAL_CURRENCY_TRANSACTION']
+const CHANGES_NOTHING = [
+  'TEST',
+  'EXPERIMENT_ENROLLMENT',
+  'EXPERIMENT_EXPOSURE',
+  'VIRTUAL_CURRENCY_TRANSACTION'
+]
 
 describe('the event table and Appendix A.2', () => {
   const listed = specTypes()
 
-  it('lists twenty-one event types in the specification', () => {
-    // Scenario: the twenty kinds and the deprecated alias event; a parse that found none would pass the rest.
-    expect(listed).toHaveLength(21)
+  it('lists twenty-two event types in the specification', () => {
+    // Scenario: the twenty-one kinds and the deprecated alias event; a parse that found none would pass the rest.
+    expect(listed).toHaveLength(22)
   })
 
   it.each(listed)('gives %s a kind of its own', (type) => {
@@ -32,7 +37,7 @@ describe('the event table and Appendix A.2', () => {
     expect(kindOf(type).kind).not.toBe(UNKNOWN_KIND)
   })
 
-  it('has rows only for types the specification lists, and the three that change nothing besides', () => {
+  it('has rows only for types the specification lists, and the ones that change nothing besides', () => {
     // Scenario: a row for a type the specification does not list would be an invented one.
     expect([...EVENT_KINDS.keys(), ...CHANGES_NOTHING].sort()).toStrictEqual([...listed].sort())
   })
@@ -44,7 +49,7 @@ describe('the event table and Appendix A.2', () => {
   })
 
   it.each(CHANGES_NOTHING)('reports %s as a kind that names no account', (type) => {
-    // Scenario: a test event, an experiment enrollment and a currency movement change no subscription.
+    // Scenario: a test, an experiment enrollment or exposure and a currency movement change no subscription.
     expect(kindOf(type)).toStrictEqual({ kind: CHANGES_NOTHING_KIND, refreshes: false })
   })
 

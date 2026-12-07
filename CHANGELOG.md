@@ -18,6 +18,12 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Changed
+
+- **A RevenueCat `EXPERIMENT_EXPOSURE` event reads nothing.** It is reported as an event that changes nothing, as `EXPERIMENT_ENROLLMENT` is, instead of as an unknown kind that reads the accounts it names.
+
+**Apply to a derived backend:** nothing.
+
 ## [1.0.3] - 2026-11-29
 
 ### Changed

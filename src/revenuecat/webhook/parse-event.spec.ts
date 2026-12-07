@@ -70,6 +70,17 @@ describe('parseEvent of a recorded event', () => {
     expect(parseEvent(fixtureBytes('webhook-initial-purchase'), NOW).unidentified).toBe(false)
   })
 
+  it('names no account for an experiment exposure, though the event identifies a customer', () => {
+    // Scenario: viewing a paywall changes no subscription, so nothing is read for it.
+    const body = bytes({
+      event: { id: 'e', type: 'EXPERIMENT_EXPOSURE', app_user_id: 'a', aliases: ['a'] }
+    })
+    expect(parseEvent(body, NOW)).toMatchObject({
+      unidentified: false,
+      notification: { kind: 'changes_nothing', accountIds: [] }
+    })
+  })
+
   it('does not report a test event that names only an anonymous identifier', () => {
     // Scenario: an event that changes nothing is not a lost purchase.
     const body = bytes({ event: { id: 'e', type: 'TEST', app_user_id: '$RCAnonymousID:x' } })

@@ -231,8 +231,8 @@ Semantics that matter (same page):
 - `EXPERIMENT_EXPOSURE` (read 2026-12-07): "A customer viewed an experiment's paywall or workflow
   step for the first time"; it "isn't associated with a store or a monetary transaction", carries
   the subscriber identity fields, and is sent only when selected under "Specify types". Whether it
-  can accompany a change of access is **not stated**. Adapter: it has no row in the event table, so
-  it is the unknown kind and the accounts it names are read.
+  can accompany a change of access is **not stated**. Adapter: it is an event that changes nothing,
+  like `EXPERIMENT_ENROLLMENT`, so no account is read for it.
 
 Fields: `id`, `type`, `event_timestamp_ms`, `app_id`, `app_user_id` (last seen), `original_app_user_id`
 (first), `aliases` (every identifier the subscriber has used; "search both `original_app_user_id`
@@ -280,7 +280,7 @@ Status: confirmed, changed, or not found, against the pages above.
 | A.1 De-duplication                                               | Confirmed: the event `id`, reused by retries                                                                                                                                                                                                                            |
 | A.1 Recommended handling                                         | Not found on the pages read today as a statement; the adapter reads the source after every event regardless                                                                                                                                                             |
 | A.1 Forward compatibility                                        | Not found as a sentence on the pages read today; the adapter tolerates unknown kinds and fields regardless                                                                                                                                                              |
-| A.2 Event kinds                                                  | Changed (read 2026-12-07): the twenty kinds and the deprecated alias event, and `EXPERIMENT_EXPOSURE` besides, which has no row in the adapter (section 6)                                                                                                              |
+| A.2 Event kinds                                                  | Confirmed (read 2026-12-07): the twenty-one kinds and the deprecated alias event                                                                                                                                                                                        |
 | A.2 Pause, cancellation, billing issue, product change, transfer | Confirmed. `CANCELLATION` for a refund carries cancel reason `CUSTOMER_SUPPORT`: the cancel reason value exists on the page; that it marks a refund is the specification's statement and is **not stated** on the page. Transfer: only the destination user receives it |
 | A.2 Environment                                                  | Confirmed: `SANDBOX` or `PRODUCTION`                                                                                                                                                                                                                                    |
 | A.3 Status mapping                                               | Confirmed: the eight values of the subscription status                                                                                                                                                                                                                  |
