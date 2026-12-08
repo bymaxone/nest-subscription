@@ -5,6 +5,7 @@
  * apart from the refresh of stale accounts.
  * @layer core
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import {
   encodeAccountKey,
   type AccountReference,
@@ -183,7 +184,7 @@ function withHook(
   const dispatcher = new ChangeDispatcher(
     hook,
     view,
-    { warn: (message) => void lines.push(message) },
+    { warn: (warning) => void lines.push((warning as SubscriptionLogEntry).message) },
     new ObserverBridge(null, clock)
   )
   const refresher = new SnapshotRefresher(

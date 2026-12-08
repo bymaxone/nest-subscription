@@ -27,6 +27,8 @@ export type {
 export type { SubscriptionChange } from './change.types'
 export { SUBSCRIPTION_ERROR_CODES } from './error-codes'
 export type { SubscriptionErrorCode } from './error-codes'
+export { SUBSCRIPTION_LOG_CODES } from './log-codes'
+export type { SubscriptionLogCode, SubscriptionLogEntry } from './log-codes'
 export { createEmptySnapshot } from './empty-snapshot'
 export type { EmptySnapshotInput } from './empty-snapshot'
 export { SubscriptionError } from './subscription.error'

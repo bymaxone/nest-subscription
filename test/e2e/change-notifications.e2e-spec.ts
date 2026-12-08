@@ -18,7 +18,8 @@ import {
   type SubscriptionChangeNotification,
   type SubscriptionObserver,
   type StoredSnapshot,
-  type SubscriptionStore
+  type SubscriptionStore,
+  type SubscriptionLogEntry
 } from '@bymax-one/nest-subscription'
 import type { SubscriptionRecord, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
 import { createEmptySnapshot, resolveEntitlements } from '@bymax-one/nest-subscription/shared'
@@ -108,7 +109,7 @@ async function boot(
         store: options.wrap?.(store) ?? store,
         clock,
         accountResolver: () => null,
-        logger: { warn: (message) => void lines.push(message) },
+        logger: { warn: (warning) => void lines.push((warning as SubscriptionLogEntry).message) },
         ...(options.observer === undefined ? {} : { observer: options.observer }),
         onChange: (notification) => {
           notifications.push(notification)

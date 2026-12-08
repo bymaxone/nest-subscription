@@ -34,7 +34,10 @@ export type {
   WebhookRequest,
   WebhookVerification
 } from '@bymax-one/nest-subscription/internal'
-export { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+export {
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_LOG_CODES
+} from '@bymax-one/nest-subscription/shared'
 export type {
   ChangeKind,
   EmptySnapshotInput,
@@ -44,6 +47,8 @@ export type {
   SubscriptionChange,
   SubscriptionEnvironment,
   SubscriptionErrorCode,
+  SubscriptionLogCode,
+  SubscriptionLogEntry,
   SubscriptionOrigin,
   SubscriptionRecord,
   SubscriptionSnapshot,

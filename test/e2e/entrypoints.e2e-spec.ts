@@ -19,6 +19,7 @@ const ROOT_NAMES = [
   'SUBSCRIPTION_SOURCE',
   'SUBSCRIPTION_STORE',
   'SUBSCRIPTION_ERROR_CODES',
+  'SUBSCRIPTION_LOG_CODES',
   'SECRET_PLACEHOLDER',
   'EntitlementGuard',
   'RequiresEntitlement',
@@ -45,6 +46,7 @@ describe('entry points', () => {
       'CHANGE_KINDS',
       'SUBSCRIPTION_ENVIRONMENTS',
       'SUBSCRIPTION_ERROR_CODES',
+      'SUBSCRIPTION_LOG_CODES',
       'SUBSCRIPTION_ORIGINS',
       'SUBSCRIPTION_STATUSES',
       'SubscriptionError',
@@ -53,7 +55,7 @@ describe('entry points', () => {
       'parseInstant',
       'resolveEntitlements'
     ])
-    expect(Object.values(shared)).toHaveLength(10)
+    expect(Object.values(shared)).toHaveLength(11)
     expect([...shared.SUBSCRIPTION_ENVIRONMENTS]).toEqual(['production', 'sandbox'])
   })
 
@@ -61,7 +63,7 @@ describe('entry points', () => {
     // Scenario: the root and the internal bundle re-export the error class that the shared subpath
     // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
-    expect(Object.values(core)).toHaveLength(23)
+    expect(Object.values(core)).toHaveLength(24)
     expect(Object.keys(internal).sort()).toEqual(
       [
         'SUBSCRIPTION_CACHE',

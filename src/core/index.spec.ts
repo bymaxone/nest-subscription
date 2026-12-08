@@ -15,7 +15,10 @@ import { diffSnapshots } from './notifications/diff-snapshots'
 import { toHttpAnswer } from './webhook/webhook-outcome'
 import { SubscriptionWebhookController } from './webhook/webhook.controller'
 import { WebhookProcessor } from './webhook/webhook.processor'
-import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_LOG_CODES
+} from '@bymax-one/nest-subscription/shared'
 
 describe('core entry point', () => {
   it('exports exactly the names it promises', () => {
@@ -28,6 +31,7 @@ describe('core entry point', () => {
       'SUBSCRIPTION_CACHE',
       'SUBSCRIPTION_CLOCK',
       'SUBSCRIPTION_ERROR_CODES',
+      'SUBSCRIPTION_LOG_CODES',
       'SUBSCRIPTION_OBSERVER',
       'SUBSCRIPTION_OPTIONS',
       'SUBSCRIPTION_SOURCE',
@@ -52,6 +56,7 @@ describe('core entry point', () => {
     // Scenario: each name the root takes from the internal bundle or from `shared` is the very
     // value of its origin, so one constructor and one set of symbols serve every entry point.
     expect(entry.SUBSCRIPTION_ERROR_CODES).toBe(SUBSCRIPTION_ERROR_CODES)
+    expect(entry.SUBSCRIPTION_LOG_CODES).toBe(SUBSCRIPTION_LOG_CODES)
     expect(entry.resolveOptions).toBe(resolveOptions)
     expect(entry.validateOptions).toBe(validateOptions)
     expect(entry.SubscriptionModule).toBe(SubscriptionModule)

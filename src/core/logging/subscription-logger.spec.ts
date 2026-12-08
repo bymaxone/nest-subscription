@@ -1,15 +1,32 @@
 /**
- * @fileoverview Pins the library's one log function: each event writes its own fixed sentence with
- * a short hash of the account and a catalogue code or `unclassified`, never the account itself,
- * and a logger that throws never reaches the caller.
+ * @fileoverview Pins the library's one log function: each event writes one entry holding its
+ * stable code and a fixed sentence with a short hash of the account and a catalogue code or
+ * `unclassified`, never the account itself, and a logger that throws never reaches the caller.
  * @layer core
  */
-import { hashAccountKey } from '@bymax-one/nest-subscription/internal'
-import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
-
-import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
+import { Logger } from '@nestjs/common'
+import { hashAccountKey, SubscriptionError } from '@bymax-one/nest-subscription/internal'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_LOG_CODES,
+  type SubscriptionLogEntry
+} from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf, logEvent, type LogEvent } from './subscription-logger'
+
+/** The message of the entry a `jest.fn()` logger received first. */
+function messageOf(warn: jest.Mock): string {
+  return (warn.mock.calls[0]?.[0] as SubscriptionLogEntry).message
+}
+
+/** The messages of the given events, each logged with no code. */
+function messagesOf(events: readonly LogEvent[], accountKey: string | null): string[] {
+  const entries: unknown[] = []
+  for (const event of events) {
+    logEvent({ warn: (entry) => void entries.push(entry) }, event, null, accountKey)
+  }
+  return entries.map((entry) => (entry as SubscriptionLogEntry).message)
+}
 
 const EVENTS: readonly LogEvent[] = [
   'background_refresh_failed',
@@ -33,7 +50,7 @@ describe('logEvent', () => {
       const warn = jest.fn()
       logEvent({ warn }, event, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, KEY)
       expect(warn).toHaveBeenCalledTimes(1)
-      const line = String(warn.mock.calls[0]?.[0])
+      const line = messageOf(warn)
       expect(line).toContain(` (account ${hashAccountKey(KEY)}): `)
       expect(line).toMatch(/: SUBSCRIPTION_SOURCE_UNAVAILABLE\.$/)
     }
@@ -41,20 +58,16 @@ describe('logEvent', () => {
 
   it('never writes the account key', () => {
     // Scenario: a recognizable key does not appear in any event's line.
-    const lines: string[] = []
+    const warn = jest.fn()
     for (const event of EVENTS) {
-      logEvent({ warn: (line) => void lines.push(line) }, event, null, KEY)
+      logEvent({ warn }, event, null, KEY)
     }
-    expect(lines.join('\n')).not.toMatch(/sentinel/)
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/sentinel/)
   })
 
   it('gives each event its own sentence', () => {
     // Scenario: four events, four different sentences.
-    const lines: string[] = []
-    for (const event of EVENTS) {
-      logEvent({ warn: (line) => void lines.push(line) }, event, null, KEY)
-    }
-    expect(new Set(lines).size).toBe(EVENTS.length)
+    expect(new Set(messagesOf(EVENTS, KEY)).size).toBe(EVENTS.length)
   })
 
   it.each(ACCOUNTLESS)('writes one line for %s with the code and no account', (event) => {
@@ -62,17 +75,14 @@ describe('logEvent', () => {
     const warn = jest.fn()
     logEvent({ warn }, event, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, null)
     expect(warn).toHaveBeenCalledTimes(1)
-    const line = String(warn.mock.calls[0]?.[0])
+    const line = messageOf(warn)
     expect(line).not.toContain('(account')
     expect(line).toMatch(/: SUBSCRIPTION_SOURCE_UNAVAILABLE\.$/)
   })
 
   it('gives the accountless events sentences of their own', () => {
     // Scenario: the two accountless events read differently from each other and from the rest.
-    const lines: string[] = []
-    for (const event of [...EVENTS, ...ACCOUNTLESS]) {
-      logEvent({ warn: (line) => void lines.push(line) }, event, null, null)
-    }
+    const lines = messagesOf([...EVENTS, ...ACCOUNTLESS], null)
     expect(new Set(lines).size).toBe(EVENTS.length + ACCOUNTLESS.length)
   })
 
@@ -80,9 +90,79 @@ describe('logEvent', () => {
     // Scenario: no code is known.
     const warn = jest.fn()
     logEvent({ warn }, 'background_refresh_failed', null, KEY)
-    expect(warn).toHaveBeenCalledWith(
-      `Background refresh of a stale snapshot failed (account ${hashAccountKey(KEY)}): unclassified.`
-    )
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          event: SUBSCRIPTION_LOG_CODES.BACKGROUND_REFRESH_FAILED,
+          message: `Background refresh of a stale snapshot failed (account ${hashAccountKey(KEY)}): unclassified.`
+        }
+      ]
+    ])
+  })
+
+  it.each<[LogEvent, string, string]>([
+    [
+      'background_refresh_failed',
+      'SUBSCRIPTION_BACKGROUND_REFRESH_FAILED',
+      'Background refresh of a stale snapshot failed'
+    ],
+    [
+      'change_hook_failed',
+      'SUBSCRIPTION_CHANGE_HOOK_FAILED',
+      'The change hook failed; its changes stay pending and are delivered again'
+    ],
+    [
+      'change_clear_failed',
+      'SUBSCRIPTION_CHANGE_CLEAR_FAILED',
+      'The change hook returned but its changes could not be cleared; they are delivered again'
+    ],
+    [
+      'change_read_failed',
+      'SUBSCRIPTION_CHANGE_READ_FAILED',
+      'The pending changes of an account could not be read for delivery'
+    ],
+    [
+      'webhook_forget_failed',
+      'SUBSCRIPTION_WEBHOOK_FORGET_FAILED',
+      'A failed webhook event could not be forgotten; its identifier stays recorded'
+    ],
+    [
+      'event_purge_failed',
+      'SUBSCRIPTION_EVENT_PURGE_FAILED',
+      'Processed webhook event identifiers could not be purged'
+    ],
+    [
+      'webhook_raw_body_missing',
+      'SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING',
+      'A webhook request arrived without its raw body; create the application with rawBody: true'
+    ]
+  ])('writes %s as one entry with its code, sentence and error code', (event, code, sentence) => {
+    // Scenario: the entry holds these three properties and no other.
+    const warn = jest.fn()
+    logEvent({ warn }, event, SUBSCRIPTION_ERROR_CODES.NO_ACCESS, null)
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          event: code,
+          message: `${sentence}: SUBSCRIPTION_NO_ACCESS.`,
+          errorCode: 'SUBSCRIPTION_NO_ACCESS'
+        }
+      ]
+    ])
+  })
+
+  it("hands the entry to NestJS's Logger as the object it is", () => {
+    // Scenario: a structured logger behind the framework's reads the fields, not a string.
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    logEvent(new Logger('Subscription'), 'event_purge_failed', null, null)
+    expect(warn.mock.calls).toStrictEqual([
+      [
+        {
+          event: 'SUBSCRIPTION_EVENT_PURGE_FAILED',
+          message: 'Processed webhook event identifiers could not be purged: unclassified.'
+        }
+      ]
+    ])
   })
 
   it('contains a logger that throws', () => {

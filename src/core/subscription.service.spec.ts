@@ -5,6 +5,7 @@
  * proves when the source is and is not called.
  * @layer core
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import { Logger } from '@nestjs/common'
 import {
   SubscriptionError,
@@ -543,7 +544,7 @@ describe('SubscriptionService background refresh', () => {
     await service.getSnapshot(ACCOUNT)
     await flush()
     expect(warn).toHaveBeenCalledTimes(1)
-    const message = String(warn.mock.calls[0]?.[0])
+    const { message } = warn.mock.calls[0]?.[0] as SubscriptionLogEntry
     expect(message).toContain(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     expect(message).not.toContain('acc-1')
   })
@@ -569,7 +570,7 @@ describe('SubscriptionService background refresh', () => {
     await service.getSnapshot(ACCOUNT)
     await flush()
     expect(onBackgroundRefreshFailure).toHaveBeenCalledWith({ code: null })
-    const message = String(warn.mock.calls[0]?.[0])
+    const { message } = warn.mock.calls[0]?.[0] as SubscriptionLogEntry
     expect(message).toContain('unclassified')
     expect(message).not.toContain('store down')
   })

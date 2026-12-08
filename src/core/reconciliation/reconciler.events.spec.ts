@@ -4,6 +4,7 @@
  * of the purge is logged by its code and does not end the run.
  * @layer core
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import { SubscriptionError, type SubscriptionStore } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 import {
@@ -35,7 +36,10 @@ function setup(
     store,
     clock,
     accountResolver: () => null,
-    logger: { warn: (line: string) => void lines.push(line) },
+    logger: {
+      warn: (warning: string | SubscriptionLogEntry) =>
+        void lines.push((warning as SubscriptionLogEntry).message)
+    },
     ...(eventRetentionMs === undefined ? {} : { eventRetentionMs })
   })
   const bridge = new ObserverBridge(null, clock)

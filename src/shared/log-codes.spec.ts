@@ -1,0 +1,37 @@
+/**
+ * @fileoverview Pins the log-code catalogue: closed, prefixed, unique, frozen and apart from the
+ * error codes.
+ * @layer shared
+ */
+import { SUBSCRIPTION_ERROR_CODES } from './error-codes'
+import { SUBSCRIPTION_LOG_CODES } from './log-codes'
+
+describe('SUBSCRIPTION_LOG_CODES', () => {
+  const codes: readonly string[] = Object.values(SUBSCRIPTION_LOG_CODES)
+
+  it('names one code for each warning the library writes, and no other', () => {
+    // Scenario: seven warnings of the core and two of the RevenueCat adapter.
+    expect(SUBSCRIPTION_LOG_CODES).toStrictEqual({
+      BACKGROUND_REFRESH_FAILED: 'SUBSCRIPTION_BACKGROUND_REFRESH_FAILED',
+      CHANGE_HOOK_FAILED: 'SUBSCRIPTION_CHANGE_HOOK_FAILED',
+      CHANGE_CLEAR_FAILED: 'SUBSCRIPTION_CHANGE_CLEAR_FAILED',
+      CHANGE_READ_FAILED: 'SUBSCRIPTION_CHANGE_READ_FAILED',
+      WEBHOOK_FORGET_FAILED: 'SUBSCRIPTION_WEBHOOK_FORGET_FAILED',
+      EVENT_PURGE_FAILED: 'SUBSCRIPTION_EVENT_PURGE_FAILED',
+      WEBHOOK_RAW_BODY_MISSING: 'SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING',
+      WEBHOOK_HEADER_ONLY: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
+      EVENT_UNIDENTIFIED: 'SUBSCRIPTION_EVENT_UNIDENTIFIED'
+    })
+  })
+
+  it('shares no value with the error codes', () => {
+    // Scenario: a host that searches its logs for an error code must not match an event.
+    const errors: readonly string[] = Object.values(SUBSCRIPTION_ERROR_CODES)
+    expect(codes.filter((code) => errors.includes(code))).toStrictEqual([])
+  })
+
+  it('is frozen', () => {
+    // Scenario: a host cannot add or replace a code for every other caller.
+    expect(Object.isFrozen(SUBSCRIPTION_LOG_CODES)).toBe(true)
+  })
+})

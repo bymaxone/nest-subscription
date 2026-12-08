@@ -231,7 +231,10 @@ describe('revenueCatSource options', () => {
     const warn = jest.fn()
     sourceWith({ webhookAuthorization: AUTHORIZATION, logger: { warn } })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn).toHaveBeenCalledWith(HEADER_ONLY_WARNING)
+    expect(warn).toHaveBeenCalledWith({
+      event: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
+      message: HEADER_ONLY_WARNING
+    })
     const quiet = jest.fn()
     sourceWith({
       webhookAuthorization: AUTHORIZATION,
@@ -329,7 +332,10 @@ describe('revenueCatSource webhooks', () => {
     })
     expect(result).toMatchObject({ accepted: true, notification: { accountIds: [] } })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn).toHaveBeenCalledWith(UNIDENTIFIED_EVENT_LINE)
+    expect(warn).toHaveBeenCalledWith({
+      event: 'SUBSCRIPTION_EVENT_UNIDENTIFIED',
+      message: UNIDENTIFIED_EVENT_LINE
+    })
     expect(UNIDENTIFIED_EVENT_LINE).toBe(
       'A RevenueCat event named only anonymous identifiers, so no account was refreshed.'
     )

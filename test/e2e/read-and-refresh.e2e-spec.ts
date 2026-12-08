@@ -496,7 +496,10 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     expect(onBackgroundRefreshFailure).toHaveBeenCalledWith({
       code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
     })
-    expect(String(warn.mock.calls[0]?.[0])).toContain(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
+    expect(warn.mock.calls[0]?.[0]).toMatchObject({
+      event: 'SUBSCRIPTION_BACKGROUND_REFRESH_FAILED',
+      errorCode: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
+    })
     await app.close()
   })
 

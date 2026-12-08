@@ -11,6 +11,12 @@ import { Secret } from '@bymax-one/nest-subscription/internal'
 import { resolveRevenueCatOptions, type ResolvedRevenueCatOptions } from '../revenuecat.options'
 import { HEADER_ONLY_WARNING, REFUSED, isAuthentic, reportWeakMethod } from './verify-webhook'
 
+/** The entry the adapter writes when the static header is the only method. */
+const HEADER_ONLY_ENTRY = {
+  event: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
+  message: HEADER_ONLY_WARNING
+}
+
 const HEADER = 'sentinel-authorization-5d2e'
 const SIGNING = 'sentinel-signing-secret-0a1b'
 const T = 1_795_000_000
@@ -228,7 +234,7 @@ describe('reportWeakMethod', () => {
     const warn = jest.fn()
     reportWeakMethod(optionsWith({ ...extra, logger: { warn } }))
     expect(warn).toHaveBeenCalledTimes(expected)
-    if (expected > 0) expect(warn).toHaveBeenCalledWith(HEADER_ONLY_WARNING)
+    if (expected > 0) expect(warn).toHaveBeenCalledWith(HEADER_ONLY_ENTRY)
   })
 
   it('words the report so that the host knows which setting adds the signature check', () => {

@@ -76,6 +76,7 @@ function payloadLeak(
     logger: { warn: () => undefined },
     observer: Object.create(null) as Capture['observer'],
     lines: [],
+    entries: [],
     payloads
   }
   try {

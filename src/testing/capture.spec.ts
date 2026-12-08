@@ -13,6 +13,16 @@ describe('createCapture', () => {
     capture.logger.warn('first')
     capture.logger.warn('second')
     expect(capture.lines).toStrictEqual(['first', 'second'])
+    expect(capture.entries).toStrictEqual([])
+  })
+
+  it('records an entry whole, and its message as a line', () => {
+    // Scenario: the library's own warning is an object with a code and a sentence.
+    const capture = createCapture()
+    const entry = { event: 'SUBSCRIPTION_EVENT_PURGE_FAILED', message: 'purge failed' } as const
+    capture.logger.warn(entry)
+    expect(capture.entries).toStrictEqual([entry])
+    expect(capture.lines).toStrictEqual(['purge failed'])
   })
 
   it.each([
@@ -96,6 +106,32 @@ describe('assertNoSentinel', () => {
     // Scenario: the observer received `undefined`; the walk finds nothing and does not throw.
     const capture = createCapture()
     capture.observer.onWebhook?.(undefined as never)
+    expect(() => assertNoSentinel(capture, ['secret-account'])).not.toThrow()
+  })
+})
+
+describe('assertNoSentinel walking the log entries', () => {
+  it('fails when an entry holds a sentinel outside its message', () => {
+    // Scenario: the line is clean and a field of the entry is not.
+    const capture = createCapture()
+    capture.logger.warn({
+      event: 'SUBSCRIPTION_EVENT_PURGE_FAILED',
+      message: 'clean',
+      errorCode: 'secret-account' as never
+    })
+    expect(() => assertNoSentinel(capture, ['secret-account'])).toThrow(
+      'Sentinel 0 was found in log entry 0.'
+    )
+  })
+
+  it('passes an entry that holds no sentinel', () => {
+    // Scenario: code, sentence and error code are all clean.
+    const capture = createCapture()
+    capture.logger.warn({
+      event: 'SUBSCRIPTION_EVENT_PURGE_FAILED',
+      message: 'clean',
+      errorCode: 'SUBSCRIPTION_NO_ACCESS'
+    })
     expect(() => assertNoSentinel(capture, ['secret-account'])).not.toThrow()
   })
 })
