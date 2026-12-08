@@ -219,7 +219,7 @@ Both need the unparsed request body. The documentation says how to obtain it in 
 
 **FR25. Staleness.** Every snapshot carries its age. The host sets a maximum age; the default is 24 hours (D12). A snapshot older than that is refreshed in the background on its next read, and the read returns the stored value meanwhile.
 
-**FR26. Reconciliation.** The service exposes a method that refreshes the accounts whose snapshot is older than a threshold, in bounded batches, with a rate limit that respects the source's. The host calls it from its own scheduled job. This covers a lost webhook. The same run delivers the changes that are still marked as not delivered (FR33).
+**FR26. Reconciliation.** The service exposes a method that refreshes the accounts whose snapshot is older than a threshold, in bounded batches, with a limit on the account reads it starts each second, which the host sizes to its source's request limit. The host calls it from its own scheduled job. This covers a lost webhook. The same run delivers the changes that are still marked as not delivered (FR33).
 
 **FR27. Writes are ordered.** A stored snapshot is never replaced by one that the source reports as older. Where the store offers the optional conditional write (`replaceSnapshot`), the changes stored with a snapshot are worked out against the state that write replaced, also across processes; a refresh refused 20 times writes nothing and fails with `SUBSCRIPTION_SOURCE_UNAVAILABLE`. Without it they are worked out against the state read just before the write. States are told apart by their `fetchedAt`. A refresh that writes stores one millisecond past the stored `fetchedAt` when its read started at that instant, or started before it and the source reported `sourceUpdatedAt`; otherwise it stores the instant its read started.
 
@@ -373,7 +373,7 @@ The library keeps no other state. It stores no payment data, no price paid and n
 | NFR01 | No guard decision waits for a network call to a billing platform. With a fresh snapshot none is made; with a stale one the background refresh of FR25 is started and the decision is returned before it ends (D19) |
 | NFR02 | A webhook is answered within the source's time limit, with margin, or answered as a temporary failure                                                                                                              |
 | NFR03 | Concurrent refreshes of one account produce one source call                                                                                                                                                        |
-| NFR04 | Reconciliation respects the source's rate limit and is bounded per run                                                                                                                                             |
+| NFR04 | Reconciliation is bounded per run, in accounts and in account reads per second, which the host sizes to its source's request limit                                                                                 |
 | NFR05 | An adapter that is not configured loads none of its code                                                                                                                                                           |
 
 ### 8.2 Security requirements

@@ -18,6 +18,14 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Changed
+
+- README: how to size `reconcile` to RevenueCat's request limit. `maxCallsPerSecond` counts account reads, and one read with `revenueCatSource` is 1 to 3 requests, more when a list paginates. The example passes `maxCallsPerSecond: 2`. No code and no default changes.
+
+### Known limits
+
+- A `429` from RevenueCat is not retried and `Retry-After` is ignored; a reconciliation run counts the account in `failed` and goes on to the next one ([#76](https://github.com/bymaxone/nest-subscription/issues/76)).
+
 ## [1.1.0] - 2026-12-08
 
 ### Added

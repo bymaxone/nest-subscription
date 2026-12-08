@@ -378,7 +378,8 @@ export class SubscriptionJobs {
       cursor: this.cursor,
       pendingCursor: this.pendingCursor,
       batchSize: 100,
-      maxCallsPerSecond: 10,
+      // Account reads a second, sized for RevenueCat's request limit (see below).
+      maxCallsPerSecond: 2,
       wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
     })
     this.cursor = result.cursor
@@ -394,6 +395,8 @@ export class SubscriptionJobs {
 
 - `refresh(account)` reads the source and returns the snapshot the store holds afterwards. Concurrent refreshes of one account share one source call. **The host's `refresh` joins a read already in flight for the account**, so the snapshot it returns may have been read before the call; a webhook's read, and the reads of a management operation, start after their call instead.
 - `reconcile(options)` refreshes the accounts whose snapshot was fetched before a threshold (`olderThanMs`, default `maxSnapshotAgeMs`), at most `batchSize` per run (default 100) and at most `maxCallsPerSecond` source reads in any second (default 10). It also delivers the changes still marked as not delivered and purges event identifiers past the retention. The result carries two independent cursors, and the host passes both back to go on: `cursor` for the stale snapshots, `null` only when that listing is exhausted, and `pendingCursor` for the redelivery of pending changes, `null` when that listing is exhausted or no change hook is set. Each run redelivers at most `batchSize` accounts, starting from the `pendingCursor` it is given; a host that passes only `cursor` starts every run at the first account with pending changes. The rate is kept per run, not across runs: run one at a time, because concurrent runs add their rates together.
+- **Size a run to your source's request limit.** `maxCallsPerSecond` counts account reads, not HTTP requests. With `revenueCatSource` one read is 1 request for a customer RevenueCat does not know, 2 for a known one, and 3 when a one-time purchase grants an entitlement; more when a list runs past a page of 100 or an entitlement list comes truncated. RevenueCat's [Customer Information limit](https://www.revenuecat.com/docs/api-v2#tag/Rate-Limit) is 480 requests a minute by default, per API key (app-level keys) or per developer (developer-level keys), and webhook reads, `refresh` and management operations spend from it too. Choose `batchSize`, `maxCallsPerSecond`, `wait` and how often you call to fit. For example, `maxCallsPerSecond: 2` with `wait` is at most 360 requests a minute at 3 per read; each run counts its own rate, so one started right after another can add 2 reads. Without `wait`, a run that spends its rate ends there and returns the cursor. The default rate, 10, allows 20 to 30 requests a second: one run of the default 100 accounts is at most 300 requests when no list needs a second request, so it is runs chained back to back, concurrent runs and other traffic that pass the limit.
+- **Limit:** a `429` from RevenueCat is not retried and `Retry-After` is ignored. The read fails and the stored snapshot is unchanged: the observer sees `source_error`, and a reconciliation run counts the account in `failed` and goes on to the next one. The account is read again by a later pass that starts without a cursor. A change is tracked in [#76](https://github.com/bymaxone/nest-subscription/issues/76).
 - Reconciliation is what covers a lost webhook. It runs only when the host calls it.
 
 ---
