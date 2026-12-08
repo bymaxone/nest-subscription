@@ -18,6 +18,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-08
+
 ### Added
 
 - **`@bymax-one/nest-subscription/observability`**, a new optional subpath: `SubscriptionMetrics` (Prometheus metrics named `bymax_subscription_*`, registered through `@bymax-one/nest-core`), `SubscriptionTracing` (OpenTelemetry spans for webhook requests, refreshes and reconciliation runs), `SubscriptionObservabilityModule` and `combineSubscriptionObservers`. It needs the optional peers `@bymax-one/nest-core`, `prom-client` and `@opentelemetry/api`; the other entry points import none of them.
@@ -245,7 +247,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/bymaxone/nest-subscription/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/bymaxone/nest-subscription/compare/v1.0.1...v1.0.2
