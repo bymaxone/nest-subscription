@@ -16,10 +16,11 @@ import {
   type FailingStore
 } from '@bymax-one/nest-subscription/testing'
 
+import type { Clock } from '@bymax-one/nest-subscription/internal'
 import { SubscriptionModule } from '../subscription.module'
 import { SubscriptionService } from '../subscription.service'
 import { WebhookProcessor } from '../webhook/webhook.processor'
-import type { SubscriptionTracer } from './observer.types'
+import type { SubscriptionObserver, SubscriptionTracer } from './observer.types'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const ACCOUNT = { accountId: 'acc-1' }
@@ -37,7 +38,9 @@ interface Traced {
 }
 
 /** Builds {@link Traced}. */
-async function traced(): Promise<Traced> {
+async function traced(
+  overrides: { readonly clock?: Clock; readonly observer?: SubscriptionObserver } = {}
+): Promise<Traced> {
   const source = new FakeSubscriptionSource()
   const store = createFailingStore(new InMemorySubscriptionStore({ logger: () => undefined }))
   const spans: string[] = []
@@ -63,7 +66,8 @@ async function traced(): Promise<Traced> {
         clock: new ManualClock(T0),
         accountResolver: () => null,
         logger: { warn: () => undefined },
-        tracer
+        tracer,
+        ...overrides
       })
     ]
   }).compile()
@@ -119,6 +123,20 @@ describe('operation spans', () => {
     await expect(service.refresh(ACCOUNT)).rejects.toThrow()
     await settle()
     expect(spans).toStrictEqual(['subscription.refresh store_error -'])
+    await module.close()
+  })
+
+  it('reports a store error when the instant of the read cannot be written', async () => {
+    // Scenario: the injected clock answers an invalid date after the source was read.
+    const onStoreError = jest.fn()
+    const { service, spans, module } = await traced({
+      clock: { now: () => new Date(Number.NaN) },
+      observer: { onStoreError }
+    })
+    await expect(service.refresh(ACCOUNT)).rejects.toThrow(RangeError)
+    await settle()
+    expect(spans).toStrictEqual(['subscription.refresh store_error -'])
+    expect(onStoreError).toHaveBeenCalledTimes(1)
     await module.close()
   })
 

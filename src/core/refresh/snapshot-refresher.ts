@@ -195,9 +195,9 @@ export class SnapshotRefresher {
       throw error
     }
     sourceRead()
-    const fetchedAt = new Date(readFrom).toISOString()
     let result: Flight
     try {
+      const fetchedAt = new Date(readFrom).toISOString()
       result = await this.#store(key, account, { ...read, fetchedAt })
     } catch (error) {
       this.observer.storeError(this.source.name, started)
