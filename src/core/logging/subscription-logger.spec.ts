@@ -12,7 +12,12 @@ import {
   type SubscriptionLogEntry
 } from '@bymax-one/nest-subscription/shared'
 
-import { errorCodeOf, logEvent, type LogEvent } from './subscription-logger'
+import {
+  errorCodeOf,
+  logEvent,
+  type LogEvent,
+  type SubscriptionLogger
+} from './subscription-logger'
 
 /** The message of the entry a `jest.fn()` logger received first. */
 function messageOf(warn: jest.Mock): string {
@@ -163,6 +168,26 @@ describe('logEvent', () => {
         }
       ]
     ])
+  })
+
+  it('handles the rejection of a logger that returns a promise', async () => {
+    // Scenario: an async `warn` fits the `void` signature; an unhandled rejection would end the
+    // process. The thenable records that someone listened to it.
+    const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
+      reject(new Error('logger rejected'))
+    })
+    logEvent({ warn: () => ({ then }) }, 'change_hook_failed', null, KEY)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(then).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses at compile time a logger typed for a string alone', () => {
+    // Scenario: such a logger would receive the entry object, so the type checker has to say so;
+    // the framework's `Logger`, which takes any value, still fits.
+    type Fits<T> = T extends SubscriptionLogger ? true : false
+    const stringOnly: Fits<{ warn(line: string): void }> = false
+    const framework: Fits<Logger> = true
+    expect([stringOnly, framework]).toStrictEqual([false, true])
   })
 
   it('contains a logger that throws', () => {

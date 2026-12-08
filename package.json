@@ -167,6 +167,7 @@
       "prettier --write"
     ]
   },
+  "dependencies": {},
   "peerDependencies": {
     "@bymax-one/nest-cache": "^1.2.1",
     "@bymax-one/nest-core": "^1.1.0",

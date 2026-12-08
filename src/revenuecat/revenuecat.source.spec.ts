@@ -381,6 +381,28 @@ describe('revenueCatSource webhooks', () => {
     ).toMatchObject({ accepted: true })
   })
 
+  it('handles the rejection of a logger that returns a promise', async () => {
+    // Scenario: an async `warn` fits the `void` signature; the event is still accepted and the
+    // rejection is listened to.
+    const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
+      reject(new Error('logger rejected'))
+    })
+    const source = sourceWith({
+      webhookAuthorization: AUTHORIZATION,
+      webhookSigningSecret: SIGNING,
+      logger: { warn: () => ({ then }) }
+    })
+    const body = encode(loadFixture('webhook-anonymous-only'))
+    expect(
+      await source.verifyWebhook({
+        rawBody: body,
+        headers: { authorization: AUTHORIZATION, ...signed(body) }
+      })
+    ).toMatchObject({ accepted: true })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(then).toHaveBeenCalledTimes(1)
+  })
+
   it('handles the rejection of a callback that returns a promise', async () => {
     // Scenario: an async callback fits the `void` signature; an unhandled rejection would end the
     // process. The thenable records that someone listened to it.

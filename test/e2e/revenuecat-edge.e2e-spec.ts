@@ -532,6 +532,10 @@ describe('webhook requests that are not the ordinary ones', () => {
       }
     }
     expect(() => signed({ webhookAuthorization: AUTHORIZATION, logger })).not.toThrow()
+    const warn = jest.fn(() => Promise.reject(new Error('logger rejected')))
+    signed({ webhookAuthorization: AUTHORIZATION, logger: { warn } })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 
   it('refuses a request when no method is configured, and says nothing about the header-only method', async () => {

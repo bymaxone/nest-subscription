@@ -12,6 +12,7 @@ import { SUBSCRIPTION_LOG_CODES } from '@bymax-one/nest-subscription/shared'
 import type { ResolvedRevenueCatOptions } from '../revenuecat.options'
 import { verifyAuthorization } from './verify-authorization'
 import { verifySignature } from './verify-signature'
+import { writeWarning } from '../write-warning'
 
 /** The one answer to a request that fails any check. */
 export const REFUSED: WebhookVerification = Object.freeze({ accepted: false })
@@ -73,12 +74,8 @@ export function isAuthentic(options: ResolvedRevenueCatOptions, request: unknown
  */
 export function reportWeakMethod(options: ResolvedRevenueCatOptions): void {
   if (options.webhookAuthorization === null || options.webhookSigningSecret !== null) return
-  try {
-    options.logger?.warn({
-      event: SUBSCRIPTION_LOG_CODES.WEBHOOK_HEADER_ONLY,
-      message: HEADER_ONLY_WARNING
-    })
-  } catch {
-    // A logger that fails must not stop the adapter from starting.
-  }
+  writeWarning(options.logger, {
+    event: SUBSCRIPTION_LOG_CODES.WEBHOOK_HEADER_ONLY,
+    message: HEADER_ONLY_WARNING
+  })
 }

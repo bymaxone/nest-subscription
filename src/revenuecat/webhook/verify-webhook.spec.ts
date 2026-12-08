@@ -261,6 +261,18 @@ describe('reportWeakMethod', () => {
     ).not.toThrow()
   })
 
+  it('handles the rejection of a logger that returns a promise', async () => {
+    // Scenario: an async `warn` that rejects must not end the process at boot.
+    const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
+      reject(new Error('logger rejected'))
+    })
+    reportWeakMethod(
+      optionsWith({ webhookAuthorization: HEADER, logger: { warn: () => ({ then }) } })
+    )
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(then).toHaveBeenCalledTimes(1)
+  })
+
   it('writes a line that holds no secret', () => {
     // Scenario: the line is fixed text.
     expect(HEADER_ONLY_WARNING).not.toContain(HEADER)

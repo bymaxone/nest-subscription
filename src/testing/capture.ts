@@ -5,7 +5,7 @@
  * values it chose as sentinels: a line, a log entry or a payload that holds one fails the test.
  * @layer testing
  */
-import type { SubscriptionLogger, SubscriptionObserver } from '@bymax-one/nest-subscription'
+import type { SubscriptionObserver } from '@bymax-one/nest-subscription'
 import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 
 /** One payload the observer received, with the name of the method that received it. */
@@ -18,8 +18,11 @@ export interface CapturedPayload {
 
 /** A logger and an observer that record everything they are given. */
 export interface Capture {
-  /** Pass this as the module's `logger`. */
-  readonly logger: SubscriptionLogger
+  /** Pass this as the module's `logger`. It also records a plain string written to it. */
+  readonly logger: {
+    /** Records one warning. */
+    warn(warning: string | SubscriptionLogEntry): void
+  }
   /** Pass this as the module's `observer`. It implements every method. */
   readonly observer: SubscriptionObserver
   /** The text of every warning the logger received, in order: the message of an entry. */

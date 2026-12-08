@@ -27,9 +27,13 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Changed
 
-- **Possibly breaking: a logger's `warn` now receives an object, not a string.** Every warning is a `SubscriptionLogEntry` (`{ event, message, errorCode? }`), whose `message` is the sentence written before. The NestJS `Logger` and any logger that accepts any value keep working. A custom logger that reads its argument as a string, concatenates it or matches on its text has to read `message`.
+- **Breaking for a custom logger typed for a string: `warn` now receives an object.** Every warning is a `SubscriptionLogEntry` (`{ event, message, errorCode? }`), whose `message` is the sentence written before. `SubscriptionLogger` and `RevenueCatLogger` declare that parameter, so a logger typed `warn(message: string)` no longer compiles; the NestJS `Logger`, `console` and any logger that takes any value keep working. Migrate such a logger as `warn: (entry) => log(entry.message)`.
 
-**Apply to a derived backend:** if it passes its own `logger` to the module or to `revenueCatSource`, read `warning.message` (or `warning.event`) where it read the argument as text; a test that compares captured log lines through `createCapture()` needs no change. To collect metrics and spans, install the subpath's optional peers and wire the subpath as the README's Observability section shows; nothing is collected until it does.
+### Fixed
+
+- A `logger` whose `warn` returns a promise that rejects no longer leaves an unhandled rejection, in the module or in `revenueCatSource`.
+
+**Apply to a derived backend:** if it passes its own `logger` to the module or to `revenueCatSource`, type its parameter as `SubscriptionLogEntry` and read `entry.message` (or `entry.event`) where it read the argument as text; a test that compares captured log lines through `createCapture()` needs no change. To collect metrics and spans, install the subpath's optional peers and wire the subpath as the README's Observability section shows; nothing is collected until it does.
 
 ## [1.0.4] - 2026-12-07
 

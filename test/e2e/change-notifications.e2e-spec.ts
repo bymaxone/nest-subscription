@@ -94,6 +94,7 @@ async function boot(
   options: {
     wrap?: (base: InMemorySubscriptionStore) => SubscriptionStore
     observer?: SubscriptionObserver
+    warn?: () => Promise<void>
   } = {}
 ): Promise<Harness> {
   const source = new FakeSubscriptionSource()
@@ -109,7 +110,11 @@ async function boot(
         store: options.wrap?.(store) ?? store,
         clock,
         accountResolver: () => null,
-        logger: { warn: (warning) => void lines.push((warning as SubscriptionLogEntry).message) },
+        logger: {
+          warn:
+            options.warn ??
+            ((warning) => void lines.push((warning as SubscriptionLogEntry).message))
+        },
         ...(options.observer === undefined ? {} : { observer: options.observer }),
         onChange: (notification) => {
           notifications.push(notification)
@@ -195,6 +200,19 @@ describe('change notifications', () => {
     clock.advance(60_000)
     await service.refresh(ACCOUNT)
     expect(notifications).toHaveLength(1)
+  })
+
+  it('goes on when the logger of the warning returns a promise that rejects', async () => {
+    // Scenario: an async logger fails while the library reports a hook failure.
+    const warn = jest.fn(() => Promise.reject(new Error('logger rejected')))
+    const { service, source, setBehaviour } = await boot({ warn })
+    setBehaviour(() => {
+      throw new Error('hook broke')
+    })
+    source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
+    await expect(service.refresh(ACCOUNT)).resolves.toMatchObject({ accountId: ACCOUNT.accountId })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 
   it('leaves the stored snapshot and its pending changes when the hook throws, and reports it', async () => {

@@ -52,17 +52,17 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // root also grew by the tracer port and the two observer hooks. The `observability` bundle holds the
 // metrics contributor, the observer combiner and the spans; its peers stay outside it.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 22023 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 22045 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 2.45 * 1024 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 1.45 * 1024 },
-  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9042 },
+  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9092 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 8137 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'root (CommonJS)', path: 'dist/core/index.cjs', brotli: 22160 },
+  { name: 'root (CommonJS)', path: 'dist/core/index.cjs', brotli: 22177 },
   { name: 'shared (CommonJS)', path: 'dist/shared/index.cjs', brotli: 2.5 * 1024 },
   { name: 'internal (CommonJS)', path: 'dist/internal/index.cjs', brotli: 1.55 * 1024 },
-  { name: 'revenuecat (CommonJS)', path: 'dist/revenuecat/index.cjs', brotli: 9063 },
+  { name: 'revenuecat (CommonJS)', path: 'dist/revenuecat/index.cjs', brotli: 9111 },
   { name: 'finance (CommonJS)', path: 'dist/finance/index.cjs', brotli: 0.05 * 1024 },
   { name: 'testing (CommonJS)', path: 'dist/testing/index.cjs', brotli: 8286 },
   { name: 'observability (CommonJS)', path: 'dist/observability/index.cjs', brotli: 2204 }

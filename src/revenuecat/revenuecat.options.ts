@@ -38,10 +38,10 @@ export type RevenueCatFetch = (input: string, init: RequestInit) => Promise<Resp
 /** The one method of the logger the adapter uses; the framework's `Logger` has it. */
 export interface RevenueCatLogger {
   /**
-   * Writes one warning. The adapter always passes a `SubscriptionLogEntry`; the type admits a
-   * string so that a logger of any wider signature, such as the framework's, satisfies it.
+   * Writes one warning, a `SubscriptionLogEntry`. A logger that takes any value, such as the
+   * framework's `Logger`, satisfies this; one typed for a string alone does not.
    */
-  warn(message: string | SubscriptionLogEntry): void
+  warn(entry: SubscriptionLogEntry): void
 }
 
 /** What the adapter tells the host about an event that names only anonymous identifiers. */

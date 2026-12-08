@@ -18,10 +18,10 @@ import {
  */
 export interface SubscriptionLogger {
   /**
-   * Writes one warning. The library always passes a {@link SubscriptionLogEntry}; the type admits
-   * a string so that a logger of any wider signature, such as the framework's, satisfies it.
+   * Writes one warning, a {@link SubscriptionLogEntry}. A logger that takes any value, such as the
+   * framework's `Logger`, satisfies this; one typed for a string alone does not.
    */
-  warn(message: string | SubscriptionLogEntry): void
+  warn(entry: SubscriptionLogEntry): void
 }
 
 /** The catalogue code of an error, or `null` for one that is not the library's. */
@@ -79,8 +79,8 @@ function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
  * Logs one event. The message carries a short hash of the account, so the warnings of one account
  * can be correlated (an event that concerns no account has none), and the code of the error that
  * caused it, or `unclassified` for an error that is not the library's. The account itself, the
- * tenant and the error's text never reach the entry. Nothing raised by the logger leaves this
- * function, so a broken logger never turns a handled failure into an unhandled one.
+ * tenant and the error's text never reach the entry. Nothing the logger raises or rejects with
+ * leaves this function.
  *
  * @param logger The logger the host configured.
  * @param event The event; it picks the code and the sentence.
@@ -98,9 +98,11 @@ export function logEvent(
     const [logCode, sentence] = describe(event)
     const subject = accountKey === null ? '' : ` (account ${hashAccountKey(accountKey)})`
     const message = `${sentence}${subject}: ${code ?? 'unclassified'}.`
-    logger.warn(
+    const written: unknown = logger.warn(
       code === null ? { event: logCode, message } : { event: logCode, message, errorCode: code }
     )
+    // An async `warn` fits the `void` signature: adopting its result handles its rejection.
+    void Promise.resolve(written).catch(() => undefined)
   } catch {
     // A logger that throws must not break the operation it reports on.
   }
