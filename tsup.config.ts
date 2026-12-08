@@ -19,6 +19,8 @@ const common = {
     /^@nestjs\//,
     /^@bymax-one\/nest-cache/,
     /^@bymax-one\/nest-core/,
+    '@opentelemetry/api',
+    'prom-client',
     /^@bymax-one\/nest-subscription\/internal$/,
     /^@bymax-one\/nest-subscription\/shared$/,
     'reflect-metadata',
@@ -37,5 +39,6 @@ export default defineConfig([
   { ...common, entry: { 'internal/index': 'src/internal/index.ts' } },
   { ...common, entry: { 'revenuecat/index': 'src/revenuecat/index.ts' } },
   { ...common, entry: { 'finance/index': 'src/finance/index.ts' } },
-  { ...common, entry: { 'testing/index': 'src/testing/index.ts' } }
+  { ...common, entry: { 'testing/index': 'src/testing/index.ts' } },
+  { ...common, entry: { 'observability/index': 'src/observability/index.ts' } }
 ])

@@ -48,19 +48,24 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // request builder shares with it.
 // The `shared` bundle holds the one `SubscriptionError`, the instant parser and the entitlement resolution; every other bundle
 // imports `shared` by package specifier and carries no copy of it.
+// The stable log codes live in `shared` and grew every bundle that writes or captures a line; the
+// root also grew by the tracer port and the two observer hooks. The `observability` bundle holds the
+// metrics contributor, the observer combiner and the spans; its peers stay outside it.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 21325 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 2.15 * 1024 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 22023 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 2.45 * 1024 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 1.45 * 1024 },
-  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 8991 },
+  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9042 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 8041 },
-  { name: 'root (CommonJS)', path: 'dist/core/index.cjs', brotli: 21440 },
-  { name: 'shared (CommonJS)', path: 'dist/shared/index.cjs', brotli: 2.2 * 1024 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 8137 },
+  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
+  { name: 'root (CommonJS)', path: 'dist/core/index.cjs', brotli: 22160 },
+  { name: 'shared (CommonJS)', path: 'dist/shared/index.cjs', brotli: 2.5 * 1024 },
   { name: 'internal (CommonJS)', path: 'dist/internal/index.cjs', brotli: 1.55 * 1024 },
-  { name: 'revenuecat (CommonJS)', path: 'dist/revenuecat/index.cjs', brotli: 9021 },
+  { name: 'revenuecat (CommonJS)', path: 'dist/revenuecat/index.cjs', brotli: 9063 },
   { name: 'finance (CommonJS)', path: 'dist/finance/index.cjs', brotli: 0.05 * 1024 },
-  { name: 'testing (CommonJS)', path: 'dist/testing/index.cjs', brotli: 8165 }
+  { name: 'testing (CommonJS)', path: 'dist/testing/index.cjs', brotli: 8286 },
+  { name: 'observability (CommonJS)', path: 'dist/observability/index.cjs', brotli: 2204 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

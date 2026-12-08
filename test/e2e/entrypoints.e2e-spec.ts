@@ -6,6 +6,7 @@
 import * as core from '@bymax-one/nest-subscription'
 import * as finance from '@bymax-one/nest-subscription/finance'
 import * as internal from '@bymax-one/nest-subscription/internal'
+import * as observability from '@bymax-one/nest-subscription/observability'
 import * as revenuecat from '@bymax-one/nest-subscription/revenuecat'
 import * as shared from '@bymax-one/nest-subscription/shared'
 import * as testing from '@bymax-one/nest-subscription/testing'
@@ -105,6 +106,17 @@ describe('entry points', () => {
       'storeConformanceCases'
     ])
     expect(Object.values(testing)).toHaveLength(9)
+  })
+
+  it('exposes exactly the names of the observability subpath', () => {
+    // Scenario: the contributor, its module, the tracer and the observer combiner.
+    expect(Object.keys(observability).sort()).toEqual([
+      'SubscriptionMetrics',
+      'SubscriptionObservabilityModule',
+      'SubscriptionTracing',
+      'combineSubscriptionObservers'
+    ])
+    expect(Object.values(observability)).toHaveLength(4)
   })
 
   it('raises one error class whichever entry point it is reached from', () => {

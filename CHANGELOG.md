@@ -18,6 +18,19 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Added
+
+- **`@bymax-one/nest-subscription/observability`**, a new optional subpath: `SubscriptionMetrics` (Prometheus metrics named `bymax_subscription_*`, registered through `@bymax-one/nest-core`), `SubscriptionTracing` (OpenTelemetry spans for webhook requests, refreshes and reconciliation runs), `SubscriptionObservabilityModule` and `combineSubscriptionObservers`. It needs the optional peers `@bymax-one/nest-core`, `prom-client` and `@opentelemetry/api`; the other entry points import none of them.
+- A `tracer` module option and the `SubscriptionTracer` port, for a host that traces with something of its own.
+- Two observer hooks: `onStoreError`, a refresh that read the source and could not store the result, and `onReconcile`, the end of a reconciliation run.
+- `SUBSCRIPTION_LOG_CODES`, one stable code for every warning the library writes, and `entries` on the capture of `./testing`.
+
+### Changed
+
+- **Possibly breaking: a logger's `warn` now receives an object, not a string.** Every warning is a `SubscriptionLogEntry` (`{ event, message, errorCode? }`), whose `message` is the sentence written before. The NestJS `Logger` and any logger that accepts any value keep working. A custom logger that reads its argument as a string, concatenates it or matches on its text has to read `message`.
+
+**Apply to a derived backend:** if it passes its own `logger` to the module or to `revenueCatSource`, read `warning.message` (or `warning.event`) where it read the argument as text; a test that compares captured log lines through `createCapture()` needs no change. To collect metrics and spans, install the three optional peers and wire the subpath as the README's Observability section shows; nothing is collected until it does.
+
 ## [1.0.4] - 2026-12-07
 
 ### Changed
