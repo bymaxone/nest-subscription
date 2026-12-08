@@ -174,7 +174,13 @@ export class SnapshotRefresher {
       throw error
     }
     const fetchedAt = new Date(readFrom).toISOString()
-    const result = await this.#store(key, account, { ...read, fetchedAt })
+    let result: Flight
+    try {
+      result = await this.#store(key, account, { ...read, fetchedAt })
+    } catch (error) {
+      this.observer.storeError(this.source.name, started)
+      throw error
+    }
     this.observer.refresh(
       result.written ? 'written' : 'superseded',
       this.source.name,

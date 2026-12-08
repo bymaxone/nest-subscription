@@ -32,7 +32,9 @@ describe('createCapture', () => {
     'onGuardDecision',
     'onChangeDelivery',
     'onWebhook',
-    'onBackgroundRefreshFailure'
+    'onBackgroundRefreshFailure',
+    'onStoreError',
+    'onReconcile'
   ] as const)('records what %s receives, with its method name', (method) => {
     // Scenario: the observer implements every method, so no event goes unrecorded.
     const capture = createCapture()

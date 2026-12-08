@@ -45,7 +45,18 @@ function setup(
   const bridge = new ObserverBridge(null, clock)
   const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge)
   const dispatcher = new ChangeDispatcher(() => undefined, store, options.logger, bridge)
-  return { reconciler: new Reconciler(store, clock, refresher, options, dispatcher), lines, clock }
+  return {
+    reconciler: new Reconciler(
+      store,
+      clock,
+      refresher,
+      options,
+      dispatcher,
+      new ObserverBridge(null, clock)
+    ),
+    lines,
+    clock
+  }
 }
 
 describe('Reconciler event purge', () => {

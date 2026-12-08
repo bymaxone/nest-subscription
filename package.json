@@ -153,7 +153,6 @@
       "prettier --write"
     ]
   },
-  "dependencies": {},
   "peerDependencies": {
     "@bymax-one/nest-cache": "^1.2.1",
     "@bymax-one/nest-core": "^1.1.0",
@@ -179,6 +178,7 @@
     "@nestjs/core": "^11.1.20",
     "@nestjs/platform-express": "^11.1.20",
     "@nestjs/testing": "^11.1.20",
+    "@opentelemetry/api": "^1.10.0",
     "@stryker-mutator/core": "^9",
     "@stryker-mutator/jest-runner": "^9",
     "@stryker-mutator/typescript-checker": "^9",
@@ -199,6 +199,7 @@
     "jest": "^30.4.2",
     "lint-staged": "^17.0.7",
     "prettier": "^3.8.3",
+    "prom-client": "^15.1.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
     "supertest": "^7.2.2",

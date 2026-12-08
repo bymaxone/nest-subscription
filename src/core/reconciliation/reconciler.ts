@@ -23,6 +23,8 @@ import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 import { RateLimiter, type Wait } from './rate-limiter'
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
+import { ObserverBridge } from '../observer/observer-bridge'
+import type { ReconcileOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { hasTenant } from '../tenant'
@@ -115,7 +117,8 @@ export class Reconciler {
     @Inject(SUBSCRIPTION_CLOCK) private readonly clock: Clock,
     @Inject(SnapshotRefresher) private readonly refresher: SnapshotRefresher,
     @Inject(SUBSCRIPTION_OPTIONS) private readonly options: ResolvedSubscriptionOptions,
-    @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null
+    @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
+    @Inject(ObserverBridge) private readonly observer: ObserverBridge
   ) {}
 
   /**
@@ -135,21 +138,37 @@ export class Reconciler {
    */
   async run(input: ReconcileOptions): Promise<ReconcileResult> {
     const config = this.#configure(input)
+    const started = this.observer.mark()
+    const tally: Tally = { refreshed: 0, failed: 0 }
+    let outcome: ReconcileOutcome = 'failed'
+    try {
+      const result = await this.#reconcile(config, input.wait, tally)
+      outcome = 'completed'
+      return result
+    } finally {
+      this.observer.reconcile(outcome, tally.refreshed, tally.failed, started)
+    }
+  }
+
+  /** The work of one run, counting each account into `tally` as it goes. */
+  async #reconcile(
+    config: RunConfig,
+    wait: Wait | undefined,
+    tally: Tally
+  ): Promise<ReconcileResult> {
     await this.#purgeEvents()
     const pendingCursor = await this.#deliverPending(config.batchSize, config.pendingCursor)
-    const { limiter } = config
-    const tally: Tally = { refreshed: 0, failed: 0 }
-    const { olderThan } = config
+    const { limiter, olderThan } = config
     let budget = config.batchSize
     let cursor = config.cursor
     for (;;) {
       // Without a wait function a page never holds more keys than the slots free now, so the run
       // ends between pages and the cursor it returns is exactly where it stopped.
-      const slots = input.wait === undefined ? limiter.available() : budget
+      const slots = wait === undefined ? limiter.available() : budget
       const limit = Math.min(PAGE_SIZE, budget, slots)
       if (limit === 0) return { ...tally, cursor, pendingCursor }
       const page = await this.store.listStaleKeys(olderThan, limit, cursor)
-      await this.#work(page.keys, limiter, input.wait, tally)
+      await this.#work(page.keys, limiter, wait, tally)
       budget -= page.keys.length
       cursor = page.nextCursor
       if (cursor === null) return { ...tally, cursor, pendingCursor }

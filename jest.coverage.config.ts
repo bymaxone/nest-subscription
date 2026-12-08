@@ -36,7 +36,8 @@ const config: Config = {
     '^@bymax-one/nest-subscription/internal$': '<rootDir>/src/internal/index.ts',
     '^@bymax-one/nest-subscription/revenuecat$': '<rootDir>/src/revenuecat/index.ts',
     '^@bymax-one/nest-subscription/finance$': '<rootDir>/src/finance/index.ts',
-    '^@bymax-one/nest-subscription/testing$': '<rootDir>/src/testing/index.ts'
+    '^@bymax-one/nest-subscription/testing$': '<rootDir>/src/testing/index.ts',
+    '^@bymax-one/nest-subscription/observability$': '<rootDir>/src/observability/index.ts'
   },
   transform: {
     '^.+\\.ts$': [

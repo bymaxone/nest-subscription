@@ -119,7 +119,7 @@ function setup(extra: SetupOptions = {}): {
       options,
       refresher,
       snapshotCache,
-      new Reconciler(store, clock, refresher, options, null),
+      new Reconciler(store, clock, refresher, options, null, new ObserverBridge(null, clock)),
       new ObserverBridge(options.observer, clock)
     )
   }

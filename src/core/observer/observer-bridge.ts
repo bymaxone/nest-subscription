@@ -12,6 +12,7 @@ import type {
   CacheOutcome,
   ChangeDeliveryOutcome,
   GuardOutcome,
+  ReconcileOutcome,
   RefreshOutcome,
   SubscriptionObserver,
   WebhookOutcomeKind
@@ -28,12 +29,14 @@ type ObserverPickers = {
 const PICK: ObserverPickers = {
   onRefresh: (observer: SubscriptionObserver) => observer.onRefresh,
   onSourceError: (observer: SubscriptionObserver) => observer.onSourceError,
+  onStoreError: (observer: SubscriptionObserver) => observer.onStoreError,
   onCacheLookup: (observer: SubscriptionObserver) => observer.onCacheLookup,
   onGuardDecision: (observer: SubscriptionObserver) => observer.onGuardDecision,
   onChangeDelivery: (observer: SubscriptionObserver) => observer.onChangeDelivery,
   onWebhook: (observer: SubscriptionObserver) => observer.onWebhook,
   onBackgroundRefreshFailure: (observer: SubscriptionObserver) =>
-    observer.onBackgroundRefreshFailure
+    observer.onBackgroundRefreshFailure,
+  onReconcile: (observer: SubscriptionObserver) => observer.onReconcile
 }
 
 /**
@@ -67,6 +70,12 @@ export class ObserverBridge {
   /** Reports a read of the source that failed. */
   sourceError(source: string, startedAt: number): void {
     const hook = this.#hook(PICK.onSourceError)
+    if (hook !== undefined) this.#run(hook, { source, durationMs: this.#since(startedAt) })
+  }
+
+  /** Reports a refresh that read the source and could not store the result. */
+  storeError(source: string, startedAt: number): void {
+    const hook = this.#hook(PICK.onStoreError)
     if (hook !== undefined) this.#run(hook, { source, durationMs: this.#since(startedAt) })
   }
 
@@ -124,6 +133,14 @@ export class ObserverBridge {
   backgroundRefreshFailure(code: SubscriptionErrorCode | null): void {
     const hook = this.#hook(PICK.onBackgroundRefreshFailure)
     if (hook !== undefined) this.#run(hook, { code })
+  }
+
+  /** Reports a reconciliation run that ended. */
+  reconcile(outcome: ReconcileOutcome, refreshed: number, failed: number, startedAt: number): void {
+    const hook = this.#hook(PICK.onReconcile)
+    if (hook !== undefined) {
+      this.#run(hook, { outcome, refreshed, failed, durationMs: this.#since(startedAt) })
+    }
   }
 
   /**

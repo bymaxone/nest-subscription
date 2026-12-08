@@ -81,7 +81,10 @@ export type {
   SourceErrorEvent,
   SubscriptionObserver,
   WebhookEvent,
-  WebhookOutcomeKind
+  WebhookOutcomeKind,
+  StoreErrorEvent,
+  ReconcileOutcome,
+  ReconcileEvent
 } from './observer/observer.types'
 export { EntitlementGuard } from './guard/entitlement.guard'
 export { RequiresEntitlement } from './guard/requires-entitlement.decorator'

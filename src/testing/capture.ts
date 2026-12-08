@@ -58,7 +58,9 @@ export function createCapture(): Capture {
       onGuardDecision: record('onGuardDecision'),
       onChangeDelivery: record('onChangeDelivery'),
       onWebhook: record('onWebhook'),
-      onBackgroundRefreshFailure: record('onBackgroundRefreshFailure')
+      onBackgroundRefreshFailure: record('onBackgroundRefreshFailure'),
+      onStoreError: record('onStoreError'),
+      onReconcile: record('onReconcile')
     },
     lines,
     entries,

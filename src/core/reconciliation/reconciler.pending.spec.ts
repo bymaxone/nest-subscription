@@ -103,7 +103,14 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
     source,
     store,
     clock,
-    reconciler: new Reconciler(store, clock, refresher, options, null),
+    reconciler: new Reconciler(
+      store,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock)
+    ),
     reads
   }
 }
@@ -181,28 +188,16 @@ function withHook(
     ...extra
   })
   const lines: string[] = []
+  const observer = new ObserverBridge(null, clock)
   const dispatcher = new ChangeDispatcher(
     hook,
     view,
     { warn: (warning) => void lines.push((warning as SubscriptionLogEntry).message) },
-    new ObserverBridge(null, clock)
+    observer
   )
-  const refresher = new SnapshotRefresher(
-    source,
-    view,
-    clock,
-    null,
-    dispatcher,
-    new ObserverBridge(null, clock)
-  )
-  return {
-    source,
-    store,
-    view,
-    clock,
-    lines,
-    reconciler: new Reconciler(view, clock, refresher, options, dispatcher)
-  }
+  const refresher = new SnapshotRefresher(source, view, clock, null, dispatcher, observer)
+  const reconciler = new Reconciler(view, clock, refresher, options, dispatcher, observer)
+  return { source, store, view, clock, lines, reconciler }
 }
 
 /** Stores `count` accounts fetched now, each with two pending changes. */

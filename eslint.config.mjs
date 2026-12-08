@@ -76,6 +76,19 @@ const sibling = (names, message = BOUNDARY_MESSAGE) => ({
   message
 })
 
+// What only the `observability` entry point may load: its optional peers, and itself. A host that
+// does not import that subpath need not install any of them.
+const OBSERVABILITY_ONLY = {
+  group: [
+    '@opentelemetry/**',
+    'prom-client',
+    '@bymax-one/nest-core',
+    '@bymax-one/nest-core/**',
+    `${PACKAGE}/observability`
+  ],
+  message: 'Only the observability entry point imports its optional peers.'
+}
+
 // What each directory may not import, and from which it may. `sourceOnly` entries are refused in
 // the library source and allowed in its specs, which use the test doubles. `shared` imports
 // nothing at run time, so the `shared` entry has its own pattern.
@@ -95,7 +108,8 @@ const BOUNDARIES = {
       subpath('revenuecat'),
       subpath('finance'),
       subpath('testing'),
-      sibling(['core', 'revenuecat', 'finance', 'testing'])
+      sibling(['core', 'revenuecat', 'finance', 'testing', 'observability']),
+      OBSERVABILITY_ONLY
     ]
   },
   core: {
@@ -103,22 +117,36 @@ const BOUNDARIES = {
     patterns: [
       subpath('revenuecat'),
       subpath('finance'),
-      sibling(['revenuecat', 'finance', 'testing', 'internal'])
+      sibling(['revenuecat', 'finance', 'testing', 'internal', 'observability']),
+      OBSERVABILITY_ONLY
     ],
     sourceOnly: [subpath('testing')]
   },
   revenuecat: {
     paths: [{ name: PACKAGE, message: BOUNDARY_MESSAGE }],
-    patterns: [subpath('finance'), sibling(['core', 'finance', 'testing', 'internal'])],
+    patterns: [
+      subpath('finance'),
+      sibling(['core', 'finance', 'testing', 'internal', 'observability']),
+      OBSERVABILITY_ONLY
+    ],
     sourceOnly: [subpath('testing')]
   },
   finance: {
     paths: [{ name: PACKAGE, message: BOUNDARY_MESSAGE }],
-    patterns: [subpath('revenuecat'), sibling(['core', 'revenuecat', 'testing', 'internal'])],
+    patterns: [
+      subpath('revenuecat'),
+      sibling(['core', 'revenuecat', 'testing', 'internal', 'observability']),
+      OBSERVABILITY_ONLY
+    ],
     sourceOnly: [subpath('testing')]
   },
   testing: {
-    patterns: [sibling(['core', 'internal'])]
+    patterns: [sibling(['core', 'internal', 'observability']), OBSERVABILITY_ONLY]
+  },
+  observability: {
+    paths: [],
+    patterns: [sibling(['core', 'revenuecat', 'finance', 'testing', 'internal'])],
+    sourceOnly: [subpath('testing')]
   }
 }
 

@@ -30,6 +30,14 @@ export interface SourceErrorEvent {
   readonly durationMs: number
 }
 
+/** One refresh that read the source and could not store the result. */
+export interface StoreErrorEvent {
+  /** The name of the source that was read. */
+  readonly source: string
+  /** Milliseconds from the start of the refresh to its failure, by the injected clock. */
+  readonly durationMs: number
+}
+
 /** Whether a read found the snapshot in the host's cache. */
 export type CacheOutcome = 'hit' | 'miss'
 
@@ -101,6 +109,23 @@ export interface BackgroundRefreshFailure {
   readonly code: SubscriptionErrorCode | null
 }
 
+/** How a reconciliation run ended. */
+export type ReconcileOutcome = 'completed' | 'failed'
+
+/**
+ * One reconciliation run. A call refused for its options starts no run and is not reported.
+ */
+export interface ReconcileEvent {
+  /** `completed` when the run returned a result, `failed` when it rejected. */
+  readonly outcome: ReconcileOutcome
+  /** Accounts the run read from the source and left up to date before it ended. */
+  readonly refreshed: number
+  /** Accounts whose refresh failed, or whose key the library could not use. */
+  readonly failed: number
+  /** Milliseconds the run took, by the injected clock. */
+  readonly durationMs: number
+}
+
 /**
  * The observer. Every method is optional and gets one small payload; a host implements the ones
  * it wants. A method may return a promise: the library does not wait for it, and whatever a
@@ -112,6 +137,8 @@ export interface SubscriptionObserver {
   readonly onRefresh?: (event: RefreshEvent) => void | Promise<void>
   /** A read of the source failed. */
   readonly onSourceError?: (event: SourceErrorEvent) => void | Promise<void>
+  /** A refresh read the source and could not store the result. */
+  readonly onStoreError?: (event: StoreErrorEvent) => void | Promise<void>
   /** A read looked in the host's cache. */
   readonly onCacheLookup?: (event: CacheEvent) => void | Promise<void>
   /** The guard decided on a request. */
@@ -122,4 +149,6 @@ export interface SubscriptionObserver {
   readonly onWebhook?: (event: WebhookEvent) => void | Promise<void>
   /** A refresh started in the background by a read of a stale snapshot failed. */
   readonly onBackgroundRefreshFailure?: (failure: BackgroundRefreshFailure) => void | Promise<void>
+  /** A reconciliation run ended. */
+  readonly onReconcile?: (event: ReconcileEvent) => void | Promise<void>
 }
