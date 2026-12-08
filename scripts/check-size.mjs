@@ -48,9 +48,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // request builder shares with it.
 // The `shared` bundle holds the one `SubscriptionError`, the instant parser and the entitlement resolution; every other bundle
 // imports `shared` by package specifier and carries no copy of it.
-// The stable log codes live in `shared` and grew every bundle that writes or captures a line; the
-// root also grew by the tracer port and the two observer hooks. The `observability` bundle holds the
-// metrics contributor, the observer combiner and the spans; its peers stay outside it.
+// The `shared` bundle also holds the stable log codes, and the root the calls to the tracer port. The
+// `observability` bundle holds the metrics contributor, the observer combiner and the spans; its peers
+// stay outside it.
 const BUDGETS = [
   { name: 'root', path: 'dist/core/index.mjs', brotli: 22045 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 2.45 * 1024 },
