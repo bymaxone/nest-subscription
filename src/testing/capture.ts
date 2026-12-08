@@ -2,7 +2,7 @@
  * @fileoverview A capturing logger and observer for tests, and the assertion that nothing they
  * captured holds an identifier. A test passes `capture.logger` and `capture.observer` to the
  * module, runs its scenario, and calls `assertNoSentinel` with the account, tenant and payload
- * values it chose as sentinels: a line or a payload that holds one fails the test.
+ * values it chose as sentinels: a line, a log entry or a payload that holds one fails the test.
  * @layer testing
  */
 import type { SubscriptionLogger, SubscriptionObserver } from '@bymax-one/nest-subscription'

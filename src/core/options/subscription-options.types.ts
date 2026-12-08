@@ -123,8 +123,8 @@ export interface SubscriptionOptionsInput {
   /** The optional tracer: wraps a webhook request, a refresh and a reconciliation in spans. */
   readonly tracer?: SubscriptionTracer
   /**
-   * Where the library writes its warnings. Defaults to a NestJS `Logger`. A line holds a fixed
-   * sentence and an error code, and never an account, a tenant or a payload.
+   * Where the library writes its warnings. Defaults to a NestJS `Logger`. Each is a
+   * `SubscriptionLogEntry`, which never holds an account identifier, a tenant or a payload.
    */
   readonly logger?: SubscriptionLogger
   /**
