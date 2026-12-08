@@ -152,3 +152,33 @@ export interface SubscriptionObserver {
   /** A reconciliation run ended. */
   readonly onReconcile?: (event: ReconcileEvent) => void | Promise<void>
 }
+
+/** The names of the spans the library asks for. */
+export type SubscriptionSpanName =
+  'subscription.webhook' | 'subscription.refresh' | 'subscription.reconcile'
+
+/** Every way a traced operation can end. */
+export type SubscriptionSpanOutcome =
+  WebhookOutcomeKind | RefreshOutcome | ReconcileOutcome | 'source_error' | 'store_error'
+
+/** What a traced operation ended with. */
+export interface SubscriptionSpanResult {
+  /** How the operation ended. */
+  readonly outcome: SubscriptionSpanOutcome
+  /** The error code when it threw a library error, and `null` otherwise. */
+  readonly code: SubscriptionErrorCode | null
+}
+
+/**
+ * Wraps an operation of the library in a span. `trace` calls `run` synchronously, with the span
+ * active, so what the operation calls is a child of it; `run` never rejects and resolves with how
+ * the operation ended, which is when the span ends. The tracer never sees the operation's value or
+ * error and cannot change either: a tracer that throws, rejects or does not call `run` costs the
+ * span only.
+ */
+export interface SubscriptionTracer {
+  trace(
+    name: SubscriptionSpanName,
+    run: () => Promise<SubscriptionSpanResult>
+  ): void | Promise<void>
+}

@@ -169,6 +169,7 @@ const RULES: readonly Rule[] = [
   controllerTenantRule,
   optional('cache', (value) => hasMethods(value, CACHE_METHODS)),
   optional('observer', isObject),
+  optional('tracer', isObject),
   optional('logger', (value) => hasMethods(value, ['warn'])),
   optional('clock', (value) => hasMethods(value, ['now']))
 ]

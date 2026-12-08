@@ -138,9 +138,11 @@ export class WebhookProcessor {
   async process(request: WebhookRequest, context: WebhookContext = {}): Promise<WebhookOutcome> {
     const tenantId = this.#tenantOf(context)
     const started = this.observer.mark()
-    const trigger = await this.#verify(request)
-    const settled: Settled =
-      trigger === null ? { outcome: { kind: 'refused' } } : await this.#handle(trigger, tenantId)
+    const settled = await this.observer.trace(
+      'subscription.webhook',
+      () => this.#settle(request, tenantId),
+      ({ outcome }) => outcome.kind
+    )
     const answered = this.observer.mark()
     const { outcome, removal } = settled
     if (removal === undefined) {
@@ -149,6 +151,12 @@ export class WebhookProcessor {
       void removal.then((removed) => this.observer.webhook('failed', started, answered, !removed))
     }
     return outcome
+  }
+
+  /** Verifies the request and handles what it names. */
+  async #settle(request: WebhookRequest, tenantId: string | undefined): Promise<Settled> {
+    const trigger = await this.#verify(request)
+    return trigger === null ? { outcome: { kind: 'refused' } } : this.#handle(trigger, tenantId)
   }
 
   /** The tenant to read under, or `undefined` when the host is not multi-tenant and gave none. */

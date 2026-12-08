@@ -159,11 +159,11 @@ const SNAPSHOT_CACHE_PROVIDER: FactoryProvider = {
   inject: [{ token: SUBSCRIPTION_CACHE, optional: true }, SUBSCRIPTION_OPTIONS, ObserverBridge]
 }
 
-/** The bridge to the host's observer; a no-op when the host set none. */
+/** The bridge to the host's observer and tracer; each is a no-op when the host set none. */
 const OBSERVER_BRIDGE_PROVIDER: FactoryProvider = {
   provide: ObserverBridge,
   useFactory: (options: ResolvedSubscriptionOptions): ObserverBridge =>
-    new ObserverBridge(options.observer, options.clock),
+    new ObserverBridge(options.observer, options.clock, options.tracer),
   inject: [SUBSCRIPTION_OPTIONS]
 }
 

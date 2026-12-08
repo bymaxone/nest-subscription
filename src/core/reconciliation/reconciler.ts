@@ -142,7 +142,11 @@ export class Reconciler {
     const tally: Tally = { refreshed: 0, failed: 0 }
     let outcome: ReconcileOutcome = 'failed'
     try {
-      const result = await this.#reconcile(config, input.wait, tally)
+      const result = await this.observer.trace(
+        'subscription.reconcile',
+        () => this.#reconcile(config, input.wait, tally),
+        () => 'completed'
+      )
       outcome = 'completed'
       return result
     } finally {

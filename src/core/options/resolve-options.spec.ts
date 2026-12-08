@@ -64,6 +64,7 @@ describe('resolveOptions', () => {
       isProduction: false,
       cache: null,
       observer: null,
+      tracer: null,
       eventRetentionMs: 604_800_000,
       webhookDeadlineMs: 30_000,
       webhookController: false,
@@ -78,6 +79,7 @@ describe('resolveOptions', () => {
     const onChange = jest.fn()
     const cache = { get: jest.fn(), set: jest.fn(), delete: jest.fn() }
     const observer = {}
+    const tracer = { trace: (): void => undefined }
     const logger = { warn: jest.fn() }
     const input: SubscriptionOptionsInput = {
       ...minimal(),
@@ -91,6 +93,7 @@ describe('resolveOptions', () => {
       isProduction: true,
       cache,
       observer,
+      tracer,
       logger,
       eventRetentionMs: 3000,
       webhookController: true,
@@ -112,6 +115,7 @@ describe('resolveOptions', () => {
       isProduction: true,
       cache,
       observer,
+      tracer,
       logger,
       eventRetentionMs: 3000,
       webhookController: true,

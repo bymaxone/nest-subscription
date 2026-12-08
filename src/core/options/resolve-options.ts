@@ -28,7 +28,7 @@ const LOGGER_CONTEXT = 'NestSubscription'
 
 /**
  * Validates the options, applies every default and returns the frozen options. The host's
- * instances (source, store, cache, observer, clock) are carried by reference and left as they are.
+ * instances (source, store, cache, observer, tracer, clock) are carried by reference and left as they are.
  *
  * @param candidate The options as the host passed them, checked before anything is read from them.
  * @returns The resolved options.
@@ -60,6 +60,7 @@ function build(input: SubscriptionOptionsInput): ResolvedSubscriptionOptions {
     isProduction: input.isProduction ?? false,
     cache: input.cache ?? null,
     observer: input.observer ?? null,
+    tracer: input.tracer ?? null,
     logger: input.logger ?? new Logger(LOGGER_CONTEXT),
     eventRetentionMs: input.eventRetentionMs ?? DEFAULT_EVENT_RETENTION_MS,
     webhookDeadlineMs: input.webhookDeadlineMs ?? DEFAULT_WEBHOOK_DEADLINE_MS,

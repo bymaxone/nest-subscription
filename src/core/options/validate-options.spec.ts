@@ -187,6 +187,7 @@ const ROWS: readonly Row[] = [
     ]
   },
   { path: 'observer', good: { observer: {} }, bad: [SENTINEL, null, 3] },
+  { path: 'tracer', good: { tracer: {} }, bad: [SENTINEL, null, 3] },
   {
     path: 'logger',
     good: { logger: { warn: () => 1 } },
