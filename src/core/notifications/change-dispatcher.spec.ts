@@ -5,6 +5,7 @@
  * caller, the log or the observer with an identifier or an error text.
  * @layer core
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import {
   SubscriptionError,
   encodeAccountKey,
@@ -66,7 +67,10 @@ async function setup(
   const store = options.store?.(base) ?? base
   const lines: string[] = []
   const bridge = new ObserverBridge(options.observer ?? null, new ManualClock(T0))
-  const logger = { warn: (message: string): void => void lines.push(message) }
+  const logger = {
+    warn: (warning: string | SubscriptionLogEntry): void =>
+      void lines.push((warning as SubscriptionLogEntry).message)
+  }
   return { dispatcher: new ChangeDispatcher(hook, store, logger, bridge), store, lines }
 }
 

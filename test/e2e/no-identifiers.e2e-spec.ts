@@ -199,10 +199,28 @@ describe('no identifiers', () => {
       'onCacheLookup',
       'onChangeDelivery',
       'onGuardDecision',
+      'onReconcile',
       'onRefresh',
       'onSourceError'
     ])
     expect(capture.lines.length).toBeGreaterThanOrEqual(3)
+    expect(() => assertNoSentinel(capture, SENTINELS)).not.toThrow()
+    await built.app.close()
+  })
+
+  it('finds no sentinel in what a refresh with a failing write reports', async () => {
+    // Scenario: the store fails with a message that names the account.
+    const capture = createCapture()
+    watch(capture)
+    const built = await buildGuardedApp({
+      multiTenant: true,
+      logger: capture.logger,
+      observer: capture.observer
+    })
+    built.source.setAccount(ACCOUNT, sourceState())
+    built.store.fail(['putSnapshot'], new Error(`store down for ${SENTINEL_ACCOUNT}`))
+    await expect(built.service.refresh(ACCOUNT)).rejects.toThrow()
+    expect(capture.payloads.map((payload) => payload.method)).toStrictEqual(['onStoreError'])
     expect(() => assertNoSentinel(capture, SENTINELS)).not.toThrow()
     await built.app.close()
   })
@@ -365,5 +383,17 @@ describe('no identifiers', () => {
     inPayload.observer.onSourceError?.({ source: SENTINEL_TENANT, durationMs: 1 })
     expect(() => assertNoSentinel(inLine, SENTINELS)).toThrow(/found in log line 0/)
     expect(() => assertNoSentinel(inPayload, SENTINELS)).toThrow(/found in observer payload 0/)
+  })
+
+  it('detects an identifier planted in a field of a log entry beside a clean message', () => {
+    // Scenario: the message is clean and a field of the entry holds the identifier.
+    const inEntry = createCapture()
+    const planted = {
+      event: 'SUBSCRIPTION_CHANGE_HOOK_FAILED' as const,
+      message: 'The change hook failed.',
+      stray: SENTINEL_ACCOUNT
+    }
+    inEntry.logger.warn(planted)
+    expect(() => assertNoSentinel(inEntry, SENTINELS)).toThrow(/found in log entry 0/)
   })
 })

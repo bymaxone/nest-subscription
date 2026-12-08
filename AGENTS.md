@@ -17,6 +17,7 @@
   | `src/core/`                       | the root                    | module, service, guard, webhook processor, notifications                             |
   | `src/revenuecat/`, `src/finance/` | `/revenuecat`, `/finance`   | one adapter each                                                                     |
   | `src/testing/`                    | `/testing`                  | in-memory store, conformance cases, fake source, request builders                    |
+  | `src/observability/`              | `/observability`            | metrics contributor, observer combiner, spans; optional peers                        |
   | `test/e2e/`, `test/fixtures/`     | none                        | end-to-end suite and recorded provider payloads                                      |
   | `scripts/`                        | none                        | the gate scripts                                                                     |
 

@@ -5,6 +5,7 @@
 import * as entry from './index'
 import { createEmptySnapshot } from './empty-snapshot'
 import { SUBSCRIPTION_ERROR_CODES } from './error-codes'
+import { SUBSCRIPTION_LOG_CODES } from './log-codes'
 import { resolveEntitlements } from './entitlements'
 import { parseInstant } from './instant'
 import { SubscriptionError } from './subscription.error'
@@ -18,6 +19,7 @@ describe('shared entry point', () => {
       'CHANGE_KINDS',
       'SUBSCRIPTION_ENVIRONMENTS',
       'SUBSCRIPTION_ERROR_CODES',
+      'SUBSCRIPTION_LOG_CODES',
       'SUBSCRIPTION_ORIGINS',
       'SUBSCRIPTION_STATUSES',
       'SubscriptionError',
@@ -29,6 +31,7 @@ describe('shared entry point', () => {
     expect(entry.CHANGE_KINDS).toBe(values.CHANGE_KINDS)
     expect(entry.SUBSCRIPTION_ENVIRONMENTS).toBe(values.SUBSCRIPTION_ENVIRONMENTS)
     expect(entry.SUBSCRIPTION_ERROR_CODES).toBe(SUBSCRIPTION_ERROR_CODES)
+    expect(entry.SUBSCRIPTION_LOG_CODES).toBe(SUBSCRIPTION_LOG_CODES)
     expect(entry.createEmptySnapshot).toBe(createEmptySnapshot)
     expect(entry.resolveEntitlements).toBe(resolveEntitlements)
     expect(entry.SubscriptionError).toBe(SubscriptionError)

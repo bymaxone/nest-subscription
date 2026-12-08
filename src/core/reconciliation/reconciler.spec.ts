@@ -82,7 +82,14 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
     source,
     store,
     clock,
-    reconciler: new Reconciler(store, clock, refresher, options, null),
+    reconciler: new Reconciler(
+      store,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock)
+    ),
     reads
   }
 }
@@ -203,7 +210,14 @@ describe('Reconciler', () => {
       new ObserverBridge(null, clock)
     )
     const options = resolveOptions({ source, store: spying, clock, accountResolver: () => null })
-    const result = await new Reconciler(spying, clock, refresher, options, null).run({
+    const result = await new Reconciler(
+      spying,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock)
+    ).run({
       olderThanMs: DAY,
       batchSize: 1000,
       maxCallsPerSecond: 1000,
@@ -232,7 +246,14 @@ describe('Reconciler', () => {
       new ObserverBridge(null, clock)
     )
     const options = resolveOptions({ source, store: short, clock, accountResolver: () => null })
-    const result = await new Reconciler(short, clock, refresher, options, null).run({
+    const result = await new Reconciler(
+      short,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock)
+    ).run({
       olderThanMs: DAY,
       batchSize: 30,
       maxCallsPerSecond: 1000,
@@ -263,7 +284,14 @@ describe('Reconciler', () => {
       new ObserverBridge(null, clock)
     )
     const options = resolveOptions({ source, store: spying, clock, accountResolver: () => null })
-    const result = await new Reconciler(spying, clock, refresher, options, null).run({
+    const result = await new Reconciler(
+      spying,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock)
+    ).run({
       olderThanMs: DAY,
       batchSize: 1,
       wait: advancing(clock)
@@ -332,7 +360,14 @@ describe('Reconciler', () => {
       new ObserverBridge(null, clock)
     )
     const options = resolveOptions({ source, store: spying, clock, accountResolver: () => null })
-    const result = await new Reconciler(spying, clock, refresher, options, null).run({
+    const result = await new Reconciler(
+      spying,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock)
+    ).run({
       olderThanMs: DAY,
       maxCallsPerSecond: 4
     })
@@ -514,9 +549,11 @@ describe('Reconciler', () => {
       new ObserverBridge(null, clock)
     )
     const options = resolveOptions({ source, store: broken, clock, accountResolver: () => null })
-    await expect(new Reconciler(broken, clock, refresher, options, null).run({})).rejects.toBe(
-      failure
-    )
+    await expect(
+      new Reconciler(broken, clock, refresher, options, null, new ObserverBridge(null, clock)).run(
+        {}
+      )
+    ).rejects.toBe(failure)
   })
 
   it.each([

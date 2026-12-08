@@ -30,6 +30,14 @@ export interface SourceErrorEvent {
   readonly durationMs: number
 }
 
+/** One refresh that read the source and could not store the result. */
+export interface StoreErrorEvent {
+  /** The name of the source that was read. */
+  readonly source: string
+  /** Milliseconds from the start of the refresh to its failure, by the injected clock. */
+  readonly durationMs: number
+}
+
 /** Whether a read found the snapshot in the host's cache. */
 export type CacheOutcome = 'hit' | 'miss'
 
@@ -101,6 +109,23 @@ export interface BackgroundRefreshFailure {
   readonly code: SubscriptionErrorCode | null
 }
 
+/** How a reconciliation run ended. */
+export type ReconcileOutcome = 'completed' | 'failed'
+
+/**
+ * One reconciliation run. A call refused for its options starts no run and is not reported.
+ */
+export interface ReconcileEvent {
+  /** `completed` when the run returned a result, `failed` when it rejected. */
+  readonly outcome: ReconcileOutcome
+  /** Accounts the run read from the source and left up to date before it ended. */
+  readonly refreshed: number
+  /** Accounts whose refresh failed, or whose key the library could not use. */
+  readonly failed: number
+  /** Milliseconds the run took, by the injected clock. */
+  readonly durationMs: number
+}
+
 /**
  * The observer. Every method is optional and gets one small payload; a host implements the ones
  * it wants. A method may return a promise: the library does not wait for it, and whatever a
@@ -112,6 +137,8 @@ export interface SubscriptionObserver {
   readonly onRefresh?: (event: RefreshEvent) => void | Promise<void>
   /** A read of the source failed. */
   readonly onSourceError?: (event: SourceErrorEvent) => void | Promise<void>
+  /** A refresh read the source and could not store the result. */
+  readonly onStoreError?: (event: StoreErrorEvent) => void | Promise<void>
   /** A read looked in the host's cache. */
   readonly onCacheLookup?: (event: CacheEvent) => void | Promise<void>
   /** The guard decided on a request. */
@@ -122,4 +149,36 @@ export interface SubscriptionObserver {
   readonly onWebhook?: (event: WebhookEvent) => void | Promise<void>
   /** A refresh started in the background by a read of a stale snapshot failed. */
   readonly onBackgroundRefreshFailure?: (failure: BackgroundRefreshFailure) => void | Promise<void>
+  /** A reconciliation run ended. */
+  readonly onReconcile?: (event: ReconcileEvent) => void | Promise<void>
+}
+
+/** The names of the spans the library asks for. */
+export type SubscriptionSpanName =
+  'subscription.webhook' | 'subscription.refresh' | 'subscription.reconcile'
+
+/** Every way a traced operation can end. */
+export type SubscriptionSpanOutcome =
+  WebhookOutcomeKind | RefreshOutcome | ReconcileOutcome | 'source_error' | 'store_error'
+
+/** What a traced operation ended with. */
+export interface SubscriptionSpanResult {
+  /** How the operation ended. */
+  readonly outcome: SubscriptionSpanOutcome
+  /** The error code when it threw a library error, and `null` otherwise. */
+  readonly code: SubscriptionErrorCode | null
+}
+
+/**
+ * Wraps an operation of the library in a span. `trace` calls `run` synchronously, with the span
+ * active, so what the operation calls is a child of it; `run` never rejects and resolves with how
+ * the operation ended, which is when the span ends. The tracer never sees the operation's value or
+ * error and cannot change either: a tracer that throws, rejects or does not call `run` costs the
+ * span only.
+ */
+export interface SubscriptionTracer {
+  trace(
+    name: SubscriptionSpanName,
+    run: () => Promise<SubscriptionSpanResult>
+  ): void | Promise<void>
 }

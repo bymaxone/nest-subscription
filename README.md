@@ -71,6 +71,7 @@ The library has **zero direct dependencies**. NestJS, `reflect-metadata` and `rx
 
 - A change hook with typed changes (`started`, `renewed`, `refunded`, ...), each with a key that is stable for the same change, delivered at least once and redelivered by reconciliation
 - An optional observer that receives counters and timings and never an account identifier or a payload
+- Prometheus metrics through `@bymax-one/nest-core`, OpenTelemetry spans and a stable code on every warning (see [Observability](#-observability))
 
 ### Managing subscriptions
 
@@ -85,14 +86,15 @@ The library has **zero direct dependencies**. NestJS, `reflect-metadata` and `rx
 
 ## 📦 Subpath Exports
 
-| Subpath            | Import                                    | Purpose                                                                                                                  | Dependencies                     |
-| ------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
-| **`.`**            | `@bymax-one/nest-subscription`            | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                     |
-| **`./shared`**     | `@bymax-one/nest-subscription/shared`     | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                             |
-| **`./revenuecat`** | `@bymax-one/nest-subscription/revenuecat` | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package) |
-| **`./finance`**    | `@bymax-one/nest-subscription/finance`    | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                             |
-| **`./testing`**    | `@bymax-one/nest-subscription/testing`    | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package) |
-| `./internal`       | `@bymax-one/nest-subscription/internal`   | Classes and tokens that more than one entry point shares. **Not for hosts**                                              | none                             |
+| Subpath               | Import                                       | Purpose                                                                                                                  | Dependencies                                                |
+| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| **`.`**               | `@bymax-one/nest-subscription`               | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                                                |
+| **`./shared`**        | `@bymax-one/nest-subscription/shared`        | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                                                        |
+| **`./revenuecat`**    | `@bymax-one/nest-subscription/revenuecat`    | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package)                            |
+| **`./finance`**       | `@bymax-one/nest-subscription/finance`       | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                                                        |
+| **`./testing`**       | `@bymax-one/nest-subscription/testing`       | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package)                            |
+| **`./observability`** | `@bymax-one/nest-subscription/observability` | Prometheus metrics contributor, observer combiner, OpenTelemetry tracer                                                  | `@bymax-one/nest-core`, `prom-client`, `@opentelemetry/api` |
+| `./internal`          | `@bymax-one/nest-subscription/internal`      | Classes and tokens that more than one entry point shares. **Not for hosts**                                              | none                                                        |
 
 A host loads only the adapter it uses: with one adapter configured, the other adapter's code is never loaded, which the packaging check proves on the packed tarball in ESM and CommonJS.
 
@@ -104,19 +106,24 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
           │        │
           ▼        ▼
         /internal ───────▶ /shared          (no dependencies)
+
+   /observability   (optional peers; takes only types from the root)
 ```
 
 `./shared` can be imported by a client or a worker that has no NestJS package, to share the model's types and the error codes. The entry points are separate bundles that reach `./internal` and `./shared` by package specifier, so `SubscriptionError` is one class and `instanceof` holds across them.
 
 ### Peer dependency matrix
 
-| Peer                                            | Range      | Needed by                                                                                                             |
-| ----------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| `@nestjs/common`                                | `^11.0.16` | the root entry point                                                                                                  |
-| `@nestjs/core`                                  | `^11.1.18` | the root entry point                                                                                                  |
-| `reflect-metadata`                              | `^0.2.0`   | the root entry point (the application loads it once)                                                                  |
-| `rxjs`                                          | `^7.8.0`   | the root entry point                                                                                                  |
-| `@bymax-one/nest-cache`, `@bymax-one/nest-core` | optional   | declared so a host on the family resolves compatible ranges; the library imports neither today, and runs without them |
+| Peer                    | Range      | Needed by                                                                                   |
+| ----------------------- | ---------- | ------------------------------------------------------------------------------------------- |
+| `@nestjs/common`        | `^11.0.16` | the root entry point                                                                        |
+| `@nestjs/core`          | `^11.1.18` | the root entry point                                                                        |
+| `reflect-metadata`      | `^0.2.0`   | the root entry point (the application loads it once)                                        |
+| `rxjs`                  | `^7.8.0`   | the root entry point                                                                        |
+| `@bymax-one/nest-cache` | optional   | declared so a host on the family resolves compatible ranges; the library does not import it |
+| `@bymax-one/nest-core`  | optional   | `./observability` only: the metrics contract                                                |
+| `prom-client`           | `^15.0.0`  | `./observability` only (optional)                                                           |
+| `@opentelemetry/api`    | `^1.9.0`   | `./observability` only (optional)                                                           |
 
 The runtime is **Node.js 24 or newer**.
 
@@ -247,7 +254,8 @@ An account with nothing stored is "no subscription" until a webhook arrives or t
 | `maxSnapshotAgeMs`                                           | number                                 | 24 hours         | The age after which a snapshot is refreshed in the background on its next read                                                                          |
 | `cache`, `cacheTtlMs`                                        | `SubscriptionCache`, number            | none, 30 seconds | An optional string cache in front of the store; a lookup or a delete is waited for at most one second                                                   |
 | `observer`                                                   | `SubscriptionObserver`                 | none             | Counters and timings                                                                                                                                    |
-| `logger`                                                     | `SubscriptionLogger`                   | NestJS `Logger`  | Where warnings go: a fixed sentence, an error code and, at most, a short salted hash of the account                                                     |
+| `tracer`                                                     | `SubscriptionTracer`                   | none             | Wraps webhook requests, refreshes and reconciliation runs in spans (see [Observability](#-observability))                                               |
+| `logger`                                                     | `SubscriptionLogger`                   | NestJS `Logger`  | Where warnings go: one entry with a stable code, a fixed sentence and, where there is one, an error code (see [Log events](#log-events))                |
 | `eventRetentionMs`                                           | number                                 | 7 days           | How long processed event identifiers are kept for de-duplication                                                                                        |
 | `webhookDeadlineMs`                                          | number                                 | 30 seconds       | How long the receiver works on one notification before it answers with a temporary failure (at most 60 seconds)                                         |
 | `webhookController`                                          | boolean                                | `false`          | Mounts the webhook controller. Needs `webhookPath` and cannot be combined with `multiTenant`                                                            |
@@ -413,7 +421,92 @@ Changes are `started`, `renewed`, `trial_converted`, `will_not_renew`, `will_ren
 - **A change hook must not await `reconcile()`.** Reconciliation delivers pending changes, including the ones this hook is being called for, so a hook that waits for a run waits on its own pending changes and they are delivered again.
 - The hook is never awaited inside the webhook's response deadline.
 
-An optional **observer** receives `onRefresh`, `onSourceError`, `onCacheLookup`, `onGuardDecision`, `onChangeDelivery`, `onWebhook` and `onBackgroundRefreshFailure`. Its payloads hold counts, outcomes, durations and error codes, and no account identifier and no payload.
+An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, `onCacheLookup`, `onGuardDecision`, `onChangeDelivery`, `onWebhook`, `onBackgroundRefreshFailure` and `onReconcile`. Its payloads hold counts, outcomes, durations, error codes and, for a source read, the source's name, and no account identifier and no payload.
+
+---
+
+## 📈 Observability
+
+The library writes warnings with stable codes in every setup. Metrics and spans are optional: the root entry point imports no metrics or tracing package. The `./observability` subpath implements both, and importing it needs all of its peers:
+
+```bash
+pnpm add @bymax-one/nest-core prom-client @opentelemetry/api
+```
+
+```ts
+import type { DynamicModule } from '@nestjs/common'
+import { SubscriptionModule, type SubscriptionOptionsInput } from '@bymax-one/nest-subscription'
+import {
+  SubscriptionMetrics,
+  SubscriptionObservabilityModule,
+  SubscriptionTracing
+} from '@bymax-one/nest-subscription/observability'
+
+/** `base` is the configuration of the Quick Start: source, store, account resolver. */
+export function observedSubscription(base: SubscriptionOptionsInput): DynamicModule {
+  return SubscriptionModule.forRootAsync({
+    imports: [SubscriptionObservabilityModule],
+    inject: [SubscriptionMetrics, SubscriptionTracing],
+    useFactory: (metrics: SubscriptionMetrics, tracing: SubscriptionTracing) => ({
+      ...base,
+      observer: metrics.observer,
+      tracer: tracing
+    })
+  })
+}
+```
+
+With the webhook controller, pass `webhookPath` beside the factory (see [Configuration](#-configuration)). The metrics appear on the scrape endpoint of `BymaxCoreModule.forRoot({ metrics: { enabled: true } })`, which finds the contributor by its marker. A host that already has an observer keeps it with `combineSubscriptionObservers(metrics.observer, itsOwn)`.
+
+### Metrics
+
+No label holds an account, a tenant, an event identifier or a source name. Every counter is published at zero from the start, with one series per outcome, except the guard's, whose series appear with the first decision of each kind.
+
+| Metric                                                 | Type      | Labels            | Counts                                                                            |
+| ------------------------------------------------------ | --------- | ----------------- | --------------------------------------------------------------------------------- |
+| `bymax_subscription_webhook_events_total`              | counter   | `outcome`         | Webhook requests: `processed`, `duplicate`, `ignored`, `refused`, `failed`        |
+| `bymax_subscription_webhook_duration_seconds`          | histogram | none              | Time from the receipt of a webhook request to its answer                          |
+| `bymax_subscription_refreshes_total`                   | counter   | `outcome`         | Refreshes: `written`, `superseded`, `source_error`, `store_error`                 |
+| `bymax_subscription_refresh_duration_seconds`          | histogram | none              | Time a refresh took, whatever the outcome                                         |
+| `bymax_subscription_changes_total`                     | counter   | none              | Changes stored by refreshes                                                       |
+| `bymax_subscription_change_deliveries_total`           | counter   | `outcome`         | Calls of the change hook: `delivered`, `failed`                                   |
+| `bymax_subscription_guard_decisions_total`             | counter   | `outcome`, `code` | Guard decisions: `allowed` or `refused`, with the catalogue code or `none`        |
+| `bymax_subscription_cache_lookups_total`               | counter   | `outcome`         | Lookups in the snapshot cache: `hit`, `miss`                                      |
+| `bymax_subscription_background_refresh_failures_total` | counter   | none              | Background refreshes of stale snapshots that failed                               |
+| `bymax_subscription_reconcile_runs_total`              | counter   | `outcome`         | Reconciliation runs: `completed`, `failed`; stays at zero until the host runs one |
+| `bymax_subscription_reconcile_accounts_total`          | counter   | `outcome`         | Accounts of those runs: `refreshed`, `failed`                                     |
+
+### Spans
+
+| Span                     | `bymax.subscription.outcome`                             |
+| ------------------------ | -------------------------------------------------------- |
+| `subscription.webhook`   | `processed`, `duplicate`, `ignored`, `refused`, `failed` |
+| `subscription.refresh`   | `written`, `superseded`, `source_error`, `store_error`   |
+| `subscription.reconcile` | `completed`, `failed`                                    |
+
+The status is `ERROR` for `failed`, `source_error` and `store_error`; its message is the library's error code when the operation threw one, and the outcome otherwise. No span carries an identifier, a payload or the text of an error. There is one `subscription.refresh` span per read of the source, shared by the callers that joined it, and it is a child of the webhook or reconciliation span that started the read, when one did. With no OpenTelemetry SDK registered, the API's spans are no-ops. A host without OpenTelemetry can pass its own `SubscriptionTracer` as `tracer` and import nothing from the subpath.
+
+### Log events
+
+Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); in the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
+
+| `event`                                  | Written when                                                     | `errorCode` possible |
+| ---------------------------------------- | ---------------------------------------------------------------- | -------------------- |
+| `SUBSCRIPTION_BACKGROUND_REFRESH_FAILED` | A background refresh of a stale snapshot failed                  | yes                  |
+| `SUBSCRIPTION_CHANGE_HOOK_FAILED`        | The change hook failed; the changes stay pending                 | yes                  |
+| `SUBSCRIPTION_CHANGE_CLEAR_FAILED`       | Delivered changes could not be cleared; they are delivered again | yes                  |
+| `SUBSCRIPTION_CHANGE_READ_FAILED`        | The pending changes of an account could not be read              | yes                  |
+| `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`     | A failed webhook event could not be forgotten                    | yes                  |
+| `SUBSCRIPTION_EVENT_PURGE_FAILED`        | Old processed event identifiers could not be purged              | yes                  |
+| `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once     | no                   |
+| `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
+| `SUBSCRIPTION_EVENT_UNIDENTIFIED`        | A provider event named only anonymous identifiers                | no                   |
+
+The `SUBSCRIPTION_WEBHOOK_HEADER_ONLY` and `SUBSCRIPTION_EVENT_UNIDENTIFIED` warnings are written by the adapter, to the `logger` given to `revenueCatSource`; without one they are not written.
+
+### No health indicator
+
+The library registers none. Its only external service is the billing source: a readiness probe against it would spend the provider's quota, and a provider outage would take every instance out of rotation at once while the stored snapshots still answer. Alert on `bymax_subscription_refreshes_total{outcome="source_error"}` instead. The store belongs to the host, which probes it itself.
 
 ---
 
@@ -556,7 +649,7 @@ async function duringAnOutage(scenario: () => Promise<void>): Promise<void> {
   - A moved `fetchedAt` is later than the instant its read started.
   - When the source reports `sourceUpdatedAt` for some reads only, a read without it can store a `fetchedAt` earlier than the one it replaced. Should a later write then repeat an earlier `fetchedAt` to the millisecond, a refresh still comparing with that earlier state does not tell the two apart.
 - `InMemorySubscriptionStore` is for tests and development only. `storeConformanceCases()` returns the cases a host runs against its own store from any test runner; each fails by throwing an assertion error (see [Examples by subpath](#examples-by-subpath)).
-- `createCapture()` and `assertNoSentinel(capture, sentinels)` check that no log line or observer payload holds a value the test chose as a sentinel. **`assertNoSentinel` searches plain data only**: strings, numbers, bigints, booleans, the members of `Map` and `Set`, and the names and values of any other object's own enumerable string-keyed properties, calling its own enumerable getters. It does not search an `Error`'s `stack` or its constructor's `message` and `cause`, a `Date`'s time, a `Buffer`'s text (its bytes are compared as numbers), prototype getters, non-enumerable properties, private fields, symbols or functions, so a value that reaches a payload only through one of those is not found.
+- `createCapture()` and `assertNoSentinel(capture, sentinels)` check that no log line (`capture.lines`), log entry (`capture.entries`) or observer payload holds a value the test chose as a sentinel. **`assertNoSentinel` searches plain data only**: strings, numbers, bigints, booleans, the members of `Map` and `Set`, and the names and values of any other object's own enumerable string-keyed properties, calling its own enumerable getters. It does not search an `Error`'s `stack` or its constructor's `message` and `cause`, a `Date`'s time, a `Buffer`'s text (its bytes are compared as numbers), prototype getters, non-enumerable properties, private fields, symbols or functions, so a value that reaches a payload only through one of those is not found.
 
 This repository's own end-to-end suite runs one set of routes and one change hook against the fake source and against the RevenueCat adapter over HTTP to a local stand-in that serves recorded fixtures, with the module configuration as the only difference between the runs.
 
@@ -699,13 +792,15 @@ The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm
 | `SubscriptionSource`, `SourceNotification`, `SourceCapabilities`, `OperationResult`, `WebhookRequest`, `WebhookVerification`                                            | port types       | The source an adapter implements                                                                                                                                   |
 | `SubscriptionChangeHook`, `SubscriptionChangeNotification`, `diffSnapshots`                                                                                             | notifications    | The hook's types, and the pure comparison of two snapshots                                                                                                         |
 | `SubscriptionObserver` and its event types                                                                                                                              | observer         | Counters and timings                                                                                                                                               |
+| `SubscriptionTracer`, `SubscriptionSpanName`, `SubscriptionSpanOutcome`, `SubscriptionSpanResult`                                                                       | tracing          | The port a span implementation fills                                                                                                                               |
 | `SubscriptionCapabilities`, `StopRenewalOutcome`, `ResumeOutcome`, `ChangeProductOutcome`, `ExtendOutcome`, `RefundOutcome`, `PersonMustAct`, `Unconfirmed`, `ReadBack` | management types | The results of the operations                                                                                                                                      |
 | `AgedSnapshot`, `ReconcileOptions`, `ReconcileResult`, `Wait`                                                                                                           | types            | Read and reconciliation shapes                                                                                                                                     |
 | `SubscriptionCache`, `SubscriptionLogger`, `SubscriptionFailPolicy`, `Clock`, `AccountReference`, `WebhookContext`                                                      | types            | The small contracts the options and the methods take                                                                                                               |
+| `SUBSCRIPTION_LOG_CODES`, `SubscriptionLogCode`, `SubscriptionLogEntry`                                                                                                 | log events       | The stable codes and the entry shape                                                                                                                               |
 | `SubscriptionError`, `SUBSCRIPTION_ERROR_CODES`, `SubscriptionErrorCode`                                                                                                | errors           | The one error class and the closed catalogue                                                                                                                       |
 | `Secret`, `SECRET_PLACEHOLDER`, `encodeAccountKey`, `decodeAccountKey`, `hashAccountKey`, the `SUBSCRIPTION_*` injection tokens                                         | support          | Held secrets, account keys and the symbol tokens                                                                                                                   |
 
-`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet.
+`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SUBSCRIPTION_LOG_CODES` and its types.
 
 ### Examples by subpath
 

@@ -128,7 +128,7 @@ export function harness(multiTenant = false): Harness {
     options,
     refresher,
     null,
-    new Reconciler(store, clock, refresher, options, null),
+    new Reconciler(store, clock, refresher, options, null, new ObserverBridge(null, clock)),
     bridge
   )
   return {

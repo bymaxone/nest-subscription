@@ -14,7 +14,7 @@ import type { SubscriptionChange, SubscriptionSnapshot } from '@bymax-one/nest-s
 
 import type { AccountResolver } from '../guard/account-resolver.types'
 import type { SubscriptionLogger } from '../logging/subscription-logger'
-import type { SubscriptionObserver } from '../observer/observer.types'
+import type { SubscriptionObserver, SubscriptionTracer } from '../observer/observer.types'
 
 /** What the guard does when it cannot show a snapshot current: refuse, or trust the last one. */
 export type SubscriptionFailPolicy = 'refuse' | 'last_known_state'
@@ -120,9 +120,11 @@ export interface SubscriptionOptionsInput {
   readonly cache?: SubscriptionCache
   /** The optional observer. */
   readonly observer?: SubscriptionObserver
+  /** The optional tracer: wraps a webhook request, a refresh and a reconciliation in spans. */
+  readonly tracer?: SubscriptionTracer
   /**
-   * Where the library writes its warnings. Defaults to a NestJS `Logger`. A line holds a fixed
-   * sentence and an error code, and never an account, a tenant or a payload.
+   * Where the library writes its warnings. Defaults to a NestJS `Logger`. Each is a
+   * `SubscriptionLogEntry`, which never holds an account identifier, a tenant or a payload.
    */
   readonly logger?: SubscriptionLogger
   /**
@@ -211,6 +213,8 @@ export interface ResolvedSubscriptionOptions {
   readonly cache: SubscriptionCache | null
   /** The observer, or `null` when the host set none. */
   readonly observer: SubscriptionObserver | null
+  /** The tracer, or `null` when the host set none. */
+  readonly tracer: SubscriptionTracer | null
   /** Where the library writes its warnings. */
   readonly logger: SubscriptionLogger
   /** How long processed event identifiers are kept, in milliseconds. */

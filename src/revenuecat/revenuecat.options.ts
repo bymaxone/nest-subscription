@@ -8,7 +8,10 @@
 import { Secret, SubscriptionError, type Clock } from '@bymax-one/nest-subscription/internal'
 import type { SecretInput } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
-import type { SubscriptionEnvironment } from '@bymax-one/nest-subscription/shared'
+import type {
+  SubscriptionEnvironment,
+  SubscriptionLogEntry
+} from '@bymax-one/nest-subscription/shared'
 
 /** The base address of version 2 of the RevenueCat REST API. */
 export const DEFAULT_BASE_URL = 'https://api.revenuecat.com/v2'
@@ -34,8 +37,11 @@ export type RevenueCatFetch = (input: string, init: RequestInit) => Promise<Resp
 
 /** The one method of the logger the adapter uses; the framework's `Logger` has it. */
 export interface RevenueCatLogger {
-  /** Writes one warning line. */
-  warn(message: string): void
+  /**
+   * Writes one warning, a `SubscriptionLogEntry`. A logger that takes any value, such as the
+   * framework's `Logger`, satisfies this; one typed for a string alone does not.
+   */
+  warn(entry: SubscriptionLogEntry): void
 }
 
 /** What the adapter tells the host about an event that names only anonymous identifiers. */

@@ -231,7 +231,10 @@ describe('revenueCatSource options', () => {
     const warn = jest.fn()
     sourceWith({ webhookAuthorization: AUTHORIZATION, logger: { warn } })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn).toHaveBeenCalledWith(HEADER_ONLY_WARNING)
+    expect(warn).toHaveBeenCalledWith({
+      event: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
+      message: HEADER_ONLY_WARNING
+    })
     const quiet = jest.fn()
     sourceWith({
       webhookAuthorization: AUTHORIZATION,
@@ -329,7 +332,10 @@ describe('revenueCatSource webhooks', () => {
     })
     expect(result).toMatchObject({ accepted: true, notification: { accountIds: [] } })
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn).toHaveBeenCalledWith(UNIDENTIFIED_EVENT_LINE)
+    expect(warn).toHaveBeenCalledWith({
+      event: 'SUBSCRIPTION_EVENT_UNIDENTIFIED',
+      message: UNIDENTIFIED_EVENT_LINE
+    })
     expect(UNIDENTIFIED_EVENT_LINE).toBe(
       'A RevenueCat event named only anonymous identifiers, so no account was refreshed.'
     )
@@ -373,6 +379,28 @@ describe('revenueCatSource webhooks', () => {
     expect(
       await failing.verifyWebhook({ rawBody: anonymous, headers: { authorization: AUTHORIZATION } })
     ).toMatchObject({ accepted: true })
+  })
+
+  it('handles the rejection of a logger that returns a promise', async () => {
+    // Scenario: an async `warn` fits the `void` signature; the event is still accepted and the
+    // rejection is listened to.
+    const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
+      reject(new Error('logger rejected'))
+    })
+    const source = sourceWith({
+      webhookAuthorization: AUTHORIZATION,
+      webhookSigningSecret: SIGNING,
+      logger: { warn: () => ({ then }) }
+    })
+    const body = encode(loadFixture('webhook-anonymous-only'))
+    expect(
+      await source.verifyWebhook({
+        rawBody: body,
+        headers: { authorization: AUTHORIZATION, ...signed(body) }
+      })
+    ).toMatchObject({ accepted: true })
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(then).toHaveBeenCalledTimes(1)
   })
 
   it('handles the rejection of a callback that returns a promise', async () => {

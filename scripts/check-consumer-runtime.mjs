@@ -15,8 +15,9 @@
  *    namespace is turned into a hard error by a resolve hook and recorded, so the gate fails on
  *    the first request rather than on a log line.
  * 2. `.`, `./revenuecat`, `./finance` and `./testing` load with the NestJS peers available and
- *    neither optional peer (`@bymax-one/nest-cache`, `@bymax-one/nest-core`) resolvable: the
- *    library runs without them.
+ *    no optional peer (`@bymax-one/nest-cache`, `@bymax-one/nest-core`, `@opentelemetry/api`,
+ *    `prom-client`) resolvable: the library runs without them. `./observability` loads with its
+ *    peers available.
  * 3. Every entry exports the names its subpath promises.
  * 4. Every file the `exports` map names, the internal bundle included, is in the tarball, and the
  *    tarball holds nothing but `dist/` and the package's own documents.
@@ -67,7 +68,12 @@ const packageName = JSON.parse(readFileSync(join(rootDir, 'package.json'), 'utf8
 const consumerDir = join(rootDir, '.consumer-runtime-check')
 
 /** The peers a host may leave out: the library runs without them. */
-const OPTIONAL_PEERS = ['@bymax-one/nest-cache', '@bymax-one/nest-core']
+const OPTIONAL_PEERS = [
+  '@bymax-one/nest-cache',
+  '@bymax-one/nest-core',
+  '@opentelemetry/api',
+  'prom-client'
+]
 
 /** The packages a host of the NestJS module provides and the `shared` subpath must not need. */
 const FRAMEWORK = ['@nestjs/', 'rxjs', 'reflect-metadata']
@@ -88,6 +94,14 @@ const TESTING_EXPORTS = [
   'storeConformanceCases'
 ]
 
+/** Every runtime name of the `observability` subpath. */
+const OBSERVABILITY_EXPORTS = [
+  'SubscriptionMetrics',
+  'SubscriptionObservabilityModule',
+  'SubscriptionTracing',
+  'combineSubscriptionObservers'
+]
+
 /** Every runtime name of the root entry point. */
 const ROOT_EXPORTS = [
   'EntitlementGuard',
@@ -96,6 +110,7 @@ const ROOT_EXPORTS = [
   'SUBSCRIPTION_CACHE',
   'SUBSCRIPTION_CLOCK',
   'SUBSCRIPTION_ERROR_CODES',
+  'SUBSCRIPTION_LOG_CODES',
   'SUBSCRIPTION_OBSERVER',
   'SUBSCRIPTION_OPTIONS',
   'SUBSCRIPTION_SOURCE',
@@ -121,6 +136,7 @@ const SHARED_EXPORTS = [
   'CHANGE_KINDS',
   'SUBSCRIPTION_ENVIRONMENTS',
   'SUBSCRIPTION_ERROR_CODES',
+  'SUBSCRIPTION_LOG_CODES',
   'SUBSCRIPTION_ORIGINS',
   'SUBSCRIPTION_STATUSES',
   'SubscriptionError',
@@ -135,6 +151,7 @@ const CORE_DIR = '/dist/core/'
 const INTERNAL_DIR = '/dist/internal/'
 const REVENUECAT_DIR = '/dist/revenuecat/'
 const FINANCE_DIR = '/dist/finance/'
+const OBSERVABILITY_DIR = '/dist/observability/'
 
 /**
  * The probes: which subpaths load together, which namespaces are denied and what is exported.
@@ -143,12 +160,12 @@ const FINANCE_DIR = '/dist/finance/'
  */
 const PROBES = [
   {
-    label: 'shared without NestJS, its companions or either optional peer',
+    label: 'shared without NestJS, its companions or any optional peer',
     deny: [...FRAMEWORK, ...OPTIONAL_PEERS],
     entries: { './shared': SHARED_EXPORTS }
   },
   {
-    label: 'root, adapters and testing without either optional peer',
+    label: 'root, adapters and testing without any optional peer',
     deny: OPTIONAL_PEERS,
     entries: {
       '.': ROOT_EXPORTS,
@@ -185,14 +202,21 @@ const PROBES = [
       ['testing markEventProcessed', '.']
     ]
   },
+  {
+    label: 'observability with its peers, beside the root',
+    deny: [],
+    entries: { '.': ROOT_EXPORTS, './observability': OBSERVABILITY_EXPORTS },
+    loaded: [CORE_DIR, OBSERVABILITY_DIR],
+    notLoaded: [REVENUECAT_DIR, FINANCE_DIR]
+  },
   // NFR05: an adapter the host did not configure loads none of its code. Each probe loads the root
   // and at most one adapter, and reads back which files the resolver handed out.
   {
-    label: 'root alone loads neither adapter',
+    label: 'root alone loads neither adapter nor the observability bundle',
     deny: OPTIONAL_PEERS,
     entries: { '.': ROOT_EXPORTS },
     loaded: [CORE_DIR, INTERNAL_DIR],
-    notLoaded: [REVENUECAT_DIR, FINANCE_DIR]
+    notLoaded: [REVENUECAT_DIR, FINANCE_DIR, OBSERVABILITY_DIR]
   },
   {
     label: 'root and the RevenueCat adapter load no file of the Finance adapter',

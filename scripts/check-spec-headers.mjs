@@ -40,6 +40,7 @@ export const LAYERS = [
   'revenuecat',
   'finance',
   'testing',
+  'observability',
   'e2e',
   'repository',
   'tests'

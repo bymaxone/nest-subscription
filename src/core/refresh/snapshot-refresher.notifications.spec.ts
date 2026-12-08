@@ -6,6 +6,7 @@
  * errors at no cost when there is none.
  * @layer core
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import {
   SubscriptionError,
   encodeAccountKey,
@@ -136,7 +137,10 @@ function dispatcherOver(
   clock: ManualClock,
   lines: string[] = []
 ): ChangeDispatcher {
-  const logger = { warn: (message: string): void => void lines.push(message) }
+  const logger = {
+    warn: (warning: string | SubscriptionLogEntry): void =>
+      void lines.push((warning as SubscriptionLogEntry).message)
+  }
   return new ChangeDispatcher(hook, store, logger, new ObserverBridge(null, clock))
 }
 

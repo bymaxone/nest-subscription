@@ -16,10 +16,11 @@ import type {
   WebhookRequest,
   WebhookVerification
 } from '@bymax-one/nest-subscription/internal'
-import type {
-  SubscriptionEnvironment,
-  SubscriptionRecord,
-  SubscriptionSnapshot
+import {
+  SUBSCRIPTION_LOG_CODES,
+  type SubscriptionEnvironment,
+  type SubscriptionRecord,
+  type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
 import { capabilitiesOf } from './management/capabilities'
@@ -37,6 +38,7 @@ import {
 } from './revenuecat.options'
 import { parseEvent } from './webhook/parse-event'
 import { REFUSED, isAuthentic, reportWeakMethod } from './webhook/verify-webhook'
+import { writeWarning } from './write-warning'
 
 /** The name stored on every snapshot this source makes. */
 export const REVENUECAT_SOURCE_NAME = 'revenuecat'
@@ -120,11 +122,10 @@ class RevenueCatSource implements SubscriptionSource {
 
   /** Records an event that named no account, with no identifier, and never fails the request. */
   #reportUnidentified(kind: string, environment: SubscriptionEnvironment): void {
-    try {
-      this.#options.logger?.warn(UNIDENTIFIED_EVENT_LINE)
-    } catch {
-      // A logger that fails must not fail the verification.
-    }
+    writeWarning(this.#options.logger, {
+      event: SUBSCRIPTION_LOG_CODES.EVENT_UNIDENTIFIED,
+      message: UNIDENTIFIED_EVENT_LINE
+    })
     try {
       // `Promise.resolve` adopts a returned promise or thenable, so its rejection is handled here.
       void Promise.resolve(this.#options.onUnidentifiedEvent?.({ kind, environment })).catch(

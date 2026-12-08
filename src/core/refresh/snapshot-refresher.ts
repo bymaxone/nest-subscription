@@ -137,7 +137,7 @@ export class SnapshotRefresher {
    */
   async refresh(account: AccountReference): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
-    const flight = await this.#flights.run(key, () => this.#refreshOnce(key, account))
+    const flight = await this.#flights.run(key, () => this.#traced(key, account))
     // The flight has been released here, so a hook that refreshes this account starts a flight of
     // its own. Every caller that shared the flight gets the one result, and its delivery is
     // started once.
@@ -156,12 +156,33 @@ export class SnapshotRefresher {
    */
   async refreshAfter(account: AccountReference): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
-    const flight = await this.#flights.runAfter(key, () => this.#refreshOnce(key, account))
+    const flight = await this.#flights.runAfter(key, () => this.#traced(key, account))
     return flight.finish()
   }
 
-  /** One read of the source and the ordered write of its result, reported to the observer. */
-  async #refreshOnce(key: string, account: AccountReference): Promise<Flight> {
+  /** The work of one flight inside its span, so one read of the source has one span. */
+  #traced(key: string, account: AccountReference): Promise<Flight> {
+    let failure: 'source_error' | 'store_error' = 'source_error'
+    return this.observer.trace(
+      'subscription.refresh',
+      () =>
+        this.#refreshOnce(key, account, () => {
+          failure = 'store_error'
+        }),
+      (flight) => (flight.written ? 'written' : 'superseded'),
+      () => failure
+    )
+  }
+
+  /**
+   * One read of the source and the ordered write of its result, reported to the observer.
+   * `sourceRead` is called once the read succeeded.
+   */
+  async #refreshOnce(
+    key: string,
+    account: AccountReference,
+    sourceRead: () => void
+  ): Promise<Flight> {
     const started = this.observer.mark()
     // Taken before the read and formatted after it, so an unreadable clock fails the refresh where
     // the result is stored and not before the source is called.
@@ -173,8 +194,15 @@ export class SnapshotRefresher {
       this.observer.sourceError(this.source.name, started)
       throw error
     }
-    const fetchedAt = new Date(readFrom).toISOString()
-    const result = await this.#store(key, account, { ...read, fetchedAt })
+    sourceRead()
+    let result: Flight
+    try {
+      const fetchedAt = new Date(readFrom).toISOString()
+      result = await this.#store(key, account, { ...read, fetchedAt })
+    } catch (error) {
+      this.observer.storeError(this.source.name, started)
+      throw error
+    }
     this.observer.refresh(
       result.written ? 'written' : 'superseded',
       this.source.name,

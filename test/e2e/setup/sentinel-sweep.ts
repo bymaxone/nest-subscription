@@ -113,11 +113,16 @@ function isLogger(value: unknown): value is LoggerService {
   )
 }
 
+/** The searchable text of one logged argument: a string as it is, an entry with all its fields. */
+function loggedText(part: unknown): string {
+  return typeof part === 'string' ? part : (JSON.stringify(part) ?? '')
+}
+
 /** A logger for the framework's static `Logger` that records every message. */
 function recordLogger(into: string[]): () => void {
   const previous: unknown = Reflect.get(Logger, 'staticInstanceRef')
   const write = (message: unknown, ...rest: unknown[]): void => {
-    into.push([message, ...rest].map((part) => (typeof part === 'string' ? part : '')).join(' '))
+    into.push([message, ...rest].map(loggedText).join(' '))
   }
   Logger.overrideLogger({
     log: write,
@@ -137,7 +142,10 @@ function recordLogger(into: string[]): () => void {
 function finish(file: string): FileResult {
   const sentinels = declaredSentinels()
   const all: Recording = {
-    lines: [...recording.lines, ...watched.flatMap((capture) => [...capture.lines])],
+    lines: [
+      ...recording.lines,
+      ...watched.flatMap((capture) => [...capture.lines, ...capture.entries.map(loggedText)])
+    ],
     payloads: [...recording.payloads, ...watched.flatMap((capture) => [...capture.payloads])],
     bodies: recording.bodies,
     errors: recording.errors

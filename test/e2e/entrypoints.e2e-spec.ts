@@ -6,6 +6,7 @@
 import * as core from '@bymax-one/nest-subscription'
 import * as finance from '@bymax-one/nest-subscription/finance'
 import * as internal from '@bymax-one/nest-subscription/internal'
+import * as observability from '@bymax-one/nest-subscription/observability'
 import * as revenuecat from '@bymax-one/nest-subscription/revenuecat'
 import * as shared from '@bymax-one/nest-subscription/shared'
 import * as testing from '@bymax-one/nest-subscription/testing'
@@ -19,6 +20,7 @@ const ROOT_NAMES = [
   'SUBSCRIPTION_SOURCE',
   'SUBSCRIPTION_STORE',
   'SUBSCRIPTION_ERROR_CODES',
+  'SUBSCRIPTION_LOG_CODES',
   'SECRET_PLACEHOLDER',
   'EntitlementGuard',
   'RequiresEntitlement',
@@ -45,6 +47,7 @@ describe('entry points', () => {
       'CHANGE_KINDS',
       'SUBSCRIPTION_ENVIRONMENTS',
       'SUBSCRIPTION_ERROR_CODES',
+      'SUBSCRIPTION_LOG_CODES',
       'SUBSCRIPTION_ORIGINS',
       'SUBSCRIPTION_STATUSES',
       'SubscriptionError',
@@ -53,7 +56,7 @@ describe('entry points', () => {
       'parseInstant',
       'resolveEntitlements'
     ])
-    expect(Object.values(shared)).toHaveLength(10)
+    expect(Object.values(shared)).toHaveLength(11)
     expect([...shared.SUBSCRIPTION_ENVIRONMENTS]).toEqual(['production', 'sandbox'])
   })
 
@@ -61,7 +64,7 @@ describe('entry points', () => {
     // Scenario: the root and the internal bundle re-export the error class that the shared subpath
     // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
-    expect(Object.values(core)).toHaveLength(23)
+    expect(Object.values(core)).toHaveLength(24)
     expect(Object.keys(internal).sort()).toEqual(
       [
         'SUBSCRIPTION_CACHE',
@@ -103,6 +106,17 @@ describe('entry points', () => {
       'storeConformanceCases'
     ])
     expect(Object.values(testing)).toHaveLength(9)
+  })
+
+  it('exposes exactly the names of the observability subpath', () => {
+    // Scenario: the contributor, its module, the tracer and the observer combiner.
+    expect(Object.keys(observability).sort()).toEqual([
+      'SubscriptionMetrics',
+      'SubscriptionObservabilityModule',
+      'SubscriptionTracing',
+      'combineSubscriptionObservers'
+    ])
+    expect(Object.values(observability)).toHaveLength(4)
   })
 
   it('raises one error class whichever entry point it is reached from', () => {

@@ -89,7 +89,17 @@ const FORBIDDEN = [
     'src/shared/index.ts',
     "import { a } from '@bymax-one/nest-subscription/internal'\nexport { a }\n"
   ],
-  ['src/shared/index.ts', "import { a } from 'node:fs'\nexport { a }\n"]
+  ['src/shared/index.ts', "import { a } from 'node:fs'\nexport { a }\n"],
+  // Only `observability` may load what the optional peers of that subpath provide.
+  ...['core', 'internal', 'revenuecat', 'finance', 'testing'].flatMap((directory) =>
+    [
+      '@opentelemetry/api',
+      'prom-client',
+      '@bymax-one/nest-core/metrics',
+      '@bymax-one/nest-subscription/observability'
+    ].map((from) => [`src/${directory}/index.ts`, `import { a } from '${from}'\nexport { a }\n`])
+  ),
+  ['src/observability/index.ts', "import { a } from '../core'\nexport { a }\n"]
 ]
 
 const ALLOWED = [
@@ -114,7 +124,9 @@ const ALLOWED = [
     'src/testing/index.ts',
     "import { a } from '@bymax-one/nest-subscription/revenuecat'\nexport { a }\n"
   ],
-  ['src/shared/index.ts', "import { a } from './values'\nexport { a }\n"]
+  ['src/shared/index.ts', "import { a } from './values'\nexport { a }\n"],
+  ['src/observability/index.ts', "import { a } from 'prom-client'\nexport { a }\n"],
+  ['src/observability/index.ts', "import { a } from '@bymax-one/nest-subscription'\nexport { a }\n"]
 ]
 
 for (const [path, code] of FORBIDDEN) {
@@ -131,11 +143,12 @@ for (const [path, code] of ALLOWED) {
 
 // The sibling directories each directory may not reach by a relative path.
 const REFUSED_SIBLINGS = {
-  internal: ['core', 'revenuecat', 'finance', 'testing'],
-  core: ['revenuecat', 'finance', 'testing', 'internal'],
-  revenuecat: ['core', 'finance', 'testing', 'internal'],
-  finance: ['core', 'revenuecat', 'testing', 'internal'],
-  testing: ['core', 'internal']
+  internal: ['core', 'revenuecat', 'finance', 'testing', 'observability'],
+  core: ['revenuecat', 'finance', 'testing', 'internal', 'observability'],
+  revenuecat: ['core', 'finance', 'testing', 'internal', 'observability'],
+  finance: ['core', 'revenuecat', 'testing', 'internal', 'observability'],
+  testing: ['core', 'internal', 'observability'],
+  observability: ['core', 'revenuecat', 'finance', 'testing', 'internal']
 }
 
 // A nested file climbs out of its own directory with any number of `../`.

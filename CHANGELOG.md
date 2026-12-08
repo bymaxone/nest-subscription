@@ -18,6 +18,23 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Added
+
+- **`@bymax-one/nest-subscription/observability`**, a new optional subpath: `SubscriptionMetrics` (Prometheus metrics named `bymax_subscription_*`, registered through `@bymax-one/nest-core`), `SubscriptionTracing` (OpenTelemetry spans for webhook requests, refreshes and reconciliation runs), `SubscriptionObservabilityModule` and `combineSubscriptionObservers`. It needs the optional peers `@bymax-one/nest-core`, `prom-client` and `@opentelemetry/api`; the other entry points import none of them.
+- A `tracer` module option and the `SubscriptionTracer` port, for a host that traces with something of its own.
+- Observer hooks: `onStoreError`, a refresh that read the source and could not store the result, and `onReconcile`, the end of a reconciliation run.
+- `SUBSCRIPTION_LOG_CODES`, one stable code for every warning passed to a logger's `warn`, and `entries` on the capture of `./testing`.
+
+### Changed
+
+- **Breaking for a custom logger typed for a string: `warn` now receives an object.** Every warning passed to `warn` is a `SubscriptionLogEntry` (`{ event, message, errorCode? }`), whose `message` is the sentence written before. `SubscriptionLogger` and `RevenueCatLogger` declare that parameter, so a logger typed `warn(message: string)` no longer compiles; the NestJS `Logger`, `console` and any logger that takes any value keep working. Migrate such a logger as `warn: (entry) => log(entry.message)`.
+
+### Fixed
+
+- A `logger` whose `warn` returns a promise that rejects no longer leaves an unhandled rejection, in the module or in `revenueCatSource`.
+
+**Apply to a derived backend:** if it passes its own `logger` to the module or to `revenueCatSource`, type its parameter as `SubscriptionLogEntry` and read `entry.message` (or `entry.event`) where it read the argument as text; a test that compares captured log lines through `createCapture()` needs no change. To collect metrics and spans, install the subpath's optional peers and wire the subpath as the README's Observability section shows; nothing is collected until it does.
+
 ## [1.0.4] - 2026-12-07
 
 ### Changed

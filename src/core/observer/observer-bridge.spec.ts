@@ -29,6 +29,16 @@ const EVENTS: ReadonlyArray<{
     payload: { source: 'fake', durationMs: 40 }
   },
   {
+    name: 'onStoreError',
+    report: (bridge, at) => bridge.storeError('fake', at),
+    payload: { source: 'fake', durationMs: 40 }
+  },
+  {
+    name: 'onReconcile',
+    report: (bridge, at) => bridge.reconcile('completed', 3, 1, at),
+    payload: { outcome: 'completed', refreshed: 3, failed: 1, durationMs: 40 }
+  },
+  {
     name: 'onCacheLookup',
     report: (bridge) => bridge.cacheLookup('hit'),
     payload: { outcome: 'hit' }

@@ -4,6 +4,7 @@
  * of the purge is logged by its code and does not end the run.
  * @layer core
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import { SubscriptionError, type SubscriptionStore } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 import {
@@ -35,13 +36,27 @@ function setup(
     store,
     clock,
     accountResolver: () => null,
-    logger: { warn: (line: string) => void lines.push(line) },
+    logger: {
+      warn: (warning: string | SubscriptionLogEntry) =>
+        void lines.push((warning as SubscriptionLogEntry).message)
+    },
     ...(eventRetentionMs === undefined ? {} : { eventRetentionMs })
   })
   const bridge = new ObserverBridge(null, clock)
   const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge)
   const dispatcher = new ChangeDispatcher(() => undefined, store, options.logger, bridge)
-  return { reconciler: new Reconciler(store, clock, refresher, options, dispatcher), lines, clock }
+  return {
+    reconciler: new Reconciler(
+      store,
+      clock,
+      refresher,
+      options,
+      dispatcher,
+      new ObserverBridge(null, clock)
+    ),
+    lines,
+    clock
+  }
 }
 
 describe('Reconciler event purge', () => {

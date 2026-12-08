@@ -1,8 +1,8 @@
 /**
- * @fileoverview The bridge between the library's code paths and the host's optional observer. It
- * takes primitives, never payload objects, and builds a payload only when an observer that wants
+ * @fileoverview The bridge between the library's code paths and the host's optional observer and
+ * tracer. It takes primitives, never payload objects, and builds a payload only when an observer that wants
  * it exists, so a host with no observer costs a null check per event and no allocation. Whatever
- * an observer throws or rejects with stays here.
+ * an observer or a tracer throws or rejects with stays here.
  * @layer core
  */
 import type { Clock } from '@bymax-one/nest-subscription/internal'
@@ -12,10 +12,16 @@ import type {
   CacheOutcome,
   ChangeDeliveryOutcome,
   GuardOutcome,
+  ReconcileOutcome,
   RefreshOutcome,
   SubscriptionObserver,
+  SubscriptionSpanName,
+  SubscriptionSpanOutcome,
+  SubscriptionSpanResult,
+  SubscriptionTracer,
   WebhookOutcomeKind
 } from './observer.types'
+import { errorCodeOf } from '../logging/subscription-logger'
 
 /** One reader per observer method, each returning that method or `undefined`. */
 type ObserverPickers = {
@@ -28,13 +34,18 @@ type ObserverPickers = {
 const PICK: ObserverPickers = {
   onRefresh: (observer: SubscriptionObserver) => observer.onRefresh,
   onSourceError: (observer: SubscriptionObserver) => observer.onSourceError,
+  onStoreError: (observer: SubscriptionObserver) => observer.onStoreError,
   onCacheLookup: (observer: SubscriptionObserver) => observer.onCacheLookup,
   onGuardDecision: (observer: SubscriptionObserver) => observer.onGuardDecision,
   onChangeDelivery: (observer: SubscriptionObserver) => observer.onChangeDelivery,
   onWebhook: (observer: SubscriptionObserver) => observer.onWebhook,
   onBackgroundRefreshFailure: (observer: SubscriptionObserver) =>
-    observer.onBackgroundRefreshFailure
+    observer.onBackgroundRefreshFailure,
+  onReconcile: (observer: SubscriptionObserver) => observer.onReconcile
 }
+
+/** How a rejected operation ends when the call site names nothing more precise. */
+const FAILED = (): SubscriptionSpanOutcome => 'failed'
 
 /**
  * Calls the observer's methods safely. A call site reads {@link ObserverBridge.mark} when it
@@ -45,11 +56,45 @@ export class ObserverBridge {
   /**
    * @param observer The host's observer, or `null` when it set none.
    * @param clock The clock durations are measured on.
+   * @param tracer The host's tracer, or `null` when it set none.
    */
   constructor(
     private readonly observer: SubscriptionObserver | null,
-    private readonly clock: Clock
+    private readonly clock: Clock,
+    private readonly tracer: SubscriptionTracer | null = null
   ) {}
+
+  /**
+   * Runs `work` inside a span of the host's tracer and returns its promise, so its value or error
+   * reaches the caller unchanged. The work runs once, also when the tracer never runs it.
+   *
+   * @param name The span.
+   * @param work The operation.
+   * @param ended Names how a resolved operation ended.
+   * @param failed Names how a rejected operation ended; `failed` when omitted.
+   */
+  trace<T>(
+    name: SubscriptionSpanName,
+    work: () => Promise<T>,
+    ended: (value: T) => SubscriptionSpanOutcome,
+    failed: () => SubscriptionSpanOutcome = FAILED
+  ): Promise<T> {
+    const tracer = this.tracer
+    if (tracer === null) return work()
+    let started: Promise<T> | undefined
+    const start = (): Promise<T> => (started ??= work())
+    const run = (): Promise<SubscriptionSpanResult> =>
+      start().then(
+        (value) => ({ outcome: ended(value), code: null }),
+        (error: unknown) => ({ outcome: failed(), code: errorCodeOf(error) })
+      )
+    try {
+      void Promise.resolve(tracer.trace(name, run)).catch(() => undefined)
+    } catch {
+      // A tracer that throws must not affect the operation it traces.
+    }
+    return start()
+  }
 
   /** The clock reading to measure a duration from; `0`, with the clock untouched, with no observer. */
   mark(): number {
@@ -67,6 +112,12 @@ export class ObserverBridge {
   /** Reports a read of the source that failed. */
   sourceError(source: string, startedAt: number): void {
     const hook = this.#hook(PICK.onSourceError)
+    if (hook !== undefined) this.#run(hook, { source, durationMs: this.#since(startedAt) })
+  }
+
+  /** Reports a refresh that read the source and could not store the result. */
+  storeError(source: string, startedAt: number): void {
+    const hook = this.#hook(PICK.onStoreError)
     if (hook !== undefined) this.#run(hook, { source, durationMs: this.#since(startedAt) })
   }
 
@@ -124,6 +175,14 @@ export class ObserverBridge {
   backgroundRefreshFailure(code: SubscriptionErrorCode | null): void {
     const hook = this.#hook(PICK.onBackgroundRefreshFailure)
     if (hook !== undefined) this.#run(hook, { code })
+  }
+
+  /** Reports a reconciliation run that ended. */
+  reconcile(outcome: ReconcileOutcome, refreshed: number, failed: number, startedAt: number): void {
+    const hook = this.#hook(PICK.onReconcile)
+    if (hook !== undefined) {
+      this.#run(hook, { outcome, refreshed, failed, durationMs: this.#since(startedAt) })
+    }
   }
 
   /**

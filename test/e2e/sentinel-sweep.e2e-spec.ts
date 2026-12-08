@@ -68,6 +68,7 @@ describe('sentinel sweep', () => {
       errors: recorded().errors.length
     }
     new Logger('sweep').warn('a recorded line')
+    new Logger('sweep').warn({ message: 'a recorded entry', account: 'a recorded field' })
     const built = await buildGuardedApp()
     const response = await request(built.app.getHttpServer()).get('/premium')
     expect(response.status).toBe(401)
@@ -77,5 +78,8 @@ describe('sentinel sweep', () => {
     expect(recorded().bodies.length).toBeGreaterThan(before.bodies)
     expect(recorded().errors.length).toBeGreaterThan(before.errors)
     expect(recorded().lines.some((line) => line.includes('a recorded line'))).toBe(true)
+    // An entry in object form is searched whole, its fields included.
+    expect(recorded().lines.some((line) => line.includes('a recorded entry'))).toBe(true)
+    expect(recorded().lines.some((line) => line.includes('a recorded field'))).toBe(true)
   })
 })
