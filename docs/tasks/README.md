@@ -151,7 +151,7 @@ These are the scripts of the scaffold P0 brings from `bymaxone/nest-telemetry`. 
 | `createCapture`, `assertNoSentinel`                           | capturing logger and observer, and the sweep for secrets and identifiers | `src/testing/capture.ts`                                                |
 | `SubscriptionMetrics`                                         | Prometheus contributor and the observer that feeds it (D54)              | `src/observability/subscription-metrics.ts`                             |
 | `SubscriptionTracing`                                         | OpenTelemetry implementation of `SubscriptionTracer`                     | `src/observability/subscription-tracing.ts`                             |
-| `SubscriptionObservabilityModule`                             | module providing the two                                                 | `src/observability/observability.module.ts`                             |
+| `SubscriptionObservabilityModule`                             | module providing the metrics and the tracer                              | `src/observability/observability.module.ts`                             |
 | `combineSubscriptionObservers`                                | one observer out of several                                              | `src/observability/combine-observers.ts`                                |
 
 ## 7. Documents written by tasks

@@ -254,7 +254,7 @@ An account with nothing stored is "no subscription" until a webhook arrives or t
 | `maxSnapshotAgeMs`                                           | number                                 | 24 hours         | The age after which a snapshot is refreshed in the background on its next read                                                                          |
 | `cache`, `cacheTtlMs`                                        | `SubscriptionCache`, number            | none, 30 seconds | An optional string cache in front of the store; a lookup or a delete is waited for at most one second                                                   |
 | `observer`                                                   | `SubscriptionObserver`                 | none             | Counters and timings                                                                                                                                    |
-| `tracer`                                                     | `SubscriptionTracer`                   | none             | Wraps each webhook request, refresh and reconciliation run in a span (see [Observability](#-observability))                                             |
+| `tracer`                                                     | `SubscriptionTracer`                   | none             | Wraps webhook requests, refreshes and reconciliation runs in spans (see [Observability](#-observability))                                               |
 | `logger`                                                     | `SubscriptionLogger`                   | NestJS `Logger`  | Where warnings go: one entry with a stable code, a fixed sentence and, where there is one, an error code (see [Log events](#log-events))                |
 | `eventRetentionMs`                                           | number                                 | 7 days           | How long processed event identifiers are kept for de-duplication                                                                                        |
 | `webhookDeadlineMs`                                          | number                                 | 30 seconds       | How long the receiver works on one notification before it answers with a temporary failure (at most 60 seconds)                                         |
@@ -427,7 +427,7 @@ An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, 
 
 ## 📈 Observability
 
-The library writes warnings with stable codes in every setup. Metrics and spans are optional: the root entry point imports no metrics or tracing package. The `./observability` subpath implements both, and importing it needs all three of its peers:
+The library writes warnings with stable codes in every setup. Metrics and spans are optional: the root entry point imports no metrics or tracing package. The `./observability` subpath implements both, and importing it needs all of its peers:
 
 ```bash
 pnpm add @bymax-one/nest-core prom-client @opentelemetry/api
@@ -484,11 +484,11 @@ No label holds an account, a tenant, an event identifier or a source name. Every
 | `subscription.refresh`   | `written`, `superseded`, `source_error`, `store_error`   |
 | `subscription.reconcile` | `completed`, `failed`                                    |
 
-The status is `ERROR` for `failed`, `source_error` and `store_error`; its message is the library's error code when the operation threw one, and the outcome otherwise. No span carries an identifier, a payload or the text of an error. There is one `subscription.refresh` span per read of the source, shared by the callers that joined it, and it is a child of the webhook or reconciliation span that started the read. With no OpenTelemetry SDK registered, the API's spans are no-ops. A host without OpenTelemetry can pass its own `SubscriptionTracer` as `tracer` and import nothing from the subpath.
+The status is `ERROR` for `failed`, `source_error` and `store_error`; its message is the library's error code when the operation threw one, and the outcome otherwise. No span carries an identifier, a payload or the text of an error. There is one `subscription.refresh` span per read of the source, shared by the callers that joined it, and it is a child of the webhook or reconciliation span that started the read, when one did. With no OpenTelemetry SDK registered, the API's spans are no-ops. A host without OpenTelemetry can pass its own `SubscriptionTracer` as `tracer` and import nothing from the subpath.
 
 ### Log events
 
-Every warning is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`, passed to the `logger`'s `warn`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); In the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
+Every warning is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`, passed to the `logger`'s `warn`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); in the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
 
 | `event`                                  | Written when                                                     | `errorCode` possible |
 | ---------------------------------------- | ---------------------------------------------------------------- | -------------------- |
@@ -502,7 +502,7 @@ Every warning is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`, p
 | `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
 | `SUBSCRIPTION_EVENT_UNIDENTIFIED`        | A provider event named only anonymous identifiers                | no                   |
 
-The last two are written by the adapter, to the `logger` given to `revenueCatSource`; without one they are not written.
+The `SUBSCRIPTION_WEBHOOK_HEADER_ONLY` and `SUBSCRIPTION_EVENT_UNIDENTIFIED` warnings are written by the adapter, to the `logger` given to `revenueCatSource`; without one they are not written.
 
 ### No health indicator
 

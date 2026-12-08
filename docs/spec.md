@@ -246,7 +246,7 @@ Both need the unparsed request body. The documentation says how to obtain it in 
 
 **FR33. Delivery.** At least once, after the store write, never inside the webhook's response deadline. The changes are stored with the snapshot, in the same write, marked as not delivered; the mark is cleared after the hook returns, and reconciliation delivers what is still marked (D17). Each notification carries a key that is stable for the same change (for a renewal, the subscription and the period), so the host can make its reaction idempotent. A hook that throws does not undo the stored state; the failure is logged and reported to the observer, and the changes stay marked.
 
-**FR34. Observer.** An optional observer receives counters and timings: webhooks by outcome, refreshes, source and store errors, cache hits, guard decisions, change deliveries, reconciliation runs. No account identifier and no payload in it. An optional tracer wraps each webhook request, refresh and reconciliation run in a span, and every warning carries a stable code (D54).
+**FR34. Observer.** An optional observer receives counters and timings: webhooks by outcome, refreshes, source and store errors, cache hits, guard decisions, change deliveries, reconciliation runs. No account identifier and no payload in it. An optional tracer wraps webhook requests, refreshes and reconciliation runs in spans, and every warning carries a stable code (D54).
 
 ### 3.12 Management operations
 
