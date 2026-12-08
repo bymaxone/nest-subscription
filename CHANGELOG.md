@@ -23,11 +23,11 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 - **`@bymax-one/nest-subscription/observability`**, a new optional subpath: `SubscriptionMetrics` (Prometheus metrics named `bymax_subscription_*`, registered through `@bymax-one/nest-core`), `SubscriptionTracing` (OpenTelemetry spans for webhook requests, refreshes and reconciliation runs), `SubscriptionObservabilityModule` and `combineSubscriptionObservers`. It needs the optional peers `@bymax-one/nest-core`, `prom-client` and `@opentelemetry/api`; the other entry points import none of them.
 - A `tracer` module option and the `SubscriptionTracer` port, for a host that traces with something of its own.
 - Observer hooks: `onStoreError`, a refresh that read the source and could not store the result, and `onReconcile`, the end of a reconciliation run.
-- `SUBSCRIPTION_LOG_CODES`, one stable code for every warning the library writes, and `entries` on the capture of `./testing`.
+- `SUBSCRIPTION_LOG_CODES`, one stable code for every warning passed to a logger's `warn`, and `entries` on the capture of `./testing`.
 
 ### Changed
 
-- **Breaking for a custom logger typed for a string: `warn` now receives an object.** Every warning is a `SubscriptionLogEntry` (`{ event, message, errorCode? }`), whose `message` is the sentence written before. `SubscriptionLogger` and `RevenueCatLogger` declare that parameter, so a logger typed `warn(message: string)` no longer compiles; the NestJS `Logger`, `console` and any logger that takes any value keep working. Migrate such a logger as `warn: (entry) => log(entry.message)`.
+- **Breaking for a custom logger typed for a string: `warn` now receives an object.** Every warning passed to `warn` is a `SubscriptionLogEntry` (`{ event, message, errorCode? }`), whose `message` is the sentence written before. `SubscriptionLogger` and `RevenueCatLogger` declare that parameter, so a logger typed `warn(message: string)` no longer compiles; the NestJS `Logger`, `console` and any logger that takes any value keep working. Migrate such a logger as `warn: (entry) => log(entry.message)`.
 
 ### Fixed
 
