@@ -67,7 +67,7 @@ The same numbers by directory, from the run's JSON report. A directory is 100.00
 
 ## Test runner restarts
 
-A Jest test-runner process grows as it runs mutants, and when it runs out of heap Stryker replaces it and runs the mutant again; the score is not affected. The last three full runs on the 16 GB runner:
+A Jest test-runner process grows as it runs mutants, and when it runs out of heap Stryker replaces it and runs the mutant again; the score is not affected. Full runs on the 16 GB runner:
 
 | Run           | Commit    | Concurrency | Duration | Out-of-memory restarts |
 | ------------- | --------- | ----------: | -------: | ---------------------: |
