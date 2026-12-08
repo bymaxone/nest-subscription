@@ -488,7 +488,7 @@ The status is `ERROR` for `failed`, `source_error` and `store_error`; its messag
 
 ### Log events
 
-Every warning is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`, passed to the `logger`'s `warn`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); in the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
+Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); in the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
 
 | `event`                                  | Written when                                                     | `errorCode` possible |
 | ---------------------------------------- | ---------------------------------------------------------------- | -------------------- |
