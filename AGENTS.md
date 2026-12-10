@@ -276,10 +276,10 @@ What the repository runs today: the lint rule set, the no-socket gate for unit t
 
 ## 8. Packaging invariants
 
-- `exports` declares `types` per condition: `import` to `.d.ts`, `require` to `.d.cts`. A single shared `types` key makes CommonJS consumers resolve ESM declarations, because `"type": "module"` marks a plain `.d.ts` as ESM.
-- Every subpath also has a `typesVersions` entry, because `moduleResolution: node` predates `exports` and ignores it. `pnpm check:exports` runs the strict `attw` profile; never weaken it to silence a row.
+- The package is ESM-only: every subpath in `exports` declares `types` (the `.d.ts`) and `default` (the `.mjs`), and nothing else. No CommonJS build is emitted.
+- Every subpath also has a `typesVersions` entry, because `moduleResolution: node` predates `exports` and ignores it. `pnpm check:exports` runs the `attw` `esm-only` profile; never weaken it further to silence a row.
 - Each entry point is a separate bundle. A module reached from two of them by a relative path would be copied into each, and a copied class is a second injection token and a second `instanceof` target. So `src/internal/` is built as its own bundle and every other entry point imports it by package specifier (`@bymax-one/nest-subscription/internal`), which `tsup.config.ts` marks external. Never import it by relative path. The same holds for `src/shared/`, which defines `SubscriptionError`: every other directory imports it as `@bymax-one/nest-subscription/shared`, which `tsup.config.ts` marks external, so the class is one and `instanceof` holds across entry points. `pnpm lint` fails a relative import of it.
-- The tarball holds `dist/` and the package documents only; `pnpm check:runtime` loads every subpath from the packed tarball in ESM and CommonJS and checks the contents.
+- The tarball holds `dist/` and the package documents only; `pnpm check:runtime` loads every subpath from the packed tarball with `import` and with `require()` and checks the contents.
 - `pnpm size` holds a brotli budget per bundle. A budget is re-derived from the built artifact with modest headroom, never nudged, and never met by shortening a message.
 
 ## 9. Common pitfalls

@@ -64,7 +64,7 @@ jobs:
   ci:
     uses: bymaxone/.github/.github/workflows/node-lib-ci.yml@v1
     with:
-      node-version: '24'
+      node-version: '26'
       # `pnpm format:check` runs `prettier --check .` over every file the ignore list lets through,
       # so Markdown, JSON and YAML are gated here, not only the code that lint covers.
       run-format-check: true
@@ -72,7 +72,7 @@ jobs:
       unit-command: pnpm test:cov:all
       # Type-check and unit tests again, with each peer named here installed at the lowest version
       # its range in `peerDependencies` declares.
-      peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @opentelemetry/api prom-client'
+      peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @nestjs/common @nestjs/core @opentelemetry/api prom-client'
       run-mutation: true
       mutation-inventory: enforce
       mutation-dispatch: true
@@ -112,7 +112,7 @@ jobs:
           persist-credentials: false
       - uses: bymaxone/.github/.github/actions/setup-node-pnpm@v1
         with:
-          node-version: '24'
+          node-version: '26'
       - name: TruffleHog runs the release its pin names
         run: pnpm check:trufflehog-version
       - name: Every spec boot sets abortOnError false
@@ -156,15 +156,15 @@ jobs:
         run: pnpm build
       - name: Verify build output integrity
         run: |
-          for subpath in core shared internal revenuecat finance testing; do
-            for ext in mjs cjs d.ts d.cts; do
+          for subpath in core shared internal revenuecat finance testing observability; do
+            for ext in mjs d.ts; do
               if [ ! -f "dist/$subpath/index.$ext" ]; then
                 echo "Missing dist/$subpath/index.$ext"
                 exit 1
               fi
             done
           done
-          echo "Every subpath produced ESM + CJS + .d.ts + .d.cts"
+          echo "Every subpath produced ESM + .d.ts"
       - name: Verify published type resolution
         # Compiling `src` cannot catch a broken `exports` map: a consumer
         # resolving the package through the packed tarball may still land on
@@ -179,7 +179,7 @@ jobs:
         # file cannot contradict about itself.
         run: pnpm check:published
       - name: Entry points load from the packed tarball
-        # Packs the tarball and loads every entry in ESM and CommonJS under the dependency
+        # Packs the tarball and loads every entry with import and require() under the dependency
         # denials: `./shared` with no NestJS package and no optional peer, the other
         # subpaths with no optional peer. Source-based suites cannot see a bundling defect.
         run: pnpm check:runtime

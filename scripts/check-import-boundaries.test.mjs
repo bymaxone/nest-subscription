@@ -44,7 +44,7 @@ const nestedEslint = new ESLint({
     {
       files: ['src/**/*.ts'],
       languageOptions: { parserOptions: { project: false } },
-      rules: { 'import/no-cycle': 'off', 'import/no-self-import': 'off' }
+      rules: { 'import-x/no-cycle': 'off', 'import-x/no-self-import': 'off' }
     }
   ]
 })

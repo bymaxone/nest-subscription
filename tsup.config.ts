@@ -3,13 +3,11 @@ import { defineConfig } from 'tsup'
 // One bundle per published subpath, plus the internal bundle the others import by package
 // specifier. Every entry shares the same output shape; only the entry file differs.
 const common = {
-  format: ['esm', 'cjs'] as ('esm' | 'cjs')[],
+  format: ['esm'] as 'esm'[],
   dts: true,
   tsconfig: 'tsconfig.build.json',
   outDir: 'dist',
-  outExtension: ({ format }: { format: string }): { js: string } => ({
-    js: format === 'esm' ? '.mjs' : '.cjs'
-  }),
+  outExtension: (): { js: string } => ({ js: '.mjs' }),
   // Peers are never bundled: a bundled copy would be a second instance of the package the host
   // already loaded (a different injection token). The internal bundle is external for the same
   // reason: a class copied into two bundles is two injection tokens and two `instanceof` targets,
@@ -26,7 +24,7 @@ const common = {
     'reflect-metadata',
     'rxjs'
   ],
-  target: 'node24' as const,
+  target: 'node26' as const,
   clean: false,
   splitting: false,
   treeshake: true,

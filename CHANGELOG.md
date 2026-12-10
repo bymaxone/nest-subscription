@@ -18,13 +18,21 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Changed
 
+- **Breaking: Node.js 26 or newer.** `engines` declares `>=26.0.0`.
+- **Breaking: NestJS 12.** The `@nestjs/common` and `@nestjs/core` peers are `^12.6.0`.
+- **Breaking: the optional `@opentelemetry/api` peer is `^1.10.0`.**
+- **Breaking: ESM-only.** No CommonJS build and no `.d.cts` declarations are published, and every entry point declares the `types` and `default` conditions only. A `require()` of the package loads the ES module through Node's `require(esm)`.
 - README: how to size `reconcile` to RevenueCat's request limit. `maxCallsPerSecond` counts account reads, and one read with `revenueCatSource` is 1 to 3 requests, more when a list paginates. The example passes `maxCallsPerSecond: 2`. No code and no default changes.
 
 ### Known limits
 
 - A `429` from RevenueCat is not retried and `Retry-After` is ignored; a reconciliation run counts the account in `failed` and goes on to the next one ([#76](https://github.com/bymaxone/nest-subscription/issues/76)).
+
+**Apply to a derived backend:** run it on Node.js 26 or newer and on NestJS 12, with `@opentelemetry/api` 1.10 or newer if it uses `./observability`. Nothing else moves: `import` and `require()` both load the package. A TypeScript build that resolved the `.d.cts` declarations resolves the `.d.ts` ones.
 
 ## [1.1.0] - 2026-12-08
 
@@ -255,7 +263,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/bymaxone/nest-subscription/compare/v1.0.2...v1.0.3
