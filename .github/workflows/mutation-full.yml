@@ -33,6 +33,7 @@ jobs:
   full:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
+      node-version: '26'
       # The inventory step runs after the score, so the ceiling has to leave room for it. Generous on purpose —
       # nothing blocks on this job, so an over-wide ceiling costs only the minutes it uses, while
       # an under-tight one costs the whole run and leaves the week without a measured baseline.

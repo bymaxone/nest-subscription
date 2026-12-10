@@ -1,0 +1,52 @@
+/**
+ * @fileoverview Tests that the workflows run the gates the package is built for: the release checks
+ * the packed tarball with the same type-resolution flags as `check:exports`, and every reusable
+ * workflow is given the Node.js major that `engines` declares.
+ * @layer scripts
+ */
+
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { describe, it } from 'node:test'
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+const manifest = JSON.parse(read('package.json'))
+
+/** The flags every type-resolution gate runs with: only the row an ESM-only package has is ignored. */
+const ATTW_FLAGS = '--profile strict --ignore-rules cjs-resolves-to-esm'
+
+describe('type-resolution gate', () => {
+  /*
+   * A narrower profile also skips `moduleResolution: node`, which the `typesVersions` entries serve.
+   */
+  it('check:exports keeps every other resolution mode gated', () => {
+    assert.ok(manifest.scripts['check:exports'].endsWith(`attw --pack . ${ATTW_FLAGS}`))
+  })
+
+  /*
+   * The release runs the gate on its own tarball, after the tag, where no pull request check sees it.
+   */
+  it('the release checks the tarball with the same flags', () => {
+    const calls = read('.github/workflows/release.yml').match(/pnpm exec attw .*/g)
+    assert.deepEqual(calls, [`pnpm exec attw "$PACKAGE_TARBALL" ${ATTW_FLAGS}`])
+  })
+})
+
+describe('Node.js version of the reusable workflows', () => {
+  const major = manifest.engines.node.match(/^>=(\d+)\./)[1]
+
+  /*
+   * A reusable workflow has its own default, which an omitted input silently takes.
+   */
+  for (const [file, reusable] of [
+    ['ci.yml', 'node-lib-ci.yml'],
+    ['mutation-full.yml', 'mutation-full.yml']
+  ]) {
+    it(`${file} passes it to ${reusable}`, () => {
+      const call = read(`.github/workflows/${file}`).split(`workflows/${reusable}@`)[1]
+      assert.ok(call, 'the reusable workflow is called')
+      const job = call.split(/\n {2}\S/)[0]
+      assert.match(job, new RegExp(`^ {6}node-version: '${major}'$`, 'm'))
+    })
+  }
+})
