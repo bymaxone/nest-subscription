@@ -144,6 +144,17 @@ describe('SingleFlight', () => {
       expect(start).toHaveBeenCalledTimes(1)
     })
 
+    it('hands every caller that waits for one older run the same promise', async () => {
+      // Scenario: the second caller is given the first one's wait, not a wait of its own.
+      const flights = new SingleFlight<number>()
+      const older = deferred<number>()
+      void flights.run('k', () => older.promise)
+      const first = flights.runAfter('k', () => Promise.resolve(9))
+      expect(flights.runAfter('k', () => Promise.resolve(9))).toBe(first)
+      older.resolve(1)
+      await first
+    })
+
     it('waits for a run that began after an earlier caller but before this one', async () => {
       // Scenario: the run the first caller started is itself older than a later caller.
       const flights = new SingleFlight<number>()

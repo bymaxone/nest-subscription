@@ -65,6 +65,9 @@ describe('Jest runs with ES module support on every path', () => {
     assert.deepEqual(bare, [])
   })
 
+  /*
+   * Stryker starts Jest itself, past the package scripts.
+   */
   it('in the Stryker test runner', () => {
     assert.ok(JSON.parse(read('stryker.config.json')).testRunnerNodeArgs.includes(FLAG))
   })

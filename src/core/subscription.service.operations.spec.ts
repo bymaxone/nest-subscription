@@ -243,6 +243,23 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     expect(source.totalReads).toBe(reads)
   })
 
+  it('refuses a multi-tenant account without a tenant before anything is read or asked', async () => {
+    // Scenario: a record is stored under the tenantless key, so only the tenant rule stops the call.
+    const { source, store, seed, service } = harness(true)
+    source.setCapabilities('play_store', { operations: [row.operation], managementReference: null })
+    await seed(ACCOUNT, snapshotOf(ACCOUNT, [before(row)]))
+    const read = jest.spyOn(store, 'getSnapshot')
+    const written = jest.spyOn(store, 'putSnapshot')
+    const asked = jest.spyOn(source, 'capabilities')
+    await expect(row.call(service, ACCOUNT, 'sub-1')).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
+    })
+    expect(read).not.toHaveBeenCalled()
+    expect(written).not.toHaveBeenCalled()
+    expect(asked).not.toHaveBeenCalled()
+    expect(source.totalOperationCalls).toBe(0)
+  })
+
   it('acts on a non-renewing purchase only where the operation applies to one', async () => {
     // Scenario: a purchase of an origin that allows the operation; only refund reaches the source.
     const { source, service } = await possible(row)
