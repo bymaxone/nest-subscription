@@ -16,6 +16,7 @@ import {
   type SubscriptionRecord
 } from '@bymax-one/nest-subscription/shared'
 
+import { encodeSegment } from '../revenuecat-http'
 import { permitted } from './capabilities'
 import {
   ACCEPTED,
@@ -23,7 +24,6 @@ import {
   personMustAct,
   type RevenueCatManagementContext
 } from './management-context'
-import { encodeSegment } from '../revenuecat-http'
 
 /** The most days Apple lets one extension add. */
 export const APPLE_MAX_EXTEND_DAYS = 90

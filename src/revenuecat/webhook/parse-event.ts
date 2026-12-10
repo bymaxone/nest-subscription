@@ -10,10 +10,10 @@ import { createHash } from 'node:crypto'
 
 import type { SourceNotification } from '@bymax-one/nest-subscription/internal'
 
-import { affectedAccounts } from './affected-accounts'
-import { kindOf } from './event-kinds'
 import { toInstant } from '../read/map-subscription'
 import { isRecord, readMillis, readString, type JsonRecord } from '../read/parse-customer'
+import { affectedAccounts } from './affected-accounts'
+import { kindOf } from './event-kinds'
 
 /** A notification and whether the event named only identifiers the host cannot have. */
 export interface ParsedEvent {

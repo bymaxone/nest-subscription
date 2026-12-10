@@ -12,6 +12,9 @@ import type {
   OperationResult
 } from '@bymax-one/nest-subscription/internal'
 
+import { isRecord, parseList, readString } from '../read/parse-customer'
+import { unreadable } from '../read/read-context'
+import { encodeSegment } from '../revenuecat-http'
 import { permitted } from './capabilities'
 import {
   ACCEPTED,
@@ -21,9 +24,6 @@ import {
   type RevenueCatManagementContext
 } from './management-context'
 import type { StoreDetail } from './store-detail'
-import { isRecord, parseList, readString } from '../read/parse-customer'
-import { unreadable } from '../read/read-context'
-import { encodeSegment } from '../revenuecat-http'
 
 /** The identifier of the latest transaction of a subscription, from the list newest first. */
 async function latestTransaction(

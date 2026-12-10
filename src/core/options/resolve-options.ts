@@ -6,6 +6,7 @@
  */
 import { Logger } from '@nestjs/common'
 
+import { systemClock } from '../system-clock'
 import {
   DEFAULT_ALLOW_SANDBOX,
   DEFAULT_CACHE_TTL_MS,
@@ -20,7 +21,6 @@ import type {
   ResolvedSubscriptionOptions,
   SubscriptionOptionsInput
 } from './subscription-options.types'
-import { systemClock } from '../system-clock'
 import { validateOptions } from './validate-options'
 
 /** The context a default logger line is written under. */

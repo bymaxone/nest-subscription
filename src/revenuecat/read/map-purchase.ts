@@ -10,11 +10,11 @@
  */
 import type { NonRenewingPurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
+import { mapOrigin } from '../mapping/origin'
 import { isContested, type Contested } from './contested'
 import { environmentOf, toInstant } from './map-subscription'
 import type { ParsedEntitlement } from './parse-customer'
 import type { ActiveEntitlements, ParsedPurchase } from './parse-purchases'
-import { mapOrigin } from '../mapping/origin'
 
 /** The names of the entitlements, sorted ascending without duplicates. */
 function sortedNames(entitlements: readonly ParsedEntitlement[]): readonly string[] {

@@ -20,7 +20,6 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
-import { RateLimiter, type Wait } from './rate-limiter'
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { ObserverBridge } from '../observer/observer-bridge'
@@ -28,6 +27,7 @@ import type { ReconcileOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { hasTenant } from '../tenant'
+import { RateLimiter, type Wait } from './rate-limiter'
 
 /** The most keys one listing asks for while accounts are being refreshed. */
 const PAGE_SIZE = 100

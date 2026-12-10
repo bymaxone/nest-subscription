@@ -20,6 +20,8 @@ import {
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
+import type { SnapshotRefresher } from '../refresh/snapshot-refresher'
+import type { AgedSnapshot } from '../snapshot-view'
 import { findOwnRecord, locateRecord } from './find-own-record'
 import type {
   ManagedRecordKind,
@@ -28,8 +30,6 @@ import type {
   SubscriptionCapabilities,
   Unconfirmed
 } from './management.types'
-import type { SnapshotRefresher } from '../refresh/snapshot-refresher'
-import type { AgedSnapshot } from '../snapshot-view'
 
 /** What the flow needs from the service. */
 export interface ManagementContext {
