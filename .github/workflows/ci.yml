@@ -75,6 +75,7 @@ jobs:
       peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @nestjs/common @nestjs/core @opentelemetry/api prom-client'
       run-mutation: true
       mutation-inventory: enforce
+      mutation-inventory-node-options: --experimental-vm-modules
       mutation-dispatch: true
       mutation-source-globs: '^(src/)'
       # The per-push run is incremental and finishes in minutes.

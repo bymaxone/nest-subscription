@@ -267,7 +267,7 @@ What the repository runs today: the lint rule set, the no-socket gate for unit t
 ## 7. Testing strategy
 
 - **Coverage is 100% for statements, branches, functions and lines in three scopes:** the unit suite (`pnpm test:cov`), the end-to-end suite (`pnpm test:e2e`) and both together (`pnpm test:cov:all`). `passWithNoTests` is off.
-- **Mutation score is 100** (`pnpm mutation`, `break: 100`). Stryker does not mutate a value evaluated at module load, so a closed `as const` table is checked by `node scripts/mutate-const-tables.mjs -- pnpm exec jest --config jest.mutants.config.ts`, which removes one entry at a time and expects a test to fail.
+- **Mutation score is 100** (`pnpm mutation`, `break: 100`). Stryker does not mutate a value evaluated at module load, so a closed `as const` table is checked by `node scripts/mutate-const-tables.mjs -- pnpm test --config jest.mutants.config.ts`, which removes one entry at a time and expects a test to fail.
 - **A unit spec opens no socket and starts no server** (`pnpm check:socket-gate`, the Jest setup and resolver under `scripts/`). A case that needs a server lives in `test/e2e`, where a provider is replaced by a local stand-in.
 - **Mappings are table-driven:** one row per provider value, so a value added to a table without a row fails.
 - **Every `it()` carries a scenario comment**, and its title states only what its assertions establish. Every spec opens with a header naming its purpose and layer (`pnpm check:spec-headers`).

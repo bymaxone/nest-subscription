@@ -44,7 +44,7 @@
  *           argument is replaced by the mutated file's path relative to the root, and the
  *           environment variable MUTATED_FILE holds the same path.
  *
- * Example: node scripts/mutate-const-tables.mjs --only default-ttls -- pnpm exec jest \
+ * Example: node scripts/mutate-const-tables.mjs --only default-ttls -- pnpm test \
  *   --config jest.mutants.config.ts --findRelatedTests {file} --coverage=false --silent
  *
  * Exit codes: 0 every mutant was killed (or there is no table), 1 at least one survived, 2 usage

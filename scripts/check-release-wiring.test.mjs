@@ -50,3 +50,43 @@ describe('Node.js version of the reusable workflows', () => {
     })
   }
 })
+
+describe('Jest runs with ES module support on every path', () => {
+  const FLAG = '--experimental-vm-modules'
+
+  /*
+   * NestJS 12 is ESM-only: without the flag every suite that imports it fails to load.
+   */
+  it('in every package script that starts Jest', () => {
+    const bare = Object.entries(manifest.scripts).filter(
+      ([, command]) =>
+        /jest\/bin|(^|&& )(pnpm exec )?jest\b/.test(command) && !command.includes(FLAG)
+    )
+    assert.deepEqual(bare, [])
+  })
+
+  it('in the Stryker test runner', () => {
+    assert.ok(JSON.parse(read('stryker.config.json')).testRunnerNodeArgs.includes(FLAG))
+  })
+
+  /*
+   * The mutation inventory starts Jest itself, and mutation does not run on a pull request.
+   */
+  for (const [file, input] of [
+    ['ci.yml', 'mutation-inventory-node-options'],
+    ['mutation-full.yml', 'inventory-node-options']
+  ]) {
+    it(`in the mutation inventory of ${file}`, () => {
+      assert.match(read(`.github/workflows/${file}`), new RegExp(`^ {6}${input}: ${FLAG}$`, 'm'))
+    })
+  }
+
+  /*
+   * `pnpm exec jest` starts Jest without the flag, so a command that copies it cannot run.
+   */
+  it('in the commands the repository tells a reader to run', () => {
+    for (const file of ['AGENTS.md', 'scripts/mutate-const-tables.mjs']) {
+      assert.doesNotMatch(read(file), /pnpm exec jest --|-- pnpm exec jest/, file)
+    }
+  })
+})
