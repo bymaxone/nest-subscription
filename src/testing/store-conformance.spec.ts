@@ -628,6 +628,7 @@ describe('a store with one wrong answer', () => {
 
   // The expected value names the read under test: no two reads of one case share it.
   it.each([
+    [CASE.olderRefused, 1, STRAY, { pendingChanges: [] }],
     [CASE.accountsApart, 2, null, { snapshot: { accountId: 'two' } }],
     [CASE.tenantsApart, 1, null, { snapshot: { fetchedAt: '2026-01-01T00:00:01.000Z' } }],
     [CASE.tenantsApart, 2, null, { snapshot: { fetchedAt: '2026-01-01T00:00:02.000Z' } }],
