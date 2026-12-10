@@ -125,7 +125,7 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
 | `prom-client`           | `^15.0.0` | `./observability` only (optional)                                                           |
 | `@opentelemetry/api`    | `^1.10.0` | `./observability` only (optional)                                                           |
 
-The runtime is **Node.js 26 or newer**. The package is **ESM-only**: it ships no CommonJS build, and a CommonJS host loads it through Node's `require(esm)`.
+The runtime is **Node.js 26 or newer**. The package is **ESM-only**: it ships no CommonJS build, and a CommonJS host loads it through Node's `require(esm)`. A CommonJS TypeScript host needs `module: node20` or `nodenext`; `node16` and `node18` refuse the import with TS1479.
 
 ---
 
