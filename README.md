@@ -759,7 +759,7 @@ Not listed because the repository does not run them: a dynamic scan of a deploye
 
 | Area            | Choice                                                  |
 | --------------- | ------------------------------------------------------- |
-| Language        | TypeScript 5.9, `strict`                                |
+| Language        | TypeScript, `strict`                                    |
 | Runtime         | Node.js 26 or newer                                     |
 | Framework       | NestJS 12 (peer)                                        |
 | Build           | tsup, ESM only, with declarations                       |

@@ -9,7 +9,7 @@ Thank you for your interest in contributing! This document describes the workflo
 ## Prerequisites
 
 - Node.js >= 26
-- pnpm 11 (`corepack enable`)
+- pnpm (the version `packageManager` names)
 
 ## Getting started
 

@@ -32,7 +32,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 - A `429` from RevenueCat is not retried and `Retry-After` is ignored; a reconciliation run counts the account in `failed` and goes on to the next one ([#76](https://github.com/bymaxone/nest-subscription/issues/76)).
 
-**Apply to a derived backend:** run it on Node.js 26 or newer and on NestJS 12, with `@opentelemetry/api` 1.10 or newer if it uses `./observability`. Nothing else moves: `import` and `require()` both load the package. A TypeScript build that resolved the `.d.cts` declarations resolves the `.d.ts` ones.
+**Apply to a derived backend:** run it on Node.js 26 or newer and on NestJS 12, with `@opentelemetry/api` 1.10 or newer if it uses `./observability`. `import` and `require()` both load the package.
 
 ## [1.1.0] - 2026-12-08
 

@@ -303,7 +303,7 @@ Stop renewal, per origin:
 
 ### 5.2 Quality gates
 
-The family's gates, as in `nest-telemetry`: 100% statement, branch, function and line coverage in the unit suite, in the end-to-end suite and in both together; mutation testing at 100; zero suppression comments; packaging checks against the packed tarball in ESM and CommonJS; a bundle size budget; an API surface check.
+The family's gates, as in `nest-telemetry`: 100% statement, branch, function and line coverage in the unit suite, in the end-to-end suite and in both together; mutation testing at 100; zero suppression comments; packaging checks against the packed tarball; a bundle size budget; an API surface check.
 
 ---
 
