@@ -149,10 +149,12 @@ describe('SingleFlight', () => {
       const flights = new SingleFlight<number>()
       const older = deferred<number>()
       void flights.run('k', () => older.promise)
-      const first = flights.runAfter('k', () => Promise.resolve(9))
-      expect(flights.runAfter('k', () => Promise.resolve(9))).toBe(first)
+      const start = jest.fn(() => Promise.resolve(9))
+      const first = flights.runAfter('k', start)
+      expect(flights.runAfter('k', start)).toBe(first)
       older.resolve(1)
-      await first
+      await expect(first).resolves.toBe(9)
+      expect(start).toHaveBeenCalledTimes(1)
     })
 
     it('waits for a run that began after an earlier caller but before this one', async () => {
