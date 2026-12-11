@@ -72,7 +72,7 @@ jobs:
       unit-command: pnpm test:cov:all
       # Type-check and unit tests again, with each peer named here installed at the lowest version
       # its range in `peerDependencies` declares.
-      peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @nestjs/common @nestjs/core @opentelemetry/api prom-client'
+      peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @nestjs/common @nestjs/core @opentelemetry/api @prometheus-io/client'
       run-mutation: true
       mutation-inventory: enforce
       mutation-inventory-node-options: --experimental-vm-modules

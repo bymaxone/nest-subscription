@@ -81,7 +81,7 @@ const sibling = (names, message = BOUNDARY_MESSAGE) => ({
 const OBSERVABILITY_ONLY = {
   group: [
     '@opentelemetry/**',
-    'prom-client',
+    '@prometheus-io/client',
     '@bymax-one/nest-core',
     '@bymax-one/nest-core/**',
     `${PACKAGE}/observability`

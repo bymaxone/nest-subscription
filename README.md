@@ -86,15 +86,15 @@ The library has **zero direct dependencies**. NestJS, `reflect-metadata` and `rx
 
 ## 📦 Subpath Exports
 
-| Subpath               | Import                                       | Purpose                                                                                                                  | Dependencies                                                |
-| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| **`.`**               | `@bymax-one/nest-subscription`               | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                                                |
-| **`./shared`**        | `@bymax-one/nest-subscription/shared`        | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                                                        |
-| **`./revenuecat`**    | `@bymax-one/nest-subscription/revenuecat`    | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package)                            |
-| **`./finance`**       | `@bymax-one/nest-subscription/finance`       | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                                                        |
-| **`./testing`**       | `@bymax-one/nest-subscription/testing`       | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package)                            |
-| **`./observability`** | `@bymax-one/nest-subscription/observability` | Prometheus metrics contributor, observer combiner, OpenTelemetry tracer                                                  | `@bymax-one/nest-core`, `prom-client`, `@opentelemetry/api` |
-| `./internal`          | `@bymax-one/nest-subscription/internal`      | Classes and tokens that more than one entry point shares. **Not for hosts**                                              | none                                                        |
+| Subpath               | Import                                       | Purpose                                                                                                                  | Dependencies                                                          |
+| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **`.`**               | `@bymax-one/nest-subscription`               | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                                                          |
+| **`./shared`**        | `@bymax-one/nest-subscription/shared`        | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                                                                  |
+| **`./revenuecat`**    | `@bymax-one/nest-subscription/revenuecat`    | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package)                                      |
+| **`./finance`**       | `@bymax-one/nest-subscription/finance`       | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                                                                  |
+| **`./testing`**       | `@bymax-one/nest-subscription/testing`       | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package)                                      |
+| **`./observability`** | `@bymax-one/nest-subscription/observability` | Prometheus metrics contributor, observer combiner, OpenTelemetry tracer                                                  | `@bymax-one/nest-core`, `@prometheus-io/client`, `@opentelemetry/api` |
+| `./internal`          | `@bymax-one/nest-subscription/internal`      | Classes and tokens that more than one entry point shares. **Not for hosts**                                              | none                                                                  |
 
 A host loads only the adapter it uses: with one adapter configured, the other adapter's code is never loaded, which the packaging check proves on the packed tarball.
 
@@ -121,8 +121,8 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
 | `reflect-metadata`      | `^0.2.0`  | the root entry point (the application loads it once)                                        |
 | `rxjs`                  | `^7.8.0`  | the root entry point                                                                        |
 | `@bymax-one/nest-cache` | optional  | declared so a host on the family resolves compatible ranges; the library does not import it |
-| `@bymax-one/nest-core`  | optional  | `./observability` only: the metrics contract                                                |
-| `prom-client`           | `^15.0.0` | `./observability` only (optional)                                                           |
+| `@bymax-one/nest-core`  | `^1.8.0`  | `./observability` only (optional): the metrics contract                                     |
+| `@prometheus-io/client` | `^0.16.1` | `./observability` only (optional)                                                           |
 | `@opentelemetry/api`    | `^1.10.0` | `./observability` only (optional)                                                           |
 
 The runtime is **Node.js 26 or newer**. The package is **ESM-only**: it ships no CommonJS build, and a CommonJS host loads it through Node's `require(esm)`. A CommonJS TypeScript host needs `module: node20` or `nodenext`; `node16` and `node18` refuse the import with TS1479.
@@ -433,7 +433,7 @@ An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, 
 The library writes warnings with stable codes in every setup. Metrics and spans are optional: the root entry point imports no metrics or tracing package. The `./observability` subpath implements both, and importing it needs all of its peers:
 
 ```bash
-pnpm add @bymax-one/nest-core prom-client @opentelemetry/api
+pnpm add @bymax-one/nest-core @prometheus-io/client @opentelemetry/api
 ```
 
 ```ts

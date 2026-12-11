@@ -34,10 +34,10 @@ jobs:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
       node-version: '26'
-      # The inventory step runs after the score, so the ceiling has to leave room for it. Generous on purpose —
-      # nothing blocks on this job, so an over-wide ceiling costs only the minutes it uses, while
-      # an under-tight one costs the whole run and leaves the week without a measured baseline.
-      timeout-minutes: 150
+      # The inventory step runs after the score, so the ceiling has to leave room for it. This stack
+      # has not been timed in CI yet: Stryker restarts its Jest runner every two mutants. Nothing
+      # blocks on this job, so an over-wide ceiling costs only the minutes it uses.
+      timeout-minutes: 300
       # A unit test the cold run did not run fails the job. A spec that judges no mutant belongs
       # outside the unit suite of jest.config.ts, not in scripts/mutation-inventory.exempt.json.
       inventory: enforce

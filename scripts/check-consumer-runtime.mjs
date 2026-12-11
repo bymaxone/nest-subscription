@@ -16,7 +16,7 @@
  *    the first request rather than on a log line.
  * 2. `.`, `./revenuecat`, `./finance` and `./testing` load with the NestJS peers available and
  *    no optional peer (`@bymax-one/nest-cache`, `@bymax-one/nest-core`, `@opentelemetry/api`,
- *    `prom-client`) resolvable: the library runs without them. `./observability` loads with its
+ *    `@prometheus-io/client`) resolvable: the library runs without them. `./observability` loads with its
  *    peers available.
  * 3. Every entry exports the names its subpath promises.
  * 4. Every file the `exports` map names, the internal bundle included, is in the tarball, and the
@@ -72,7 +72,7 @@ const OPTIONAL_PEERS = [
   '@bymax-one/nest-cache',
   '@bymax-one/nest-core',
   '@opentelemetry/api',
-  'prom-client'
+  '@prometheus-io/client'
 ]
 
 /** The packages a host of the NestJS module provides and the `shared` subpath must not need. */

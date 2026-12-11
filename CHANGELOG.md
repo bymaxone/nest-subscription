@@ -25,6 +25,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 - **Breaking: Node.js 26 or newer.** `engines` declares `>=26.0.0`.
 - **Breaking: NestJS 12.** The `@nestjs/common` and `@nestjs/core` peers are `^12.6.0`.
 - **Breaking: the optional `@opentelemetry/api` peer is `^1.10.0`.**
+- **Breaking: `./observability` takes `@prometheus-io/client` `^0.16.1` in place of the deprecated `prom-client`**, and the optional `@bymax-one/nest-core` peer is `^1.8.0`, whose registry comes from the same client. The metric names, labels and values are unchanged.
 - **Breaking: ESM-only.** No CommonJS build and no `.d.cts` declarations are published, and every entry point declares the `types` and `default` conditions only. A `require()` of the package loads the ES module through Node's `require(esm)`.
 - README: how to size `reconcile` to RevenueCat's request limit. `maxCallsPerSecond` counts account reads, and one read with `revenueCatSource` is 1 to 3 requests, more when a list paginates. The example passes `maxCallsPerSecond: 2`. No code and no default changes.
 
@@ -32,7 +33,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 - A `429` from RevenueCat is not retried and `Retry-After` is ignored; a reconciliation run counts the account in `failed` and goes on to the next one ([#76](https://github.com/bymaxone/nest-subscription/issues/76)).
 
-**Apply to a derived backend:** run it on Node.js 26 or newer and on NestJS 12, with `@opentelemetry/api` 1.10 or newer if it uses `./observability`. A CommonJS TypeScript host on `module: node16` or `node18` moves to `node20` or `nodenext`: the older two refuse the import with TS1479. `import` and `require()` both load the package.
+**Apply to a derived backend:** run it on Node.js 26 or newer and on NestJS 12, and if it uses `./observability`, with `@opentelemetry/api` 1.10 or newer, `@bymax-one/nest-core` 1.8.0 or newer and `@prometheus-io/client` in place of `prom-client`: change its own `prom-client` imports too, so its metrics and the library's are on one registry. A CommonJS TypeScript host on `module: node16` or `node18` moves to `node20` or `nodenext`: the older two refuse the import with TS1479. `import` and `require()` both load the package.
 
 ## [1.1.0] - 2026-12-08
 

@@ -18,7 +18,7 @@ const common = {
     /^@bymax-one\/nest-cache/,
     /^@bymax-one\/nest-core/,
     '@opentelemetry/api',
-    'prom-client',
+    '@prometheus-io/client',
     /^@bymax-one\/nest-subscription\/internal$/,
     /^@bymax-one\/nest-subscription\/shared$/,
     'reflect-metadata',

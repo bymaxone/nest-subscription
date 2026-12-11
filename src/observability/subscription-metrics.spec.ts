@@ -6,7 +6,7 @@
  */
 import { BYMAX_METRICS_CONTRIBUTOR_METADATA } from '@bymax-one/nest-core/metrics'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
-import { Registry } from 'prom-client'
+import { Registry } from '@prometheus-io/client'
 
 import { SubscriptionMetrics } from './subscription-metrics'
 

@@ -94,7 +94,7 @@ const FORBIDDEN = [
   ...['core', 'internal', 'revenuecat', 'finance', 'testing'].flatMap((directory) =>
     [
       '@opentelemetry/api',
-      'prom-client',
+      '@prometheus-io/client',
       '@bymax-one/nest-core/metrics',
       '@bymax-one/nest-subscription/observability'
     ].map((from) => [`src/${directory}/index.ts`, `import { a } from '${from}'\nexport { a }\n`])
@@ -125,7 +125,7 @@ const ALLOWED = [
     "import { a } from '@bymax-one/nest-subscription/revenuecat'\nexport { a }\n"
   ],
   ['src/shared/index.ts', "import { a } from './values'\nexport { a }\n"],
-  ['src/observability/index.ts', "import { a } from 'prom-client'\nexport { a }\n"],
+  ['src/observability/index.ts', "import { a } from '@prometheus-io/client'\nexport { a }\n"],
   ['src/observability/index.ts', "import { a } from '@bymax-one/nest-subscription'\nexport { a }\n"]
 ]
 
