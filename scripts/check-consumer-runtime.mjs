@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * @fileoverview Consumer runtime gate: packs the tarball, lays it out the way npm would, and loads
- * every public entry point from it in ESM and in CommonJS.
+ * every public entry point from it with `import` and with `require()`. The package ships ES modules only.
  * @layer scripts
  *
  * Every other gate reads the source or the type declarations. This one inspects the artifact a
  * consumer installs, because a defect in how the entry points are *bundled* is invisible to all of
  * them.
  *
- * What it proves, per module format:
+ * What it proves, for each of the two ways of loading:
  *
  * 1. `./shared` loads with NO `@nestjs/*`, `rxjs`, `reflect-metadata` or `@bymax-one/nest-*`
  *    package resolvable: the model is usable from plain Node. A resolution of any denied
@@ -16,7 +16,7 @@
  *    the first request rather than on a log line.
  * 2. `.`, `./revenuecat`, `./finance` and `./testing` load with the NestJS peers available and
  *    no optional peer (`@bymax-one/nest-cache`, `@bymax-one/nest-core`, `@opentelemetry/api`,
- *    `prom-client`) resolvable: the library runs without them. `./observability` loads with its
+ *    `@prometheus-io/client`) resolvable: the library runs without them. `./observability` loads with its
  *    peers available.
  * 3. Every entry exports the names its subpath promises.
  * 4. Every file the `exports` map names, the internal bundle included, is in the tarball, and the
@@ -26,12 +26,12 @@
  *
  * 6. Isolation of the adapters (NFR05): a probe that loads the root, or the root and one adapter,
  *    reads back every file the resolver handed out and fails when a file of an adapter that was not
- *    loaded is among them, in both module formats. The same probe fails when the record holds no
+ *    loaded is among them, through both loaders. The same probe fails when the record holds no
  *    file of what it did load, so an empty record cannot pass for an absence.
  *
  * 7. One error class: `SubscriptionError` is the same value from the root, from `./internal` and
  *    from `./shared`, and an error thrown by the model (`./shared`) or by the in-memory store
- *    (`./testing`) is an instance of the root's class, in each module format. Entry points are
+ *    (`./testing`) is an instance of the root's class, through each loader. Entry points are
  *    separate bundles, so a module reached from two of them by a relative path is copied into
  *    each and a copied class is a different class; the entry points reach `shared` by package
  *    specifier so that one copy exists.
@@ -72,7 +72,7 @@ const OPTIONAL_PEERS = [
   '@bymax-one/nest-cache',
   '@bymax-one/nest-core',
   '@opentelemetry/api',
-  'prom-client'
+  '@prometheus-io/client'
 ]
 
 /** The packages a host of the NestJS module provides and the `shared` subpath must not need. */
@@ -240,7 +240,7 @@ const PROBES = [
   }
 ]
 
-/** Resolve hook shared by both module formats (`registerHooks` covers `require` too). */
+/** Resolve hook shared by both loaders (`registerHooks` covers `require` too). */
 const denyHook = `import { registerHooks } from 'node:module'
 const deny = JSON.parse(process.env.DENY_PREFIXES ?? '[]')
 registerHooks({
@@ -395,7 +395,7 @@ function missingExportTargets(packageDir) {
 /**
  * Loads `shared` from the tarball in a directory that holds nothing but the package: no NestJS, no
  * companion library and no `node_modules` above it. A file that imports only this subpath must
- * load there in both module formats. Returns whether it did.
+ * load there through both loaders. Returns whether it did.
  */
 function standaloneSharedLoads(tarball) {
   const dir = mkdtempSync(join(tmpdir(), 'nest-subscription-standalone-'))
@@ -504,14 +504,12 @@ try {
     join(consumerDir, 'package.json'),
     `${JSON.stringify({ name: 'consumer-runtime-check', private: true, version: '0.0.0', type: 'module' }, null, 2)}\n`
   )
-  const sharedImports = ['index.mjs', 'index.cjs'].flatMap((name) =>
-    runtimeImportsOf(join(packageDir, 'dist', 'shared', name))
-  )
+  const sharedImports = runtimeImportsOf(join(packageDir, 'dist', 'shared', 'index.mjs'))
   if (sharedImports.length > 0) {
-    console.error(`  ✗ the built shared files import a module: ${sharedImports.join(' | ')}`)
+    console.error(`  ✗ the built shared file imports a module: ${sharedImports.join(' | ')}`)
     failed = true
   } else {
-    console.log('  ✓ the built shared files import nothing at run time')
+    console.log('  ✓ the built shared file imports nothing at run time')
   }
   if (!standaloneSharedLoads(tarball)) failed = true
 
@@ -567,4 +565,6 @@ if (failed) {
   process.exit(1)
 }
 
-console.log('✓ Every entry point loads in ESM and CommonJS under its dependency denials.')
+console.log(
+  '✓ Every entry point loads with import and with require() under its dependency denials.'
+)

@@ -8,6 +8,7 @@
 import type { Clock } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionErrorCode } from '@bymax-one/nest-subscription/shared'
 
+import { errorCodeOf } from '../logging/subscription-logger'
 import type {
   CacheOutcome,
   ChangeDeliveryOutcome,
@@ -21,7 +22,6 @@ import type {
   SubscriptionTracer,
   WebhookOutcomeKind
 } from './observer.types'
-import { errorCodeOf } from '../logging/subscription-logger'
 
 /** One reader per observer method, each returning that method or `undefined`. */
 type ObserverPickers = {

@@ -33,7 +33,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 //      legitimate, raise it (and say why in the commit that raises it); when the artifact shrinks,
 //      tighten it. Avoid >2x headroom: it silently lets bloat through.
 //
-// Every published subpath and the internal bundle, in both module formats. A budget is the
+// Every published subpath and the internal bundle, in ESM, the one format shipped. A budget is the
 // measured size of the built artifact (brotli at the maximum quality) rounded up to the next 0.05 KiB,
 // plus one more 0.05 KiB step, so the margin is between 0.05 and 0.10 KiB (at most 0.5% of the
 // largest bundle). A row written in bytes is the measured size plus 30 bytes. The `finance` bundle, which exports nothing, keeps a 0.05 KiB budget that is
@@ -58,14 +58,7 @@ const BUDGETS = [
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9092 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 8137 },
-  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'root (CommonJS)', path: 'dist/core/index.cjs', brotli: 22177 },
-  { name: 'shared (CommonJS)', path: 'dist/shared/index.cjs', brotli: 2.5 * 1024 },
-  { name: 'internal (CommonJS)', path: 'dist/internal/index.cjs', brotli: 1.55 * 1024 },
-  { name: 'revenuecat (CommonJS)', path: 'dist/revenuecat/index.cjs', brotli: 9111 },
-  { name: 'finance (CommonJS)', path: 'dist/finance/index.cjs', brotli: 0.05 * 1024 },
-  { name: 'testing (CommonJS)', path: 'dist/testing/index.cjs', brotli: 8286 },
-  { name: 'observability (CommonJS)', path: 'dist/observability/index.cjs', brotli: 2204 }
+  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

@@ -5,7 +5,7 @@
 <h1 align="center">@bymax-one/nest-subscription</h1>
 
 <p align="center">
-  <strong>One normalized subscription snapshot per account, for NestJS 11</strong><br />
+  <strong>One normalized subscription snapshot per account, for NestJS 12</strong><br />
   <sub>RevenueCat adapter · Entitlement guard · Verified webhooks · Typed change notifications · Management operations · Zero direct dependencies</sub>
 </p>
 
@@ -19,8 +19,8 @@
   <a href="https://www.bestpractices.dev/projects/17677"><img src="https://www.bestpractices.dev/projects/17677/badge" alt="OpenSSF Best Practices" /></a>
   <a href="https://github.com/bymaxone/nest-subscription/blob/main/LICENSE"><img src="https://img.shields.io/github/license/bymaxone/nest-subscription?style=flat-square&colorA=000000&colorB=000000" alt="license" /></a>
   <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
-  <a href="https://nestjs.com/"><img src="https://img.shields.io/badge/NestJS-11-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-26%2B-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node.js" /></a>
+  <a href="https://nestjs.com/"><img src="https://img.shields.io/badge/NestJS-12-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS" /></a>
 </p>
 
 <p align="center">
@@ -80,23 +80,23 @@ The library has **zero direct dependencies**. NestJS, `reflect-metadata` and `rx
 ### Testing and quality
 
 - A `testing` subpath: an in-memory store, a scriptable fake source, a manual clock, signed request builders, a capturing logger and a conformance suite for the host's own store
-- TypeScript `strict`, no suppression comment in the source, ESM and CommonJS output with declarations for each, verified against the packed tarball
+- TypeScript `strict`, no suppression comment in the source, ESM-only output with declarations, verified against the packed tarball
 
 ---
 
 ## 📦 Subpath Exports
 
-| Subpath               | Import                                       | Purpose                                                                                                                  | Dependencies                                                |
-| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| **`.`**               | `@bymax-one/nest-subscription`               | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                                                |
-| **`./shared`**        | `@bymax-one/nest-subscription/shared`        | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                                                        |
-| **`./revenuecat`**    | `@bymax-one/nest-subscription/revenuecat`    | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package)                            |
-| **`./finance`**       | `@bymax-one/nest-subscription/finance`       | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                                                        |
-| **`./testing`**       | `@bymax-one/nest-subscription/testing`       | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package)                            |
-| **`./observability`** | `@bymax-one/nest-subscription/observability` | Prometheus metrics contributor, observer combiner, OpenTelemetry tracer                                                  | `@bymax-one/nest-core`, `prom-client`, `@opentelemetry/api` |
-| `./internal`          | `@bymax-one/nest-subscription/internal`      | Classes and tokens that more than one entry point shares. **Not for hosts**                                              | none                                                        |
+| Subpath               | Import                                       | Purpose                                                                                                                  | Dependencies                                                          |
+| --------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **`.`**               | `@bymax-one/nest-subscription`               | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                                                          |
+| **`./shared`**        | `@bymax-one/nest-subscription/shared`        | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                                                                  |
+| **`./revenuecat`**    | `@bymax-one/nest-subscription/revenuecat`    | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package)                                      |
+| **`./finance`**       | `@bymax-one/nest-subscription/finance`       | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                                                                  |
+| **`./testing`**       | `@bymax-one/nest-subscription/testing`       | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package)                                      |
+| **`./observability`** | `@bymax-one/nest-subscription/observability` | Prometheus metrics contributor, observer combiner, OpenTelemetry tracer                                                  | `@bymax-one/nest-core`, `@prometheus-io/client`, `@opentelemetry/api` |
+| `./internal`          | `@bymax-one/nest-subscription/internal`      | Classes and tokens that more than one entry point shares. **Not for hosts**                                              | none                                                                  |
 
-A host loads only the adapter it uses: with one adapter configured, the other adapter's code is never loaded, which the packaging check proves on the packed tarball in ESM and CommonJS.
+A host loads only the adapter it uses: with one adapter configured, the other adapter's code is never loaded, which the packaging check proves on the packed tarball.
 
 ```
         @bymax-one/nest-subscription        (the module; needs the NestJS peers)
@@ -114,18 +114,18 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
 
 ### Peer dependency matrix
 
-| Peer                    | Range      | Needed by                                                                                   |
-| ----------------------- | ---------- | ------------------------------------------------------------------------------------------- |
-| `@nestjs/common`        | `^11.0.16` | the root entry point                                                                        |
-| `@nestjs/core`          | `^11.1.18` | the root entry point                                                                        |
-| `reflect-metadata`      | `^0.2.0`   | the root entry point (the application loads it once)                                        |
-| `rxjs`                  | `^7.8.0`   | the root entry point                                                                        |
-| `@bymax-one/nest-cache` | optional   | declared so a host on the family resolves compatible ranges; the library does not import it |
-| `@bymax-one/nest-core`  | optional   | `./observability` only: the metrics contract                                                |
-| `prom-client`           | `^15.0.0`  | `./observability` only (optional)                                                           |
-| `@opentelemetry/api`    | `^1.9.0`   | `./observability` only (optional)                                                           |
+| Peer                    | Range     | Needed by                                                                                   |
+| ----------------------- | --------- | ------------------------------------------------------------------------------------------- |
+| `@nestjs/common`        | `^12.6.0` | the root entry point                                                                        |
+| `@nestjs/core`          | `^12.6.0` | the root entry point                                                                        |
+| `reflect-metadata`      | `^0.2.0`  | the root entry point (the application loads it once)                                        |
+| `rxjs`                  | `^7.8.0`  | the root entry point                                                                        |
+| `@bymax-one/nest-cache` | optional  | declared so a host on the family resolves compatible ranges; the library does not import it |
+| `@bymax-one/nest-core`  | `^1.8.0`  | `./observability` only (optional): the metrics contract                                     |
+| `@prometheus-io/client` | `^0.16.1` | `./observability` only (optional)                                                           |
+| `@opentelemetry/api`    | `^1.10.0` | `./observability` only (optional)                                                           |
 
-The runtime is **Node.js 24 or newer**.
+The runtime is **Node.js 26 or newer**. The package is **ESM-only**: it ships no CommonJS build, and a CommonJS host loads it through Node's `require(esm)`. A CommonJS TypeScript host needs `module: node20` or `nodenext`; `node16` and `node18` refuse the import with TS1479.
 
 ---
 
@@ -433,7 +433,7 @@ An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, 
 The library writes warnings with stable codes in every setup. Metrics and spans are optional: the root entry point imports no metrics or tracing package. The `./observability` subpath implements both, and importing it needs all of its peers:
 
 ```bash
-pnpm add @bymax-one/nest-core prom-client @opentelemetry/api
+pnpm add @bymax-one/nest-core @prometheus-io/client @opentelemetry/api
 ```
 
 ```ts
@@ -747,7 +747,7 @@ Only controls this repository runs are listed.
 | Third-party actions pinned by commit SHA | The repository's own workflows pin the actions they call by SHA; the organisation's reusable workflows are referenced by tag                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `.github/workflows/*.yml`                                          |
 | Zero direct dependencies                 | `dependencies` is empty in `package.json`, and each phase close prints it and fails on a non-empty list (the invariant checks of `docs/AUTOPILOT.md`)                                                                                                                                                                                                                                                                                                                                                                                                                                   | `package.json`                                                     |
 | Secrets and identifiers out of output    | The end-to-end suite searches for every `sentinel-` value its specs declare: the lines the library writes through the framework's `Logger`, the headers and body of every response of a framework application (not of a provider stand-in), and the message of every error built by code in `src/`. It searches the logger lines and observer payloads of only those captures a spec registers with the sweep; a store or module built with a silent logger, or an observer a spec does not register, is not searched. An error is searched by its message, not by its other properties | `test/e2e/setup`                                                   |
-| Packed artifact checks                   | The packed tarball is loaded in ESM and CommonJS with dependency denials, and its type resolution and file list are checked                                                                                                                                                                                                                                                                                                                                                                                                                                                             | `pnpm check:exports`, `pnpm check:runtime`, `pnpm check:published` |
+| Packed artifact checks                   | The packed tarball is loaded with `import` and `require()` under dependency denials, and its type resolution and file list are checked                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `pnpm check:exports`, `pnpm check:runtime`, `pnpm check:published` |
 | No suppression comments                  | Inline lint directives are disabled (`noInlineConfig`), so a suppression has no effect, and each phase close greps `src` and `test` for them and fails on a match                                                                                                                                                                                                                                                                                                                                                                                                                       | `eslint.config.mjs`, `docs/AUTOPILOT.md`                           |
 | Release without a long-lived token       | A release workflow that packs once and publishes that tarball through npm trusted publishing with provenance, in an environment the owner configures with a required reviewer. It published `1.0.1` with provenance; `1.0.0` was published by hand and has none                                                                                                                                                                                                                                                                                                                         | `.github/workflows/release.yml`                                    |
 
@@ -759,10 +759,10 @@ Not listed because the repository does not run them: a dynamic scan of a deploye
 
 | Area            | Choice                                                  |
 | --------------- | ------------------------------------------------------- |
-| Language        | TypeScript 5.9, `strict`                                |
-| Runtime         | Node.js 24 or newer                                     |
-| Framework       | NestJS 11 (peer)                                        |
-| Build           | tsup, ESM and CommonJS with declarations for each       |
+| Language        | TypeScript, `strict`                                    |
+| Runtime         | Node.js 26 or newer                                     |
+| Framework       | NestJS 12 (peer)                                        |
+| Build           | tsup, ESM only, with declarations                       |
 | Unit and e2e    | Jest, with supertest for the end-to-end suite           |
 | Mutation        | Stryker with the Jest runner and the TypeScript checker |
 | Package manager | pnpm                                                    |
@@ -776,7 +776,7 @@ The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm
 - **Coverage:** 100% of statements, branches, functions and lines in the unit suite, in the end-to-end suite and in both together.
 - **Mutation testing:** a full, non-incremental run of the source on 2026-12-08 (commit `5f6bea5`) scored 100.00, with no `Stryker disable` directive in that source. The numbers by area are in [`docs/mutation_testing_results.md`](docs/mutation_testing_results.md).
 - **Acceptance:** every acceptance criterion points at a named, passing test in [`docs/acceptance.md`](docs/acceptance.md). The Finance run of the source-parity criterion and the Appendix B half of the mapping criterion belong to the Finance adapter and are not claimed.
-- **Packaging:** the entry points are loaded from the packed tarball in ESM and CommonJS, a bundle-size budget is held per subpath, and the public declarations are compared with the previous published version.
+- **Packaging:** the entry points are loaded from the packed tarball with `import` and `require()`, a bundle-size budget is held per subpath, and the public declarations are compared with the previous published version.
 - **Documentation:** every snippet in this README is compiled against the built package.
 
 ---

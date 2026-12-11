@@ -57,10 +57,10 @@ These are the scripts of the scaffold P0 brings from `bymaxone/nest-telemetry`. 
 | `pnpm test`                               | Unit suite, files `src/**/*.spec.ts`                                                |
 | `pnpm test:e2e`                           | End-to-end suite, files `test/e2e/*.e2e-spec.ts`, against a real NestJS application |
 | `pnpm test:cov:all`                       | Both suites together meet the coverage gate                                         |
-| `pnpm build`                              | Every subpath builds in ESM and CommonJS with declarations                          |
+| `pnpm build`                              | Every subpath builds in ESM with declarations                                       |
 | `pnpm mutation`                           | Stryker, thresholds 100                                                             |
-| `pnpm check:exports`                      | Strict type resolution against the packed tarball                                   |
-| `pnpm check:runtime`                      | Every subpath loads from the packed tarball in ESM and CommonJS                     |
+| `pnpm check:exports`                      | Type resolution against the packed tarball                                          |
+| `pnpm check:runtime`                      | Every subpath loads from the packed tarball with `import` and `require()`           |
 | `pnpm check:api`                          | The public API surface matches its recorded baseline                                |
 | `pnpm check:docs`, `pnpm check:published` | README snippets compile and its links resolve                                       |
 | `pnpm size`                               | The bundle size budget holds                                                        |

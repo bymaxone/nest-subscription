@@ -11,7 +11,6 @@ import type {
   SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
-import type { Assignable, Equal, Expect } from './equal'
 import type { Clock } from '../../src/internal/clock'
 import type {
   AccountReference,
@@ -27,6 +26,7 @@ import type {
   WebhookVerification
 } from '../../src/internal/source.port'
 import type { KeyPage, StoredSnapshot, SubscriptionStore } from '../../src/internal/store.port'
+import type { Assignable, Equal, Expect } from './equal'
 
 declare const snapshot: SubscriptionSnapshot
 declare const record: SubscriptionRecord

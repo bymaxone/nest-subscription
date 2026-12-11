@@ -4,7 +4,7 @@
  * message is ever one.
  * @layer observability
  */
-import { Counter, Histogram } from 'prom-client'
+import { Counter, Histogram } from '@prometheus-io/client'
 
 import type {
   CacheOutcome,
@@ -49,9 +49,16 @@ const RUN_OUTCOMES = {
 /** What became of an account in a reconciliation run. */
 const ACCOUNT_OUTCOMES = { refreshed: true, failed: true } as const
 
+/** A counter whose only label, when it has one, is the outcome. */
+type OutcomeCounter = Counter<'outcome'>
+
 /** A counter on no registry. With `outcomes`, it has that label and a series at zero for each. */
-function counter(name: string, help: string, outcomes?: Readonly<Record<string, true>>): Counter {
-  const built = new Counter({
+function counter(
+  name: string,
+  help: string,
+  outcomes?: Readonly<Record<string, true>>
+): OutcomeCounter {
+  const built = new Counter<'outcome'>({
     name: `bymax_subscription_${name}`,
     help,
     labelNames: outcomes === undefined ? [] : ['outcome'],
@@ -68,17 +75,17 @@ function histogram(name: string, help: string): Histogram {
 
 /** The collectors of one contributor, in the order they are registered. */
 export interface SubscriptionCollectors {
-  readonly webhooks: Counter
+  readonly webhooks: OutcomeCounter
   readonly webhookDuration: Histogram
-  readonly refreshes: Counter
+  readonly refreshes: OutcomeCounter
   readonly refreshDuration: Histogram
-  readonly changes: Counter
-  readonly deliveries: Counter
-  readonly guard: Counter
-  readonly cache: Counter
-  readonly backgroundFailures: Counter
-  readonly runs: Counter
-  readonly accounts: Counter
+  readonly changes: OutcomeCounter
+  readonly deliveries: OutcomeCounter
+  readonly guard: Counter<'outcome' | 'code'>
+  readonly cache: OutcomeCounter
+  readonly backgroundFailures: OutcomeCounter
+  readonly runs: OutcomeCounter
+  readonly accounts: OutcomeCounter
 }
 
 /** The collectors of the webhook receiver and of refreshes. */
@@ -118,7 +125,7 @@ function readCollectors(): Pick<
 export function createCollectors(): SubscriptionCollectors {
   return {
     ...readCollectors(),
-    guard: new Counter({
+    guard: new Counter<'outcome' | 'code'>({
       name: 'bymax_subscription_guard_decisions_total',
       help: 'Guard decisions by outcome (allowed, refused) and catalogue code (none without one).',
       labelNames: ['outcome', 'code'],
