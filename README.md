@@ -114,16 +114,16 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
 
 ### Peer dependency matrix
 
-| Peer                    | Range     | Needed by                                                                                   |
-| ----------------------- | --------- | ------------------------------------------------------------------------------------------- |
-| `@nestjs/common`        | `^12.6.0` | the root entry point                                                                        |
-| `@nestjs/core`          | `^12.6.0` | the root entry point                                                                        |
-| `reflect-metadata`      | `^0.2.0`  | the root entry point (the application loads it once)                                        |
-| `rxjs`                  | `^7.8.0`  | the root entry point                                                                        |
-| `@bymax-one/nest-cache` | optional  | declared so a host on the family resolves compatible ranges; the library does not import it |
-| `@bymax-one/nest-core`  | `^1.8.0`  | `./observability` only (optional): the metrics contract                                     |
-| `@prometheus-io/client` | `^0.16.1` | `./observability` only (optional)                                                           |
-| `@opentelemetry/api`    | `^1.10.0` | `./observability` only (optional)                                                           |
+| Peer                    | Range     | Needed by                                                                                             |
+| ----------------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| `@nestjs/common`        | `^12.6.0` | the root entry point                                                                                  |
+| `@nestjs/core`          | `^12.6.0` | the root entry point                                                                                  |
+| `reflect-metadata`      | `^0.2.0`  | the root entry point (the application loads it once)                                                  |
+| `rxjs`                  | `^7.8.0`  | the root entry point                                                                                  |
+| `@bymax-one/nest-cache` | `^1.4.0`  | optional: declared so a host on the family resolves compatible ranges; the library does not import it |
+| `@bymax-one/nest-core`  | `^1.8.0`  | `./observability` only (optional): the metrics contract                                               |
+| `@prometheus-io/client` | `^0.16.1` | `./observability` only (optional)                                                                     |
+| `@opentelemetry/api`    | `^1.10.0` | `./observability` only (optional)                                                                     |
 
 The runtime is **Node.js 26 or newer**. The package is **ESM-only**: it ships no CommonJS build, and a CommonJS host loads it through Node's `require(esm)`. A CommonJS TypeScript host needs `module: node20` or `nodenext`; `node16` and `node18` refuse the import with TS1479.
 
