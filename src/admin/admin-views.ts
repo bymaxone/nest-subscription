@@ -1,10 +1,16 @@
 /**
  * @fileoverview Builds the views from what a store answered. A store is the host's code, so each
- * value shown is checked and copied field by field, and nothing else it holds comes through.
+ * value of a listed row and of the counts is checked, and nothing else it holds comes through.
  * @layer admin
  */
 import type { SnapshotTrigger, StoredAccountRow } from '@bymax-one/nest-subscription/internal'
-import { ACCOUNT_STATUSES, type AccountSummary } from '@bymax-one/nest-subscription/shared'
+import {
+  ACCOUNT_STATUSES,
+  SUBSCRIPTION_ENVIRONMENTS,
+  SUBSCRIPTION_ORIGINS,
+  WILL_RENEW_VALUES,
+  type AccountSummary
+} from '@bymax-one/nest-subscription/shared'
 
 import { storeUnavailable } from './admin-errors'
 import type { AccountRowView, StatusCountsView } from './admin.types'
@@ -53,14 +59,41 @@ export function rowView(
   }
 }
 
-/** Whether a stored row can be shown: it names an account, a known status and a count. */
+/** Whether a value is text. */
+function isText(value: unknown): boolean {
+  return typeof value === 'string'
+}
+
+/** Whether a value is `null` or one of the values given. */
+function isNullOr(values: readonly string[], value: unknown): boolean {
+  return value === null || values.some((known) => known === value)
+}
+
+/** Whether the values a summary takes from its decisive record are of the port's types. */
+function isDecided(summary: AccountSummary): boolean {
+  const { origin, environment, productReference, willRenew, until } = summary
+  return (
+    isNullOr(SUBSCRIPTION_ORIGINS, origin) &&
+    isNullOr(SUBSCRIPTION_ENVIRONMENTS, environment) &&
+    isNullOr(WILL_RENEW_VALUES, willRenew) &&
+    (productReference === null || isText(productReference)) &&
+    (until === null || isText(until))
+  )
+}
+
+/** Whether a stored row can be shown: every value of it is of the type the port gives it. */
 function isRow(row: StoredAccountRow): boolean {
   const { summary, pendingChangeCount } = row
+  const tenantId: unknown = summary.tenantId
   return (
-    typeof summary.accountId === 'string' &&
+    isText(summary.accountId) &&
+    (tenantId === undefined || tenantId === null || isText(tenantId)) &&
     ACCOUNT_STATUSES.includes(summary.status) &&
+    isDecided(summary) &&
     Array.isArray(summary.entitlements) &&
-    typeof summary.fetchedAt === 'string' &&
+    summary.entitlements.every(isText) &&
+    typeof summary.hasLifetimeAccess === 'boolean' &&
+    isText(summary.fetchedAt) &&
     isCount(pendingChangeCount)
   )
 }

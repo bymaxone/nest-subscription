@@ -334,7 +334,15 @@ describe('SubscriptionAdminService.listAccounts', () => {
     ['an account that is not text', { accountId: 1 }],
     ['a status that does not exist', { status: 'gone' }],
     ['entitlements that are not a list', { entitlements: 'pro' }],
-    ['no fetch instant', { fetchedAt: undefined }]
+    ['no fetch instant', { fetchedAt: undefined }],
+    ['a tenant that is not text', { tenantId: { extra: 'cus_1' } }],
+    ['an origin that does not exist', { origin: { extra: 'cus_1' } }],
+    ['an environment that does not exist', { environment: 'staging' }],
+    ['a product that is not text', { productReference: { extra: 'cus_1' } }],
+    ['a renewal intent that does not exist', { willRenew: 'maybe' }],
+    ['an end that is not text', { until: { extra: 'cus_1' } }],
+    ['a lifetime flag that is not a boolean', { hasLifetimeAccess: 'yes' }],
+    ['an entitlement that is not text', { entitlements: [{ extra: 'cus_1' }] }]
   ])('reports a row with %s as unavailable', async (_name, change) => {
     // Scenario: one field of a stored summary is wrong.
     const summary = { ...summarizeSnapshot(snapshotOf('acc-1'), new Date(T0)), ...change }

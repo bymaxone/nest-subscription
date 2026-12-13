@@ -22,7 +22,7 @@ export const SUBSCRIPTION_ERROR_CODES = Object.freeze({
   NO_ACCESS: 'SUBSCRIPTION_NO_ACCESS',
   /** The billing source could not be read. */
   SOURCE_UNAVAILABLE: 'SUBSCRIPTION_SOURCE_UNAVAILABLE',
-  /** The operation cannot be performed for the origin of this subscription. */
+  /** The operation cannot be performed, for this subscription or with this store. */
   OPERATION_NOT_POSSIBLE: 'SUBSCRIPTION_OPERATION_NOT_POSSIBLE',
   /** A required option is absent. */
   CONFIG_MISSING: 'SUBSCRIPTION_CONFIG_MISSING',

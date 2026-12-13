@@ -650,6 +650,9 @@ ALTER TABLE subscription_snapshot
   ADD COLUMN environment       text,
   ADD COLUMN product_reference text,
   ADD COLUMN until             timestamptz,
+  ADD COLUMN will_renew        text,
+  ADD COLUMN entitlements      text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN has_lifetime_access boolean NOT NULL DEFAULT false,
   ADD COLUMN "trigger"         text;
 
 CREATE INDEX subscription_snapshot_listing
@@ -1039,7 +1042,7 @@ Every error the library raises is a `SubscriptionError` with one of these codes.
 | `SUBSCRIPTION_ENTITLEMENT_REQUIRED`   | The required entitlement is not held.                | The guard, `403`                                                                                                                 |
 | `SUBSCRIPTION_NO_ACCESS`              | The subscription does not give access.               | The guard, `403`                                                                                                                 |
 | `SUBSCRIPTION_SOURCE_UNAVAILABLE`     | The billing source could not be read.                | The guard, `503`; the webhook answer, `503`; `refresh`, also when it gives up on a contended store; the operations; the adapter  |
-| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` | The operation is not possible for this subscription. | Reserved in the catalogue. The library does not raise it: an operation a server cannot do is the `person_must_act` result        |
+| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` | The operation is not possible for this subscription. | `listAccounts` and `countByStatus` of `./admin`, when the store cannot list or count                                             |
 | `SUBSCRIPTION_CONFIG_MISSING`         | A required option is missing.                        | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID` |
 | `SUBSCRIPTION_CONFIG_INVALID`         | An option is invalid.                                | Module and adapter validation at boot                                                                                            |
 | `SUBSCRIPTION_INVALID_INPUT`          | An argument is invalid.                              | A blank account, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit     |
