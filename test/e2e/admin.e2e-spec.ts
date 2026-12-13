@@ -30,7 +30,8 @@ import {
 } from '@bymax-one/nest-subscription/shared'
 import type {
   NonRenewingPurchaseRecord,
-  SubscriptionRecord
+  SubscriptionRecord,
+  SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 import {
   FakeSubscriptionSource,
@@ -41,6 +42,7 @@ import {
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const DAY = 86_400_000
+const LATER = '2026-03-01T00:00:00.000Z'
 
 /** An application with both modules over the given store. */
 async function boot(
@@ -83,6 +85,80 @@ function refunded(reference: string, accessUntil: string | null): NonRenewingPur
     purchasedAt: T0,
     accessUntil,
     refundedAt: T0
+  }
+}
+
+/** Parameters of a multi-tenant listing that are each refused. */
+const REFUSED = [
+  {},
+  { tenantId: ' ' },
+  { tenantId: 't'.repeat(257) },
+  { tenantId: 't1', statuses: [] },
+  { tenantId: 't1', statuses: ['gone'] },
+  { tenantId: 't1', environment: 'staging' },
+  { tenantId: 't1', limit: 1.5 },
+  { tenantId: 't1', limit: 0 },
+  { tenantId: 't1', signal: 'now' },
+  { tenantId: 't1', cursor: 7 },
+  { tenantId: 't1', cursor: 'a'.repeat(4097) },
+  { tenantId: 't1', cursor: Buffer.from('7').toString('base64url') + '.x' },
+  { tenantId: 't1', cursor: Buffer.from('"k"').toString('base64url') + '.x' }
+]
+
+/** A subscription record that gives access, with what a case changes. */
+const record = (
+  over: Partial<SubscriptionRecord> & Pick<SubscriptionRecord, 'subscriptionReference'>
+): SubscriptionRecord => ({
+  status: 'active',
+  givesAccess: true,
+  willRenew: 'yes',
+  origin: 'web',
+  environment: 'production',
+  productReference: over.subscriptionReference,
+  billingInterval: 'P1M',
+  currentPeriodStart: T0,
+  currentPeriodEnd: LATER,
+  accessUntil: LATER,
+  billingIssueSince: null,
+  cancelledAt: null,
+  refundedAt: null,
+  managementReference: null,
+  ...over
+})
+
+/** An account whose only subscription ended, with the entitlement it granted. */
+function expiredSnapshot(): SubscriptionSnapshot {
+  const ended = '2025-12-01T00:00:00.000Z'
+  return {
+    ...createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 }),
+    entitlements: [
+      {
+        name: 'pro',
+        active: true,
+        until: ended,
+        grantingSubscriptionReference: 's1',
+        grantingSubscriptionReferences: ['s1']
+      }
+    ],
+    subscriptions: [
+      {
+        subscriptionReference: 's1',
+        status: 'expired' as const,
+        givesAccess: false,
+        willRenew: 'no' as const,
+        origin: 'web' as const,
+        environment: 'production' as const,
+        productReference: 'monthly',
+        billingInterval: 'P1M',
+        currentPeriodStart: ended,
+        currentPeriodEnd: ended,
+        accessUntil: null,
+        billingIssueSince: null,
+        cancelledAt: null,
+        refundedAt: null,
+        managementReference: null
+      }
+    ]
   }
 }
 
@@ -251,22 +327,7 @@ describe('admin reads', () => {
       trust: 'absent'
     })
     const invalid = { code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT }
-    const refused = [
-      {},
-      { tenantId: ' ' },
-      { tenantId: 't'.repeat(257) },
-      { tenantId: 't1', statuses: [] },
-      { tenantId: 't1', statuses: ['gone'] },
-      { tenantId: 't1', environment: 'staging' },
-      { tenantId: 't1', limit: 1.5 },
-      { tenantId: 't1', limit: 0 },
-      { tenantId: 't1', signal: 'now' },
-      { tenantId: 't1', cursor: 7 },
-      { tenantId: 't1', cursor: 'a'.repeat(4097) },
-      { tenantId: 't1', cursor: Buffer.from('7').toString('base64url') + '.x' },
-      { tenantId: 't1', cursor: Buffer.from('"k"').toString('base64url') + '.x' }
-    ]
-    for (const params of refused) {
+    for (const params of REFUSED) {
       await expect(Reflect.apply(admin.listAccounts, admin, [params])).rejects.toMatchObject(
         invalid
       )
@@ -394,38 +455,7 @@ describe('admin reads', () => {
     // Scenario: what a store holds for an account that stopped paying.
     const store = memory()
     const { app, admin } = await boot(store)
-    const ended = '2025-12-01T00:00:00.000Z'
-    const snapshot = {
-      ...createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 }),
-      entitlements: [
-        {
-          name: 'pro',
-          active: true,
-          until: ended,
-          grantingSubscriptionReference: 's1',
-          grantingSubscriptionReferences: ['s1']
-        }
-      ],
-      subscriptions: [
-        {
-          subscriptionReference: 's1',
-          status: 'expired' as const,
-          givesAccess: false,
-          willRenew: 'no' as const,
-          origin: 'web' as const,
-          environment: 'production' as const,
-          productReference: 'monthly',
-          billingInterval: 'P1M',
-          currentPeriodStart: ended,
-          currentPeriodEnd: ended,
-          accessUntil: null,
-          billingIssueSince: null,
-          cancelledAt: null,
-          refundedAt: null,
-          managementReference: null
-        }
-      ]
-    }
+    const snapshot = expiredSnapshot()
     const [first] = snapshot.subscriptions
     const both = {
       ...snapshot,
@@ -506,27 +536,7 @@ describe('admin reads', () => {
 
   it('names each state by the record that decides it', () => {
     // Scenario: the records a console tells apart, at an instant inside their periods.
-    const later = '2026-03-01T00:00:00.000Z'
     const earlier = '2025-12-01T00:00:00.000Z'
-    const record = (
-      over: Partial<SubscriptionRecord> & Pick<SubscriptionRecord, 'subscriptionReference'>
-    ): SubscriptionRecord => ({
-      status: 'active',
-      givesAccess: true,
-      willRenew: 'yes',
-      origin: 'web',
-      environment: 'production',
-      productReference: over.subscriptionReference,
-      billingInterval: 'P1M',
-      currentPeriodStart: T0,
-      currentPeriodEnd: later,
-      accessUntil: later,
-      billingIssueSince: null,
-      cancelledAt: null,
-      refundedAt: null,
-      managementReference: null,
-      ...over
-    })
     const of = (...subscriptions: SubscriptionRecord[]): ReturnType<typeof summarizeSnapshot> =>
       summarizeSnapshot(
         {
