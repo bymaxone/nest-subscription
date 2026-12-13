@@ -55,14 +55,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // what the root and the `admin` subpath both use (tenant resolution, the snapshot view, its age and
 // fit, and the deadline). The `admin` bundle holds the read-only operator service.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 21.05 * 1024 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3.3 * 1024 },
-  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 2.9 * 1024 },
-  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9.05 * 1024 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 21523 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3351 },
+  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 2945 },
+  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9196 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 9.8 * 1024 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10005 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 5.1 * 1024 }
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 5190 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
