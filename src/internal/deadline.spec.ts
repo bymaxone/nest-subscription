@@ -4,7 +4,7 @@
  * Goal: the race returns the work's value or the timeout, tells the wait to stop in both cases,
  * lets a slow work settle after the timeout, and leaves no timer pending after the answer.
  * Mocks: Jest fake timers for the default wait; hand-resolved promises for the injected wait.
- * @layer core
+ * @layer internal
  */
 import { timerWait, withDeadline, type DeadlineWait } from './deadline'
 

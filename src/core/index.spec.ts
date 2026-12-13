@@ -3,7 +3,11 @@
  * @layer core
  */
 import * as internal from '@bymax-one/nest-subscription/internal'
-import { resolveEntitlements } from '@bymax-one/nest-subscription/shared'
+import {
+  ACCOUNT_STATUSES,
+  resolveEntitlements,
+  summarizeSnapshot
+} from '@bymax-one/nest-subscription/shared'
 import * as entry from './index'
 import { resolveOptions } from './options/resolve-options'
 import { validateOptions } from './options/validate-options'
@@ -20,11 +24,28 @@ import {
   SUBSCRIPTION_LOG_CODES
 } from '@bymax-one/nest-subscription/shared'
 
+/** The helpers the entry points share through the internal bundle, which the root does not offer. */
+const HELPERS: ReadonlySet<string> = new Set([
+  'isSnapshotFor',
+  'storeCapabilities',
+  'DEFAULT_RECONCILE_BATCH_SIZE',
+  'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+  'ReconciliationLog',
+  'ageOf',
+  'hasTenant',
+  'isStale',
+  'isWithinTolerance',
+  'timerWait',
+  'toSnapshotView',
+  'withDeadline'
+])
+
 describe('core entry point', () => {
   it('exports exactly the names it promises', () => {
     // Scenario: the entry point is loaded by its relative path; a name exported without its own
     // test would appear here and fail the case.
     expect(Object.keys(entry).sort()).toEqual([
+      'ACCOUNT_STATUSES',
       'EntitlementGuard',
       'RequiresEntitlement',
       'SECRET_PLACEHOLDER',
@@ -47,6 +68,7 @@ describe('core entry point', () => {
       'encodeAccountKey',
       'hashAccountKey',
       'resolveOptions',
+      'summarizeSnapshot',
       'toHttpAnswer',
       'validateOptions'
     ])
@@ -57,6 +79,8 @@ describe('core entry point', () => {
     // value of its origin, so one constructor and one set of symbols serve every entry point.
     expect(entry.SUBSCRIPTION_ERROR_CODES).toBe(SUBSCRIPTION_ERROR_CODES)
     expect(entry.SUBSCRIPTION_LOG_CODES).toBe(SUBSCRIPTION_LOG_CODES)
+    expect(entry.ACCOUNT_STATUSES).toBe(ACCOUNT_STATUSES)
+    expect(entry.summarizeSnapshot).toBe(summarizeSnapshot)
     expect(entry.resolveOptions).toBe(resolveOptions)
     expect(entry.validateOptions).toBe(validateOptions)
     expect(entry.SubscriptionModule).toBe(SubscriptionModule)
@@ -68,7 +92,7 @@ describe('core entry point', () => {
     expect(entry.SubscriptionWebhookController).toBe(SubscriptionWebhookController)
     expect(entry.toHttpAnswer).toBe(toHttpAnswer)
     for (const [name, value] of Object.entries(internal)) {
-      expect(entry[name as keyof typeof entry]).toBe(value)
+      expect(entry[name as keyof typeof entry]).toBe(HELPERS.has(name) ? undefined : value)
     }
   })
 

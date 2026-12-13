@@ -15,6 +15,8 @@ import {
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
+import { listingCases } from './store-conformance.listing'
+
 /** Gives each case a fresh, empty store. */
 export type StoreFactory = () => SubscriptionStore | Promise<SubscriptionStore>
 
@@ -665,6 +667,7 @@ export function storeConformanceCases(): readonly StoreConformanceCase[] {
     ...concurrencyCases,
     ...exactnessCases,
     ...conditionalCases,
+    ...listingCases,
     ...eventCases,
     ...staleCases
   ]

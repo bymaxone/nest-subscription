@@ -14,6 +14,7 @@ import {
   type SubscriptionChange
 } from '@bymax-one/nest-subscription/shared'
 
+import { listingReadDefects } from './broken-stores.listing.fixture'
 import { InMemorySubscriptionStore } from './in-memory.store'
 
 /** An instant later than any a test uses, so a write carrying it is never refused as older. */
@@ -663,5 +664,6 @@ export const BROKEN_STORES: Readonly<Record<string, () => SubscriptionStore>> = 
   ...snapshotDefects,
   ...pendingDefects,
   ...listingDefects,
-  ...exactnessDefects
+  ...exactnessDefects,
+  ...listingReadDefects
 }

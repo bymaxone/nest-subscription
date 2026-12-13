@@ -17,7 +17,13 @@ import {
   type Clock,
   type ExtendRequest,
   type SubscriptionSource,
-  type SubscriptionStore
+  type SubscriptionStore,
+  ageOf,
+  isStale,
+  toSnapshotView,
+  type AgedSnapshot,
+  hasTenant,
+  isSnapshotFor
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
@@ -50,10 +56,6 @@ import {
   type ReconcileResult
 } from './reconciliation/reconciler'
 import { SnapshotRefresher } from './refresh/snapshot-refresher'
-import { ageOf, isStale } from './refresh/staleness'
-import { isSnapshotFor } from './snapshot-fit'
-import { toSnapshotView, type AgedSnapshot } from './snapshot-view'
-import { hasTenant } from './tenant'
 
 /**
  * The reads and the on-demand refresh of the library. Every method takes the account as the
@@ -120,7 +122,7 @@ export class SubscriptionService {
    */
   async refresh(account: AccountReference): Promise<AgedSnapshot> {
     this.#keyOf(account)
-    const { current, delivery } = await this.refresher.refresh(account)
+    const { current, delivery } = await this.refresher.refresh(account, 'request')
     await delivery
     return this.#view(current, this.clock.now())
   }
@@ -309,7 +311,9 @@ export class SubscriptionService {
   /** Starts a refresh without waiting for it; whatever it ends with is handled here. */
   #refreshInBackground(account: AccountReference): void {
     const key = encodeAccountKey(account)
-    this.refresher.refresh(account).catch((error: unknown) => this.#reportFailure(error, key))
+    this.refresher
+      .refresh(account, 'background')
+      .catch((error: unknown) => this.#reportFailure(error, key))
   }
 
   /**

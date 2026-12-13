@@ -11,12 +11,11 @@ import {
   encodeAccountKey,
   type AccountReference,
   type ManagedRecord,
-  type SubscriptionStore
+  type SubscriptionStore,
+  isSnapshotFor
 } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 import type { SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
-
-import { isSnapshotFor } from '../snapshot-fit'
 
 /** The record of a snapshot with the given reference, subscriptions first, or `undefined`. */
 export function locateRecord(

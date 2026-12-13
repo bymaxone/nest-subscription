@@ -41,6 +41,7 @@ export const LAYERS = [
   'finance',
   'testing',
   'observability',
+  'admin',
   'e2e',
   'repository',
   'tests'

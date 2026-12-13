@@ -97,6 +97,28 @@ export type OperationResult =
     }
 
 /**
+ * How an adapter is configured, for an operator to read. It holds booleans and numbers only: no
+ * credential, secret, address or identifier.
+ */
+export interface SourceDescription {
+  /** How a webhook request is verified; `null` when the source verifies none this way. */
+  readonly webhookVerification: {
+    /** Whether a signature over the raw body is checked. */
+    readonly isSignatureChecked: boolean
+    /** Whether the `Authorization` header is checked. */
+    readonly isAuthorizationHeaderChecked: boolean
+    /** Whether a previous signing secret is still accepted. */
+    readonly hasPreviousSigningSecret: boolean
+    /** Whether a previous authorization value is still accepted. */
+    readonly hasPreviousAuthorization: boolean
+    /** How far a signature's time may be from now; `null` when no signature is checked. */
+    readonly signatureToleranceMs: number | null
+  } | null
+  /** The time limit of one request to the source, or `null` when the source states none. */
+  readonly requestTimeoutMs: number | null
+}
+
+/**
  * The one interface every adapter implements. The two adapters the library ships and an adapter a
  * host writes are registered the same way and use no private entry.
  *
@@ -114,6 +136,12 @@ export interface SubscriptionSource {
    * differ. A source that does not declare it is never compared.
    */
   readonly admitsSandbox?: boolean
+
+  /**
+   * Describes how the source is configured, without any secret. An adapter without it omits it,
+   * and the admin reads then report nothing about verification or timeouts.
+   */
+  describe?(): SourceDescription
 
   /**
    * Reads the current state of one account from the source. An account the source does not know

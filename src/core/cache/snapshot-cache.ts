@@ -7,13 +7,13 @@
 import {
   encodeAccountKey,
   type AccountReference,
-  type Clock
+  type Clock,
+  isSnapshotFor
 } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
 
 import type { ObserverBridge } from '../observer/observer-bridge'
 import type { SubscriptionCache } from '../options/subscription-options.types'
-import { isSnapshotFor } from '../snapshot-fit'
 import { timerWait, withDeadline } from '../webhook/deadline'
 
 /** The fixed prefix of every key this library writes to the host's cache. */

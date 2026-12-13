@@ -6,6 +6,7 @@
  * @layer core
  */
 import {
+  ReconciliationLog,
   SubscriptionError,
   encodeAccountKey,
   type AccountReference,
@@ -88,7 +89,8 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
       refresher,
       options,
       null,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ),
     reads
   }
@@ -216,7 +218,8 @@ describe('Reconciler', () => {
       refresher,
       options,
       null,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ).run({
       olderThanMs: DAY,
       batchSize: 1000,
@@ -252,7 +255,8 @@ describe('Reconciler', () => {
       refresher,
       options,
       null,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ).run({
       olderThanMs: DAY,
       batchSize: 30,
@@ -290,7 +294,8 @@ describe('Reconciler', () => {
       refresher,
       options,
       null,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ).run({
       olderThanMs: DAY,
       batchSize: 1,
@@ -366,7 +371,8 @@ describe('Reconciler', () => {
       refresher,
       options,
       null,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ).run({
       olderThanMs: DAY,
       maxCallsPerSecond: 4
@@ -550,9 +556,15 @@ describe('Reconciler', () => {
     )
     const options = resolveOptions({ source, store: broken, clock, accountResolver: () => null })
     await expect(
-      new Reconciler(broken, clock, refresher, options, null, new ObserverBridge(null, clock)).run(
-        {}
-      )
+      new Reconciler(
+        broken,
+        clock,
+        refresher,
+        options,
+        null,
+        new ObserverBridge(null, clock),
+        new ReconciliationLog()
+      ).run({})
     ).rejects.toBe(failure)
   })
 

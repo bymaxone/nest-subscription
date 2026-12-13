@@ -485,7 +485,8 @@ function exportedNames() {
     'revenuecat',
     'finance',
     'testing',
-    'observability'
+    'observability',
+    'admin'
   ]) {
     const dts = join(ROOT, 'dist', sub, 'index.d.ts')
     if (!existsSync(dts)) continue

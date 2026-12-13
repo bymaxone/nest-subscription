@@ -22,14 +22,16 @@ export const SUBSCRIPTION_ERROR_CODES = Object.freeze({
   NO_ACCESS: 'SUBSCRIPTION_NO_ACCESS',
   /** The billing source could not be read. */
   SOURCE_UNAVAILABLE: 'SUBSCRIPTION_SOURCE_UNAVAILABLE',
-  /** The operation cannot be performed for the origin of this subscription. */
+  /** The operation cannot be performed, for this subscription or with this store. */
   OPERATION_NOT_POSSIBLE: 'SUBSCRIPTION_OPERATION_NOT_POSSIBLE',
   /** A required option is absent. */
   CONFIG_MISSING: 'SUBSCRIPTION_CONFIG_MISSING',
   /** An option, or a combination of options, is invalid. */
   CONFIG_INVALID: 'SUBSCRIPTION_CONFIG_INVALID',
   /** An argument a caller supplied is malformed. */
-  INVALID_INPUT: 'SUBSCRIPTION_INVALID_INPUT'
+  INVALID_INPUT: 'SUBSCRIPTION_INVALID_INPUT',
+  /** The store rejected a read, did not answer in time, or the read was aborted. */
+  STORE_UNAVAILABLE: 'SUBSCRIPTION_STORE_UNAVAILABLE'
 } as const)
 
 /** One of the values of {@link SUBSCRIPTION_ERROR_CODES}. */
@@ -51,5 +53,6 @@ export const SUBSCRIPTION_ERROR_MESSAGES: Readonly<Record<SubscriptionErrorCode,
     SUBSCRIPTION_OPERATION_NOT_POSSIBLE: 'The operation is not possible for this subscription.',
     SUBSCRIPTION_CONFIG_MISSING: 'A required option is missing.',
     SUBSCRIPTION_CONFIG_INVALID: 'An option is invalid.',
-    SUBSCRIPTION_INVALID_INPUT: 'An argument is invalid.'
+    SUBSCRIPTION_INVALID_INPUT: 'An argument is invalid.',
+    SUBSCRIPTION_STORE_UNAVAILABLE: 'The subscription store could not be read.'
   })

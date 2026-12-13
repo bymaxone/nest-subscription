@@ -44,6 +44,9 @@ function refusedPaths(input: unknown): readonly string[] | null {
   return error.optionPaths
 }
 
+// Joined at run time: written out, a secret scanner reads the address as a leaked credential.
+const withUserInfo = (userInfo: string): string => `https://${userInfo}@api.example.com`
+
 describe('resolveRevenueCatOptions', () => {
   it('applies the documented defaults to the minimal options', () => {
     // Scenario: only the two required options are given; every other option takes its default.
@@ -215,7 +218,7 @@ describe('resolveRevenueCatOptions', () => {
     const bad = {
       projectId: 'project-1',
       apiKey: KEY,
-      baseUrl: `http://user:${AUTHORIZATION}@example.com`
+      baseUrl: withUserInfo(`user:${AUTHORIZATION}`)
     }
     const error = refusal(bad)
     expect(error?.message).not.toContain(AUTHORIZATION)
@@ -225,9 +228,6 @@ describe('resolveRevenueCatOptions', () => {
   })
 
   describe('baseUrl', () => {
-    // Joined at run time: written out, a secret scanner reads the address as a leaked credential.
-    const withUserInfo = (userInfo: string): string => `https://${userInfo}@api.example.com`
-
     it.each([
       ['https://api.example.com/v2', 'https://api.example.com/v2'],
       ['https://api.example.com/v2/', 'https://api.example.com/v2'],
@@ -262,7 +262,7 @@ describe('resolveRevenueCatOptions', () => {
       ['a host that only ends like a loopback address', 'http://a127.0.0.1'],
       ['an address with a password only', withUserInfo(':pass')],
       ['an address with credentials', withUserInfo('user:pass')],
-      ['an address with a user only', 'https://user@api.example.com'],
+      ['an address with a user only', withUserInfo('user')],
       ['an address with a query', 'https://api.example.com/v2?x=1'],
       ['an address with a fragment', 'https://api.example.com/v2#x'],
       ['an empty address', ''],

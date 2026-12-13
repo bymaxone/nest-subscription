@@ -9,6 +9,7 @@ import { Module } from '@nestjs/common'
 import type { DynamicModule, FactoryProvider, InjectionToken, Type } from '@nestjs/common'
 
 import {
+  ReconciliationLog,
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OBSERVER,
@@ -135,6 +136,7 @@ function requireStaticRoute(options: ResolvedSubscriptionOptions): ResolvedSubsc
  * follow whichever configuration the host chose.
  */
 const OWN_CLASSES: readonly Type[] = [
+  ReconciliationLog,
   SnapshotRefresher,
   Reconciler,
   SubscriptionService,
@@ -221,7 +223,9 @@ function assemble(
       // A host that owns its routing calls the processor from its own route.
       WebhookProcessor,
       // The guard is built in the module of the route that uses it, so what it injects is exported.
-      ObserverBridge
+      ObserverBridge,
+      // The admin reads report the last reconciliation run from it.
+      ReconciliationLog
     ]
   }
 }

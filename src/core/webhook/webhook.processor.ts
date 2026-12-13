@@ -18,7 +18,8 @@ import {
   type Clock,
   type SubscriptionSource,
   type SubscriptionStore,
-  type WebhookRequest
+  type WebhookRequest,
+  hasTenant
 } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
@@ -26,7 +27,6 @@ import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
-import { hasTenant } from '../tenant'
 import { WEBHOOK_WAIT, withDeadline, type DeadlineWait } from './deadline'
 import { UnreleasedEvents } from './unreleased-events'
 import type { WebhookOutcome } from './webhook-outcome'
@@ -264,7 +264,7 @@ export class WebhookProcessor {
    */
   async #refreshAll(references: readonly AccountReference[]): Promise<boolean> {
     const reads = await Promise.allSettled(
-      references.map((reference) => this.refresher.refreshAfter(reference))
+      references.map((reference) => this.refresher.refreshAfter(reference, 'webhook'))
     )
     return reads.every((read) => read.status === 'fulfilled')
   }

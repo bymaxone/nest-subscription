@@ -4,19 +4,9 @@
  * flag and the access-until instant and nothing else; no status name decides access.
  * @layer core
  */
-import { parseInstant, type EntitlementState } from '@bymax-one/nest-subscription/shared'
+import { isAccessHeld, type EntitlementState } from '@bymax-one/nest-subscription/shared'
 
-/**
- * Whether an entitlement gives access at `nowMs` (milliseconds since the epoch): its active flag
- * is true and its `until` is `null` (no end) or later than `nowMs`. An `until` that cannot be read,
- * and a `nowMs` that is not a finite number, give no access.
- */
+/** Whether an entitlement gives access at `nowMs`, by its active flag and its `until`. */
 export function entitlementHeld(entitlement: EntitlementState, nowMs: number): boolean {
-  if (!Number.isFinite(nowMs) || !entitlement.active) return false
-  if (entitlement.until === null) return true
-  try {
-    return parseInstant(entitlement.until) > nowMs
-  } catch {
-    return false
-  }
+  return isAccessHeld(entitlement.active, entitlement.until, nowMs)
 }

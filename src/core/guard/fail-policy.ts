@@ -4,10 +4,10 @@
  * maximum age and its refresh has not been waited for). Nothing else grants access under failure.
  * @layer core
  */
+import { isWithinTolerance } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
 
 import type { SubscriptionFailPolicy } from '../options/subscription-options.types'
-import { ageOf } from '../refresh/staleness'
 
 /** What the policy decided: trust the snapshot it was given, or refuse. */
 export type FailPolicyOutcome =
@@ -32,6 +32,8 @@ export interface FailPolicyInput {
  */
 export function applyFailPolicy(input: FailPolicyInput): FailPolicyOutcome {
   const { policy, toleranceMs, snapshot, now } = input
-  if (policy !== 'last_known_state' || snapshot === null) return { allow: false }
-  return ageOf(snapshot, now) < toleranceMs ? { allow: true, snapshot } : { allow: false }
+  if (snapshot === null) return { allow: false }
+  return isWithinTolerance(policy, toleranceMs, snapshot, now)
+    ? { allow: true, snapshot }
+    : { allow: false }
 }

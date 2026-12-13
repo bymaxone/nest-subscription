@@ -76,6 +76,7 @@ These are the scripts of the scaffold P0 brings from `bymaxone/nest-telemetry`. 
 | `src/finance/`       | `@bymax-one/nest-subscription/finance`                                                           | `shared`, `internal`                                                   |
 | `src/testing/`       | `@bymax-one/nest-subscription/testing`                                                           | `shared`, `internal`, and the adapters only for their request builders |
 | `src/observability/` | `@bymax-one/nest-subscription/observability`                                                     | `shared`, and the types of the root                                    |
+| `src/admin/`         | `@bymax-one/nest-subscription/admin`                                                             | `shared`, `internal`                                                   |
 
 - An entry point reaches `internal` by package specifier, never by relative path, and the build marks it external. A relative import would copy the classes and tokens into each bundle.
 - Every directory other than `src/shared/` reaches `shared` by package specifier too (`@bymax-one/nest-subscription/shared`), never by relative path, and the build marks it external. `shared` defines `SubscriptionError`, and a relative import would copy that class into each bundle, so `instanceof` would fail between a class thrown by one entry point and the class another entry point exports. `pnpm lint` fails a relative import of `shared` from the other directories.
@@ -110,6 +111,10 @@ These are the scripts of the scaffold P0 brings from `bymaxone/nest-telemetry`. 
 | `Clock`                                                                                                                                  | type with one method returning the current instant                                                                    | `clock.ts`        |
 | `Secret`                                                                                                                                 | holds a secret out of every enumerable property, with two valid values during rotation (SEC05, SEC09)                 | `secret.ts`       |
 | `hashAccountKey`                                                                                                                         | short one-way hash of an account key, for correlation in logs (SEC06)                                                 | `account-hash.ts` |
+
+`src/internal/` also holds `hasTenant` (`tenant.ts`), `toSnapshotView` (`snapshot-view.ts`), `ageOf`, `isStale` and `isWithinTolerance` (`snapshot-age.ts`), `withDeadline` and `timerWait` (`deadline.ts`), `isSnapshotFor` (`snapshot-fit.ts`), `ReconciliationLog` (`reconciliation-log.ts`) and `storeCapabilities` (`store-capabilities.ts`).
+
+`summarizeSnapshot`, `AccountSummary` (`account-summary.ts`) and `isAccessHeld` (`access.ts`) are in `src/shared/`, as is `ACCOUNT_STATUSES` (`values.ts`).
 
 ### 6.3 Library (`src/core/`)
 

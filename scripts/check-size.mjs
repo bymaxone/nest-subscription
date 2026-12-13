@@ -51,14 +51,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // The `shared` bundle also holds the stable log codes, and the root the calls to the tracer port. The
 // `observability` bundle holds the metrics contributor, the observer combiner and the spans; its peers
 // stay outside it.
+// The `shared` bundle holds the account summary and the access predicate; the `internal` bundle holds
+// what the root and the `admin` subpath both use (tenant resolution, the snapshot view, its age and
+// fit, and the deadline). The `admin` bundle holds the read-only operator service.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 22045 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 2.45 * 1024 },
-  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 1.45 * 1024 },
-  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9092 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 21523 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3351 },
+  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 2945 },
+  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9196 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 8137 },
-  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 }
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10005 },
+  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 5190 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
