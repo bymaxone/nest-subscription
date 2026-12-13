@@ -633,11 +633,14 @@ What to know before showing these numbers:
 - **A cursor carries a checksum of its filter, not a signature.** It catches a cursor that is corrupted or used with another filter; it authenticates nothing. The tenant and the filter always come from the call.
 - **A multi-tenant host must pass `tenantId`**, taken from the authenticated operator and never from a parameter the caller chooses.
 - **`listAccounts` and `countByStatus` need a store that implements them**; without it they answer `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`, and `describeConfig().capabilities` says which the store has.
-- **`getAccount` leaves out the provider's customer identifier**, and `describeConfig` reports a secret only as whether it is set.
+- **`getAccount` leaves out the provider's customer identifier and never returns a provider management link**, and `describeConfig` reports a secret only as whether it is set.
+- **A stored snapshot that does not parse reads as none**, as the guard reads it; `getAccount` does not flag it as corrupt.
 
 ### Listing in your store
 
 `listAccounts` and `countAccountsByStatus` are optional in `SubscriptionStore`. Each snapshot write hands the store a `context` with the `trigger` of the write and the `summary` of the snapshot, so it can keep the columns a listing filters on. A store that lists accounts also returns the `trigger` in the `StoredSnapshot` of `getSnapshot`; `getAccount` reports `null` for a store that returns none. `storeConformanceCases()` covers both.
+
+The cursor a listing receives is untrusted input, because the caller of the admin read can forge it. Bind it as a query parameter, and apply the tenant filter to every page, whatever the cursor says.
 
 For the PostgreSQL store of [`docs/reference-store.md`](docs/reference-store.md), the columns are:
 

@@ -12,7 +12,7 @@ import {
   type StoredSnapshot,
   type SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
-import type { AccountStatus } from '@bymax-one/nest-subscription/shared'
+import { ACCOUNT_STATUSES, type AccountStatus } from '@bymax-one/nest-subscription/shared'
 
 import { InMemorySubscriptionStore } from './in-memory.store'
 
@@ -76,21 +76,20 @@ function keyOfRow({ summary }: StoredAccountRow): string {
 
 /** A store that pages by the number of rows already given, in the order the rows were written. */
 function listingByWriteOrder(): SubscriptionStore {
-  const written: string[] = []
+  const written = new Set<string>()
   return withReads((reads, store) => {
     const put = store.putSnapshot.bind(store)
     return {
       putSnapshot: async (...write): Promise<boolean> => {
         const [key] = write
-        const at = written.indexOf(key)
-        if (at >= 0) written.splice(at, 1)
-        written.push(key)
+        written.delete(key)
+        written.add(key)
         return put(...write)
       },
       listAccounts: async (query): Promise<AccountPage> => {
         const all = (await reads.list({ ...query, limit: UNBOUNDED, cursor: null })).rows
         const byKey = new Map(all.map((row) => [keyOfRow(row), row]))
-        const rows = written.flatMap((key) => byKey.get(key) ?? [])
+        const rows = [...written].flatMap((key) => byKey.get(key) ?? [])
         const from = Number(query.cursor ?? 0)
         const next = from + query.limit
         return {
@@ -125,6 +124,14 @@ const refusedWriteRelisted = withReads((reads, store) => {
   }
 })
 
+/** A store that names every status in its counts, zero included, which the port allows. */
+export const countsEveryStatusWithZeros = withReads((reads) => ({
+  countAccountsByStatus: async (tenantId): Promise<Readonly<Record<string, number>>> => ({
+    ...Object.fromEntries(ACCOUNT_STATUSES.map((status) => [status, 0])),
+    ...(await reads.count(tenantId))
+  })
+}))
+
 /** Every store with a broken listing or count, by the defect it has. */
 export const listingReadDefects: Readonly<Record<string, () => SubscriptionStore>> = {
   accountListingIgnoresStatus: asking(({ statuses: _ignored, ...query }) => query),
@@ -138,7 +145,18 @@ export const listingReadDefects: Readonly<Record<string, () => SubscriptionStore
     const last = page.rows.length === query.limit ? 'more' : null
     return { ...page, nextCursor: page.nextCursor ?? last }
   }),
-  accountListingNeverEnds: paging((page) => ({ ...page, nextCursor: page.nextCursor ?? 'z' })),
+  accountListingNeverEnds: paging((page) => ({
+    ...page,
+    nextCursor: page.nextCursor ?? String(page.rows.length)
+  })),
+  accountListingHidesTenantsWhenNoneIsNamed: withReads((reads) => ({
+    listAccounts: async (query): Promise<AccountPage> => {
+      const page = await reads.list(query)
+      const isShown = ({ summary }: StoredAccountRow): boolean =>
+        query.tenantId !== undefined || summary.tenantId === undefined
+      return { ...page, rows: page.rows.filter(isShown) }
+    }
+  })),
   accountSnapshotDropsTheTrigger: withReads((_reads, store) => {
     const get = store.getSnapshot.bind(store)
     return {

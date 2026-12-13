@@ -17,7 +17,8 @@ import {
   createEmptySnapshot,
   summarizeSnapshot,
   type AccountSummary,
-  type SubscriptionChange
+  type SubscriptionChange,
+  type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
 import type { StoreConformanceCase, StoreFactory } from './store-conformance'
@@ -46,14 +47,21 @@ interface Row {
   readonly columns?: Partial<AccountSummary>
 }
 
+/** The snapshot a write of the row carries. */
+function snapshotOf(row: Row): SubscriptionSnapshot {
+  const tenantId = row.columns?.tenantId
+  return createEmptySnapshot({
+    accountId: row.accountId,
+    ...(tenantId === undefined ? {} : { tenantId }),
+    source: 'conformance',
+    fetchedAt: row.instant ?? T1
+  })
+}
+
 /** The context of a write of the row, with the summary the store is to keep. */
 function contextOf(row: Row): SnapshotWriteContext {
   const instant = row.instant ?? T1
-  const snapshot = createEmptySnapshot({
-    accountId: row.accountId,
-    source: 'conformance',
-    fetchedAt: instant
-  })
+  const snapshot = snapshotOf(row)
   const summary: AccountSummary = {
     ...summarizeSnapshot(snapshot, new Date(instant)),
     status: 'active',
@@ -67,14 +75,8 @@ function contextOf(row: Row): SnapshotWriteContext {
 /** Writes one row with its context, or with none; answers whether the store took it. */
 async function write(store: SubscriptionStore, row: Row, hasContext = true): Promise<boolean> {
   const instant = row.instant ?? T1
-  const tenantId = row.columns?.tenantId
-  const key = encodeAccountKey({ accountId: row.accountId, tenantId })
-  const snapshot = createEmptySnapshot({
-    accountId: row.accountId,
-    ...(tenantId === undefined ? {} : { tenantId }),
-    source: 'conformance',
-    fetchedAt: instant
-  })
+  const key = encodeAccountKey({ accountId: row.accountId, tenantId: row.columns?.tenantId })
+  const snapshot = snapshotOf(row)
   const changes = row.changes ?? []
   return hasContext
     ? store.putSnapshot(key, snapshot, changes, instant, contextOf(row))
@@ -204,6 +206,9 @@ const rowCases: readonly StoreConformanceCase[] = [
   }
 ]
 
+const PAUSED = ['paused'] as const
+const SANDBOX = 'sandbox'
+
 /** Three accounts that differ in status, origin and environment. */
 const MIXED: readonly Row[] = [
   { accountId: 'a' },
@@ -215,12 +220,12 @@ const MIXED: readonly Row[] = [
 const FILTERS: ReadonlyArray<
   readonly [string, Omit<AccountListQuery, 'limit' | 'cursor'>, readonly string[]]
 > = [
-  ['status', { statuses: ['paused', 'none'] }, ['b', 'c']],
+  ['status', { statuses: [...PAUSED, 'none'] }, ['b', 'c']],
   ['origin', { origins: ['web', 'app_store'] }, ['a', 'b']],
-  ['environment', { environment: 'sandbox' }, ['c']],
+  ['environment', { environment: SANDBOX }, ['c']],
   ['account', { accountId: 'b' }, ['b']],
   ['every filter at once', { statuses: ['active', 'paused'], origins: ['app_store'] }, ['b']],
-  ['nothing that matches', { statuses: ['on_hold'] }, []]
+  ['nothing that matches', { statuses: PAUSED, environment: SANDBOX }, []]
 ]
 
 const filterCases: readonly StoreConformanceCase[] = FILTERS.map(([name, filter, expected]) => ({
@@ -250,6 +255,15 @@ async function counted(
 }
 
 const tenantCases: readonly StoreConformanceCase[] = [
+  {
+    name: 'listAccounts lists every tenant when none is named',
+    run: async (createStore): Promise<void> => {
+      const store = await seeded(createStore, TENANTS)
+      const list = listing(store)
+      if (list === null) return
+      assert.equal((await drain(list, { limit: 10 })).length, TENANTS.length)
+    }
+  },
   {
     name: 'listAccounts keeps tenants apart',
     run: async (createStore): Promise<void> => {

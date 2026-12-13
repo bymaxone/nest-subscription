@@ -207,6 +207,9 @@ export interface SubscriptionStore {
    *
    * A row written with no context has no trigger. A store that cannot work out its status lists
    * and counts it as `unknown`.
+   *
+   * The caller can forge the cursor, so it is untrusted input: bind it as a query parameter, and
+   * apply the tenant filter to every page, whatever the cursor says.
    */
   listAccounts?(query: AccountListQuery): Promise<AccountPage>
 

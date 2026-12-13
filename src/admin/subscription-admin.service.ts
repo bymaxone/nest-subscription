@@ -15,6 +15,7 @@ import {
   encodeAccountKey,
   type AccountListQuery,
   type AccountPage,
+  type StoredAccountRow,
   type Clock,
   type DeadlineWait
 } from '@bymax-one/nest-subscription/internal'
@@ -59,18 +60,19 @@ function notSupported(): SubscriptionError {
 }
 
 /**
- * The view of a page a store answered. A row of another tenant is dropped: a store that returns one
- * is not believed.
+ * The view of a page a store answered. A row of another tenant, or of another account than the one
+ * asked for, is dropped: a store that returns one is not believed.
  */
 function pageView(page: AccountPage, filter: AccountFilter, limit: number): AccountListView {
   const { rows, nextCursor } = page
   const isPage = Array.isArray(rows) && rows.length <= limit
   if (!isPage || (nextCursor !== null && typeof nextCursor !== 'string')) throw storeUnavailable()
-  const { tenantId } = filter
+  const { tenantId, accountId } = filter
+  const isAsked = ({ summary }: StoredAccountRow): boolean =>
+    (tenantId === undefined || summary.tenantId === tenantId) &&
+    (accountId === undefined || summary.accountId === accountId)
   return {
-    items: rows
-      .filter((row) => tenantId === undefined || row.summary.tenantId === tenantId)
-      .map(listedRowView),
+    items: rows.filter(isAsked).map(listedRowView),
     nextCursor: nextCursor === null ? null : issueCursor(filter, nextCursor)
   }
 }

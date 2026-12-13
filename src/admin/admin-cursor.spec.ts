@@ -3,6 +3,8 @@
  * filter, is bounded in length and is refused when it was not issued here.
  * @layer admin
  */
+import { createHash } from 'node:crypto'
+
 import { MAX_CURSOR_LENGTH, issueCursor, readCursor } from './admin-cursor'
 import type { AccountFilter } from './admin-input'
 
@@ -72,6 +74,14 @@ describe('the listing cursor', () => {
     expect(() => issueCursor(FILTER, `${store}kkkk`)).toThrow(
       expect.objectContaining({ code: 'SUBSCRIPTION_STORE_UNAVAILABLE' })
     )
-    expect(() => readCursor(FILTER, 'a'.repeat(MAX_CURSOR_LENGTH + 1))).toThrow(invalid)
+    // Well formed in every other way: only its length refuses it.
+    const long = 'k'.repeat(MAX_CURSOR_LENGTH)
+    const body = Buffer.from(JSON.stringify(long)).toString('base64url')
+    const { tenantId, statuses, origins, environment, accountId } = FILTER
+    const parts = [tenantId, statuses, origins, environment, accountId].map((part) => part ?? null)
+    const digest = createHash('sha256')
+      .update(JSON.stringify([parts, long]))
+      .digest('hex')
+    expect(() => readCursor(FILTER, `${body}.${digest}`)).toThrow(invalid)
   })
 })

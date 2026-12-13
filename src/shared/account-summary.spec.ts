@@ -129,6 +129,14 @@ describe('summarizeSnapshot', () => {
     expect(summary([first, second]).productReference).toBe('first')
   })
 
+  it('lets the first listed decide between two of one reference and one end', () => {
+    // Scenario: a source that repeats a reference; the answer does not depend on the sort.
+    const first = subscription({ productReference: 'first' })
+    const second = subscription({ productReference: 'second' })
+    expect(summary([first, second]).productReference).toBe('first')
+    expect(summary([second, first]).productReference).toBe('second')
+  })
+
   it('lets a lifetime purchase decide beside an expired subscription', () => {
     // Scenario: the subscription ended and a lifetime purchase gives access.
     const ended = subscription({ givesAccess: false, status: 'expired', accessUntil: PAST })

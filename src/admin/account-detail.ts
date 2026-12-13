@@ -16,6 +16,7 @@ import {
   createEmptySnapshot,
   isAccessHeld,
   summarizeSnapshot,
+  type SubscriptionRecord,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
@@ -48,11 +49,25 @@ function trustOf(
     : 'stale_untrusted'
 }
 
-/** The snapshot with its age and without the provider's customer identifier. */
+/** A subscription without the provider's management link, which may sign its holder in. */
+function withoutLink({
+  managementReference: _link,
+  ...record
+}: SubscriptionRecord): Omit<SubscriptionRecord, 'managementReference'> {
+  return Object.freeze(record)
+}
+
+/**
+ * The snapshot with its age, without the provider's customer identifier and without the
+ * management link of any subscription.
+ */
 function shown(snapshot: SubscriptionSnapshot, now: Date): AccountDetailView['snapshot'] {
   const view = toSnapshotView(snapshot, ageOf(snapshot, now))
-  const entries = Object.entries(view).filter(([name]) => name !== 'sourceCustomer')
-  return Object.freeze(Object.fromEntries(entries)) as AccountDetailView['snapshot']
+  const { sourceCustomer: _customer, subscriptions, ...rest } = view
+  return Object.freeze({
+    ...rest,
+    subscriptions: Object.freeze(subscriptions.map(withoutLink))
+  })
 }
 
 /**

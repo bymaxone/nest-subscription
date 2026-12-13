@@ -38,7 +38,8 @@ describe('resolveAdminOptions', () => {
     ['a fraction', { maxPageSize: 10.5 }, ['maxPageSize']],
     ['text', { maxPageSize: '10' }, ['maxPageSize']],
     ['several at once', { maxPageSize: 0, timeoutMs: -1 }, ['maxPageSize', 'timeoutMs']],
-    ['a default above the largest page', { maxPageSize: 10 }, ['defaultPageSize']]
+    ['a default above the largest page', { maxPageSize: 10 }, ['defaultPageSize']],
+    ['only the value out of range', { maxPageSize: 10, timeoutMs: 0 }, ['timeoutMs']]
   ])('refuses %s', (_name, options, optionPaths) => {
     // Scenario: one or more options out of range.
     expect(() => resolveAdminOptions(options)).toThrow(

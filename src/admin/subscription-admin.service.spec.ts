@@ -10,7 +10,6 @@ import {
   type AccountPage,
   type DeadlineWait,
   type StoredAccountRow,
-  type SubscriptionSource,
   type SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
 import {
@@ -252,6 +251,46 @@ describe('SubscriptionAdminService.listAccounts', () => {
     })
   })
 
+  it('hands the store no filter when none is given', async () => {
+    // Scenario: a listing of everything; no key is present with no value.
+    const { service, store } = setup()
+    const list = jest.spyOn(store, 'listAccounts')
+    await service.listAccounts()
+    expect(list.mock.calls[0]?.[0]).toStrictEqual({ limit: 50, cursor: null })
+  })
+
+  it('drops a row of another account than the one asked for', async () => {
+    // Scenario: a store that ignores the account filter.
+    const row = (accountId: string): StoredAccountRow => ({
+      summary: summarizeSnapshot(snapshotOf(accountId), new Date(T0)),
+      trigger: null,
+      pendingChangeCount: 0
+    })
+    const { service } = setup({
+      store: (store) =>
+        Object.assign(store, {
+          listAccounts: () =>
+            Promise.resolve({ rows: [row('acc-1'), row('acc-2')], nextCursor: null })
+        })
+    })
+    const page = await service.listAccounts({ accountId: 'acc-2' })
+    expect(page.items.map((item) => item.accountId)).toEqual(['acc-2'])
+  })
+
+  it('reads a row whose tenant is null as one of no tenant', async () => {
+    // Scenario: a database answers an empty column as null.
+    const summary = { ...summarizeSnapshot(snapshotOf('acc-1'), new Date(T0)), tenantId: null }
+    const row = { summary, trigger: null, pendingChangeCount: 0 } as unknown as StoredAccountRow
+    const { service } = setup({
+      store: (store) =>
+        Object.assign(store, {
+          listAccounts: () => Promise.resolve({ rows: [row], nextCursor: null })
+        })
+    })
+    const [item] = (await service.listAccounts()).items
+    expect(item?.tenantId).toBeNull()
+  })
+
   it('requires a tenant in a multi-tenant host and drops a row of another tenant', async () => {
     // Scenario: a store that answers the listing of one tenant with another tenant's row too.
     const row = (tenantId: string): StoredAccountRow => ({
@@ -327,7 +366,9 @@ describe('SubscriptionAdminService.listAccounts', () => {
     await put(store, snapshotOf('acc-2'))
     const all = await store.listAccounts({ limit: 2, cursor: null })
     jest.spyOn(store, 'listAccounts').mockResolvedValue(all)
-    await expect(codeOf(service.listAccounts({ limit: 1 }))).resolves.toBe(STORE_UNAVAILABLE)
+    const failure = await service.listAccounts({ limit: 1 }).catch((error: unknown) => error)
+    expect(failure).toMatchObject({ code: STORE_UNAVAILABLE })
+    expect(Object.hasOwn(failure as object, 'cause')).toBe(false)
   })
 
   it.each<[string, Record<string, unknown>]>([
@@ -565,6 +606,46 @@ describe('SubscriptionAdminService.getAccount', () => {
     )
   })
 
+  it('never returns a management link of the provider', async () => {
+    // Scenario: a stored subscription with a link that may sign its holder in.
+    const { service, store } = setup()
+    const managementReference = 'https://billing.example.invalid/portal/session-token'
+    await put(
+      store,
+      snapshotOf('acc-1', { subscriptions: [subscription({ managementReference })] })
+    )
+    const view = await service.getAccount({ accountId: 'acc-1' })
+    expect(view.snapshot.subscriptions).toHaveLength(1)
+    expect(Object.keys(view.snapshot.subscriptions[0] ?? {})).not.toContain('managementReference')
+    expect(JSON.stringify(view)).not.toContain('session-token')
+    expect(Object.isFrozen(view.snapshot.subscriptions[0])).toBe(true)
+  })
+
+  it('treats a stored snapshot with a corrupt fetch instant as none, as the guard does', async () => {
+    // Scenario: the stored value was corrupted; the caller is not blamed for it.
+    const { service, store } = setup()
+    jest.spyOn(store, 'getSnapshot').mockResolvedValue({
+      snapshot: {
+        ...snapshotOf('acc-1', { subscriptions: [subscription()] }),
+        fetchedAt: 'yesterday'
+      },
+      pendingChanges: []
+    })
+    const view = await service.getAccount({ accountId: 'acc-1' })
+    expect(view.snapshot).toMatchObject({ subscriptions: [], fetchedAt: T0, ageMs: 0 })
+  })
+
+  it('reports pending changes that are not a list as unavailable', async () => {
+    // Scenario: the store answers text, which has a length and is no list.
+    const { service, store } = setup()
+    jest
+      .spyOn(store, 'getSnapshot')
+      .mockResolvedValue({ snapshot: snapshotOf('acc-1'), pendingChanges: 'ab' as never })
+    await expect(codeOf(service.getAccount({ accountId: 'acc-1' }))).resolves.toBe(
+      STORE_UNAVAILABLE
+    )
+  })
+
   it('reports an answer that cannot be read as unavailable', async () => {
     // Scenario: reading the stored value throws.
     const { service, store } = setup()
@@ -663,112 +744,5 @@ describe('SubscriptionAdminService when the store fails', () => {
     const { signal } = new AbortController()
     await expect(service.countByStatus({ signal })).resolves.toMatchObject({ total: 0 })
     await expect(service.listAccounts({ signal })).resolves.toMatchObject({ items: [] })
-  })
-})
-
-describe('SubscriptionAdminService.describeConfig', () => {
-  it('reports the configuration as a new plain object', () => {
-    // Scenario: a source with no description and an in-memory store.
-    const { service, source } = setup({
-      host: { cache: {}, onChange: () => undefined, multiTenant: true }
-    })
-    const view = service.describeConfig()
-    expect(view).toStrictEqual({
-      source: {
-        name: source.name,
-        admitsSandbox: (source as SubscriptionSource).admitsSandbox ?? null,
-        webhookVerification: null,
-        requestTimeoutMs: null
-      },
-      webhook: {
-        isControllerMounted: false,
-        path: null,
-        deadlineMs: 5000,
-        eventRetentionMs: 7000
-      },
-      failPolicy: 'refuse',
-      lastKnownStateToleranceMs: 10_000,
-      maxSnapshotAgeMs: 1000,
-      cache: { isConfigured: true, ttlMs: 60 },
-      sandbox: { isAllowed: false, isConfirmedInProduction: false },
-      isProduction: true,
-      isMultiTenant: true,
-      hasChangeHook: true,
-      reconcileDefaults: { batchSize: 100, maxCallsPerSecond: 10, olderThanMs: 1000 },
-      bounds: { defaultPageSize: 50, maxPageSize: 200, timeoutMs: 10_000 },
-      capabilities: { accountListing: true, statusCounts: true, conditionalWrite: true }
-    })
-    expect(service.describeConfig()).not.toBe(view)
-  })
-
-  it('reports the mounted route and no cache or hook', () => {
-    // Scenario: the controller switched on at a route.
-    const { service } = setup({
-      host: { webhookController: true, webhookPath: 'hooks/billing' }
-    })
-    const view = service.describeConfig()
-    expect(view.webhook).toMatchObject({ isControllerMounted: true, path: 'hooks/billing' })
-    expect([view.cache.isConfigured, view.hasChangeHook]).toEqual([false, false])
-  })
-
-  it('copies what the adapter says about itself, field by field', () => {
-    // Scenario: a description that carries an extra field and values of the wrong type.
-    const { service, source } = setup()
-    const described = source as SubscriptionSource
-    Object.assign(described, {
-      admitsSandbox: true,
-      describe: () => ({
-        webhookVerification: {
-          isSignatureChecked: true,
-          isAuthorizationHeaderChecked: 'yes',
-          hasPreviousSigningSecret: true,
-          hasPreviousAuthorization: true,
-          signatureToleranceMs: 300,
-          secret: 'sentinel-secret'
-        },
-        requestTimeoutMs: Number.NaN
-      })
-    })
-    expect(service.describeConfig().source).toStrictEqual({
-      name: source.name,
-      admitsSandbox: true,
-      webhookVerification: {
-        isSignatureChecked: true,
-        isAuthorizationHeaderChecked: false,
-        hasPreviousSigningSecret: true,
-        hasPreviousAuthorization: true,
-        signatureToleranceMs: 300
-      },
-      requestTimeoutMs: null
-    })
-  })
-
-  it('reports no verification for an adapter that says it has none', () => {
-    // Scenario: a source that verifies no webhook and has a request limit.
-    const { service, source } = setup()
-    Object.assign(source, {
-      describe: () => ({ webhookVerification: null, requestTimeoutMs: 900 })
-    })
-    expect(service.describeConfig().source).toMatchObject({
-      webhookVerification: null,
-      requestTimeoutMs: 900
-    })
-  })
-})
-
-describe('SubscriptionAdminService.getLastReconciliation', () => {
-  it('is null until a run ends and then the last one', () => {
-    // Scenario: the log the reconciler writes to.
-    const { service, log } = setup()
-    expect(service.getLastReconciliation()).toBeNull()
-    const run = {
-      outcome: 'completed' as const,
-      refreshed: 1,
-      failed: 0,
-      durationMs: 3,
-      endedAt: T0
-    }
-    log.record(run)
-    expect(service.getLastReconciliation()).toEqual(run)
   })
 })

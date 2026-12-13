@@ -95,7 +95,7 @@ function latest<C extends Candidate>(
   return [...candidates].sort((left, right) => {
     const a = orderOf(instantOf(left))
     const b = orderOf(instantOf(right))
-    if (a !== b) return a > b ? -1 : 1
+    if (a !== b) return b - a
     return left.reference < right.reference ? -1 : 1
   })[0]
 }

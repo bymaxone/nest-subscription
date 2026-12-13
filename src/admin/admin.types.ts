@@ -12,6 +12,7 @@ import type {
   AccountStatus,
   SubscriptionEnvironment,
   SubscriptionOrigin,
+  SubscriptionRecord,
   WillRenew
 } from '@bymax-one/nest-subscription/shared'
 
@@ -88,8 +89,13 @@ export type SnapshotTrust = 'current' | 'stale_trusted' | 'stale_untrusted' | 'a
 export interface AccountDetailView {
   /** The summary at the instant of the read. */
   readonly summary: AccountRowView
-  /** The stored snapshot and its age, without the provider's customer identifier. */
-  readonly snapshot: Omit<AgedSnapshot, 'sourceCustomer'>
+  /**
+   * The stored snapshot and its age, without the provider's customer identifier and without the
+   * management link of any subscription.
+   */
+  readonly snapshot: Omit<AgedSnapshot, 'sourceCustomer' | 'subscriptions'> & {
+    readonly subscriptions: readonly Omit<SubscriptionRecord, 'managementReference'>[]
+  }
   /** Each entitlement with whether it is held at the instant of the read. */
   readonly entitlements: readonly {
     readonly name: string

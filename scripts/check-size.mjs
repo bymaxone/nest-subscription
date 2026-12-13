@@ -56,13 +56,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // fit, and the deadline). The `admin` bundle holds the read-only operator service.
 const BUDGETS = [
   { name: 'root', path: 'dist/core/index.mjs', brotli: 21523 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3351 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3356 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 2945 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9196 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10005 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10063 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 5190 }
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 5240 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

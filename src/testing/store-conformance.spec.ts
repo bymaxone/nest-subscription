@@ -3,8 +3,9 @@
  * each deliberately broken store fails on the named cases that state the guarantee it breaks.
  * @layer testing
  */
-import type { KeyPage, StoredSnapshot } from '@bymax-one/nest-subscription/internal'
+import { type KeyPage, type StoredSnapshot } from '@bymax-one/nest-subscription/internal'
 import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+
 import { BROKEN_STORES, VALID_VARIANTS } from './broken-stores.fixture'
 import { InMemorySubscriptionStore } from './in-memory.store'
 import {
@@ -88,6 +89,7 @@ const CASE = {
   listedByEveryFilter: 'listAccounts filters by every filter at once',
   listedByNothing: 'listAccounts filters by nothing that matches',
   listedByTenant: 'listAccounts keeps tenants apart',
+  listedEveryTenant: 'listAccounts lists every tenant when none is named',
   countedByTenant: 'countAccountsByStatus counts each status of one tenant',
   countedWhole: 'countAccountsByStatus counts the whole store when no tenant is named'
 }
@@ -235,9 +237,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   replaceExpectsByTheSecond: [CASE.replaceMillisecond],
   replaceKeepsRefusedChanges: [CASE.replaceExpected, CASE.replaceMillisecond],
   staleListingIncludesTheThreshold: [CASE.milliseconds, CASE.staleOnly],
+  accountListingHidesTenantsWhenNoneIsNamed: [CASE.listedEveryTenant],
   accountListingIgnoresStatus: [CASE.listedByStatus, CASE.listedByNothing],
   accountListingIgnoresOrigin: [CASE.listedByOrigin, CASE.listedByEveryFilter],
-  accountListingIgnoresEnvironment: [CASE.listedByEnvironment],
+  accountListingIgnoresEnvironment: [CASE.listedByEnvironment, CASE.listedByNothing],
   accountListingIgnoresAccount: [CASE.listedByAccount],
   accountListingIgnoresTenant: [CASE.listedByTenant],
   accountListingByWriteOrder: [CASE.listedInKeyOrder, CASE.listedWhileRewritten],
@@ -258,6 +261,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.listedByAccount,
     CASE.listedByEveryFilter,
     CASE.listedByNothing,
+    CASE.listedEveryTenant,
     CASE.listedByTenant
   ],
   accountSnapshotDropsTheTrigger: [CASE.storedTrigger],

@@ -495,6 +495,16 @@ describe('revenueCatSource describing itself', () => {
     })
   })
 
+  it('reports the header as unchecked when only the signature is', () => {
+    // Scenario: a signing secret and no authorization value.
+    const source = sourceWith({ webhookSigningSecret: SIGNING, logger: { warn: () => {} } })
+    expect(source.describe?.().webhookVerification).toMatchObject({
+      isSignatureChecked: true,
+      isAuthorizationHeaderChecked: false,
+      hasPreviousAuthorization: false
+    })
+  })
+
   it('holds no secret', () => {
     // Scenario: every credential and webhook secret is a marker, searched for in the description.
     const source = sourceWith({
