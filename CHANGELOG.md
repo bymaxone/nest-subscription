@@ -18,7 +18,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-09
+## [1.2.0] - 2026-12-13
 
 ### Changed
 
