@@ -112,7 +112,7 @@ These are the scripts of the scaffold P0 brings from `bymaxone/nest-telemetry`. 
 | `Secret`                                                                                                                                 | holds a secret out of every enumerable property, with two valid values during rotation (SEC05, SEC09)                 | `secret.ts`       |
 | `hashAccountKey`                                                                                                                         | short one-way hash of an account key, for correlation in logs (SEC06)                                                 | `account-hash.ts` |
 
-`src/internal/` also holds what the root and `./admin` both use: `hasTenant` (`tenant.ts`), `toSnapshotView` (`snapshot-view.ts`), `ageOf`, `isStale` and `isWithinTolerance` (`snapshot-age.ts`), `withDeadline` and `timerWait` (`deadline.ts`), `isSnapshotFor` (`snapshot-fit.ts`), `ReconciliationLog` (`reconciliation-log.ts`) and `storeCapabilities` (`store-capabilities.ts`).
+`src/internal/` also holds `hasTenant` (`tenant.ts`), `toSnapshotView` (`snapshot-view.ts`), `ageOf`, `isStale` and `isWithinTolerance` (`snapshot-age.ts`), `withDeadline` and `timerWait` (`deadline.ts`), `isSnapshotFor` (`snapshot-fit.ts`), `ReconciliationLog` (`reconciliation-log.ts`) and `storeCapabilities` (`store-capabilities.ts`).
 
 `summarizeSnapshot`, `AccountSummary` (`account-summary.ts`) and `isAccessHeld` (`access.ts`) are in `src/shared/`, as is `ACCOUNT_STATUSES` (`values.ts`).
 

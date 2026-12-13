@@ -608,15 +608,15 @@ export class AdminSubscriptionsController {
 export class AdminSubscriptionsModule {}
 ```
 
-| Method                                                                                        | Returns                                                                               |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })` | One page of rows and `nextCursor`, `null` on the last page                            |
-| `countByStatus({ tenantId? })`                                                                | A count for every status, the total, and `asOf`                                       |
-| `getAccount({ tenantId?, accountId })`                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust`       |
-| `describeConfig()`                                                                            | The source, webhook, fail policy, ages, cache, sandbox, bounds and store capabilities |
-| `getLastReconciliation()`                                                                     | The counts and instants of the last run that ended in this process, or `null`         |
+| Method                                                                                        | Returns                                                                         |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })` | One page of rows and `nextCursor`, `null` on the last page                      |
+| `countByStatus({ tenantId? })`                                                                | A count for every status, the total, and `asOf`                                 |
+| `getAccount({ tenantId?, accountId })`                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust` |
+| `describeConfig()`                                                                            | The configuration, as a `SubscriptionAdminConfig`                               |
+| `getLastReconciliation()`                                                                     | The last run that ended in this process, or `null`                              |
 
-The first three also take a `signal`.
+The reads that reach the store also take a `signal`.
 
 | Option of `forRoot` and `forRootAsync` | Default | Ceiling | Meaning                                    |
 | -------------------------------------- | ------- | ------- | ------------------------------------------ |
@@ -624,7 +624,7 @@ The first three also take a `signal`.
 | `maxPageSize`                          | 200     | 1000    | The largest `limit` a caller may ask for   |
 | `timeoutMs`                            | 10 000  | 60 000  | How long one read of the store may take    |
 
-A value out of range is refused, never lowered: an option stops the boot with `SUBSCRIPTION_CONFIG_INVALID`, and a parameter with `SUBSCRIPTION_INVALID_INPUT`. An account or tenant identifier is at most 256 characters. A store that fails or takes too long is `SUBSCRIPTION_STORE_UNAVAILABLE`.
+A value out of range is refused, never lowered: an option stops the boot with `SUBSCRIPTION_CONFIG_INVALID`, and a parameter is refused with `SUBSCRIPTION_INVALID_INPUT`. An account or tenant identifier is at most 256 characters. A store that fails or takes too long is `SUBSCRIPTION_STORE_UNAVAILABLE`.
 
 What to know before showing these numbers:
 
@@ -637,7 +637,7 @@ What to know before showing these numbers:
 
 ### Listing in your store
 
-The two methods are optional in `SubscriptionStore`. Each write now hands the store a `context` with the `trigger` of the write and the `summary` of the snapshot, so it can keep the columns a listing filters on. A store that lists accounts also returns the `trigger` in the `StoredSnapshot` of `getSnapshot`; `getAccount` reports `null` for a store that returns none. `storeConformanceCases()` covers both.
+`listAccounts` and `countAccountsByStatus` are optional in `SubscriptionStore`. Each snapshot write hands the store a `context` with the `trigger` of the write and the `summary` of the snapshot, so it can keep the columns a listing filters on. A store that lists accounts also returns the `trigger` in the `StoredSnapshot` of `getSnapshot`; `getAccount` reports `null` for a store that returns none. `storeConformanceCases()` covers both.
 
 For the PostgreSQL store of [`docs/reference-store.md`](docs/reference-store.md), the columns are:
 
@@ -656,7 +656,7 @@ CREATE INDEX subscription_snapshot_listing
   ON subscription_snapshot (tenant_id, status, key);
 ```
 
-A row written before the columns existed has no account and no status until it is written again. Backfill them from the stored snapshot with `summarizeSnapshot` before relying on a listing or a count.
+A row written before the columns existed has no account, and the status `unknown`, until it is written again. Backfill them from the stored snapshot with `summarizeSnapshot` before you list or count.
 
 ---
 
@@ -1043,7 +1043,7 @@ Every error the library raises is a `SubscriptionError` with one of these codes.
 | `SUBSCRIPTION_CONFIG_MISSING`         | A required option is missing.                        | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID` |
 | `SUBSCRIPTION_CONFIG_INVALID`         | An option is invalid.                                | Module and adapter validation at boot                                                                                            |
 | `SUBSCRIPTION_INVALID_INPUT`          | An argument is invalid.                              | A blank account, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit     |
-| `SUBSCRIPTION_STORE_UNAVAILABLE`      | The subscription store could not be read.            | The admin reads of `./admin`, when the store rejects, times out or the read is aborted                                           |
+| `SUBSCRIPTION_STORE_UNAVAILABLE`      | The subscription store could not be read.            | The admin reads of `./admin`                                                                                                     |
 
 ---
 
