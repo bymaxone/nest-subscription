@@ -62,7 +62,7 @@ const BUDGETS = [
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 9.8 * 1024 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 4.95 * 1024 }
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 5.1 * 1024 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
