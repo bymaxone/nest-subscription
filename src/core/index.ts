@@ -17,6 +17,8 @@ export {
   hashAccountKey
 } from '@bymax-one/nest-subscription/internal'
 export type {
+  AccountListQuery,
+  AccountPage,
   AccountReference,
   Clock,
   KeyPage,
@@ -26,8 +28,11 @@ export type {
   ManagementOperation,
   OperationResult,
   SecretInput,
+  SnapshotTrigger,
+  SnapshotWriteContext,
   SourceCapabilities,
   SourceNotification,
+  StoredAccountRow,
   StoredSnapshot,
   SubscriptionSource,
   SubscriptionStore,
@@ -35,10 +40,14 @@ export type {
   WebhookVerification
 } from '@bymax-one/nest-subscription/internal'
 export {
+  ACCOUNT_STATUSES,
   SUBSCRIPTION_ERROR_CODES,
-  SUBSCRIPTION_LOG_CODES
+  SUBSCRIPTION_LOG_CODES,
+  summarizeSnapshot
 } from '@bymax-one/nest-subscription/shared'
 export type {
+  AccountStatus,
+  AccountSummary,
   ChangeKind,
   EmptySnapshotInput,
   EntitlementResolution,
@@ -113,6 +122,6 @@ export type {
   SubscriptionCapabilities,
   Unconfirmed
 } from './management/management.types'
-export type { AgedSnapshot } from './snapshot-view'
+export type { AgedSnapshot } from '@bymax-one/nest-subscription/internal'
 export type { ReconcileOptions, ReconcileResult } from './reconciliation/reconciler'
 export type { Wait } from './reconciliation/rate-limiter'

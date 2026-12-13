@@ -1,11 +1,11 @@
 /**
  * @fileoverview Pins the age of a snapshot: the time since it was fetched, never negative, read
  * from the instant the caller passes and from no clock of its own.
- * @layer core
+ * @layer internal
  */
 import { SUBSCRIPTION_ERROR_CODES, createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
 
-import { ageOf, isStale } from './staleness'
+import { ageOf, isStale, isWithinTolerance } from './snapshot-age'
 
 const FETCHED = '2026-01-01T00:00:00.000Z'
 
@@ -71,5 +71,18 @@ describe('isStale', () => {
   it('is false for a fetch instant ahead of now', () => {
     // Scenario: a negative raw age counts as zero, so it is never stale, even with a zero limit.
     expect(isStale(fetchedAt('2026-01-01T00:00:10.000Z'), new Date(FETCHED), 0)).toBe(false)
+  })
+})
+
+describe('isWithinTolerance', () => {
+  const now = new Date('2026-01-01T00:00:01.000Z')
+
+  it.each([
+    ['last_known_state, younger than the tolerance', 'last_known_state', 1001, true],
+    ['last_known_state, aged exactly the tolerance', 'last_known_state', 1000, false],
+    ['refuse, however young', 'refuse', 1001, false]
+  ])('answers for %s', (_name, policy, toleranceMs, expected) => {
+    // Scenario: a snapshot aged one second under each policy and tolerance.
+    expect(isWithinTolerance(policy, toleranceMs, fetchedAt(FETCHED), now)).toBe(expected)
   })
 })

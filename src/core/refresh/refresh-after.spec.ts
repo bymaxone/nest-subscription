@@ -188,7 +188,7 @@ describe('refreshAfter', () => {
     source.failNextRead(new Error('older failed'))
     const older = context.refresher.refresh(ACCOUNT)
     await tick()
-    const after = context.refresher.refreshAfter(ACCOUNT)
+    const after = context.refresher.refreshAfter(ACCOUNT, 'request')
     // Heard at creation, so an expectation that fails before the await leaves nothing unhandled.
     void after.catch(() => undefined)
     release()
@@ -205,7 +205,7 @@ describe('refreshAfter', () => {
     const release = source.delayNextRead()
     const older = context.refresher.refresh(ACCOUNT)
     await tick()
-    const after = context.refresher.refreshAfter(ACCOUNT)
+    const after = context.refresher.refreshAfter(ACCOUNT, 'request')
     source.failNextRead(new Error('own read failed'))
     release()
     await older
@@ -219,7 +219,7 @@ describe('refreshAfter', () => {
     const release = source.delayNextRead()
     const older = context.refresher.refresh(ACCOUNT)
     await tick()
-    const callers = [1, 2, 3].map(() => context.refresher.refreshAfter(ACCOUNT))
+    const callers = [1, 2, 3].map(() => context.refresher.refreshAfter(ACCOUNT, 'request'))
     release()
     await Promise.all([older, ...callers])
     expect(source.readCount(ACCOUNT)).toBe(2)

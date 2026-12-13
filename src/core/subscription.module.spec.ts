@@ -6,6 +6,7 @@
  */
 import type { FactoryProvider } from '@nestjs/common'
 import {
+  ReconciliationLog,
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OBSERVER,
@@ -82,7 +83,8 @@ describe('SubscriptionModule.forRoot', () => {
       SubscriptionService,
       EntitlementGuard,
       WebhookProcessor,
-      ObserverBridge
+      ObserverBridge,
+      ReconciliationLog
     ])
     expect(module.module).toBe(SubscriptionModule)
   })
@@ -338,7 +340,7 @@ describe('SubscriptionModule.forRootAsync', () => {
       SUBSCRIPTION_OBSERVER,
       WEBHOOK_WAIT
     ])
-    expect(module.exports).toHaveLength(10)
+    expect(module.exports).toHaveLength(11)
   })
 
   it('hands the injected values to the factory and resolves what it returns', async () => {

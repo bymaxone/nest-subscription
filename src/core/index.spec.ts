@@ -20,11 +20,28 @@ import {
   SUBSCRIPTION_LOG_CODES
 } from '@bymax-one/nest-subscription/shared'
 
+/** The helpers the entry points share through the internal bundle, which the root does not offer. */
+const HELPERS: ReadonlySet<string> = new Set([
+  'isSnapshotFor',
+  'storeCapabilities',
+  'DEFAULT_RECONCILE_BATCH_SIZE',
+  'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+  'ReconciliationLog',
+  'ageOf',
+  'hasTenant',
+  'isStale',
+  'isWithinTolerance',
+  'timerWait',
+  'toSnapshotView',
+  'withDeadline'
+])
+
 describe('core entry point', () => {
   it('exports exactly the names it promises', () => {
     // Scenario: the entry point is loaded by its relative path; a name exported without its own
     // test would appear here and fail the case.
     expect(Object.keys(entry).sort()).toEqual([
+      'ACCOUNT_STATUSES',
       'EntitlementGuard',
       'RequiresEntitlement',
       'SECRET_PLACEHOLDER',
@@ -47,6 +64,7 @@ describe('core entry point', () => {
       'encodeAccountKey',
       'hashAccountKey',
       'resolveOptions',
+      'summarizeSnapshot',
       'toHttpAnswer',
       'validateOptions'
     ])
@@ -68,7 +86,7 @@ describe('core entry point', () => {
     expect(entry.SubscriptionWebhookController).toBe(SubscriptionWebhookController)
     expect(entry.toHttpAnswer).toBe(toHttpAnswer)
     for (const [name, value] of Object.entries(internal)) {
-      expect(entry[name as keyof typeof entry]).toBe(value)
+      expect(entry[name as keyof typeof entry]).toBe(HELPERS.has(name) ? undefined : value)
     }
   })
 

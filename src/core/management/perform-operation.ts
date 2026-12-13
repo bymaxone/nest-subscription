@@ -13,7 +13,8 @@ import {
   type OperationResult,
   type SourceCapabilities,
   type SubscriptionSource,
-  type SubscriptionStore
+  type SubscriptionStore,
+  type AgedSnapshot
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
@@ -21,7 +22,6 @@ import {
 } from '@bymax-one/nest-subscription/shared'
 
 import type { SnapshotRefresher } from '../refresh/snapshot-refresher'
-import type { AgedSnapshot } from '../snapshot-view'
 import { findOwnRecord, locateRecord } from './find-own-record'
 import type {
   ManagedRecordKind,
@@ -142,7 +142,7 @@ async function readFresh(
   context: ManagementContext,
   account: AccountReference
 ): Promise<SubscriptionSnapshot> {
-  const { read, delivery } = await context.refresher.refreshAfter(account)
+  const { read, delivery } = await context.refresher.refreshAfter(account, 'management')
   await delivery
   return read
 }

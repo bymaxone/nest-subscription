@@ -5,13 +5,21 @@
  */
 import {
   SubscriptionError,
+  type AccountListQuery,
+  type AccountPage,
   type KeyPage,
+  type SnapshotTrigger,
+  type SnapshotWriteContext,
+  type StoredAccountRow,
   type StoredSnapshot,
   type SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
   parseInstant,
+  summarizeSnapshot,
+  type AccountStatus,
+  type AccountSummary,
   type SubscriptionChange,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -32,6 +40,10 @@ interface Entry {
   readonly orderedAt: number
   /** The changes not yet cleared, oldest first. */
   readonly pending: readonly SubscriptionChange[]
+  /** What a listing shows of the account. */
+  readonly summary: AccountSummary
+  /** What caused the last write; `null` for one made with no context. */
+  readonly trigger: SnapshotTrigger | null
 }
 
 /** An independent copy of a stored value. Values are plain data, so a JSON round trip copies them. */
@@ -61,6 +73,42 @@ function pageOf(sortedKeys: readonly string[], limit: number, cursor: string | n
   return { keys, nextCursor: last ?? null }
 }
 
+/** Whether a row is of the tenant; with no tenant named, every row is. */
+function isOfTenant(entry: Entry, tenantId: string | undefined): boolean {
+  return tenantId === undefined || entry.summary.tenantId === tenantId
+}
+
+/** Whether a row matches every filter of a listing. */
+function matches(entry: Entry, query: AccountListQuery): boolean {
+  const { accountId, environment, statuses, origins } = query
+  const { summary } = entry
+  return (
+    isOfTenant(entry, query.tenantId) &&
+    (accountId === undefined || summary.accountId === accountId) &&
+    (environment === undefined || summary.environment === environment) &&
+    (statuses === undefined || statuses.includes(summary.status)) &&
+    (origins === undefined || (summary.origin !== null && origins.includes(summary.origin)))
+  )
+}
+
+/**
+ * The listed columns of a write: those of its context, or else those of the snapshot at the
+ * instant it was fetched.
+ */
+function columnsOf(
+  snapshot: SubscriptionSnapshot,
+  context: SnapshotWriteContext | undefined
+): Pick<Entry, 'summary' | 'trigger'> {
+  return context === undefined
+    ? { summary: summarizeSnapshot(snapshot, new Date(snapshot.fetchedAt)), trigger: null }
+    : { summary: copy(context.summary), trigger: context.trigger }
+}
+
+/** A stored entry as a row of a listing. */
+function rowOf({ summary, trigger, pending }: Entry): StoredAccountRow {
+  return { summary: copy(summary), trigger, pendingChangeCount: pending.length }
+}
+
 /**
  * A `Map`-backed store. Every method runs to completion before another starts, so each write is
  * atomic and concurrent calls are ordered as the port requires. Values are copied on the way in
@@ -82,14 +130,19 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
     const entry = this.#entries.get(key)
     return entry === undefined
       ? null
-      : copy({ snapshot: entry.snapshot, pendingChanges: entry.pending })
+      : copy({
+          snapshot: entry.snapshot,
+          pendingChanges: entry.pending,
+          ...(entry.trigger === null ? {} : { trigger: entry.trigger })
+        })
   }
 
   async putSnapshot(
     key: string,
     snapshot: SubscriptionSnapshot,
     pendingChanges: readonly SubscriptionChange[],
-    sourceUpdatedAt: string
+    sourceUpdatedAt: string,
+    context?: SnapshotWriteContext
   ): Promise<boolean> {
     const orderedAt = parseInstant(sourceUpdatedAt)
     // A snapshot whose fetch instant cannot be read would make every later stale listing fail.
@@ -102,7 +155,8 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
     for (const change of pendingChanges) {
       if (!pending.some((held) => held.key === change.key)) pending.push(copy(change))
     }
-    this.#entries.set(key, { snapshot: copy(snapshot), orderedAt, pending })
+    const columns = columnsOf(snapshot, context)
+    this.#entries.set(key, { snapshot: copy(snapshot), orderedAt, pending, ...columns })
     return true
   }
 
@@ -111,7 +165,8 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
     expectedFetchedAt: string | null,
     snapshot: SubscriptionSnapshot,
     pendingChanges: readonly SubscriptionChange[],
-    sourceUpdatedAt: string
+    sourceUpdatedAt: string,
+    context?: SnapshotWriteContext
   ): Promise<boolean> {
     const stored = this.#entries.get(key)?.snapshot.fetchedAt
     const unchanged =
@@ -119,7 +174,7 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
         ? stored === undefined
         : stored !== undefined && parseInstant(stored) === parseInstant(expectedFetchedAt)
     // Nothing runs between the check and the write: the write starts before the first await.
-    return unchanged && this.putSnapshot(key, snapshot, pendingChanges, sourceUpdatedAt)
+    return unchanged && this.putSnapshot(key, snapshot, pendingChanges, sourceUpdatedAt, context)
   }
 
   async clearPendingChanges(key: string, changeKeys: readonly string[]): Promise<void> {
@@ -172,5 +227,26 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
       .map(([key]) => key)
       .sort()
     return pageOf(keys, limit, cursor)
+  }
+
+  async listAccounts(query: AccountListQuery): Promise<AccountPage> {
+    const matching = [...this.#entries].filter(([, entry]) => matches(entry, query))
+    const page = pageOf(matching.map(([key]) => key).sort(), query.limit, query.cursor)
+    const rows = page.keys.flatMap((key) =>
+      matching.filter(([stored]) => stored === key).map(([, entry]) => rowOf(entry))
+    )
+    return { rows, nextCursor: page.nextCursor }
+  }
+
+  async countAccountsByStatus(
+    tenantId?: string
+  ): Promise<Readonly<Partial<Record<AccountStatus, number>>>> {
+    const counts = new Map<AccountStatus, number>()
+    for (const entry of this.#entries.values()) {
+      if (!isOfTenant(entry, tenantId)) continue
+      const { status } = entry.summary
+      counts.set(status, (counts.get(status) ?? 0) + 1)
+    }
+    return Object.fromEntries(counts)
   }
 }

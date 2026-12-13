@@ -118,6 +118,10 @@ jobs:
         run: pnpm check:trufflehog-version
       - name: Every spec boot sets abortOnError false
         run: pnpm check:abort-on-error
+
+      - name: Admin subpath only reads
+        run: pnpm check:admin-readonly
+
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
       - name: Documentation snippets reference symbols that exist
@@ -157,7 +161,7 @@ jobs:
         run: pnpm build
       - name: Verify build output integrity
         run: |
-          for subpath in core shared internal revenuecat finance testing observability; do
+          for subpath in core shared internal revenuecat finance testing observability admin; do
             for ext in mjs d.ts; do
               if [ ! -f "dist/$subpath/index.$ext" ]; then
                 echo "Missing dist/$subpath/index.$ext"

@@ -5,11 +5,16 @@
  * @layer testing
  */
 import type {
+  AccountPage,
   KeyPage,
+  SnapshotWriteContext,
   StoredSnapshot,
   SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionChange, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
+
+/** What the wrapped count of accounts by status answers. */
+type StatusCounts = Awaited<ReturnType<NonNullable<SubscriptionStore['countAccountsByStatus']>>>
 
 /** The name of a method of the store port. */
 export type FailingStoreMethod = keyof SubscriptionStore
@@ -37,7 +42,9 @@ const ALL_METHODS: readonly FailingStoreMethod[] = [
   'markEventProcessed',
   'forgetEvent',
   'deleteEventsOlderThan',
-  'listStaleKeys'
+  'listStaleKeys',
+  'listAccounts',
+  'countAccountsByStatus'
 ]
 
 /** The wrapper: each method checks the failing set, then reaches the wrapped store. */
@@ -48,7 +55,14 @@ class Switchable implements FailingStore {
   /** Present only when the wrapped store has it, so the wrapper offers what that store offers. */
   replaceSnapshot?: NonNullable<SubscriptionStore['replaceSnapshot']>
 
+  /** Present only when the wrapped store has it. */
+  listAccounts?: NonNullable<SubscriptionStore['listAccounts']>
+
+  /** Present only when the wrapped store has it. */
+  countAccountsByStatus?: NonNullable<SubscriptionStore['countAccountsByStatus']>
+
   constructor(private readonly store: SubscriptionStore) {
+    this.#wrapReads(store)
     const replace = store.replaceSnapshot?.bind(store)
     if (replace !== undefined) {
       // A conditional write is a write, so naming `putSnapshot` fails it too.
@@ -56,6 +70,20 @@ class Switchable implements FailingStore {
         this.#through(this.#failing.has('putSnapshot') ? 'putSnapshot' : 'replaceSnapshot', () =>
           replace(...write)
         )
+    }
+  }
+
+  /** Offers the listing methods the wrapped store offers, each through the failing set. */
+  #wrapReads(store: SubscriptionStore): void {
+    const list = store.listAccounts?.bind(store)
+    if (list !== undefined) {
+      this.listAccounts = (query): Promise<AccountPage> =>
+        this.#through('listAccounts', () => list(query))
+    }
+    const count = store.countAccountsByStatus?.bind(store)
+    if (count !== undefined) {
+      this.countAccountsByStatus = (tenantId): Promise<StatusCounts> =>
+        this.#through('countAccountsByStatus', () => count(tenantId))
     }
   }
 
@@ -77,10 +105,11 @@ class Switchable implements FailingStore {
     key: string,
     snapshot: SubscriptionSnapshot,
     pendingChanges: readonly SubscriptionChange[],
-    sourceUpdatedAt: string
+    sourceUpdatedAt: string,
+    context?: SnapshotWriteContext
   ): Promise<boolean> {
     return this.#through('putSnapshot', () =>
-      this.store.putSnapshot(key, snapshot, pendingChanges, sourceUpdatedAt)
+      this.store.putSnapshot(key, snapshot, pendingChanges, sourceUpdatedAt, context)
     )
   }
 

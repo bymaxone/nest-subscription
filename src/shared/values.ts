@@ -54,6 +54,26 @@ export const SUBSCRIPTION_ENVIRONMENTS = Object.freeze(['production', 'sandbox']
 /** One of the values of {@link SUBSCRIPTION_ENVIRONMENTS}. */
 export type SubscriptionEnvironment = (typeof SUBSCRIPTION_ENVIRONMENTS)[number]
 
+/**
+ * The states an account can be listed under: the subscription statuses, plus `will_not_renew` for
+ * a subscription that still gives access and will not renew, and `none` for an account with no
+ * subscription and no purchase.
+ */
+export const ACCOUNT_STATUSES = Object.freeze([
+  'trialing',
+  'active',
+  'will_not_renew',
+  'in_grace',
+  'on_hold',
+  'paused',
+  'expired',
+  'none',
+  'unknown'
+] as const)
+
+/** One of the values of {@link ACCOUNT_STATUSES}. */
+export type AccountStatus = (typeof ACCOUNT_STATUSES)[number]
+
 /** The kinds of change the library reports after a snapshot changes and is stored. */
 export const CHANGE_KINDS = Object.freeze([
   'started',

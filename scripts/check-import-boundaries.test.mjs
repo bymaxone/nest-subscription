@@ -143,12 +143,13 @@ for (const [path, code] of ALLOWED) {
 
 // The sibling directories each directory may not reach by a relative path.
 const REFUSED_SIBLINGS = {
-  internal: ['core', 'revenuecat', 'finance', 'testing', 'observability'],
-  core: ['revenuecat', 'finance', 'testing', 'internal', 'observability'],
-  revenuecat: ['core', 'finance', 'testing', 'internal', 'observability'],
-  finance: ['core', 'revenuecat', 'testing', 'internal', 'observability'],
-  testing: ['core', 'internal', 'observability'],
-  observability: ['core', 'revenuecat', 'finance', 'testing', 'internal']
+  internal: ['core', 'revenuecat', 'finance', 'testing', 'observability', 'admin'],
+  core: ['revenuecat', 'finance', 'testing', 'internal', 'observability', 'admin'],
+  revenuecat: ['core', 'finance', 'testing', 'internal', 'observability', 'admin'],
+  finance: ['core', 'revenuecat', 'testing', 'internal', 'observability', 'admin'],
+  testing: ['core', 'internal', 'observability', 'admin'],
+  observability: ['core', 'revenuecat', 'finance', 'testing', 'internal'],
+  admin: ['core', 'revenuecat', 'finance', 'testing', 'internal', 'observability']
 }
 
 // A nested file climbs out of its own directory with any number of `../`.

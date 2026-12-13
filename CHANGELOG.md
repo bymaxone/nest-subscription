@@ -18,6 +18,13 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Added
+
+- `./admin` subpath: `SubscriptionAdminModule` and `SubscriptionAdminService`, read-only operator reads: list and count accounts, one account, the configuration and the last reconciliation run of the process. It mounts no route and authorizes no one.
+- `SubscriptionStore` gains the optional `listAccounts` and `countAccountsByStatus`; `putSnapshot` and `replaceSnapshot` receive an optional `context` with the write's trigger and summary; `StoredSnapshot` gains the optional `trigger`. An existing store compiles and runs unchanged.
+- `summarizeSnapshot` and `ACCOUNT_STATUSES` in `./shared` and the root, and `isAccessHeld` in `./shared`.
+- `InMemorySubscriptionStore` lists and counts accounts, and `storeConformanceCases()` covers a store that does.
+
 ## [1.2.0] - 2026-12-13
 
 ### Changed

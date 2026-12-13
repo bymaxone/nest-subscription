@@ -4,6 +4,7 @@
  * @layer shared
  */
 export {
+  ACCOUNT_STATUSES,
   CHANGE_KINDS,
   SUBSCRIPTION_ENVIRONMENTS,
   SUBSCRIPTION_ORIGINS,
@@ -11,6 +12,7 @@ export {
   WILL_RENEW_VALUES
 } from './values'
 export type {
+  AccountStatus,
   ChangeKind,
   SubscriptionEnvironment,
   SubscriptionOrigin,
@@ -33,5 +35,8 @@ export { createEmptySnapshot } from './empty-snapshot'
 export type { EmptySnapshotInput } from './empty-snapshot'
 export { SubscriptionError } from './subscription.error'
 export { parseInstant } from './instant'
+export { isAccessHeld } from './access'
+export { summarizeSnapshot } from './account-summary'
+export type { AccountSummary } from './account-summary'
 export { resolveEntitlements } from './entitlements'
 export type { EntitlementResolution } from './entitlements'

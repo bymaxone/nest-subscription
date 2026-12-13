@@ -6,6 +6,7 @@
 import * as entry from './index'
 import type { SubscriptionRecord } from './snapshot.types'
 import {
+  ACCOUNT_STATUSES,
   CHANGE_KINDS,
   SUBSCRIPTION_ENVIRONMENTS,
   SUBSCRIPTION_ORIGINS,
@@ -28,6 +29,21 @@ const STATUS_NAMES: readonly SubscriptionStatus[] = [
 
 describe('value sets', () => {
   const sets: ReadonlyArray<readonly [string, readonly string[], readonly string[]]> = [
+    [
+      'ACCOUNT_STATUSES',
+      ACCOUNT_STATUSES,
+      [
+        'trialing',
+        'active',
+        'will_not_renew',
+        'in_grace',
+        'on_hold',
+        'paused',
+        'expired',
+        'none',
+        'unknown'
+      ]
+    ],
     ['SUBSCRIPTION_STATUSES', SUBSCRIPTION_STATUSES, STATUS_NAMES],
     ['WILL_RENEW_VALUES', WILL_RENEW_VALUES, ['yes', 'no', 'changes_product', 'pauses', 'unknown']],
     [
@@ -91,8 +107,10 @@ describe('status and access', () => {
     expect(functions).toEqual([
       'SubscriptionError',
       'createEmptySnapshot',
+      'isAccessHeld',
       'parseInstant',
-      'resolveEntitlements'
+      'resolveEntitlements',
+      'summarizeSnapshot'
     ])
   })
 

@@ -8,7 +8,8 @@
 import {
   SubscriptionError,
   type AccountReference,
-  type SubscriptionStore
+  type SubscriptionStore,
+  isSnapshotFor
 } from '@bymax-one/nest-subscription/internal'
 import type {
   SubscriptionChange,
@@ -22,7 +23,6 @@ import type {
   SubscriptionChangeHook,
   SubscriptionChangeNotification
 } from '../options/subscription-options.types'
-import { isSnapshotFor } from '../snapshot-fit'
 
 /** The catalogue code of an error, or `null` for one that is not the library's. */
 function codeOf(error: unknown): SubscriptionErrorCode | null {

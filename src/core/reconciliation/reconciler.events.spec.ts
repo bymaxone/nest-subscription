@@ -5,7 +5,11 @@
  * @layer core
  */
 import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
-import { SubscriptionError, type SubscriptionStore } from '@bymax-one/nest-subscription/internal'
+import {
+  ReconciliationLog,
+  SubscriptionError,
+  type SubscriptionStore
+} from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 import {
   FakeSubscriptionSource,
@@ -52,7 +56,8 @@ function setup(
       refresher,
       options,
       dispatcher,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ),
     lines,
     clock

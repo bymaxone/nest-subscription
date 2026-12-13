@@ -4,6 +4,7 @@
  * @layer internal
  */
 import type {
+  AccountStatus,
   NonRenewingPurchaseRecord,
   SubscriptionChange,
   SubscriptionEnvironment,
@@ -20,12 +21,20 @@ import type {
   ManagementOperation,
   OperationResult,
   SourceCapabilities,
+  SourceDescription,
   SourceNotification,
   SubscriptionSource,
   WebhookRequest,
   WebhookVerification
 } from '../../src/internal/source.port'
-import type { KeyPage, StoredSnapshot, SubscriptionStore } from '../../src/internal/store.port'
+import type {
+  AccountListQuery,
+  AccountPage,
+  KeyPage,
+  SnapshotWriteContext,
+  StoredSnapshot,
+  SubscriptionStore
+} from '../../src/internal/store.port'
 import type { Assignable, Equal, Expect } from './equal'
 
 declare const snapshot: SubscriptionSnapshot
@@ -153,6 +162,7 @@ export type PortDataShapes = [
       {
         readonly snapshot: SubscriptionSnapshot
         readonly pendingChanges: readonly SubscriptionChange[]
+        readonly trigger?: SnapshotWriteContext['trigger'] | null
       }
     >
   >,
@@ -166,6 +176,7 @@ export type SourceShape = Expect<
     {
       readonly name: string
       readonly admitsSandbox?: boolean
+      describe?(): SourceDescription
       readAccount(account: AccountReference): Promise<SubscriptionSnapshot>
       verifyWebhook(request: WebhookRequest): Promise<WebhookVerification>
       capabilities(account: AccountReference, target: ManagedRecord): Promise<SourceCapabilities>
@@ -199,14 +210,16 @@ export type StoreShape = Expect<
         key: string,
         snapshot: SubscriptionSnapshot,
         pendingChanges: readonly SubscriptionChange[],
-        sourceUpdatedAt: string
+        sourceUpdatedAt: string,
+        context?: SnapshotWriteContext
       ): Promise<boolean>
       replaceSnapshot?(
         key: string,
         expectedFetchedAt: string | null,
         snapshot: SubscriptionSnapshot,
         pendingChanges: readonly SubscriptionChange[],
-        sourceUpdatedAt: string
+        sourceUpdatedAt: string,
+        context?: SnapshotWriteContext
       ): Promise<boolean>
       clearPendingChanges(key: string, changeKeys: readonly string[]): Promise<void>
       listKeysWithPendingChanges(limit: number, cursor: string | null): Promise<KeyPage>
@@ -214,6 +227,10 @@ export type StoreShape = Expect<
       forgetEvent(source: string, eventId: string): Promise<void>
       deleteEventsOlderThan(instant: string): Promise<void>
       listStaleKeys(olderThan: string, limit: number, cursor: string | null): Promise<KeyPage>
+      listAccounts?(query: AccountListQuery): Promise<AccountPage>
+      countAccountsByStatus?(
+        tenantId?: string
+      ): Promise<Readonly<Partial<Record<AccountStatus, number>>>>
     }
   >
 >

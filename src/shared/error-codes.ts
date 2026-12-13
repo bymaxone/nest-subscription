@@ -29,7 +29,9 @@ export const SUBSCRIPTION_ERROR_CODES = Object.freeze({
   /** An option, or a combination of options, is invalid. */
   CONFIG_INVALID: 'SUBSCRIPTION_CONFIG_INVALID',
   /** An argument a caller supplied is malformed. */
-  INVALID_INPUT: 'SUBSCRIPTION_INVALID_INPUT'
+  INVALID_INPUT: 'SUBSCRIPTION_INVALID_INPUT',
+  /** The store rejected a read, did not answer in time, or the read was aborted. */
+  STORE_UNAVAILABLE: 'SUBSCRIPTION_STORE_UNAVAILABLE'
 } as const)
 
 /** One of the values of {@link SUBSCRIPTION_ERROR_CODES}. */
@@ -51,5 +53,6 @@ export const SUBSCRIPTION_ERROR_MESSAGES: Readonly<Record<SubscriptionErrorCode,
     SUBSCRIPTION_OPERATION_NOT_POSSIBLE: 'The operation is not possible for this subscription.',
     SUBSCRIPTION_CONFIG_MISSING: 'A required option is missing.',
     SUBSCRIPTION_CONFIG_INVALID: 'An option is invalid.',
-    SUBSCRIPTION_INVALID_INPUT: 'An argument is invalid.'
+    SUBSCRIPTION_INVALID_INPUT: 'An argument is invalid.',
+    SUBSCRIPTION_STORE_UNAVAILABLE: 'The subscription store could not be read.'
   })
