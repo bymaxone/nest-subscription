@@ -488,6 +488,31 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  it('shows the values of the records, and refuses a row with a value of another type', async () => {
+    // Scenario: a store that answers its columns as the port types them, and then does not.
+    const store = memory()
+    const { app, admin } = await boot(store)
+    const snapshot = {
+      ...expiredSnapshot(),
+      subscriptions: [record({ subscriptionReference: 's1' })]
+    }
+    await store.putSnapshot(encodeAccountKey({ accountId: 'a' }), snapshot, [], T0)
+    const page = await store.listAccounts({ limit: 1, cursor: null })
+    const answer = (change: object): void => {
+      const rows = page.rows.map((row) => ({ ...row, summary: { ...row.summary, ...change } }))
+      Object.assign(store, { listAccounts: () => Promise.resolve({ rows, nextCursor: null }) })
+    }
+    answer({ tenantId: null })
+    await expect(admin.listAccounts()).resolves.toMatchObject({
+      items: [{ tenantId: null, origin: 'web', willRenew: 'yes', until: LATER }]
+    })
+    answer({ origin: 7 })
+    await expect(admin.listAccounts()).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
+    })
+    await app.close()
+  })
+
   it('takes the defaults when a factory gives no options', async () => {
     // Scenario: a host that reads its options from a source that had none.
     const app = await Test.createTestingModule({
