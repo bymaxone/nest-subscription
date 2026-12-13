@@ -3,7 +3,6 @@
  * exact shape of each type and values the model must refuse.
  * @layer shared
  */
-import type { Assignable, Equal, Expect } from './equal'
 import type { SubscriptionChange } from '../../src/shared/change.types'
 import type {
   EntitlementState,
@@ -19,6 +18,7 @@ import type {
   SubscriptionStatus,
   WillRenew
 } from '../../src/shared/values'
+import type { Assignable, Equal, Expect } from './equal'
 
 /** Every documented field of a record; omitting or renaming one fails to compile. */
 export const record: SubscriptionRecord = {

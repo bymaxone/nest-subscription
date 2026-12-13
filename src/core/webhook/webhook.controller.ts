@@ -18,12 +18,12 @@ import {
 
 import { SUBSCRIPTION_OPTIONS, type WebhookRequest } from '@bymax-one/nest-subscription/internal'
 
-import { readRawBody } from './raw-body'
-import { toHttpAnswer, type WebhookAnswer } from './webhook-outcome'
-import { WebhookProcessor } from './webhook.processor'
 import { logEvent } from '../logging/subscription-logger'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
+import { readRawBody } from './raw-body'
+import { toHttpAnswer, type WebhookAnswer } from './webhook-outcome'
+import { WebhookProcessor } from './webhook.processor'
 
 /** The parts of an incoming request the controller reads. */
 type IncomingRequest = RawBodyRequest<{

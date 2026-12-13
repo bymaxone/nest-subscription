@@ -10,10 +10,10 @@ import type {
   SubscriptionRecord
 } from '@bymax-one/nest-subscription/shared'
 
-import type { ParsedSubscription } from './parse-customer'
 import { mapOrigin } from '../mapping/origin'
 import { mapWillRenew } from '../mapping/renewal'
 import { mapStatus } from '../mapping/status'
+import type { ParsedSubscription } from './parse-customer'
 
 /** The instant of a millisecond count, or `null` when the count is not a date a `Date` holds. */
 export function toInstant(millis: number | null): string | null {

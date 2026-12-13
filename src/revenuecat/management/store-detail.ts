@@ -7,10 +7,10 @@
  */
 import type { ManagedRecord } from '@bymax-one/nest-subscription/internal'
 
-import { attempt, type RevenueCatManagementContext } from './management-context'
 import { isRecord, readString } from '../read/parse-customer'
 import { unreadable } from '../read/read-context'
 import { encodeSegment } from '../revenuecat-http'
+import { attempt, type RevenueCatManagementContext } from './management-context'
 
 /** The store of a record and the identifier that store gives it; `null` for what is not stated. */
 export interface StoreDetail {

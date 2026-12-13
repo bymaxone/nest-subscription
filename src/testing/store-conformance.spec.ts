@@ -3,7 +3,7 @@
  * each deliberately broken store fails on the named cases that state the guarantee it breaks.
  * @layer testing
  */
-import type { KeyPage } from '@bymax-one/nest-subscription/internal'
+import type { KeyPage, StoredSnapshot } from '@bymax-one/nest-subscription/internal'
 import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
 import { BROKEN_STORES, VALID_VARIANTS } from './broken-stores.fixture'
 import { InMemorySubscriptionStore } from './in-memory.store'
@@ -564,5 +564,153 @@ describe('what the broken stores answer', () => {
     // Scenario: the defect is the refusal itself.
     const store = await broken('clearingAnUnknownKeyFails')
     await expect(store.clearPendingChanges('nobody', ['c1'])).rejects.toThrow('unknown key')
+  })
+})
+
+describe('a store with one wrong answer', () => {
+  /** A snapshot no case writes, so an answer carrying it is the injected one. */
+  const STRAY: StoredSnapshot = {
+    snapshot: createEmptySnapshot({
+      accountId: 'stray',
+      source: 'stray',
+      fetchedAt: '2000-01-01T00:00:00.000Z'
+    }),
+    pendingChanges: []
+  }
+
+  /** A quiet in-memory store. */
+  function quiet(): InMemorySubscriptionStore {
+    return new InMemorySubscriptionStore({ logger: () => undefined })
+  }
+
+  /** A good store, except that the read with this ordinal (from 1) answers `answer`. */
+  function misread(ordinal: number, answer: StoredSnapshot | null): InMemorySubscriptionStore {
+    const store = quiet()
+    const read = store.getSnapshot.bind(store)
+    let reads = 0
+    jest.spyOn(store, 'getSnapshot').mockImplementation(async (key) => {
+      reads += 1
+      return reads === ordinal ? answer : read(key)
+    })
+    return store
+  }
+
+  /** A good store that writes and then says it did not. */
+  function deniesItsWrites(): InMemorySubscriptionStore {
+    const store = quiet()
+    const put = store.putSnapshot.bind(store)
+    jest.spyOn(store, 'putSnapshot').mockImplementation(async (...write) => {
+      await put(...write)
+      return false
+    })
+    return store
+  }
+
+  /** A listing whose real last page is followed by empty pages that always give a cursor. */
+  async function endless(
+    cursor: string | null,
+    page: (from: string | null) => Promise<KeyPage>
+  ): Promise<KeyPage> {
+    if (cursor === 'more') return { keys: [], nextCursor: 'more' }
+    const real = await page(cursor)
+    return { keys: real.keys, nextCursor: real.nextCursor ?? 'more' }
+  }
+
+  it.each([[CASE.accountsApart], [CASE.overlapKeepsChanges]])(
+    'fails "%s" when an accepted write is answered as refused',
+    async (name) => {
+      // Scenario: the state is right and only the answer is wrong.
+      await expect(caseNamed(name).run(deniesItsWrites)).rejects.toMatchObject({
+        code: 'ERR_ASSERTION'
+      })
+    }
+  )
+
+  // The expected value names the read under test: no two reads of one case share it.
+  it.each([
+    [CASE.olderRefused, 1, STRAY, { pendingChanges: [] }],
+    [CASE.accountsApart, 2, null, { snapshot: { accountId: 'two' } }],
+    [CASE.tenantsApart, 1, null, { snapshot: { fetchedAt: '2026-01-01T00:00:01.000Z' } }],
+    [CASE.tenantsApart, 2, null, { snapshot: { fetchedAt: '2026-01-01T00:00:02.000Z' } }],
+    [CASE.replaceExpected, 1, STRAY, null],
+    [CASE.replaceExpected, 2, STRAY, { pendingChanges: [{ key: expect.any(String) }] }],
+    [CASE.replaceExpected, 3, STRAY, { pendingChanges: [{}, {}] }],
+    [CASE.replaceOlder, 1, STRAY, { pendingChanges: [{}] }],
+    [CASE.replaceMillisecond, 1, STRAY, { pendingChanges: [{}] }],
+    [CASE.replaceMillisecond, 2, STRAY, { pendingChanges: [{}, {}] }]
+  ])('fails "%s" when read %i answers wrongly', async (name, ordinal, answer, expected) => {
+    // Scenario: every other call of the case is answered by a correct store.
+    await expect(caseNamed(name).run(() => misread(ordinal, answer))).rejects.toMatchObject({
+      actual: answer,
+      expected
+    })
+  })
+
+  it('fails when the pending listing leaves out keys before anything is cleared', async () => {
+    // Scenario: the first listing is empty and every later one is right.
+    const store = quiet()
+    jest
+      .spyOn(store, 'listKeysWithPendingChanges')
+      .mockResolvedValueOnce({ keys: [], nextCursor: null })
+    await expect(caseNamed(CASE.pendingUnlisted).run(() => store)).rejects.toMatchObject({
+      actual: []
+    })
+  })
+
+  it('fails when the pending listing never ends after listing every key', async () => {
+    // Scenario: the keys are all right; only the cursor never becomes null.
+    const store = quiet()
+    const list = store.listKeysWithPendingChanges.bind(store)
+    jest
+      .spyOn(store, 'listKeysWithPendingChanges')
+      .mockImplementation((limit, cursor) => endless(cursor, (from) => list(limit, from)))
+    await expect(caseNamed(CASE.pendingCursorStable).run(() => store)).rejects.toMatchObject({
+      actual: 'more',
+      expected: null
+    })
+  })
+
+  it('fails when the stale listing never ends after listing every key', async () => {
+    // Scenario: the keys are all right; only the cursor never becomes null.
+    const store = quiet()
+    const list = store.listStaleKeys.bind(store)
+    jest
+      .spyOn(store, 'listStaleKeys')
+      .mockImplementation((before, limit, cursor) =>
+        endless(cursor, (from) => list(before, limit, from))
+      )
+    await expect(caseNamed(CASE.staleCursorStable).run(() => store)).rejects.toMatchObject({
+      actual: 'more',
+      expected: null
+    })
+  })
+
+  it('fails when a first page of several gives no cursor', async () => {
+    // Scenario: the first answer ends the listing early; the paged walk after it is right.
+    const store = quiet()
+    const list = store.listStaleKeys.bind(store)
+    jest.spyOn(store, 'listStaleKeys').mockImplementationOnce(async (before, limit, cursor) => ({
+      keys: (await list(before, limit, cursor)).keys,
+      nextCursor: null
+    }))
+    await expect(caseNamed(CASE.stalePaged).run(() => store)).rejects.toMatchObject({
+      actual: null
+    })
+  })
+
+  it('fails when a recorded event later than the instant is forgotten', async () => {
+    // Scenario: the sixth mark of the case asks about the newest event again.
+    const store = quiet()
+    const mark = store.markEventProcessed.bind(store)
+    let marks = 0
+    jest.spyOn(store, 'markEventProcessed').mockImplementation(async (...event) => {
+      marks += 1
+      const answer = await mark(...event)
+      return marks === 6 ? true : answer
+    })
+    await expect(caseNamed(CASE.retention).run(() => store)).rejects.toMatchObject({
+      actual: true,
+      expected: false
+    })
   })
 })

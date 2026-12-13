@@ -2,7 +2,7 @@ import js from '@eslint/js'
 import tsPlugin from '@typescript-eslint/eslint-plugin'
 import tsParser from '@typescript-eslint/parser'
 import prettierConfig from 'eslint-config-prettier'
-import importPlugin from 'eslint-plugin-import'
+import importPlugin from 'eslint-plugin-import-x'
 import prettier from 'eslint-plugin-prettier'
 import security from 'eslint-plugin-security'
 import globals from 'globals'
@@ -81,7 +81,7 @@ const sibling = (names, message = BOUNDARY_MESSAGE) => ({
 const OBSERVABILITY_ONLY = {
   group: [
     '@opentelemetry/**',
-    'prom-client',
+    '@prometheus-io/client',
     '@bymax-one/nest-core',
     '@bymax-one/nest-core/**',
     `${PACKAGE}/observability`
@@ -204,7 +204,7 @@ export default [
     },
     plugins: {
       '@typescript-eslint': tsPlugin,
-      import: importPlugin,
+      'import-x': importPlugin,
       security
     },
     settings: {
@@ -218,8 +218,8 @@ export default [
       // Only the rule that WALKS the graph needs this. `no-self-import` compares a
       // resolved path against the current file and fires either way, so it cannot
       // stand in as evidence that this mapping is present.
-      'import/parsers': { '@typescript-eslint/parser': ['.ts'] },
-      'import/resolver': {
+      'import-x/parsers': { '@typescript-eslint/parser': ['.ts'] },
+      'import-x/resolver': {
         typescript: {
           alwaysTryTypes: true,
           project: './tsconfig.json'
@@ -274,7 +274,7 @@ export default [
       'security/detect-possible-timing-attacks': 'error',
 
       // Import ordering — node: → external → internal → parent/sibling
-      'import/order': [
+      'import-x/order': [
         'error',
         {
           groups: ['builtin', 'external', 'internal', ['parent', 'sibling'], 'index'],
@@ -293,8 +293,8 @@ export default [
           }
         }
       ],
-      'import/no-cycle': 'error',
-      'import/no-self-import': 'error'
+      'import-x/no-cycle': 'error',
+      'import-x/no-self-import': 'error'
     }
   },
 

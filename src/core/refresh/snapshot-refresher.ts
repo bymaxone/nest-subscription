@@ -24,12 +24,12 @@ import {
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
-import { SingleFlight } from './single-flight'
 import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { diffSnapshots } from '../notifications/diff-snapshots'
 import { ObserverBridge } from '../observer/observer-bridge'
 import { isSnapshotFor } from '../snapshot-fit'
+import { SingleFlight } from './single-flight'
 
 /** The changes of a refresh that stored nothing, and of one with no hook to tell. */
 const NO_CHANGES: readonly SubscriptionChange[] = Object.freeze([])

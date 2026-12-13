@@ -267,7 +267,7 @@ What the repository runs today: the lint rule set, the no-socket gate for unit t
 ## 7. Testing strategy
 
 - **Coverage is 100% for statements, branches, functions and lines in three scopes:** the unit suite (`pnpm test:cov`), the end-to-end suite (`pnpm test:e2e`) and both together (`pnpm test:cov:all`). `passWithNoTests` is off.
-- **Mutation score is 100** (`pnpm mutation`, `break: 100`). Stryker does not mutate a value evaluated at module load, so a closed `as const` table is checked by `node scripts/mutate-const-tables.mjs -- pnpm exec jest --config jest.mutants.config.ts`, which removes one entry at a time and expects a test to fail.
+- **Mutation score is 100** (`pnpm mutation`, `break: 100`). Stryker does not remove a single entry from a constant table, so a closed `as const` table is checked by `node scripts/mutate-const-tables.mjs -- pnpm test --config jest.mutants.config.ts`, which removes one entry at a time and expects a test to fail.
 - **A unit spec opens no socket and starts no server** (`pnpm check:socket-gate`, the Jest setup and resolver under `scripts/`). A case that needs a server lives in `test/e2e`, where a provider is replaced by a local stand-in.
 - **Mappings are table-driven:** one row per provider value, so a value added to a table without a row fails.
 - **Every `it()` carries a scenario comment**, and its title states only what its assertions establish. Every spec opens with a header naming its purpose and layer (`pnpm check:spec-headers`).
@@ -276,10 +276,10 @@ What the repository runs today: the lint rule set, the no-socket gate for unit t
 
 ## 8. Packaging invariants
 
-- `exports` declares `types` per condition: `import` to `.d.ts`, `require` to `.d.cts`. A single shared `types` key makes CommonJS consumers resolve ESM declarations, because `"type": "module"` marks a plain `.d.ts` as ESM.
-- Every subpath also has a `typesVersions` entry, because `moduleResolution: node` predates `exports` and ignores it. `pnpm check:exports` runs the strict `attw` profile; never weaken it to silence a row.
+- The package is ESM-only: every subpath in `exports` declares `types` (the `.d.ts`) and `default` (the `.mjs`), and nothing else. No CommonJS build is emitted.
+- Every subpath also has a `typesVersions` entry, because `moduleResolution: node` predates `exports` and ignores it. `pnpm check:exports` runs the `attw` `strict` profile and ignores only `cjs-resolves-to-esm`; never ignore another rule or resolution to silence a row.
 - Each entry point is a separate bundle. A module reached from two of them by a relative path would be copied into each, and a copied class is a second injection token and a second `instanceof` target. So `src/internal/` is built as its own bundle and every other entry point imports it by package specifier (`@bymax-one/nest-subscription/internal`), which `tsup.config.ts` marks external. Never import it by relative path. The same holds for `src/shared/`, which defines `SubscriptionError`: every other directory imports it as `@bymax-one/nest-subscription/shared`, which `tsup.config.ts` marks external, so the class is one and `instanceof` holds across entry points. `pnpm lint` fails a relative import of it.
-- The tarball holds `dist/` and the package documents only; `pnpm check:runtime` loads every subpath from the packed tarball in ESM and CommonJS and checks the contents.
+- The tarball holds `dist/` and the package documents only; `pnpm check:runtime` loads every subpath from the packed tarball with `import` and with `require()` and checks the contents.
 - `pnpm size` holds a brotli budget per bundle. A budget is re-derived from the built artifact with modest headroom, never nudged, and never met by shortening a message.
 
 ## 9. Common pitfalls

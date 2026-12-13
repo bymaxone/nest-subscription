@@ -144,6 +144,19 @@ describe('SingleFlight', () => {
       expect(start).toHaveBeenCalledTimes(1)
     })
 
+    it('hands every caller that waits for one older run the same promise', async () => {
+      // Scenario: the second caller is given the first one's wait, not a wait of its own.
+      const flights = new SingleFlight<number>()
+      const older = deferred<number>()
+      void flights.run('k', () => older.promise)
+      const start = jest.fn(() => Promise.resolve(9))
+      const first = flights.runAfter('k', start)
+      expect(flights.runAfter('k', start)).toBe(first)
+      older.resolve(1)
+      await expect(first).resolves.toBe(9)
+      expect(start).toHaveBeenCalledTimes(1)
+    })
+
     it('waits for a run that began after an earlier caller but before this one', async () => {
       // Scenario: the run the first caller started is itself older than a later caller.
       const flights = new SingleFlight<number>()

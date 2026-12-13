@@ -12,6 +12,8 @@ import type {
 } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionRecord } from '@bymax-one/nest-subscription/shared'
 
+import { unreadable } from '../read/read-context'
+import { encodeSegment } from '../revenuecat-http'
 import { permitted } from './capabilities'
 import {
   ACCEPTED,
@@ -20,8 +22,6 @@ import {
   versionOne,
   type RevenueCatManagementContext
 } from './management-context'
-import { unreadable } from '../read/read-context'
-import { encodeSegment } from '../revenuecat-http'
 
 /**
  * Asks RevenueCat to stop the renewal of a subscription. The store is read first where the origin

@@ -10,9 +10,9 @@ import type { WebhookRequest, WebhookVerification } from '@bymax-one/nest-subscr
 import { SUBSCRIPTION_LOG_CODES } from '@bymax-one/nest-subscription/shared'
 
 import type { ResolvedRevenueCatOptions } from '../revenuecat.options'
+import { writeWarning } from '../write-warning'
 import { verifyAuthorization } from './verify-authorization'
 import { verifySignature } from './verify-signature'
-import { writeWarning } from '../write-warning'
 
 /** The one answer to a request that fails any check. */
 export const REFUSED: WebhookVerification = Object.freeze({ accepted: false })

@@ -3,7 +3,7 @@
  * scrape endpoint serves what the library counted, and a host observer kept beside the metrics.
  * @layer e2e
  */
-import { BymaxCoreModule } from '@bymax-one/nest-core'
+import { BYMAX_METRICS_REGISTRY, BymaxCoreModule } from '@bymax-one/nest-core'
 import { SubscriptionModule, SubscriptionService } from '@bymax-one/nest-subscription'
 import type { SubscriptionCache } from '@bymax-one/nest-subscription'
 import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
@@ -19,7 +19,7 @@ import {
   ManualClock
 } from '@bymax-one/nest-subscription/testing'
 import { Test } from '@nestjs/testing'
-import { Registry } from 'prom-client'
+import { register, Registry } from '@prometheus-io/client'
 import request from 'supertest'
 
 import {
@@ -168,6 +168,12 @@ describe('observability', () => {
     expect(scrape.text).toContain('bymax_subscription_reconcile_runs_total{outcome="completed"} 1')
     expect(scrape.text).not.toContain(ACCOUNT.accountId)
     expect(capture.payloads.map((payload) => payload.method)).toContain('onReconcile')
+    // One instance: the registry the host injects holds the library's collectors, and the
+    // client's global one does not.
+    const registry = moduleRef.get<Registry>(BYMAX_METRICS_REGISTRY, { strict: false })
+    expect(registry).toBeInstanceOf(Registry)
+    expect(registry.getSingleMetric('bymax_subscription_refreshes_total')).toBeDefined()
+    expect(register.getSingleMetric('bymax_subscription_refreshes_total')).toBeUndefined()
     await app.close()
   })
 })

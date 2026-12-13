@@ -8,8 +8,8 @@ Thank you for your interest in contributing! This document describes the workflo
 
 ## Prerequisites
 
-- Node.js >= 24
-- pnpm 11 (`corepack enable`)
+- Node.js >= 26
+- pnpm (the version `packageManager` names)
 
 ## Getting started
 
@@ -41,8 +41,8 @@ All of the following must pass:
 - **Typecheck:** `tsc --noEmit` over the source, the build and the end-to-end projects (strict, zero errors).
 - **Lint:** ESLint (no `any`, import order, security rules), the no-socket gate for unit specs and the spec header check.
 - **Coverage:** 100% statements, branches, functions and lines, in the unit suite, in the end-to-end suite and in both together.
-- **Build:** tsup produces ESM, CommonJS and both declaration formats for every subpath.
-- **Packaging:** the packed tarball loads in ESM and CommonJS, resolves under the strict type-resolution profile, and stays within its size budget.
+- **Build:** tsup produces ESM and its declarations for every subpath.
+- **Packaging:** the packed tarball loads with `import` and `require()`, resolves under the `strict` type-resolution profile (ignoring only `cjs-resolves-to-esm`), and stays within its size budget.
 - **Mutation:** the score is 100.
 
 No threshold, ignore list or baseline is loosened to make a gate pass, and no suppression comment is added.
