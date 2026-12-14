@@ -1,6 +1,6 @@
 /**
- * @fileoverview The validation of what a caller passes to an admin read. It reads untrusted values
- * and returns only what it checked.
+ * @fileoverview The validation of what a caller passes to an admin read or action. It reads
+ * untrusted values and returns only what it checked.
  * @layer admin
  */
 import { hasTenant, type ReconcileCall } from '@bymax-one/nest-subscription/internal'

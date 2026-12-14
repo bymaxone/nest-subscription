@@ -642,7 +642,7 @@ What to know before showing these numbers:
 
 ### Admin actions
 
-`SubscriptionAdminActionsService`, exported by the same module, refreshes one account and runs one reconciliation. Every call is recorded in an audit sink you provide, and without one every action is refused.
+`SubscriptionAdminActionsService`, exported by the same module, refreshes one account and runs one reconciliation. Every action that runs is recorded in an audit sink you provide, and without one every action is refused.
 
 > **It authorizes no one.** A route over these methods changes stored state and spends requests of your billing provider. Put your operator guard and a rate limit on it, and take the actor from your authentication, never from the request body.
 
@@ -681,25 +681,25 @@ export class AdminActionsController {
 // SubscriptionAdminModule.forRoot({ audit })
 ```
 
-| Method                                                                                           | Action of the audit entry         | Returns                             |
-| ------------------------------------------------------------------------------------------------ | --------------------------------- | ----------------------------------- |
-| `refreshAccount({ tenantId?, accountId, actor })`                                                | `subscription.account.refresh`    | What `getAccount` returns, after it |
-| `runReconciliation({ actor, staleAfterSeconds?, batchSize?, maxCallsPerSecond?, signal?, ... })` | `subscription.reconciliation.run` | The counts of the run               |
+| Method                                                                                                | Action of the audit entry         | Returns                             |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------- |
+| `refreshAccount({ tenantId?, accountId, actor })`                                                     | `subscription.account.refresh`    | What `getAccount` returns, after it |
+| `runReconciliation({ actor, olderThanMs?, batchSize?, maxCallsPerSecond?, cursor?, pendingCursor? })` | `subscription.reconciliation.run` | The counts and cursors of the run   |
 
 The actor is `{ id, plane?, tenantId? }`; `id` has 1 to 200 printable characters. A missing or invalid actor is `SUBSCRIPTION_INVALID_INPUT` with `details.field` set to `actor`, and nothing is recorded or run.
 
-Each call writes two entries, `requested` and then `succeeded` or `failed`:
+Each action that runs writes two entries, `requested` and then `succeeded` or `failed`:
 
 - `requested` is written first. If the sink throws or does not answer in `timeoutMs`, the action is refused with `SUBSCRIPTION_AUDIT_FAILED` and nothing runs. With no sink it is `SUBSCRIPTION_AUDIT_UNAVAILABLE`.
 - A failure to write the outcome never changes the result of an action that ran. It is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`.
-- An entry holds the action, the actor, the target account or `null`, the outcome, the time and, at the end, the duration, the error code and the counts. It holds no payload, secret or address.
+- An entry is a `SubscriptionAdminAuditEvent`. It holds no payload, secret or address.
 - A reconciliation value out of range is recorded as `requested` and then `failed`.
 
 What to know before exposing them:
 
 - **One reconciliation at a time per process.** A second one is `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`. It is not a lock across instances, and it does not see runs your own scheduler starts: with more than one instance, run reconciliation from your queue or scheduler.
-- **A refresh joins a read of the same account that is already in flight.** The stored row then keeps that read's trigger, so it shows `request` only when no read was in flight. The audit entry is `succeeded` either way, and its `isSnapshotWritten` says whether the store took what was read.
-- **A run is not bounded by `timeoutMs`**; pass a `signal` to end it.
+- **A refresh joins a read of the same account that is already in flight.** The stored row then keeps that read's trigger. The audit entry is `succeeded` either way, and its `isSnapshotWritten` says whether the store took what was read.
+- **A run is not bounded by `timeoutMs`.**
 
 ### Listing in your store
 
