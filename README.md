@@ -634,6 +634,7 @@ What to know before showing these numbers:
 - **A multi-tenant host must pass `tenantId`**, taken from the authenticated operator and never from a parameter the caller chooses.
 - **`listAccounts` and `countByStatus` need a store that implements them**; without it they answer `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`, and `describeConfig().capabilities` says which the store has.
 - **`getAccount` leaves out the provider's customer identifier and never returns a provider management link**, and `describeConfig` reports a secret only as whether it is set.
+- **The views of `listAccounts` and `getAccount` hold the declared fields only.** Anything else your store puts beside them is left out.
 - **A stored snapshot that does not parse reads as none**, as the guard reads it; `getAccount` does not flag it as corrupt.
 
 ### Listing in your store

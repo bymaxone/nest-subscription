@@ -8,7 +8,6 @@ import {
   isSnapshotFor,
   isStale,
   isWithinTolerance,
-  toSnapshotView,
   type AccountReference,
   type StoredSnapshot
 } from '@bymax-one/nest-subscription/internal'
@@ -16,7 +15,6 @@ import {
   createEmptySnapshot,
   isAccessHeld,
   summarizeSnapshot,
-  type SubscriptionRecord,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
@@ -24,6 +22,7 @@ import { storeUnavailable } from './admin-errors'
 import type { AdminHostOptions } from './admin-host'
 import { rowView } from './admin-views'
 import type { AccountDetailView, SnapshotTrust } from './admin.types'
+import { snapshotView } from './snapshot-views'
 
 /** What a detail view is made of. */
 export interface DetailInput {
@@ -47,27 +46,6 @@ function trustOf(
   return isWithinTolerance(failPolicy, lastKnownStateToleranceMs, snapshot, now)
     ? 'stale_trusted'
     : 'stale_untrusted'
-}
-
-/** A subscription without the provider's management link, which may sign its holder in. */
-function withoutLink({
-  managementReference: _link,
-  ...record
-}: SubscriptionRecord): Omit<SubscriptionRecord, 'managementReference'> {
-  return Object.freeze(record)
-}
-
-/**
- * The snapshot with its age, without the provider's customer identifier and without the
- * management link of any subscription.
- */
-function shown(snapshot: SubscriptionSnapshot, now: Date): AccountDetailView['snapshot'] {
-  const view = toSnapshotView(snapshot, ageOf(snapshot, now))
-  const { sourceCustomer: _customer, subscriptions, ...rest } = view
-  return Object.freeze({
-    ...rest,
-    subscriptions: Object.freeze(subscriptions.map(withoutLink))
-  })
 }
 
 /**
@@ -98,7 +76,7 @@ export function accountDetail(input: DetailInput): AccountDetailView {
   const summary = summarizeSnapshot(snapshot, now)
   return {
     summary: rowView(summary, found?.trigger, found === null ? 0 : pendingCountOf(found)),
-    snapshot: shown(snapshot, now),
+    snapshot: snapshotView(snapshot, ageOf(snapshot, now)),
     entitlements: snapshot.entitlements.map(({ name, active, until }) => ({
       name,
       active,
