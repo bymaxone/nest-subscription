@@ -6,8 +6,9 @@
 import assert from 'node:assert/strict'
 
 import { encodeAccountKey, type SubscriptionStore } from '@bymax-one/nest-subscription/internal'
+import { ACCOUNT_STATUSES } from '@bymax-one/nest-subscription/shared'
 
-import { BROKEN_STORES } from './broken-stores.fixture'
+import { BROKEN_STORES, VALID_VARIANTS } from './broken-stores.fixture'
 import { InMemorySubscriptionStore } from './in-memory.store'
 import { storeConformanceCases } from './store-conformance'
 
@@ -53,5 +54,15 @@ describe('the listing cases', () => {
     }
     expect(tenants).toEqual(new Set([undefined, 'tenant-a', 'tenant-b']))
     expect(changeKeys).toEqual(new Set(['c1', 'c2']))
+  })
+
+  it('keep the zero-counting variant different from the in-memory store', async () => {
+    // Scenario: on an empty store the variant names every status with zero, where the in-memory
+    // one names none, so its pass proves that the cases accept zeros.
+    const create = VALID_VARIANTS['countsEveryStatusWithZeros']
+    const variant = create?.() ?? new InMemorySubscriptionStore({ logger: () => undefined })
+    expect(await variant.countAccountsByStatus?.()).toStrictEqual(
+      Object.fromEntries(ACCOUNT_STATUSES.map((status) => [status, 0]))
+    )
   })
 })
