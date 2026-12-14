@@ -6,16 +6,16 @@ commit `a4c93ae` by the `Mutation (full)` workflow (run `49201427045`). The work
 
 ## Run metadata
 
-| Field             | Value                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------- |
-| Date              | 2026-12-14                                                                            |
-| Command           | `pnpm mutation:full`, concurrency 4, on a GitHub-hosted `ubuntu-latest` runner        |
-| Runner            | Stryker `@stryker-mutator/core` 9.6.1 with the Jest runner and the TypeScript checker |
-| Coverage analysis | `perTest`                                                                             |
-| Duration          | 233 minutes and 14 seconds                                                            |
-| Tests run         | the unit suite, 2956 tests, 119.82 tests per mutant on average                        |
-| Thresholds        | high 100, low 100, **break 100**                                                      |
-| Result            | **PASS**: the final score is 100.00 and the process exited with 0                     |
+| Field             | Value                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| Date              | 2026-12-14                                                                             |
+| Command           | `pnpm mutation:full`, concurrency 4, on a GitHub-hosted `ubuntu-latest` runner         |
+| Runner            | Stryker `@stryker-mutator/core` 10.1.1 with the Jest runner and the TypeScript checker |
+| Coverage analysis | `perTest`                                                                              |
+| Duration          | 233 minutes and 14 seconds                                                             |
+| Tests run         | the unit suite, 2956 tests, 119.82 tests per mutant on average                         |
+| Thresholds        | high 100, low 100, **break 100**                                                       |
+| Result            | **PASS**: the final score is 100.00 and the process exited with 0                      |
 
 ## Overall score
 
