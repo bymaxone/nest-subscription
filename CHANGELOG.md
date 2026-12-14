@@ -18,6 +18,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-14
+
 ### Added
 
 - `./admin` subpath: `SubscriptionAdminModule` and `SubscriptionAdminService`, read-only operator reads: list and count accounts, one account, the configuration and the last reconciliation run of the process. It mounts no route and authorizes no one.
@@ -25,7 +27,9 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 - `summarizeSnapshot` and `ACCOUNT_STATUSES` in `./shared` and the root, and `isAccessHeld` in `./shared`.
 - `InMemorySubscriptionStore` lists and counts accounts, and `storeConformanceCases()` covers a store that does.
 - `./admin` actions: `SubscriptionAdminActionsService` refreshes one account and runs one reconciliation, each recorded in the `audit` sink of `SubscriptionAdminModule`; without a sink every action is refused, and a wrong parameter is refused before anything is recorded. One run at a time per process.
-- Error codes `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`, `SUBSCRIPTION_AUDIT_UNAVAILABLE` and `SUBSCRIPTION_AUDIT_FAILED`, the log code `SUBSCRIPTION_ADMIN_AUDIT_FAILED`, and an optional `details` on `SubscriptionError`, set when the admin actor is invalid.
+- Error codes `SUBSCRIPTION_STORE_UNAVAILABLE`, `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`, `SUBSCRIPTION_AUDIT_UNAVAILABLE` and `SUBSCRIPTION_AUDIT_FAILED`, the log code `SUBSCRIPTION_ADMIN_AUDIT_FAILED`, and an optional `details` on `SubscriptionError`, set when the admin actor is invalid.
+
+**Apply to a derived backend:** nothing is required: an existing store compiles and runs unchanged, and no route is mounted. Code that has to cover every `SubscriptionErrorCode` or `SubscriptionLogCode`, such as a `Record` keyed by them, has to add the new codes above. To use the operator reads and actions, import `SubscriptionAdminModule` and put them behind the host's own guard and rate limit; listing and counting need a store that implements them, and the actions need the `audit` sink.
 
 ## [1.2.0] - 2026-12-13
 
@@ -274,7 +278,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...v1.0.4
