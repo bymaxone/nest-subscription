@@ -1,5 +1,5 @@
 /**
- * @fileoverview The two refusals the admin reads raise themselves.
+ * @fileoverview The refusals the admin services raise themselves.
  * @layer admin
  */
 import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
@@ -8,6 +8,13 @@ import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 /** The refusal of a parameter the caller got wrong. */
 export function invalidInput(): SubscriptionError {
   return new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+}
+
+/** The refusal of a missing or invalid actor, which names the parameter and not its value. */
+export function invalidActor(): SubscriptionError {
+  return new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
+    details: { field: 'actor' }
+  })
 }
 
 /**

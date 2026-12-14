@@ -7,6 +7,7 @@
 import type { FactoryProvider } from '@nestjs/common'
 import {
   ReconciliationLog,
+  SUBSCRIPTION_ACTIONS,
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OBSERVER,
@@ -66,14 +67,15 @@ function provider(module: { providers?: unknown }, token: symbol): FactoryProvid
 
 describe('SubscriptionModule.forRoot', () => {
   it('provides the options, the source, the store and the clock under their symbol tokens', () => {
-    // Scenario: a minimal configuration lists exactly the four tokens that always exist.
+    // Scenario: a minimal configuration lists exactly the four tokens that always exist, the wait and the actions alias.
     const module = SubscriptionModule.forRoot(input())
     expect(providersOf(module).map((candidate) => candidate.provide)).toEqual([
       SUBSCRIPTION_OPTIONS,
       SUBSCRIPTION_SOURCE,
       SUBSCRIPTION_STORE,
       SUBSCRIPTION_CLOCK,
-      WEBHOOK_WAIT
+      WEBHOOK_WAIT,
+      SUBSCRIPTION_ACTIONS
     ])
     expect(module.exports).toEqual([
       SUBSCRIPTION_OPTIONS,
@@ -81,6 +83,7 @@ describe('SubscriptionModule.forRoot', () => {
       SUBSCRIPTION_STORE,
       SUBSCRIPTION_CLOCK,
       SubscriptionService,
+      SUBSCRIPTION_ACTIONS,
       EntitlementGuard,
       WebhookProcessor,
       ObserverBridge,
@@ -338,9 +341,10 @@ describe('SubscriptionModule.forRootAsync', () => {
       SUBSCRIPTION_CLOCK,
       SUBSCRIPTION_CACHE,
       SUBSCRIPTION_OBSERVER,
-      WEBHOOK_WAIT
+      WEBHOOK_WAIT,
+      SUBSCRIPTION_ACTIONS
     ])
-    expect(module.exports).toHaveLength(11)
+    expect(module.exports).toHaveLength(12)
   })
 
   it('hands the injected values to the factory and resolves what it returns', async () => {

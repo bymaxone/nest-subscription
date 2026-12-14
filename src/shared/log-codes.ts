@@ -28,7 +28,9 @@ export const SUBSCRIPTION_LOG_CODES = Object.freeze({
   /** RevenueCat webhooks are verified by the static authorization header only. */
   WEBHOOK_HEADER_ONLY: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
   /** A provider event named only anonymous identifiers. */
-  EVENT_UNIDENTIFIED: 'SUBSCRIPTION_EVENT_UNIDENTIFIED'
+  EVENT_UNIDENTIFIED: 'SUBSCRIPTION_EVENT_UNIDENTIFIED',
+  /** The outcome of an admin action could not be recorded by the audit sink. */
+  ADMIN_AUDIT_FAILED: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED'
 } as const)
 
 /** One of the values of {@link SUBSCRIPTION_LOG_CODES}. */

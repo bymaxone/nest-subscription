@@ -8,13 +8,15 @@ import type { DynamicModule, InjectionToken } from '@nestjs/common'
 import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
+import type { SubscriptionAdminAudit } from './admin-audit'
+
 /** The token of the resolved admin options. */
 export const SUBSCRIPTION_ADMIN_OPTIONS = Symbol('SUBSCRIPTION_ADMIN_OPTIONS')
 
 /** The token of the wait a store read races against. A test overrides it to decide when time ran out. */
 export const ADMIN_WAIT = Symbol('SUBSCRIPTION_ADMIN_WAIT')
 
-/** The bounds of the admin reads. */
+/** The options of the admin services. */
 export interface SubscriptionAdminOptions {
   /** The page size of a listing that names none. Defaults to 50. */
   readonly defaultPageSize?: number
@@ -22,10 +24,12 @@ export interface SubscriptionAdminOptions {
   readonly maxPageSize?: number
   /** How long one read of the store may take, in milliseconds. Defaults to 10 000; at most 60 000. */
   readonly timeoutMs?: number
+  /** Where the actions are audited. Without it both actions are refused. */
+  readonly audit?: SubscriptionAdminAudit
 }
 
-/** The options once resolved. */
-export type ResolvedSubscriptionAdminOptions = Required<SubscriptionAdminOptions>
+/** The bounds once resolved. The audit sink is provided under its own token. */
+export type ResolvedSubscriptionAdminOptions = Required<Omit<SubscriptionAdminOptions, 'audit'>>
 
 /** Where the module is registered. */
 export interface SubscriptionAdminModuleScope {
@@ -63,11 +67,28 @@ const CEILINGS: ResolvedSubscriptionAdminOptions = Object.freeze({
 
 const NAMES = ['defaultPageSize', 'maxPageSize', 'timeoutMs'] as const
 
+/** Whether a value can record an audit entry. */
+function isAudit(value: unknown): value is SubscriptionAdminAudit {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof Reflect.get(value, 'record') === 'function'
+  )
+}
+
+/** The audit sink of options that {@link resolveAdminOptions} accepted, or `null`. */
+export function auditOf(options: unknown): SubscriptionAdminAudit | null {
+  const given = typeof options === 'object' && options !== null ? options : {}
+  const audit: unknown = Reflect.get(given, 'audit')
+  return isAudit(audit) ? audit : null
+}
+
 /**
  * Resolves the options over their defaults.
  *
  * @throws {SubscriptionError} with `SUBSCRIPTION_CONFIG_INVALID` naming every option that is not
- * a whole number from 1 to its ceiling, and `defaultPageSize` when it is above `maxPageSize`.
+ * a whole number from 1 to its ceiling, `defaultPageSize` when it is above `maxPageSize`, and
+ * `audit` when it is given and has no `record` method.
  */
 export function resolveAdminOptions(options: unknown): ResolvedSubscriptionAdminOptions {
   const given = typeof options === 'object' && options !== null ? options : {}
@@ -87,6 +108,8 @@ export function resolveAdminOptions(options: unknown): ResolvedSubscriptionAdmin
   if (offending.length === 0 && resolved.defaultPageSize > resolved.maxPageSize) {
     offending.push('defaultPageSize')
   }
+  const audit: unknown = Reflect.get(given, 'audit')
+  if (audit !== undefined && !isAudit(audit)) offending.push('audit')
   if (offending.length > 0) {
     throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID, { optionPaths: offending })
   }

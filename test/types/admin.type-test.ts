@@ -4,9 +4,18 @@
  * @layer repository
  */
 import type { AdminHostOptions } from '../../src/admin/admin-host'
+import type { AdminReconcileResult, RunReconciliationParams } from '../../src/admin/admin.types'
 import type { ResolvedSubscriptionOptions } from '../../src/core/options/subscription-options.types'
-import type { Assignable, Expect } from './equal'
+import type { ReconcileOptions, ReconcileResult } from '../../src/core/reconciliation/reconciler'
+import type { Assignable, Equal, Expect } from './equal'
 
 export type ResolvedOptionsServeTheAdminReads = Expect<
   Assignable<ResolvedSubscriptionOptions, AdminHostOptions>
+>
+
+/** The admin declares its own shapes of a run, which must stay the reconciler's. */
+export type ARunAnswersWhatTheReconcilerDoes = Expect<Equal<AdminReconcileResult, ReconcileResult>>
+
+export type ARunTakesTheReconcilersOptionsWithoutTheWait = Expect<
+  Equal<keyof RunReconciliationParams, Exclude<keyof ReconcileOptions, 'wait'> | 'actor'>
 >

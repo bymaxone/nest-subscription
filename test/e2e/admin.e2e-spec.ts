@@ -593,4 +593,36 @@ describe('admin reads', () => {
     ).toBe('expired')
     expect(of(record({ subscriptionReference: 's1', givesAccess: false })).status).toBe('unknown')
   })
+
+  it('shows none of a stored leaf that is not the kind it should be', async () => {
+    // Scenario: a host store answers an object where an instant or a name belongs; the snapshot
+    // does not fit, so the account reads as never stored and nothing of the object is answered.
+    const store = memory()
+    const { app, admin } = await boot(store)
+    const nested = { secret: 'nested-secret' }
+    const base = createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 })
+    for (const snapshot of [
+      { ...base, source: nested },
+      { ...base, fetchedAt: nested },
+      { ...base, sourceCustomer: { id: nested } }
+    ]) {
+      Object.assign(store, {
+        getSnapshot: () =>
+          Promise.resolve({ snapshot, trigger: nested, syncedAt: T0, pendingChanges: [] })
+      })
+      const answer = await admin.getAccount({ accountId: 'a' })
+      expect(answer).toMatchObject({ trust: 'absent' })
+      expect(JSON.stringify(answer)).not.toContain('nested-secret')
+    }
+    // A snapshot that fits keeps its place; a trigger that is not one of the five reads as none.
+    const answer = await admin.getAccount({ accountId: 'a' })
+    Object.assign(store, {
+      getSnapshot: () =>
+        Promise.resolve({ snapshot: base, trigger: nested, syncedAt: T0, pendingChanges: [] })
+    })
+    const fitted = await admin.getAccount({ accountId: 'a' })
+    expect([answer.trust, fitted.summary.trigger]).toStrictEqual(['absent', null])
+    expect(JSON.stringify(fitted)).not.toContain('nested-secret')
+    await app.close()
+  })
 })

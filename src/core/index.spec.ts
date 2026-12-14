@@ -30,6 +30,8 @@ const HELPERS: ReadonlySet<string> = new Set([
   'storeCapabilities',
   'DEFAULT_RECONCILE_BATCH_SIZE',
   'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+  'REFRESH_REPORTING',
+  'SUBSCRIPTION_ACTIONS',
   'ReconciliationLog',
   'ageOf',
   'hasTenant',

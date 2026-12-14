@@ -1,0 +1,292 @@
+/**
+ * @fileoverview The admin actions, end to end: a real application with the subscription module and
+ * the admin module, and an audit log that keeps every entry. An operator refreshes one account and
+ * runs a reconciliation, and is refused for an actor that is not valid, a second run, a sink that
+ * fails and an application with no sink.
+ * @layer e2e
+ */
+import { Test } from '@nestjs/testing'
+import type { TestingModule } from '@nestjs/testing'
+
+import {
+  SubscriptionModule,
+  SubscriptionService,
+  encodeAccountKey
+} from '@bymax-one/nest-subscription'
+import type { SubscriptionStore } from '@bymax-one/nest-subscription'
+import type { SubscriptionAdminAuditEvent } from '@bymax-one/nest-subscription/admin'
+import {
+  ADMIN_ACTIONS,
+  SUBSCRIPTION_ADMIN_AUDIT,
+  SubscriptionAdminActionsService,
+  SubscriptionAdminModule,
+  SubscriptionAdminService
+} from '@bymax-one/nest-subscription/admin'
+import { SUBSCRIPTION_ERROR_CODES, createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+import {
+  FakeSubscriptionSource,
+  InMemorySubscriptionStore
+} from '@bymax-one/nest-subscription/testing'
+
+const T0 = '2026-01-01T00:00:00.000Z'
+
+/** A store that logs nothing. */
+function memory(): InMemorySubscriptionStore {
+  return new InMemorySubscriptionStore({ logger: () => undefined })
+}
+
+/** An application with both modules and an audit log, over the given source and store. */
+async function bootActions(
+  source: FakeSubscriptionSource,
+  store: SubscriptionStore = memory()
+): Promise<{
+  app: TestingModule
+  actions: SubscriptionAdminActionsService
+  admin: SubscriptionAdminService
+  service: SubscriptionService
+  events: SubscriptionAdminAuditEvent[]
+}> {
+  const events: SubscriptionAdminAuditEvent[] = []
+  const app = await Test.createTestingModule({
+    imports: [
+      SubscriptionModule.forRoot({ global: true, source, store, accountResolver: () => null }),
+      SubscriptionAdminModule.forRootAsync({
+        useFactory: () => ({ audit: { record: (event) => void events.push(event) } })
+      })
+    ]
+  }).compile()
+  return {
+    app,
+    actions: app.get(SubscriptionAdminActionsService),
+    admin: app.get(SubscriptionAdminService),
+    service: app.get(SubscriptionService),
+    events
+  }
+}
+
+/** A source whose next reads wait until the case lets them end. */
+function heldSource(): { source: FakeSubscriptionSource; release(): void } {
+  const source = new FakeSubscriptionSource()
+  const read = source.readAccount.bind(source)
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  source.readAccount = async (account) => {
+    await gate
+    return read(account)
+  }
+  return { source, release }
+}
+
+describe('the admin actions', () => {
+  const actor = { id: 'operator-1' }
+
+  it('refreshes an account an operator asks for, listed with the trigger of a request', async () => {
+    // Scenario: edge 16.
+    const { app, actions, admin, events } = await bootActions(new FakeSubscriptionSource())
+    await expect(actions.refreshAccount({ accountId: 'a', actor })).resolves.toMatchObject({
+      summary: { accountId: 'a', trigger: 'request' },
+      trust: 'current'
+    })
+    await expect(admin.listAccounts()).resolves.toMatchObject({
+      items: [{ accountId: 'a', trigger: 'request' }]
+    })
+    expect(events.map((event) => event.outcome)).toStrictEqual(['requested', 'succeeded'])
+    await app.close()
+  })
+
+  it('leaves what is stored when the source cannot be read, and audits one failure', async () => {
+    // Scenario: edge 15.
+    const source = new FakeSubscriptionSource()
+    const store = memory()
+    const { app, actions, events } = await bootActions(source, store)
+    await actions.refreshAccount({ accountId: 'a', actor })
+    const before = await store.getSnapshot(encodeAccountKey({ accountId: 'a' }))
+    source.readAccount = () => Promise.reject(new Error('source down'))
+    await expect(actions.refreshAccount({ accountId: 'a', actor })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
+    })
+    await expect(store.getSnapshot(encodeAccountKey({ accountId: 'a' }))).resolves.toStrictEqual(
+      before
+    )
+    expect(events.slice(2)).toMatchObject([
+      { outcome: 'requested' },
+      { outcome: 'failed', details: { errorCode: 'SUBSCRIPTION_SOURCE_UNAVAILABLE' } }
+    ])
+    await app.close()
+  })
+
+  it('keeps the trigger of a read already in flight when a refresh joins it', async () => {
+    // Scenario: a reconciliation run is reading the account when the operator asks.
+    const { source, release } = heldSource()
+    const store = memory()
+    const { app, actions, admin, service, events } = await bootActions(source, store)
+    await store.putSnapshot(
+      encodeAccountKey({ accountId: 'a' }),
+      createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 }),
+      [],
+      T0
+    )
+    const run = service.reconcile({ olderThanMs: 0 })
+    await new Promise((done) => setImmediate(done))
+    const asked = actions.refreshAccount({ accountId: 'a', actor })
+    await new Promise((done) => setImmediate(done))
+    release()
+    await Promise.all([run, asked])
+    await expect(admin.getAccount({ accountId: 'a' })).resolves.toMatchObject({
+      summary: { trigger: 'reconciliation' }
+    })
+    expect(events.at(-1)).toMatchObject({ outcome: 'succeeded' })
+    await app.close()
+  })
+
+  it('runs one reconciliation at a time and records counts, naming no account', async () => {
+    // Scenario: edges 19 and 20.
+    const { source, release } = heldSource()
+    const store = memory()
+    const { app, actions, events } = await bootActions(source, store)
+    await store.putSnapshot(
+      encodeAccountKey({ accountId: 'private-account' }),
+      createEmptySnapshot({ accountId: 'private-account', source: 'fake', fetchedAt: T0 }),
+      [],
+      T0
+    )
+    const run = actions.runReconciliation({ olderThanMs: 0, actor })
+    await new Promise((done) => setImmediate(done))
+    await expect(actions.runReconciliation({ actor })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.RECONCILIATION_IN_PROGRESS
+    })
+    release()
+    await expect(run).resolves.toMatchObject({ refreshed: 1, failed: 0 })
+    await expect(actions.runReconciliation({ actor })).resolves.toMatchObject({ failed: 0 })
+    expect(events[1]).toMatchObject({ target: null, details: { refreshed: 1, failed: 0 } })
+    expect(JSON.stringify(events)).not.toContain('private-account')
+    await app.close()
+  })
+
+  it('refuses both actions in an application with no audit sink', async () => {
+    // Scenario: the module registered without the option.
+    const app = await Test.createTestingModule({
+      imports: [
+        SubscriptionModule.forRoot({
+          global: true,
+          source: new FakeSubscriptionSource(),
+          store: memory(),
+          accountResolver: () => null
+        }),
+        SubscriptionAdminModule.forRoot()
+      ]
+    }).compile()
+    const actions = app.get(SubscriptionAdminActionsService)
+    const unavailable = { code: SUBSCRIPTION_ERROR_CODES.AUDIT_UNAVAILABLE }
+    await expect(actions.refreshAccount({ accountId: 'a', actor })).rejects.toMatchObject(
+      unavailable
+    )
+    await expect(actions.runReconciliation({ actor })).rejects.toMatchObject(unavailable)
+    await app.close()
+  })
+
+  it('answers a store that fails a run, and refuses a sink that is not one', async () => {
+    // Scenario: a failure that is not the library's, then an invalid `audit` option.
+    const store = memory()
+    store.listStaleKeys = () => Promise.reject(new Error('connection lost'))
+    const { app, actions, events } = await bootActions(new FakeSubscriptionSource(), store)
+    await expect(actions.runReconciliation({ actor })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
+    })
+    expect(events.map((event) => event.details?.errorCode)).toStrictEqual([
+      undefined,
+      SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
+    ])
+    expect(ADMIN_ACTIONS).toStrictEqual([
+      'subscription.account.refresh',
+      'subscription.reconciliation.run'
+    ])
+    expect(app.get(SUBSCRIPTION_ADMIN_AUDIT, { strict: false })).toHaveProperty('record')
+    await app.close()
+    const options: unknown = { audit: {} }
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          SubscriptionModule.forRoot({
+            global: true,
+            source: new FakeSubscriptionSource(),
+            store: memory(),
+            accountResolver: () => null
+          }),
+          SubscriptionAdminModule.forRoot(Object(options))
+        ]
+      }).compile()
+    ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID })
+  })
+
+  it('refuses an actor that is not valid and copies the three values of a valid one', async () => {
+    // Scenario: edge 18, then an actor with its plane and tenant.
+    const { app, actions, events } = await bootActions(new FakeSubscriptionSource())
+    const invalid = { code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, details: { field: 'actor' } }
+    for (const bad of [null, { id: ' ' }, { id: 'a\nb' }, { id: 'a', plane: 3 }]) {
+      await expect(
+        Reflect.apply(actions.refreshAccount, actions, [{ accountId: 'a', actor: bad }])
+      ).rejects.toMatchObject(invalid)
+    }
+    const refused = await actions
+      .runReconciliation({ actor: { id: '' } })
+      .catch((error: unknown) => error)
+    expect(JSON.parse(JSON.stringify(refused))).toMatchObject({ details: { field: 'actor' } })
+    expect(events).toStrictEqual([])
+    const full = { id: 'operator-1', plane: 'platform', tenantId: 'ops' }
+    await actions.refreshAccount({ accountId: 'a', actor: full })
+    expect(events[0]?.actor).toStrictEqual(full)
+    await app.close()
+  })
+
+  it('refuses on a request entry that fails, and keeps a result whose outcome is lost', async () => {
+    // Scenario: edge 17 and fail closed, with a sink that throws and one that never answers.
+    const warnings: string[] = []
+    let failing = 'requested'
+    let isSilent = false
+    const app = await Test.createTestingModule({
+      imports: [
+        SubscriptionModule.forRoot({
+          global: true,
+          source: new FakeSubscriptionSource(),
+          store: memory(),
+          logger: {
+            // A logger of its own that fails must not change the action's result either.
+            warn: (entry) => {
+              warnings.push(entry.event)
+              return Promise.reject(new Error('logger down'))
+            }
+          },
+          accountResolver: () => null
+        }),
+        SubscriptionAdminModule.forRoot({
+          timeoutMs: 20,
+          audit: {
+            record: (event) => {
+              if (event.outcome !== failing) return undefined
+              if (isSilent) return new Promise<void>(() => undefined)
+              throw new Error('sink down')
+            }
+          }
+        })
+      ]
+    }).compile()
+    const actions = app.get(SubscriptionAdminActionsService)
+    await expect(actions.runReconciliation({ actor })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED
+    })
+    failing = 'succeeded'
+    await expect(actions.refreshAccount({ accountId: 'a', actor })).resolves.toMatchObject({
+      trust: 'current'
+    })
+    isSilent = true
+    await expect(actions.runReconciliation({ actor })).resolves.toMatchObject({ failed: 0 })
+    expect(warnings).toStrictEqual([
+      'SUBSCRIPTION_ADMIN_AUDIT_FAILED',
+      'SUBSCRIPTION_ADMIN_AUDIT_FAILED'
+    ])
+    await app.close()
+  })
+})

@@ -1,0 +1,506 @@
+/**
+ * @fileoverview Pins the admin actions: the order of refusal, audit and work, what each audit
+ * entry holds, that one reconciliation runs at a time and that a failing sink never changes what
+ * an action that ran answers.
+ * @layer admin
+ */
+import {
+  REFRESH_REPORTING,
+  ReconciliationLog,
+  SubscriptionError,
+  encodeAccountKey,
+  hashAccountKey,
+  type AccountReference,
+  type DeadlineWait,
+  type ReconcileCall,
+  type ReconcileTally,
+  type SubscriptionActions
+} from '@bymax-one/nest-subscription/internal'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  createEmptySnapshot,
+  type SubscriptionLogEntry
+} from '@bymax-one/nest-subscription/shared'
+import {
+  FakeSubscriptionSource,
+  InMemorySubscriptionStore,
+  ManualClock
+} from '@bymax-one/nest-subscription/testing'
+
+import { AdminActions } from './admin-actions'
+import type { SubscriptionAdminAudit, SubscriptionAdminAuditEvent } from './admin-audit'
+import type { AdminHostOptions } from './admin-host'
+import { AdminReads } from './admin-reads'
+import { SubscriptionAdminActionsService } from './subscription-admin-actions.service'
+import { SubscriptionAdminService } from './subscription-admin.service'
+
+const T0 = '2026-01-01T00:00:00.000Z'
+const ACTOR = { id: 'operator-1' }
+const TALLY: ReconcileTally = { refreshed: 3, failed: 1, cursor: 'c', pendingCursor: null }
+
+const HOST: AdminHostOptions = {
+  failPolicy: 'refuse',
+  lastKnownStateToleranceMs: 10_000,
+  maxSnapshotAgeMs: 1000,
+  cacheTtlMs: 60,
+  allowSandbox: false,
+  confirmSandboxInProduction: false,
+  isProduction: true,
+  multiTenant: false,
+  cache: null,
+  onChange: null,
+  webhookController: false,
+  webhookPath: null,
+  webhookDeadlineMs: 5000,
+  eventRetentionMs: 7000,
+  logger: { warn: () => undefined }
+}
+
+/** A wait that never ends by itself: only the signal it is given ends it. */
+const never: DeadlineWait = (_milliseconds, signal) =>
+  new Promise<void>((resolve) => {
+    if (signal.aborted) resolve()
+    else signal.addEventListener('abort', () => resolve(), { once: true })
+  })
+
+/** A sink that keeps every entry and runs what a case adds for one outcome. */
+function sinkOf(
+  on: Partial<Record<SubscriptionAdminAuditEvent['outcome'], () => void | Promise<void>>> = {}
+): SubscriptionAdminAudit & { readonly events: SubscriptionAdminAuditEvent[] } {
+  const events: SubscriptionAdminAuditEvent[] = []
+  return {
+    events,
+    record(event) {
+      this.events.push(event)
+      return on[event.outcome]?.()
+    }
+  }
+}
+
+interface Setup {
+  readonly service: SubscriptionAdminActionsService
+  readonly refresh: jest.Mock<Promise<{ isSnapshotWritten: boolean }>, [AccountReference]>
+  readonly reconcile: jest.Mock<Promise<ReconcileTally>, [ReconcileCall]>
+  readonly port: SubscriptionActions
+  readonly clock: ManualClock
+  readonly warnings: SubscriptionLogEntry[]
+  readonly store: InMemorySubscriptionStore
+}
+
+/** The service over a port of two mocks and the admin reads of an in-memory store. */
+function setup(
+  audit: SubscriptionAdminAudit | null,
+  overrides: {
+    host?: Partial<AdminHostOptions>
+    wait?: DeadlineWait
+    port?: SubscriptionActions
+  } = {}
+): Setup {
+  const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const clock = new ManualClock(T0)
+  const warnings: SubscriptionLogEntry[] = []
+  const refresh = jest.fn<Promise<{ isSnapshotWritten: boolean }>, [AccountReference]>(() =>
+    Promise.resolve({ isSnapshotWritten: true })
+  )
+  const reconcile = jest.fn<Promise<ReconcileTally>, [ReconcileCall]>(() => Promise.resolve(TALLY))
+  const port = overrides.port ?? { [REFRESH_REPORTING]: refresh, reconcile }
+  const host: AdminHostOptions = {
+    ...HOST,
+    logger: { warn: (entry) => void warnings.push(entry) },
+    ...overrides.host
+  }
+  const bounds = { defaultPageSize: 50, maxPageSize: 200, timeoutMs: 10_000 }
+  const wait = overrides.wait ?? never
+  const accounts = new SubscriptionAdminService(
+    host,
+    new AdminReads(store, new FakeSubscriptionSource()),
+    clock,
+    bounds,
+    wait,
+    new ReconciliationLog()
+  )
+  const service = new SubscriptionAdminActionsService(
+    host,
+    new AdminActions(port),
+    accounts,
+    clock,
+    bounds,
+    wait,
+    audit
+  )
+  return { service, refresh, reconcile, port, clock, warnings, store }
+}
+
+/** A promise a case settles by hand. */
+function held<T>(): { promise: Promise<T>; resolve(value: T): void } {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+/** Calls a method with parameters its type would not accept. */
+function call(service: SubscriptionAdminActionsService, name: string, params: unknown): unknown {
+  const method = Reflect.get(service, name) as (given: unknown) => unknown
+  return Reflect.apply(method, service, [params])
+}
+
+/** Actors that are each refused. */
+const BAD_ACTORS: readonly unknown[] = [
+  undefined,
+  null,
+  'operator-1',
+  {},
+  { id: '' },
+  { id: '   ' },
+  { id: 7 },
+  { id: 'a'.repeat(201) },
+  { id: 'a\nb' },
+  { id: 'a\u0000' },
+  { id: 'a​' },
+  { id: 'a ' },
+  { id: 'a ' },
+  { id: 'a', plane: '' },
+  { id: 'a', plane: 3 },
+  { id: 'a', tenantId: ' ' },
+  { id: 'a', tenantId: null }
+]
+
+describe('SubscriptionAdminActionsService.refreshAccount', () => {
+  it('audits around the refresh and answers the stored account', async () => {
+    // Scenario: the refresh stores a snapshot; the answer is what the reads show for it.
+    const audit = sinkOf()
+    const built = setup(audit)
+    built.refresh.mockImplementation(async (account) => {
+      built.clock.advance(25)
+      await built.store.putSnapshot(
+        encodeAccountKey(account),
+        createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 }),
+        [],
+        T0
+      )
+      return { isSnapshotWritten: true }
+    })
+    const actor = { id: 'operator-1', plane: 'platform', tenantId: 'ops', secret: 'x' }
+    const answer = await built.service.refreshAccount({ accountId: 'a', actor })
+    expect(answer).toMatchObject({ summary: { accountId: 'a' }, trust: 'current' })
+    expect(built.refresh.mock.calls).toStrictEqual([[{ accountId: 'a' }]])
+    const shared = {
+      action: 'subscription.account.refresh',
+      actor: { id: 'operator-1', plane: 'platform', tenantId: 'ops' },
+      target: { accountId: 'a' }
+    }
+    expect(audit.events).toStrictEqual([
+      { ...shared, outcome: 'requested', at: T0 },
+      {
+        ...shared,
+        outcome: 'succeeded',
+        at: '2026-01-01T00:00:00.025Z',
+        details: { durationMs: 25, isSnapshotWritten: true }
+      }
+    ])
+    for (const event of audit.events) {
+      expect([event, event.actor, event.target].every(Object.isFrozen)).toBe(true)
+    }
+    expect(Object.isFrozen(audit.events[1]?.details)).toBe(true)
+  })
+
+  it('hands the tenant of a multi-tenant account to the refresh and the entries', async () => {
+    // Scenario: the account is named by tenant and identifier.
+    const audit = sinkOf()
+    const built = setup(audit, { host: { multiTenant: true } })
+    await built.service.refreshAccount({ tenantId: 't1', accountId: 'a', actor: ACTOR })
+    expect(built.refresh.mock.calls).toStrictEqual([[{ tenantId: 't1', accountId: 'a' }]])
+    expect(audit.events[0]?.target).toStrictEqual({ tenantId: 't1', accountId: 'a' })
+    await expect(
+      built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
+    ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
+    expect(audit.events).toHaveLength(2)
+  })
+
+  it.each(BAD_ACTORS)('refuses the actor %j before anything, naming the field', async (actor) => {
+    // Scenario: edge 18. Nothing is read, nothing changes and nothing is audited.
+    const audit = sinkOf()
+    const built = setup(audit)
+    for (const name of ['refreshAccount', 'runReconciliation']) {
+      const refused = call(built.service, name, { accountId: 'a', actor }) as Promise<unknown>
+      await expect(refused).rejects.toMatchObject({
+        code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        details: { field: 'actor' }
+      })
+    }
+    expect([built.refresh.mock.calls, built.reconcile.mock.calls, audit.events]).toStrictEqual([
+      [],
+      [],
+      []
+    ])
+  })
+
+  it('takes an actor at the longest length, and checks it before the parameters', async () => {
+    // Scenario: both ends of the length, and a call wrong in two ways.
+    const audit = sinkOf()
+    const built = setup(audit)
+    const id = 'a'.repeat(200)
+    await built.service.refreshAccount({ accountId: 'a', actor: { id } })
+    expect(audit.events[0]?.actor).toStrictEqual({ id })
+    await expect(
+      call(built.service, 'refreshAccount', {}) as Promise<unknown>
+    ).rejects.toMatchObject({ details: { field: 'actor' } })
+    for (const params of [{ actor: ACTOR }, null]) {
+      await expect(
+        call(built.service, 'refreshAccount', params) as Promise<unknown>
+      ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, details: null })
+    }
+    expect(audit.events).toHaveLength(2)
+  })
+
+  it('refuses both actions without a sink, and does nothing', async () => {
+    // Scenario: the application configured no audit.
+    const built = setup(null)
+    const unavailable = { code: SUBSCRIPTION_ERROR_CODES.AUDIT_UNAVAILABLE }
+    await expect(
+      built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
+    ).rejects.toMatchObject(unavailable)
+    await expect(built.service.runReconciliation({ actor: ACTOR })).rejects.toMatchObject(
+      unavailable
+    )
+    expect([built.refresh.mock.calls, built.reconcile.mock.calls]).toStrictEqual([[], []])
+  })
+
+  it.each<[string, () => void | Promise<void>]>([
+    [
+      'throws',
+      () => {
+        throw new Error('sink down')
+      }
+    ],
+    ['rejects', () => Promise.reject(new Error('sink down'))]
+  ])('refuses the action when the sink %s on the request', async (_name, requested) => {
+    // Scenario: fail closed. Nothing runs and no outcome entry is written.
+    const audit = sinkOf({ requested })
+    const built = setup(audit)
+    const failed = built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
+    await expect(failed).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED,
+      cause: new Error('sink down')
+    })
+    await expect(built.service.runReconciliation({ actor: ACTOR })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED
+    })
+    expect([built.refresh.mock.calls, built.reconcile.mock.calls]).toStrictEqual([[], []])
+    expect(audit.events.map((event) => event.outcome)).toStrictEqual(['requested', 'requested'])
+    expect(built.warnings).toStrictEqual([])
+  })
+
+  it('refuses the action when the request entry takes longer than the time limit', async () => {
+    // Scenario: the sink never answers and the limit ends.
+    const waited: number[] = []
+    const wait: DeadlineWait = (milliseconds) => {
+      waited.push(milliseconds)
+      return Promise.resolve()
+    }
+    const built = setup(sinkOf({ requested: () => new Promise(() => undefined) }), { wait })
+    await expect(
+      built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
+    ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED })
+    expect(built.refresh.mock.calls).toStrictEqual([])
+    expect(waited).toStrictEqual([10_000])
+  })
+
+  it('records one failed entry with the code of a source that cannot be read', async () => {
+    // Scenario: edge 15.
+    const failure = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
+    const audit = sinkOf()
+    const built = setup(audit)
+    built.refresh.mockRejectedValue(failure)
+    await expect(built.service.refreshAccount({ accountId: 'a', actor: ACTOR })).rejects.toBe(
+      failure
+    )
+    expect(audit.events.slice(1)).toMatchObject([
+      {
+        outcome: 'failed',
+        details: { durationMs: 0, errorCode: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE }
+      }
+    ])
+  })
+
+  it('maps a failure that is not the library’s to an unreadable store', async () => {
+    // Scenario: the host's store rejects during the refresh. A clock set back gives no negative
+    // duration.
+    const rejection = new Error('connection reset')
+    const audit = sinkOf()
+    const built = setup(audit)
+    built.refresh.mockImplementation(() => {
+      built.clock.advance(-1000)
+      return Promise.reject(rejection)
+    })
+    await expect(
+      built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
+    ).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE,
+      cause: rejection
+    })
+    expect(audit.events[1]?.details).toStrictEqual({
+      durationMs: 0,
+      errorCode: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
+    })
+    expect(JSON.stringify(audit.events)).not.toContain('connection reset')
+  })
+})
+
+describe('SubscriptionAdminActionsService when the outcome cannot be recorded', () => {
+  const failures: ReadonlyArray<[string, () => void | Promise<void>]> = [
+    [
+      'throws',
+      () => {
+        throw new Error('sink secret')
+      }
+    ],
+    ['rejects', () => Promise.reject(new Error('sink secret'))]
+  ]
+
+  it.each(failures)('keeps the result of a refresh when the sink %s', async (_name, fail) => {
+    // Scenario: edge 17. Logged once, not retried.
+    const audit = sinkOf({ succeeded: fail })
+    const built = setup(audit)
+    await expect(
+      built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
+    ).resolves.toMatchObject({ trust: 'absent' })
+    expect(audit.events).toHaveLength(2)
+    expect(built.warnings).toStrictEqual([
+      {
+        event: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED',
+        message:
+          'The audit sink did not record the outcome of subscription.account.refresh ' +
+          `(account ${hashAccountKey(encodeAccountKey({ accountId: 'a' }))}).`
+      }
+    ])
+  })
+
+  it.each(failures)(
+    'keeps the error of a run that failed when the sink %s',
+    async (_name, fail) => {
+      // Scenario: the action and then the sink fail; the caller sees the action's error.
+      const failure = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+      const audit = sinkOf({ failed: fail })
+      const built = setup(audit)
+      built.reconcile.mockRejectedValue(failure)
+      await expect(built.service.runReconciliation({ actor: ACTOR })).rejects.toBe(failure)
+      expect(built.warnings).toStrictEqual([
+        {
+          event: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED',
+          message: 'The audit sink did not record the outcome of subscription.reconciliation.run.'
+        }
+      ])
+    }
+  )
+
+  it('keeps the result when the sink does not answer within the time limit', async () => {
+    // Scenario: only the second wait ends.
+    let waits = 0
+    const wait: DeadlineWait = (milliseconds, signal) => {
+      waits += 1
+      return waits === 1 ? never(milliseconds, signal) : Promise.resolve()
+    }
+    const built = setup(sinkOf({ succeeded: () => new Promise(() => undefined) }), { wait })
+    await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+    expect(built.warnings).toHaveLength(1)
+  })
+
+  it.each<[string, () => unknown]>([
+    [
+      'throws',
+      () => {
+        throw new Error('logger down')
+      }
+    ],
+    ['rejects', () => Promise.reject(new Error('logger down'))]
+  ])('keeps the result when the logger %s', async (_name, warn) => {
+    // Scenario: the host's logger fails too; no rejection is left unhandled.
+    const logger = { warn: warn as () => void }
+    const audit = sinkOf({ succeeded: () => Promise.reject(new Error('sink down')) })
+    const built = setup(audit, { host: { logger } })
+    await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+    await new Promise((done) => setImmediate(done))
+  })
+})
+
+describe('SubscriptionAdminActionsService.runReconciliation', () => {
+  it('hands on only the options of a run and records what it did', async () => {
+    // Scenario: edge 20, with a wait and a stray parameter the caller may not set.
+    const audit = sinkOf()
+    const built = setup(audit)
+    const options = {
+      olderThanMs: 1,
+      batchSize: 2,
+      maxCallsPerSecond: 3,
+      cursor: 'c0',
+      pendingCursor: null
+    }
+    const params = { ...options, actor: ACTOR, wait: () => undefined, tenantId: 't9' }
+    await expect(built.service.runReconciliation(params)).resolves.toStrictEqual(TALLY)
+    await built.service.runReconciliation({ actor: ACTOR })
+    expect(built.reconcile.mock.calls).toStrictEqual([[options], [{}]])
+    expect(audit.events.slice(0, 2)).toStrictEqual([
+      {
+        action: 'subscription.reconciliation.run',
+        actor: ACTOR,
+        target: null,
+        outcome: 'requested',
+        at: T0
+      },
+      {
+        action: 'subscription.reconciliation.run',
+        actor: ACTOR,
+        target: null,
+        outcome: 'succeeded',
+        at: T0,
+        details: { durationMs: 0, refreshed: 3, failed: 1 }
+      }
+    ])
+  })
+
+  it('refuses a run while one is in progress, and runs the next one', async () => {
+    // Scenario: edge 19, across two registrations over one service, then a run that failed.
+    const audit = sinkOf()
+    const first = setup(audit)
+    const second = setup(audit, { port: first.port })
+    const other = setup(sinkOf())
+    const work = held<ReconcileTally>()
+    first.reconcile.mockReturnValueOnce(work.promise)
+    const running = first.service.runReconciliation({ actor: ACTOR })
+    for (const { service } of [first, second]) {
+      await expect(service.runReconciliation({ actor: ACTOR })).rejects.toMatchObject({
+        code: SUBSCRIPTION_ERROR_CODES.RECONCILIATION_IN_PROGRESS
+      })
+    }
+    await expect(other.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+    work.resolve(TALLY)
+    await running
+    expect(audit.events).toHaveLength(2)
+    expect(first.reconcile).toHaveBeenCalledTimes(1)
+    first.reconcile.mockRejectedValueOnce(new Error('store down'))
+    await expect(first.service.runReconciliation({ actor: ACTOR })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
+    })
+    await expect(second.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+  })
+
+  it('releases the run when the request entry is refused', async () => {
+    // Scenario: the sink fails once and works again.
+    let isDown = true
+    const built = setup(
+      sinkOf({
+        requested: () => {
+          if (isDown) throw new Error('sink down')
+        }
+      })
+    )
+    await expect(built.service.runReconciliation({ actor: ACTOR })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED
+    })
+    isDown = false
+    await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+  })
+})

@@ -6,7 +6,10 @@
  * @layer core
  */
 import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
-import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  type SubscriptionErrorCode
+} from '@bymax-one/nest-subscription/shared'
 
 /**
  * What became of one webhook request. The union is closed: a verified notification was processed,
@@ -45,20 +48,22 @@ export interface WebhookAnswer {
   readonly body: Readonly<Record<string, string | number>>
 }
 
+/** The body of a refused or failed request: the catalogue's code and message, frozen. */
+function errorBody(code: SubscriptionErrorCode): WebhookAnswer['body'] {
+  const { message } = new SubscriptionError(code)
+  return Object.freeze({ code, message })
+}
+
 /** The answer to a refusal: one status and one body for every cause, built once. */
 const REFUSED: WebhookAnswer = Object.freeze({
   status: 401,
-  body: Object.freeze({
-    ...new SubscriptionError(SUBSCRIPTION_ERROR_CODES.WEBHOOK_REFUSED).toJSON()
-  })
+  body: errorBody(SUBSCRIPTION_ERROR_CODES.WEBHOOK_REFUSED)
 })
 
 /** The answer to a failure: the source retries on any status but 200. */
 const FAILED: WebhookAnswer = Object.freeze({
   status: 503,
-  body: Object.freeze({
-    ...new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE).toJSON()
-  })
+  body: errorBody(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
 })
 
 /**

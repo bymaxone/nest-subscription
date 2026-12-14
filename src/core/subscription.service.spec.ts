@@ -11,7 +11,8 @@ import {
   ReconciliationLog,
   SubscriptionError,
   encodeAccountKey,
-  type AccountReference
+  type AccountReference,
+  REFRESH_REPORTING
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
@@ -425,6 +426,24 @@ async function flush(): Promise<void> {
 function nextTurn(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve))
 }
+
+describe('SubscriptionService refresh as the admin actions call it', () => {
+  it('says whether the store took the snapshot just read', async () => {
+    // Scenario: a first read is stored; a second one the store already holds a newer state for.
+    const { source, store, service } = setup()
+    source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
+    await expect(service[REFRESH_REPORTING](ACCOUNT)).resolves.toMatchObject({
+      isSnapshotWritten: true,
+      snapshot: { accountId: ACCOUNT.accountId }
+    })
+    const later = '2027-01-01T00:00:00.000Z'
+    const newer = { ...snapshotOf(ACCOUNT, true), fetchedAt: later, sourceUpdatedAt: later }
+    await store.putSnapshot(encodeAccountKey(ACCOUNT), newer, [], T0)
+    await expect(service[REFRESH_REPORTING](ACCOUNT)).resolves.toMatchObject({
+      isSnapshotWritten: false
+    })
+  })
+})
 
 describe('SubscriptionService reconcile', () => {
   it('refreshes the stale accounts through the reconciler and returns its result', async () => {

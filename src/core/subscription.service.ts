@@ -11,11 +11,13 @@ import {
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_SOURCE,
   SUBSCRIPTION_STORE,
+  REFRESH_REPORTING,
   SubscriptionError,
   encodeAccountKey,
   type AccountReference,
   type Clock,
   type ExtendRequest,
+  type SubscriptionActions,
   type SubscriptionSource,
   type SubscriptionStore,
   ageOf,
@@ -57,12 +59,18 @@ import {
 } from './reconciliation/reconciler'
 import { SnapshotRefresher } from './refresh/snapshot-refresher'
 
+/** A refreshed account, and whether the store took the snapshot just read. */
+interface Reported {
+  readonly snapshot: AgedSnapshot
+  readonly isSnapshotWritten: boolean
+}
+
 /**
  * The reads and the on-demand refresh of the library. Every method takes the account as the
  * caller's argument: the tenant and the account identifier are never taken from a payload.
  */
 @Injectable()
-export class SubscriptionService {
+export class SubscriptionService implements SubscriptionActions {
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
     @Inject(SUBSCRIPTION_STORE) private readonly store: SubscriptionStore,
@@ -121,10 +129,24 @@ export class SubscriptionService {
    * {@link SubscriptionService.getSnapshot} does.
    */
   async refresh(account: AccountReference): Promise<AgedSnapshot> {
+    return (await this.#refreshReporting(account)).snapshot
+  }
+
+  /**
+   * {@link SubscriptionService.refresh}, with whether the store took the snapshot just read.
+   *
+   * @internal For the admin actions; not part of the public API.
+   */
+  [REFRESH_REPORTING](account: AccountReference): Promise<Reported> {
+    return this.#refreshReporting(account)
+  }
+
+  /** One refresh asked for by a caller: the account as stored, and whether the read was taken. */
+  async #refreshReporting(account: AccountReference): Promise<Reported> {
     this.#keyOf(account)
-    const { current, delivery } = await this.refresher.refresh(account, 'request')
+    const { current, written, delivery } = await this.refresher.refresh(account, 'request')
     await delivery
-    return this.#view(current, this.clock.now())
+    return { snapshot: this.#view(current, this.clock.now()), isSnapshotWritten: written }
   }
 
   /**

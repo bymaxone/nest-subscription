@@ -16,6 +16,13 @@ export const SUBSCRIPTION_STORE = Symbol('SUBSCRIPTION_STORE')
 /** Token of the time source (a `Clock`). */
 export const SUBSCRIPTION_CLOCK = Symbol('SUBSCRIPTION_CLOCK')
 
+/**
+ * Token of the operations the admin actions delegate to (a `SubscriptionActions`).
+ *
+ * @internal Unstable: not part of the public API.
+ */
+export const SUBSCRIPTION_ACTIONS = Symbol('SUBSCRIPTION_ACTIONS')
+
 /** Token of the host's optional cache. */
 export const SUBSCRIPTION_CACHE = Symbol('SUBSCRIPTION_CACHE')
 

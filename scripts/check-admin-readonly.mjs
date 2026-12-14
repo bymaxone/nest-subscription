@@ -7,7 +7,8 @@
  *
  * 1. A module is imported only when it is a sibling (`./name`) or in {@link MODULES}, by named
  *    bindings. There is no namespace import, `export *`, dynamic `import` or `require`.
- * 2. From the internal bundle only the names in {@link INTERNAL} are imported.
+ * 2. From the internal bundle only the names in {@link INTERNAL} are imported, and those in
+ *    {@link ACTION_NAMES} by {@link ACTIONS_SITE} alone.
  * 3. The names that lead to a port ({@link PORT_NAMES}) appear in {@link SITE} only.
  * 4. No member of either port other than the `reads` of {@link PORTS} is accessed or destructured. The
  *    members are read from the port declarations, so a method added to a port is refused until it
@@ -36,6 +37,9 @@ const MODULES = new Set([
   INTERNAL_MODULE
 ])
 const SITE = 'src/admin/admin-reads.ts'
+/** The one file that may import what changes something; `check:admin-actions` holds its use. */
+const ACTIONS_SITE = 'src/admin/admin-actions.ts'
+const ACTION_NAMES = new Set(['REFRESH_REPORTING', 'SUBSCRIPTION_ACTIONS', 'SubscriptionActions'])
 const PORTS = new Map([
   [
     'store',
@@ -70,6 +74,7 @@ const INTERNAL = new Set([
   'SubscriptionError',
   'ageOf',
   'encodeAccountKey',
+  'hashAccountKey',
   'hasTenant',
   'isSnapshotFor',
   'isStale',
@@ -83,6 +88,8 @@ const INTERNAL = new Set([
   'AgedSnapshot',
   'Clock',
   'DeadlineWait',
+  'ReconcileCall',
+  'ReconcileTally',
   'ReconciliationRun',
   'ResolvedSubscriptionOptions',
   'SnapshotTrigger',
@@ -133,7 +140,7 @@ function memberNamed(node) {
 }
 
 /** The problems of an import or an export that names a module. */
-function moduleProblems(node) {
+function moduleProblems(node, path) {
   const from = node.moduleSpecifier.text
   const isSibling = /^\.\/[\w.-]+$/.test(from)
   if (!isSibling && !MODULES.has(from)) return [`imports ${from}`]
@@ -146,14 +153,14 @@ function moduleProblems(node) {
   if (from !== INTERNAL_MODULE) return []
   return named.elements
     .map((element) => (element.propertyName ?? element.name).text)
-    .filter((name) => !INTERNAL.has(name))
+    .filter((name) => !INTERNAL.has(name) && !(path === ACTIONS_SITE && ACTION_NAMES.has(name)))
     .map((name) => `imports ${name} from the internal bundle`)
 }
 
 /** The problems of one node that hold in every file of the subpath. */
 function commonProblems(node, path, refused) {
   const isModule = ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
-  if (isModule && node.moduleSpecifier !== undefined) return moduleProblems(node)
+  if (isModule && node.moduleSpecifier !== undefined) return moduleProblems(node, path)
   const isLoad =
     ts.isCallExpression(node) &&
     (node.expression.kind === ts.SyntaxKind.ImportKeyword ||

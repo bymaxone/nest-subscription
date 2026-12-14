@@ -3,7 +3,7 @@
  * and returns only what it checked.
  * @layer admin
  */
-import { hasTenant, type AccountReference } from '@bymax-one/nest-subscription/internal'
+import { hasTenant, type ReconcileCall } from '@bymax-one/nest-subscription/internal'
 import {
   ACCOUNT_STATUSES,
   SUBSCRIPTION_ENVIRONMENTS,
@@ -13,10 +13,18 @@ import {
   type SubscriptionOrigin
 } from '@bymax-one/nest-subscription/shared'
 
-import { invalidInput } from './admin-errors'
+import type { AdminActor } from './admin-audit'
+import { invalidActor, invalidInput } from './admin-errors'
+import type { GetAccountParams } from './admin.types'
 
 /** The longest account or tenant identifier a read accepts. */
 export const MAX_IDENTIFIER_LENGTH = 256
+
+/** The longest value of an actor. */
+const MAX_ACTOR_LENGTH = 200
+
+/** A control, format, unassigned, line or paragraph character: none belongs in an audit entry. */
+const UNPRINTABLE = /[\p{C}\p{Zl}\p{Zp}]/u
 
 /** What a listing is restricted to. */
 export interface AccountFilter {
@@ -49,7 +57,10 @@ export function tenantOf(params: object, isMultiTenant: boolean): string | undef
 }
 
 /** The account one read is about. */
-export function accountOf(params: object, isMultiTenant: boolean): AccountReference {
+export function accountOf(
+  params: object,
+  isMultiTenant: boolean
+): Pick<GetAccountParams, 'accountId' | 'tenantId'> {
   const accountId = identifierOf(Reflect.get(params, 'accountId'))
   if (accountId === undefined) throw invalidInput()
   const tenantId = tenantOf(params, isMultiTenant)
@@ -103,4 +114,35 @@ export function signalOf(params: object): AbortSignal | undefined {
   if (value === undefined) return undefined
   if (!(value instanceof AbortSignal)) throw invalidInput()
   return value
+}
+
+/** One value of an actor: non-blank printable text of bounded length. */
+function actorValueOf(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') throw invalidActor()
+  if (value.length > MAX_ACTOR_LENGTH || UNPRINTABLE.test(value)) throw invalidActor()
+  return value
+}
+
+/** The actor of an action, as a frozen copy of the three values it may hold. */
+export function actorOf(params: object): AdminActor {
+  const given: unknown = Reflect.get(params, 'actor')
+  if (typeof given !== 'object' || given === null) throw invalidActor()
+  const id = actorValueOf(Reflect.get(given, 'id'))
+  const plane: unknown = Reflect.get(given, 'plane')
+  const tenantId: unknown = Reflect.get(given, 'tenantId')
+  return Object.freeze({
+    id,
+    ...(plane === undefined ? {} : { plane: actorValueOf(plane) }),
+    ...(tenantId === undefined ? {} : { tenantId: actorValueOf(tenantId) })
+  })
+}
+
+/**
+ * The options of a reconciliation run, holding only what was given. Their ranges are the
+ * reconciler's to check, and no `wait` is taken from the caller.
+ */
+export function reconcileCallOf(params: object): ReconcileCall {
+  const names = ['olderThanMs', 'batchSize', 'maxCallsPerSecond', 'cursor', 'pendingCursor']
+  const given = names.map((name) => [name, Reflect.get(params, name) as unknown] as const)
+  return Object.fromEntries(given.filter(([, value]) => value !== undefined))
 }

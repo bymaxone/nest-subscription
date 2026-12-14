@@ -10,6 +10,7 @@ import type { DynamicModule, FactoryProvider, InjectionToken, Type } from '@nest
 
 import {
   ReconciliationLog,
+  SUBSCRIPTION_ACTIONS,
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OBSERVER,
@@ -214,11 +215,14 @@ function assemble(
       OBSERVER_BRIDGE_PROVIDER,
       CHANGE_DISPATCHER_PROVIDER,
       WEBHOOK_WAIT_PROVIDER,
+      { provide: SUBSCRIPTION_ACTIONS, useExisting: SubscriptionService },
       ...OWN_CLASSES
     ],
     exports: [
       ...providers.map((provider) => provider.provide),
       SubscriptionService,
+      // The admin actions delegate to the service through this token.
+      SUBSCRIPTION_ACTIONS,
       EntitlementGuard,
       // A host that owns its routing calls the processor from its own route.
       WebhookProcessor,
