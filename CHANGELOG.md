@@ -29,6 +29,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 - `./admin` actions: `SubscriptionAdminActionsService` refreshes one account and runs one reconciliation, each recorded in the `audit` sink of `SubscriptionAdminModule`; without a sink every action is refused, and a wrong parameter is refused before anything is recorded. One run at a time per process.
 - Error codes `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`, `SUBSCRIPTION_AUDIT_UNAVAILABLE` and `SUBSCRIPTION_AUDIT_FAILED`, the log code `SUBSCRIPTION_ADMIN_AUDIT_FAILED`, and an optional `details` on `SubscriptionError`, set when the admin actor is invalid.
 
+**Apply to a derived backend:** nothing is required: an existing store compiles and runs unchanged, and no route is mounted. A `Record` keyed by every `SubscriptionErrorCode` or by every `SubscriptionLogCode` has to add the new codes above. To use the operator reads and actions, import `SubscriptionAdminModule` and put them behind the host's own guard and rate limit; the actions also need the `audit` sink.
+
 ## [1.2.0] - 2026-12-13
 
 ### Changed
