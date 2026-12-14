@@ -26,8 +26,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Changed
 
-- **Behaviour change:** the default `maxCallsPerSecond` of a reconciliation run is 6, not 10. Six is three quarters of RevenueCat's [Customer Information limit](https://www.revenuecat.com/docs/api-v2#tag/Rate-Limit) of 480 requests a minute, leaving room for the reads of webhooks.
-- `./revenuecat`: a `429` no longer fails a read at once; with the defaults one request can take about 50 seconds before it fails.
+- **Behaviour change:** the default `maxCallsPerSecond` of a reconciliation run is 6, not 10. Six is three quarters of RevenueCat's [Customer Information limit](https://www.revenuecat.com/docs/api-v2#tag/Rate-Limit) of 480 requests a minute when a read is one request, leaving room for the reads of webhooks.
+- `./revenuecat`: a `429` no longer always fails a read at once; with the defaults one request, its retries included, can take about 50 seconds before it fails.
 
 **Apply to a derived backend:** nothing is required. Pass `maxCallsPerSecond: 10` to keep the old rate, `rateLimitAttempts: 1` to keep no retry. A caller of `reconcile` or `runReconciliation` should read `rateLimited` before it takes a `null` cursor as the end.
 
