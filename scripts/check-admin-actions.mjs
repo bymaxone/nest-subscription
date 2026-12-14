@@ -18,7 +18,9 @@
  * 6. The audit trail is `this.#trail()` or the `const trail` holding it, `#trail` returns a new
  *    {@link TRAIL_CLASS}, and that name is only the class of {@link TRAIL}.
  *
- * The check reads the syntax tree and not the types, so it holds the names fixed.
+ * The check reads the syntax tree and not the types, so it holds the names fixed. It guards
+ * accidents: a computed call on the bare `actions` parameter or an assignment over `trail.run` is
+ * a deliberate edit it does not see, left to review.
  *
  * Usage: node scripts/check-admin-actions.mjs [--root <dir>]
  */

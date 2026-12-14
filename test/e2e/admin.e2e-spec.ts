@@ -40,6 +40,8 @@ import {
   createFailingStore
 } from '@bymax-one/nest-subscription/testing'
 
+import { heldWait } from './fixtures/held-wait'
+
 const T0 = '2026-01-01T00:00:00.000Z'
 const DAY = 86_400_000
 const LATER = '2026-03-01T00:00:00.000Z'
@@ -401,6 +403,8 @@ describe('admin reads', () => {
   it('stops waiting for a store that does not answer', async () => {
     // Scenario: a read the caller aborted, one it aborts while it waits and one over its limit.
     const store = memory()
+    // The time limit ends only when the case ends it, as the silent store is read the second time.
+    const held = heldWait()
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -411,7 +415,10 @@ describe('admin reads', () => {
         }),
         SubscriptionAdminModule.forRoot({ timeoutMs: 5 })
       ]
-    }).compile()
+    })
+      .overrideProvider(ADMIN_WAIT)
+      .useValue(held.wait)
+      .compile()
     const admin = app.get(SubscriptionAdminService)
     const unavailable = { code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE }
     await expect(
@@ -422,7 +429,15 @@ describe('admin reads', () => {
     const waiting = admin.getAccount({ accountId: 'a', signal: controller.signal })
     controller.abort()
     await expect(waiting).rejects.toMatchObject(unavailable)
+    Object.assign(store, {
+      getSnapshot: () => {
+        // The read starts before its wait does, so the end comes a turn later.
+        queueMicrotask(() => held.end())
+        return new Promise(() => undefined)
+      }
+    })
     await expect(admin.getAccount({ accountId: 'a' })).rejects.toMatchObject(unavailable)
+    expect(held.limits).toStrictEqual([5, 5])
     await app.close()
   })
 

@@ -17,6 +17,7 @@ import type { SubscriptionStore } from '@bymax-one/nest-subscription'
 import type { SubscriptionAdminAuditEvent } from '@bymax-one/nest-subscription/admin'
 import {
   ADMIN_ACTIONS,
+  ADMIN_WAIT,
   SUBSCRIPTION_ADMIN_AUDIT,
   SubscriptionAdminActionsService,
   SubscriptionAdminModule,
@@ -27,6 +28,8 @@ import {
   FakeSubscriptionSource,
   InMemorySubscriptionStore
 } from '@bymax-one/nest-subscription/testing'
+
+import { heldWait } from './fixtures/held-wait'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 
@@ -77,6 +80,35 @@ function heldSource(): { source: FakeSubscriptionSource; release(): void } {
     return read(account)
   }
   return { source, release }
+}
+
+/** An application whose sink and time limit the case drives, and whose logger fails. */
+async function bootWithSink(
+  held: ReturnType<typeof heldWait>,
+  warnings: string[],
+  record: (event: SubscriptionAdminAuditEvent) => void | Promise<void>
+): Promise<TestingModule> {
+  return Test.createTestingModule({
+    imports: [
+      SubscriptionModule.forRoot({
+        global: true,
+        source: new FakeSubscriptionSource(),
+        store: memory(),
+        logger: {
+          // A logger of its own that fails must not change the action's result either.
+          warn: (entry) => {
+            warnings.push(entry.event)
+            return Promise.reject(new Error('logger down'))
+          }
+        },
+        accountResolver: () => null
+      }),
+      SubscriptionAdminModule.forRoot({ timeoutMs: 20, audit: { record } })
+    ]
+  })
+    .overrideProvider(ADMIN_WAIT)
+    .useValue(held.wait)
+    .compile()
 }
 
 describe('the admin actions', () => {
@@ -246,33 +278,16 @@ describe('the admin actions', () => {
     const warnings: string[] = []
     let failing = 'requested'
     let isSilent = false
-    const app = await Test.createTestingModule({
-      imports: [
-        SubscriptionModule.forRoot({
-          global: true,
-          source: new FakeSubscriptionSource(),
-          store: memory(),
-          logger: {
-            // A logger of its own that fails must not change the action's result either.
-            warn: (entry) => {
-              warnings.push(entry.event)
-              return Promise.reject(new Error('logger down'))
-            }
-          },
-          accountResolver: () => null
-        }),
-        SubscriptionAdminModule.forRoot({
-          timeoutMs: 20,
-          audit: {
-            record: (event) => {
-              if (event.outcome !== failing) return undefined
-              if (isSilent) return new Promise<void>(() => undefined)
-              throw new Error('sink down')
-            }
-          }
-        })
-      ]
-    }).compile()
+    // The time limit ends only when the case ends it: the silent sink does, as it is called.
+    const held = heldWait()
+    const app = await bootWithSink(held, warnings, (event) => {
+      if (event.outcome !== failing) return undefined
+      if (isSilent) {
+        held.end()
+        return new Promise<void>(() => undefined)
+      }
+      throw new Error('sink down')
+    })
     const actions = app.get(SubscriptionAdminActionsService)
     await expect(actions.runReconciliation({ actor })).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED
@@ -287,6 +302,7 @@ describe('the admin actions', () => {
       'SUBSCRIPTION_ADMIN_AUDIT_FAILED',
       'SUBSCRIPTION_ADMIN_AUDIT_FAILED'
     ])
+    expect(new Set(held.limits)).toStrictEqual(new Set([20]))
     await app.close()
   })
 })
