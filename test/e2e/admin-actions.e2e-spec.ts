@@ -273,6 +273,26 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  it('refuses a parameter it cannot use before anything is recorded', async () => {
+    // Scenario: values an HTTP body can carry, then a run whose five options are all usable.
+    const { app, actions, events } = await bootActions(new FakeSubscriptionSource())
+    const invalid = { code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT }
+    await expect(actions.refreshAccount({ accountId: 'a\r\nb', actor })).rejects.toMatchObject(
+      invalid
+    )
+    for (const bad of [{ cursor: {} }, { batchSize: '10' }, { olderThanMs: -1 }]) {
+      await expect(
+        Reflect.apply(actions.runReconciliation, actions, [{ ...bad, actor }])
+      ).rejects.toMatchObject(invalid)
+    }
+    expect(events).toStrictEqual([])
+    const options = { olderThanMs: 0, batchSize: 1, maxCallsPerSecond: 1, cursor: null }
+    await expect(
+      actions.runReconciliation({ ...options, pendingCursor: null, actor })
+    ).resolves.toMatchObject({ failed: 0 })
+    await app.close()
+  })
+
   it('refuses on a request entry that fails, and keeps a result whose outcome is lost', async () => {
     // Scenario: edge 17 and fail closed, with a sink that throws and one that never answers.
     const warnings: string[] = []
