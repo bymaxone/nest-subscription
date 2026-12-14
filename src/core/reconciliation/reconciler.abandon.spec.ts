@@ -147,11 +147,19 @@ function control(): RunControl {
   return { isAbandoned: false, refreshed: 0, failed: 0, cursor: null, pendingCursor: null }
 }
 
+/** Waits for the held call, failing at once when the run ends without making it. */
+async function reach(built: Built, running: Promise<unknown>): Promise<void> {
+  const ended = running.then(() => {
+    throw new Error('the run ended before the held call')
+  })
+  await Promise.race([built.held.reached, ended])
+}
+
 /** Starts a run, abandons it while the held call is open and lets the call end. */
 async function abandonAtHold(built: Built, run: RunControl): Promise<void> {
   built.clock.advance(1)
   const running = built.reconciler.run({ ...OPTIONS, [RUN_CONTROL]: run })
-  await built.held.reached
+  await reach(built, running)
   run.isAbandoned = true
   built.held.release()
   await running
@@ -181,7 +189,7 @@ describe('Reconciler when its caller abandons the run', () => {
     const run = control()
     built.clock.advance(1)
     const running = built.reconciler.run({ ...OPTIONS, [RUN_CONTROL]: run })
-    await built.held.reached
+    await reach(built, running)
     const atDeadline = { ...run }
     run.isAbandoned = true
     built.held.release()
@@ -212,7 +220,7 @@ describe('Reconciler when its caller abandons the run', () => {
     const run = control()
     built.clock.advance(1)
     const first = built.reconciler.run({ ...OPTIONS, [RUN_CONTROL]: run })
-    await built.held.reached
+    await reach(built, first)
     run.isAbandoned = true
     built.clock.advance(10)
     await built.reconciler.run({ olderThanMs: 86_400_000 })
@@ -238,7 +246,7 @@ describe('Reconciler when its caller abandons the run', () => {
     await seed(built.store, 1)
     built.clock.advance(1)
     const first = built.reconciler.run(OPTIONS)
-    await built.held.reached
+    await reach(built, first)
     await built.reconciler.run({ olderThanMs: 86_400_000 })
     built.held.release()
     await first
