@@ -167,4 +167,11 @@ export type RunReconciliationParams = ReconcileCall & {
 }
 
 /** What one reconciliation run did and where the next one goes on from. */
-export type AdminReconcileResult = ReconcileTally
+export type AdminReconcileResult = ReconcileTally & {
+  /**
+   * Present when the run passed `reconcileDeadlineMs`. The counts are those at that moment. Each
+   * cursor is the one after the last page its listing finished, or the one the run was given, so a
+   * `null` then does not say that the listing is exhausted.
+   */
+  readonly isDeadlineReached?: true
+}

@@ -20,6 +20,7 @@ import { SUBSCRIPTION_ADMIN_AUDIT, type SubscriptionAdminAudit } from './admin-a
 import { AuditTrail } from './admin-audit-trail'
 import type { AdminHostOptions } from './admin-host'
 import { actionAccountOf, actorOf, parametersOf, reconcileCallOf } from './admin-input'
+import { withinRunDeadline } from './admin-run-deadline'
 import {
   ADMIN_WAIT,
   SUBSCRIPTION_ADMIN_OPTIONS,
@@ -72,7 +73,9 @@ export class SubscriptionAdminActionsService {
   /**
    * One run of `SubscriptionService.reconcile`, without a `wait`: a run that spends its rate ends
    * and returns its cursors. One run at a time in this process; a host that schedules
-   * reconciliation enqueues a job there instead.
+   * reconciliation enqueues a job there instead. With `reconcileDeadlineMs` the call answers at
+   * that deadline and the next run is accepted, while the abandoned one still waits for the call
+   * it has in flight.
    *
    * @throws {SubscriptionError} as {@link SubscriptionAdminActionsService.refreshAccount} does,
    * and with `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS` while a run is in progress.
@@ -87,11 +90,15 @@ export class SubscriptionAdminActionsService {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.RECONCILIATION_IN_PROGRESS)
     }
     const call = { action: 'subscription.reconciliation.run', actor, target: null } as const
+    const deadline = { milliseconds: this.bounds.reconcileDeadlineMs, wait: this.wait }
     try {
       return await trail.run(call, async () => {
-        const result = await this.actions.reconciliationRun(options)
-        const { refreshed, failed } = result
-        return { value: result, details: { refreshed, failed } }
+        const result = await withinRunDeadline(options, deadline, (run) =>
+          this.actions.reconciliationRun(options, run)
+        )
+        const { refreshed, failed, isDeadlineReached } = result
+        const flag = isDeadlineReached === undefined ? {} : { isDeadlineReached }
+        return { value: result, details: { refreshed, failed, ...flag } }
       })
     } finally {
       release()

@@ -115,6 +115,14 @@ describe('the admin read-only gate', () => {
     })
   }
 
+  it('refuses the run key in the file that reads', () => {
+    // Scenario: the file that holds the ports imports the key that steers a run.
+    const code = `import { RUN_CONTROL } from '${INTERNAL}'`
+    const { status, output } = run(SITE, line(code))
+    assert.equal(status, 1, output)
+    assert.match(output, /admin-reads\.ts:\d+ imports RUN_CONTROL from the internal bundle/)
+  })
+
   it('refuses a port injected under another name', () => {
     // Scenario: the site renames the field that holds the store.
     const { status, output } = run(SITE, (text) =>

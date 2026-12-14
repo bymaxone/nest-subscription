@@ -17,6 +17,8 @@
  *    service is inside the function handed to the audit trail as what `run` records.
  * 6. The audit trail is `this.#trail()` or the `const trail` holding it, `#trail` returns a new
  *    {@link TRAIL_CLASS}, and that name is only the class of {@link TRAIL}.
+ * 7. In the site, `RUN_CONTROL` is imported under its own name and used only as a key of the
+ *    options handed to `this.subscriptions.reconcile`.
  *
  * The check reads the syntax tree and not the types, so it holds the names fixed. It guards
  * accidents: a computed call on the bare `actions` parameter or an assignment over `trail.run` is
@@ -40,6 +42,7 @@ const METHODS = new Set([...ACTING, 'claimReconciliation'])
 const DELEGATED = new Set(['reconcile', 'refresh'])
 const TOKEN = 'SUBSCRIPTION_ACTIONS'
 const PORT_TYPE = 'SubscriptionActions'
+const RUN_KEY = 'RUN_CONTROL'
 const TRAIL = './admin-audit-trail'
 const TRAIL_CLASS = 'AuditTrail'
 
@@ -91,6 +94,26 @@ function isDeclaredUse(node) {
   return at !== undefined && (ts.isImportSpecifier(at) || isInjection(at))
 }
 
+/** Whether an object literal is, or is a branch of, what `this.subscriptions.reconcile` takes. */
+function isReconcileOptions(literal) {
+  let at = literal
+  while (ts.isConditionalExpression(at.parent) && at.parent.condition !== at) at = at.parent
+  const call = at.parent
+  if (!ts.isCallExpression(call) || call.arguments[0] !== at) return false
+  const callee = call.expression
+  if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== 'reconcile') return false
+  return isHeld(callee.expression, 'subscriptions')
+}
+
+/** Whether the key of a run's control is its import or that option key. */
+function isRunKeyUse(node) {
+  const parent = node.parent
+  if (ts.isImportSpecifier(parent)) return parent.propertyName === undefined
+  if (!ts.isComputedPropertyName(parent)) return false
+  const property = parent.parent
+  return ts.isPropertyAssignment(property) && isReconcileOptions(property.parent)
+}
+
 /** The problems of one node of the site. */
 function siteProblems(node) {
   if (node.kind === ts.SyntaxKind.ThisKeyword && !ts.isPropertyAccessExpression(node.parent)) {
@@ -98,6 +121,9 @@ function siteProblems(node) {
   }
   if (isHeld(node, 'subscriptions') && !isAllowedUse(node)) {
     return ['uses this.subscriptions for something other than a delegation']
+  }
+  if (ts.isIdentifier(node) && node.text === RUN_KEY && !isRunKeyUse(node)) {
+    return [`uses ${RUN_KEY} other than as an option of reconcile`]
   }
   const isPortName = ts.isIdentifier(node) && [TOKEN, PORT_TYPE].includes(node.text)
   return isPortName && !isDeclaredUse(node) ? [`names ${node.text} outside its injection`] : []

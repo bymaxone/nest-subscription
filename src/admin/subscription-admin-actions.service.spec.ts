@@ -6,6 +6,7 @@
  */
 import {
   REFRESH_REPORTING,
+  RUN_CONTROL,
   ReconciliationLog,
   SubscriptionError,
   encodeAccountKey,
@@ -13,6 +14,7 @@ import {
   type AccountReference,
   type DeadlineWait,
   type ReconcileCall,
+  type RunControl,
   type ReconcileTally,
   type SubscriptionActions
 } from '@bymax-one/nest-subscription/internal'
@@ -31,6 +33,7 @@ import { AdminActions } from './admin-actions'
 import type { SubscriptionAdminAudit, SubscriptionAdminAuditEvent } from './admin-audit'
 import type { AdminHostOptions } from './admin-host'
 import { AdminReads } from './admin-reads'
+import type { ResolvedSubscriptionAdminOptions } from './admin.options'
 import { SubscriptionAdminActionsService } from './subscription-admin-actions.service'
 import { SubscriptionAdminService } from './subscription-admin.service'
 
@@ -63,6 +66,9 @@ const never: DeadlineWait = (_milliseconds, signal) =>
     else signal.addEventListener('abort', () => resolve(), { once: true })
   })
 
+/** The options the port is handed. */
+type PortCall = ReconcileCall & { readonly [RUN_CONTROL]?: RunControl }
+
 /** A sink that keeps every entry and runs what a case adds for one outcome. */
 function sinkOf(
   on: Partial<Record<SubscriptionAdminAuditEvent['outcome'], () => void | Promise<void>>> = {}
@@ -80,11 +86,17 @@ function sinkOf(
 interface Setup {
   readonly service: SubscriptionAdminActionsService
   readonly refresh: jest.Mock<Promise<{ isSnapshotWritten: boolean }>, [AccountReference]>
-  readonly reconcile: jest.Mock<Promise<ReconcileTally>, [ReconcileCall]>
+  readonly reconcile: jest.Mock<Promise<ReconcileTally>, [PortCall]>
   readonly port: SubscriptionActions
   readonly clock: ManualClock
   readonly warnings: SubscriptionLogEntry[]
   readonly store: InMemorySubscriptionStore
+}
+
+/** The resolved bounds, with a reconciliation deadline when a case sets one. */
+function boundsOf(reconcileDeadlineMs: number | undefined): ResolvedSubscriptionAdminOptions {
+  const bounds = { defaultPageSize: 50, maxPageSize: 200, timeoutMs: 10_000 }
+  return reconcileDeadlineMs === undefined ? bounds : { ...bounds, reconcileDeadlineMs }
 }
 
 /** The service over a port of two mocks and the admin reads of an in-memory store. */
@@ -94,6 +106,7 @@ function setup(
     host?: Partial<AdminHostOptions>
     wait?: DeadlineWait
     port?: SubscriptionActions
+    reconcileDeadlineMs?: number
   } = {}
 ): Setup {
   const store = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -102,14 +115,14 @@ function setup(
   const refresh = jest.fn<Promise<{ isSnapshotWritten: boolean }>, [AccountReference]>(() =>
     Promise.resolve({ isSnapshotWritten: true })
   )
-  const reconcile = jest.fn<Promise<ReconcileTally>, [ReconcileCall]>(() => Promise.resolve(TALLY))
+  const reconcile = jest.fn<Promise<ReconcileTally>, [PortCall]>(() => Promise.resolve(TALLY))
   const port = overrides.port ?? { [REFRESH_REPORTING]: refresh, reconcile }
   const host: AdminHostOptions = {
     ...HOST,
     logger: { warn: (entry) => void warnings.push(entry) },
     ...overrides.host
   }
-  const bounds = { defaultPageSize: 50, maxPageSize: 200, timeoutMs: 10_000 }
+  const bounds = boundsOf(overrides.reconcileDeadlineMs)
   const wait = overrides.wait ?? never
   const accounts = new SubscriptionAdminService(
     host,
@@ -504,6 +517,106 @@ describe('SubscriptionAdminActionsService.runReconciliation', () => {
       code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED
     })
     isDown = false
+    await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+  })
+})
+
+/** A deadline wait that ends when the case says; every other wait ends with its signal. */
+function deadlineWait(deadlineMs: number): { wait: DeadlineWait; expire(): void; asked: number[] } {
+  const asked: number[] = []
+  let expire: () => void = () => undefined
+  const wait: DeadlineWait = (milliseconds, signal) => {
+    if (milliseconds !== deadlineMs) return never(milliseconds, signal)
+    asked.push(milliseconds)
+    return new Promise<void>((resolve) => {
+      expire = resolve
+    })
+  }
+  return { wait, expire: () => expire(), asked }
+}
+
+describe('SubscriptionAdminActionsService.runReconciliation with a deadline', () => {
+  it('answers what the run did so far, audits it once and takes the next run', async () => {
+    // Scenario: the run is open when the deadline passes, and ends long after.
+    const audit = sinkOf()
+    const limit = deadlineWait(500)
+    const built = setup(audit, { wait: limit.wait, reconcileDeadlineMs: 500 })
+    const work = held<ReconcileTally>()
+    built.reconcile.mockImplementationOnce((given) => {
+      const run = given[RUN_CONTROL]
+      if (run !== undefined) Object.assign(run, { refreshed: 2, failed: 1, cursor: 'c1' })
+      return work.promise
+    })
+    const running = built.service.runReconciliation({ actor: ACTOR, pendingCursor: 'p0' })
+    await new Promise((done) => setImmediate(done))
+    built.clock.advance(500)
+    limit.expire()
+    await expect(running).resolves.toStrictEqual({
+      refreshed: 2,
+      failed: 1,
+      cursor: 'c1',
+      pendingCursor: 'p0',
+      isDeadlineReached: true
+    })
+    const given = built.reconcile.mock.calls[0]?.[0]
+    expect(given?.[RUN_CONTROL]?.isAbandoned).toBe(true)
+    expect(limit.asked).toStrictEqual([500])
+    expect(audit.events.map((event) => event.outcome)).toStrictEqual(['requested', 'succeeded'])
+    expect(audit.events[1]?.details).toStrictEqual({
+      durationMs: 500,
+      refreshed: 2,
+      failed: 1,
+      isDeadlineReached: true
+    })
+    const next = built.service.runReconciliation({ actor: ACTOR })
+    await expect(next).resolves.toStrictEqual(TALLY)
+    work.resolve({ ...TALLY, refreshed: 9 })
+    await new Promise((done) => setImmediate(done))
+    expect(audit.events).toHaveLength(4)
+    expect(built.warnings).toStrictEqual([])
+  })
+
+  it('starts the run from the caller’s cursor, or from none', async () => {
+    // Scenario: a run abandoned before any page answers the cursors it was given.
+    const limit = deadlineWait(500)
+    const built = setup(sinkOf(), { wait: limit.wait, reconcileDeadlineMs: 500 })
+    built.reconcile.mockImplementation(() => new Promise(() => undefined))
+    for (const [params, cursors] of [
+      [{ cursor: 'c0' }, { cursor: 'c0', pendingCursor: null }],
+      [{}, { cursor: null, pendingCursor: null }]
+    ] as const) {
+      const running = built.service.runReconciliation({ actor: ACTOR, ...params })
+      await new Promise((done) => setImmediate(done))
+      limit.expire()
+      await expect(running).resolves.toStrictEqual({
+        refreshed: 0,
+        failed: 0,
+        ...cursors,
+        isDeadlineReached: true
+      })
+    }
+  })
+
+  it('answers a run that ends in time as one with no deadline', async () => {
+    // Scenario: the run ends first; nothing is abandoned and no flag is added.
+    const audit = sinkOf()
+    const limit = deadlineWait(500)
+    const built = setup(audit, { wait: limit.wait, reconcileDeadlineMs: 500 })
+    await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
+    expect(built.reconcile.mock.calls[0]?.[0][RUN_CONTROL]?.isAbandoned).toBe(false)
+    expect(audit.events[1]?.details).toStrictEqual({ durationMs: 0, refreshed: 3, failed: 1 })
+  })
+
+  it('fails as before when the run rejects in time, and releases it', async () => {
+    // Scenario: the store is down before the deadline.
+    const audit = sinkOf()
+    const limit = deadlineWait(500)
+    const built = setup(audit, { wait: limit.wait, reconcileDeadlineMs: 500 })
+    built.reconcile.mockRejectedValueOnce(new Error('store down'))
+    await expect(built.service.runReconciliation({ actor: ACTOR })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
+    })
+    expect(audit.events[1]?.outcome).toBe('failed')
     await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
   })
 })

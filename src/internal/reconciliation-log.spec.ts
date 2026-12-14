@@ -27,8 +27,8 @@ describe('ReconciliationLog', () => {
   it('holds the latest run only', () => {
     // Scenario: two runs, one after the other.
     const log = new ReconciliationLog()
-    log.record(RUN)
-    log.record({ ...RUN, outcome: 'failed', refreshed: 0 })
+    log.record(RUN, log.start(), false)
+    log.record({ ...RUN, outcome: 'failed', refreshed: 0 }, log.start(), false)
     expect(log.last()).toEqual({ ...RUN, outcome: 'failed', refreshed: 0 })
   })
 
@@ -36,7 +36,7 @@ describe('ReconciliationLog', () => {
     // Scenario: the caller keeps and changes both objects.
     const log = new ReconciliationLog()
     const given = { ...RUN }
-    log.record(given)
+    log.record(given, log.start(), false)
     given.refreshed = 99
     Object.assign(log.last() as object, { failed: 99 })
     expect(log.last()).toEqual(RUN)

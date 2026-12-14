@@ -23,6 +23,7 @@ import {
   SubscriptionAdminModule,
   SubscriptionAdminService
 } from '@bymax-one/nest-subscription/admin'
+import type { DeadlineWait } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES, createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
 import {
   FakeSubscriptionSource,
@@ -111,6 +112,59 @@ async function bootWithSink(
     .compile()
 }
 
+/** One turn of the event loop, so that what is ready runs. */
+function turn(): Promise<void> {
+  return new Promise((done) => setImmediate(done))
+}
+
+/** A held source that counts its reads, over three stale accounts. */
+async function threeStaleAccounts() {
+  const { source, release } = heldSource()
+  const read = source.readAccount.bind(source)
+  let reads = 0
+  source.readAccount = (account) => {
+    reads += 1
+    return read(account)
+  }
+  const store = memory()
+  for (const accountId of ['a', 'b', 'c']) {
+    const empty = createEmptySnapshot({ accountId, source: 'fake', fetchedAt: T0 })
+    await store.putSnapshot(encodeAccountKey({ accountId }), empty, [], T0)
+  }
+  return { source, store, release, reads: () => reads }
+}
+
+/** What a case puts behind an application with a run deadline. */
+interface DeadlineParts {
+  source: FakeSubscriptionSource
+  store: InMemorySubscriptionStore
+  onChange?: () => Promise<void>
+}
+
+/** An application over the given parts, with a run deadline that the case ends. */
+async function bootWithDeadline(parts: DeadlineParts) {
+  const events: SubscriptionAdminAuditEvent[] = []
+  let expire: () => void = () => undefined
+  const wait: DeadlineWait = (milliseconds, signal) =>
+    new Promise<void>((resolve) => {
+      if (milliseconds === 5000) expire = resolve
+      else signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+  const audit = { record: (event: SubscriptionAdminAuditEvent) => void events.push(event) }
+  const app = await Test.createTestingModule({
+    imports: [
+      SubscriptionModule.forRoot({ global: true, accountResolver: () => null, ...parts }),
+      SubscriptionAdminModule.forRoot({ reconcileDeadlineMs: 5000, audit })
+    ]
+  })
+    .overrideProvider(ADMIN_WAIT)
+    .useValue(wait)
+    .compile()
+  const actions = app.get(SubscriptionAdminActionsService)
+  const admin = app.get(SubscriptionAdminService)
+  return { app, actions, admin, events, expire: () => expire() }
+}
+
 describe('the admin actions', () => {
   const actor = { id: 'operator-1' }
 
@@ -194,6 +248,67 @@ describe('the admin actions', () => {
     await expect(actions.runReconciliation({ actor })).resolves.toMatchObject({ failed: 0 })
     expect(events[1]).toMatchObject({ target: null, details: { refreshed: 1, failed: 0 } })
     expect(JSON.stringify(events)).not.toContain('private-account')
+    await app.close()
+  })
+
+  it('ends a run at its deadline and leaves the newer run on record', async () => {
+    // Scenario: a source read stays open past the deadline, a second run completes, then the read
+    // settles.
+    const { source, store, release, reads } = await threeStaleAccounts()
+    const { app, actions, admin, events, expire } = await bootWithDeadline({ source, store })
+    const first = actions.runReconciliation({ olderThanMs: 0, actor })
+    await turn()
+    expire()
+    await expect(first).resolves.toStrictEqual({
+      refreshed: 0,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      isDeadlineReached: true
+    })
+    await actions.runReconciliation({ olderThanMs: 8_640_000_000_000, actor })
+    const second = admin.getLastReconciliation()
+    release()
+    await turn()
+    await turn()
+    expect(reads()).toBe(1)
+    expect(second).toMatchObject({ refreshed: 0, failed: 0 })
+    expect(admin.getLastReconciliation()).toStrictEqual(second)
+    expect(events.map((event) => event.outcome)).toStrictEqual([
+      'requested',
+      'succeeded',
+      'requested',
+      'succeeded'
+    ])
+    await app.close()
+  })
+
+  it('starts no further redelivery after the deadline', async () => {
+    // Scenario: the hook call for the first of two pending accounts stays open past the deadline.
+    const store = memory()
+    for (const accountId of ['a', 'b']) {
+      const empty = createEmptySnapshot({ accountId, source: 'fake', fetchedAt: T0 })
+      const changes = [{ kind: 'started' as const, key: `change-${accountId}` }]
+      await store.putSnapshot(encodeAccountKey({ accountId }), empty, changes, T0)
+    }
+    let calls = 0
+    let release: () => void = () => undefined
+    const onChange = () => {
+      calls += 1
+      return new Promise<void>((resolve) => {
+        release = resolve
+      })
+    }
+    const source = new FakeSubscriptionSource()
+    const { app, actions, expire } = await bootWithDeadline({ source, store, onChange })
+    const run = actions.runReconciliation({ olderThanMs: 8_640_000_000_000, actor })
+    await turn()
+    expire()
+    await expect(run).resolves.toMatchObject({ pendingCursor: null, isDeadlineReached: true })
+    release()
+    await turn()
+    await turn()
+    expect(calls).toBe(1)
     await app.close()
   })
 

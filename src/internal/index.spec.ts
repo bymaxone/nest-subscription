@@ -17,6 +17,7 @@ describe('internal entry point', () => {
       'DEFAULT_RECONCILE_BATCH_SIZE',
       'DEFAULT_RECONCILE_CALLS_PER_SECOND',
       'REFRESH_REPORTING',
+      'RUN_CONTROL',
       'ReconciliationLog',
       'SECRET_PLACEHOLDER',
       'SUBSCRIPTION_ACTIONS',

@@ -24,12 +24,21 @@ export interface SubscriptionAdminOptions {
   readonly maxPageSize?: number
   /** How long one read of the store may take, in milliseconds. Defaults to 10 000; at most 60 000. */
   readonly timeoutMs?: number
+  /**
+   * How long `runReconciliation` waits for a run, in milliseconds; at most 3 600 000. Past it the
+   * call answers what the run did so far, with `isDeadlineReached`, and the run starts nothing
+   * further. Without it the call waits for the run to end.
+   */
+  readonly reconcileDeadlineMs?: number
   /** Where the actions are audited. Without it both actions are refused. */
   readonly audit?: SubscriptionAdminAudit
 }
 
 /** The bounds once resolved. The audit sink is provided under its own token. */
-export type ResolvedSubscriptionAdminOptions = Required<Omit<SubscriptionAdminOptions, 'audit'>>
+export type ResolvedSubscriptionAdminOptions = Required<
+  Omit<SubscriptionAdminOptions, 'audit' | 'reconcileDeadlineMs'>
+> &
+  Pick<SubscriptionAdminOptions, 'reconcileDeadlineMs'>
 
 /** Where the module is registered. */
 export interface SubscriptionAdminModuleScope {
@@ -59,13 +68,14 @@ const DEFAULTS: ResolvedSubscriptionAdminOptions = Object.freeze({
 })
 
 /** The largest value each option accepts. */
-const CEILINGS: ResolvedSubscriptionAdminOptions = Object.freeze({
+const CEILINGS = Object.freeze({
   defaultPageSize: 1000,
   maxPageSize: 1000,
-  timeoutMs: 60_000
+  timeoutMs: 60_000,
+  reconcileDeadlineMs: 3_600_000
 })
 
-const NAMES = ['defaultPageSize', 'maxPageSize', 'timeoutMs'] as const
+const NAMES = ['defaultPageSize', 'maxPageSize', 'timeoutMs', 'reconcileDeadlineMs'] as const
 
 /** Whether a value can record an audit entry. */
 function isAudit(value: unknown): value is SubscriptionAdminAudit {

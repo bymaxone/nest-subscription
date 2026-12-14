@@ -7,9 +7,11 @@ import { Inject, Injectable } from '@nestjs/common'
 
 import {
   REFRESH_REPORTING,
+  RUN_CONTROL,
   SUBSCRIPTION_ACTIONS,
   type AccountReference,
   type ReconcileCall,
+  type RunControl,
   type ReconcileTally,
   type SubscriptionActions
 } from '@bymax-one/nest-subscription/internal'
@@ -28,8 +30,10 @@ export class AdminActions {
   }
 
   /** One reconciliation run. */
-  reconciliationRun(options: ReconcileCall): Promise<ReconcileTally> {
-    return this.subscriptions.reconcile(options)
+  reconciliationRun(options: ReconcileCall, run?: RunControl): Promise<ReconcileTally> {
+    return this.subscriptions.reconcile(
+      run === undefined ? options : { ...options, [RUN_CONTROL]: run }
+    )
   }
 
   /** Claims the one reconciliation run; `null` when one is already running. */

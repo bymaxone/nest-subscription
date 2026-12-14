@@ -4,8 +4,8 @@
  */
 export { SubscriptionError } from '@bymax-one/nest-subscription/shared'
 export { hashAccountKey } from './account-hash'
-export { REFRESH_REPORTING } from './actions'
-export type { ReconcileCall, ReconcileTally, SubscriptionActions } from './actions'
+export { REFRESH_REPORTING, RUN_CONTROL } from './actions'
+export type { ReconcileCall, ReconcileTally, RunControl, SubscriptionActions } from './actions'
 export { decodeAccountKey, encodeAccountKey } from './account-key'
 export { timerWait, withDeadline } from './deadline'
 export type { DeadlineResult, DeadlineWait } from './deadline'

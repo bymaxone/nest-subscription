@@ -32,8 +32,24 @@ export interface ReconciliationRun {
 export class ReconciliationLog {
   #last: ReconciliationRun | null = null
 
-  /** Replaces the record with a run that just ended. */
-  record(run: ReconciliationRun): void {
+  /** How many runs have started. */
+  #started = 0
+  /** The ticket of the newest run that has been recorded. */
+  #recorded = 0
+
+  /** The ticket of a run that starts now; a later run holds a higher one. */
+  start(): number {
+    this.#started += 1
+    return this.#started
+  }
+
+  /**
+   * Replaces the record with a run that just ended. An abandoned run is left out when a run that
+   * started after it is already on record: its caller stopped waiting for it long before.
+   */
+  record(run: ReconciliationRun, ticket: number, isAbandoned: boolean): void {
+    if (isAbandoned && ticket < this.#recorded) return
+    this.#recorded = Math.max(this.#recorded, ticket)
     this.#last = Object.freeze({ ...run })
   }
 

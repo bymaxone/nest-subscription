@@ -204,7 +204,7 @@ describe('SubscriptionAdminService.getLastReconciliation', () => {
       durationMs: 3,
       endedAt: T0
     }
-    log.record(run)
+    log.record(run, log.start(), false)
     expect(service.getLastReconciliation()).toEqual(run)
   })
 })
