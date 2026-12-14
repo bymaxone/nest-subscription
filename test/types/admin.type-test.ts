@@ -23,6 +23,7 @@ export type ADeadlineOnlyAddsItsFlag = Expect<
   Equal<Exclude<keyof AdminReconcileResult, keyof ReconcileResult>, 'isDeadlineReached'>
 >
 
+/** What the reconciler answers may be returned as the admin's answer as it is. */
 export type AReconcilerResultIsAnAdminAnswer = Expect<
   Assignable<ReconcileResult, AdminReconcileResult>
 >
