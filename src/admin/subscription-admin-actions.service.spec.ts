@@ -528,7 +528,9 @@ const BAD_RUN_OPTIONS: readonly object[] = [
   { maxCallsPerSecond: 0 },
   { maxCallsPerSecond: 2.5 },
   { maxCallsPerSecond: '2' },
-  { maxCallsPerSecond: Number.NaN }
+  { maxCallsPerSecond: Number.NaN },
+  { cursor: 'c'.repeat(4097) },
+  { pendingCursor: 'p'.repeat(4097) }
 ]
 
 /** Characters that may not reach an audit entry. */
@@ -554,6 +556,14 @@ describe('SubscriptionAdminActionsService input', () => {
     await built.service.runReconciliation({ actor: ACTOR, ...low })
     await built.service.runReconciliation({ actor: ACTOR, ...high })
     expect(built.reconcile.mock.calls).toStrictEqual([[low], [high]])
+  })
+
+  it('takes cursors of the longest length', async () => {
+    // Scenario: both cursors at the cap, which is the last length handed to the store.
+    const built = setup(sinkOf())
+    const longest = { cursor: 'c'.repeat(4096), pendingCursor: 'p'.repeat(4096) }
+    await built.service.runReconciliation({ actor: ACTOR, ...longest })
+    expect(built.reconcile.mock.calls).toStrictEqual([[longest]])
   })
 
   it.each(UNPRINTABLE_IDENTIFIERS)(

@@ -14,6 +14,7 @@ import {
 } from '@bymax-one/nest-subscription/shared'
 
 import type { AdminActor } from './admin-audit'
+import { MAX_CURSOR_LENGTH } from './admin-cursor'
 import { invalidActor, invalidInput } from './admin-errors'
 import type { GetAccountParams } from './admin.types'
 
@@ -150,9 +151,9 @@ export function actorOf(params: object): AdminActor {
   })
 }
 
-/** A position of a run: text a previous run returned, or `null`. */
+/** A position of a run: text a previous run returned, of a bounded length, or `null`. */
 function isCursor(value: unknown): boolean {
-  return value === null || typeof value === 'string'
+  return value === null || (typeof value === 'string' && value.length <= MAX_CURSOR_LENGTH)
 }
 
 /** A whole number of at least one. */

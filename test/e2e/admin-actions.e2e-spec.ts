@@ -280,7 +280,8 @@ describe('the admin actions', () => {
     await expect(actions.refreshAccount({ accountId: 'a\r\nb', actor })).rejects.toMatchObject(
       invalid
     )
-    for (const bad of [{ cursor: {} }, { batchSize: '10' }, { olderThanMs: -1 }]) {
+    const tooLong = { pendingCursor: 'p'.repeat(4097) }
+    for (const bad of [{ cursor: {} }, tooLong, { batchSize: '10' }, { olderThanMs: -1 }]) {
       await expect(
         Reflect.apply(actions.runReconciliation, actions, [{ ...bad, actor }])
       ).rejects.toMatchObject(invalid)
