@@ -504,3 +504,70 @@ describe('SubscriptionAdminActionsService.runReconciliation', () => {
     await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
   })
 })
+
+/** Run options that are each refused: a wrong type or a value outside its range. */
+const BAD_RUN_OPTIONS: readonly object[] = [
+  { cursor: {} },
+  { cursor: ['c0'] },
+  { cursor: 7 },
+  { pendingCursor: { $ne: null } },
+  { pendingCursor: false },
+  { olderThanMs: Number.NaN },
+  { olderThanMs: Number.POSITIVE_INFINITY },
+  { olderThanMs: -1 },
+  { olderThanMs: '1000' },
+  { olderThanMs: null },
+  { olderThanMs: 8_640_000_000_000_001 },
+  { batchSize: 0 },
+  { batchSize: 1.5 },
+  { batchSize: '10' },
+  { batchSize: {} },
+  { maxCallsPerSecond: 0 },
+  { maxCallsPerSecond: 2.5 },
+  { maxCallsPerSecond: '2' },
+  { maxCallsPerSecond: Number.NaN }
+]
+
+/** Characters that may not reach an audit entry. */
+const UNPRINTABLE_IDENTIFIERS: readonly string[] = ['a\r\nb', 'a\u0000', 'a​', 'a ', 'a ']
+
+describe('SubscriptionAdminActionsService input', () => {
+  it.each(BAD_RUN_OPTIONS)('refuses the run options %j before anything', async (options) => {
+    // Scenario: values an HTTP body can carry. Nothing is audited, claimed or handed on.
+    const audit = sinkOf()
+    const built = setup(audit)
+    const refused = call(built.service, 'runReconciliation', { ...options, actor: ACTOR })
+    await expect(refused as Promise<unknown>).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
+    })
+    expect([built.reconcile.mock.calls, audit.events]).toStrictEqual([[], []])
+  })
+
+  it('takes run options at the ends of their ranges', async () => {
+    // Scenario: the smallest and largest values, and both cursors as text and as null.
+    const built = setup(sinkOf())
+    const low = { olderThanMs: 0, batchSize: 1, maxCallsPerSecond: 1, cursor: null }
+    const high = { olderThanMs: 8_640_000_000_000_000, pendingCursor: 'p0' }
+    await built.service.runReconciliation({ actor: ACTOR, ...low })
+    await built.service.runReconciliation({ actor: ACTOR, ...high })
+    expect(built.reconcile.mock.calls).toStrictEqual([[low], [high]])
+  })
+
+  it.each(UNPRINTABLE_IDENTIFIERS)(
+    'refuses a refresh of an identifier holding %j',
+    async (value) => {
+      // Scenario: the identifier or the tenant would be written raw into the entry's target.
+      const audit = sinkOf()
+      const built = setup(audit, { host: { multiTenant: true } })
+      for (const account of [
+        { tenantId: 't1', accountId: value },
+        { tenantId: value, accountId: 'a' }
+      ]) {
+        await expect(
+          built.service.refreshAccount({ ...account, actor: ACTOR })
+        ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
+      }
+      expect([built.refresh.mock.calls, audit.events]).toStrictEqual([[], []])
+    }
+  )
+})

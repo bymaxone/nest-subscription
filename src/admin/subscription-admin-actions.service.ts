@@ -19,7 +19,7 @@ import { AdminActions } from './admin-actions'
 import { SUBSCRIPTION_ADMIN_AUDIT, type SubscriptionAdminAudit } from './admin-audit'
 import { AuditTrail } from './admin-audit-trail'
 import type { AdminHostOptions } from './admin-host'
-import { accountOf, actorOf, parametersOf, reconcileCallOf } from './admin-input'
+import { actionAccountOf, actorOf, parametersOf, reconcileCallOf } from './admin-input'
 import {
   ADMIN_WAIT,
   SUBSCRIPTION_ADMIN_OPTIONS,
@@ -60,7 +60,7 @@ export class SubscriptionAdminActionsService {
   async refreshAccount(params: RefreshAccountParams): Promise<AccountDetailView> {
     const given = parametersOf(params)
     const actor = actorOf(given)
-    const account = Object.freeze(accountOf(given, this.options.multiTenant))
+    const account = Object.freeze(actionAccountOf(given, this.options.multiTenant))
     const call = { action: 'subscription.account.refresh', actor, target: account } as const
     await this.#trail().run(call, async () => {
       const { isSnapshotWritten } = await this.actions.refreshReported(account)

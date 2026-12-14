@@ -693,11 +693,13 @@ Each action that runs writes two entries, `requested` and then `succeeded` or `f
 - `requested` is written first. If the sink throws or does not answer in `timeoutMs`, the action is refused with `SUBSCRIPTION_AUDIT_FAILED` and nothing runs. With no sink it is `SUBSCRIPTION_AUDIT_UNAVAILABLE`.
 - A failure to write the outcome never changes the result of an action that ran. It is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`.
 - An entry is a `SubscriptionAdminAuditEvent`. It holds no payload, secret or address.
-- A reconciliation value out of range is recorded as `requested` and then `failed`.
+- A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run: `olderThanMs` is a finite number from 0, `batchSize` and `maxCallsPerSecond` are whole numbers from 1, and `cursor` and `pendingCursor` are a string or `null`.
+- A refresh refuses, the same way, an `accountId` or `tenantId` with a control, format, unassigned, line or paragraph character.
+- A process that stops between the two writes, or a `requested` write the sink completes after `timeoutMs` (the action is then refused), leaves a `requested` entry with no outcome.
 
 What to know before exposing them:
 
-- **One reconciliation at a time per process.** A second one is `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`. It is not a lock across instances, and it does not see runs your own scheduler starts: with more than one instance, run reconciliation from your queue or scheduler.
+- **One reconciliation at a time per process.** A second one is `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`. A run has no time limit: one that never settles, such as on a store or source call that hangs, keeps every later one refused until the process restarts, so bound the calls of your store and source. It is not a lock across instances, and it does not see runs your own scheduler starts: with more than one instance, run reconciliation from your queue or scheduler.
 - **A refresh joins a read of the same account that is already in flight.** The stored row then keeps that read's trigger. The audit entry is `succeeded` either way, and its `isSnapshotWritten` says whether the store took what was read.
 - **A run is not bounded by `timeoutMs`.**
 

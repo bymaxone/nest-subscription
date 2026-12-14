@@ -26,6 +26,9 @@ const MAX_ACTOR_LENGTH = 200
 /** A control, format, unassigned, line or paragraph character: none belongs in an audit entry. */
 const UNPRINTABLE = /[\p{C}\p{Zl}\p{Zp}]/u
 
+/** The furthest a `Date` reaches from the epoch: an age past it may give no threshold. */
+const MAX_AGE_MS = 8_640_000_000_000_000
+
 /** What a listing is restricted to. */
 export interface AccountFilter {
   readonly tenantId?: string
@@ -65,6 +68,16 @@ export function accountOf(
   if (accountId === undefined) throw invalidInput()
   const tenantId = tenantOf(params, isMultiTenant)
   return tenantId === undefined ? { accountId } : { accountId, tenantId }
+}
+
+/** The account one action is about: its identifiers reach the audit entry, so they are printable. */
+export function actionAccountOf(
+  params: object,
+  isMultiTenant: boolean
+): Pick<GetAccountParams, 'accountId' | 'tenantId'> {
+  const account = accountOf(params, isMultiTenant)
+  if (Object.values(account).some((value) => UNPRINTABLE.test(value))) throw invalidInput()
+  return account
 }
 
 /** A non-empty subset of a catalogue with no repeats, in the catalogue's order. */
@@ -137,12 +150,41 @@ export function actorOf(params: object): AdminActor {
   })
 }
 
+/** A position of a run: text a previous run returned, or `null`. */
+function isCursor(value: unknown): boolean {
+  return value === null || typeof value === 'string'
+}
+
+/** A whole number of at least one. */
+function isCount(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 1
+}
+
+/** A finite age in milliseconds that a `Date` can reach back. */
+function isAge(value: unknown): boolean {
+  return typeof value === 'number' && value >= 0 && value <= MAX_AGE_MS
+}
+
+/** What each option of a run has to be. */
+const RUN_OPTIONS = {
+  olderThanMs: isAge,
+  batchSize: isCount,
+  maxCallsPerSecond: isCount,
+  cursor: isCursor,
+  pendingCursor: isCursor
+} satisfies Record<keyof ReconcileCall, (value: unknown) => boolean>
+
 /**
- * The options of a reconciliation run, holding only what was given. Their ranges are the
- * reconciler's to check, and no `wait` is taken from the caller.
+ * The options of a reconciliation run, holding only what was given. Each is checked before the
+ * run is claimed or recorded, and no `wait` is taken from the caller.
  */
 export function reconcileCallOf(params: object): ReconcileCall {
-  const names = ['olderThanMs', 'batchSize', 'maxCallsPerSecond', 'cursor', 'pendingCursor']
-  const given = names.map((name) => [name, Reflect.get(params, name) as unknown] as const)
-  return Object.fromEntries(given.filter(([, value]) => value !== undefined))
+  const call: Record<string, unknown> = {}
+  for (const [name, isValid] of Object.entries(RUN_OPTIONS)) {
+    const value: unknown = Reflect.get(params, name)
+    if (value === undefined) continue
+    if (!isValid(value)) throw invalidInput()
+    call[name] = value
+  }
+  return call
 }
