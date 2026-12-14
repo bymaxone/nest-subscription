@@ -1,6 +1,6 @@
-# The shape of an npm release: the code that builds runs without a credential, and the job that holds
-# the credential runs no code from the package. The file name matters, see "npm trusted publishing"
-# below.
+# Canonical shape of an npm release: the code that builds runs without a credential, and the job that
+# holds the credential runs no code from the package. Copy to `.github/workflows/release.yml` in the
+# repository (the file name matters, see "npm trusted publishing" below) and fill in the marked parts.
 #
 # Why two jobs
 #   `build` installs dependencies, runs the gates and packs. That runs a lot of code (the dependency
@@ -48,8 +48,11 @@
 #     `v*.*.*` only.
 #   - A tag ruleset on `v*.*.*` limiting who can create them.
 #
-# The provenance npm generates for a publish of a tarball names that tarball's sha512 as its subject,
-# which is the integrity the registry reports for the version.
+# Provenance on a publish from a tarball (measured on a real tarball publish): both the
+# npm publish attestation and the SLSA provenance v1 carry the sha512 of the tarball as their subject,
+# and the provenance names `release.yml` at `refs/tags/<tag>` and the commit it ran on.
+# Verification note: the registry entry of a tarball publish has no `gitHead`, so a check that read it
+# must read the commit from the provenance's `buildDefinition.resolvedDependencies[].digest.gitCommit`.
 name: Release
 
 on:
@@ -67,7 +70,7 @@ concurrency:
   group: release
   cancel-in-progress: false
 
-# gh 2.91.0 and later sends sampled telemetry; this is its documented opt-out.
+# gh 2.91.0 and later sends sampled telemetry to cafe.github.com; this is its documented opt-out.
 env:
   GH_TELEMETRY: 'false'
 
@@ -84,11 +87,27 @@ jobs:
       version: ${{ steps.pack.outputs.version }}
     steps:
       - name: Harden runner
-        # Egress is audited, not blocked: the report lists every host the job reached, which is how a
-        # new outbound call from a dependency shows up.
+        # Egress is blocked outside the hosts this job was measured to reach (release run of 1.2.1):
+        # the checkout, the npm registry and the Node.js downloads, the artifact upload, and the pages
+        # the README links to, which `pnpm check:published` (the last gate of `prepublishOnly`) opens.
+        # A new link in the README, or a step that needs another host, adds it here.
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+            registry.npmjs.org:443
+            nodejs.org:443
+            *.githubapp.com:443
+            *.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            nestjs.com:443
+            scorecard.dev:443
+            www.bestpractices.dev:443
+            www.npmjs.com:443
+            www.revenuecat.com:443
+            www.typescriptlang.org:443
 
       - name: Require a version tag
         run: |
@@ -101,9 +120,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # `check:published` reads the tags, so the history is fetched. Nothing here pushes: no
-          # credential is left in .git/config for the install to read.
+          # Full history and every tag: a package's published-surface gate can fetch tags and list
+          # them against the CHANGELOG, and that fails on a shallow clone without tags.
           fetch-depth: 0
+          # Nothing here pushes: no credential is left in .git/config for the install to read.
           persist-credentials: false
 
       - name: Setup pnpm
@@ -129,6 +149,15 @@ jobs:
             exit 1
           fi
 
+      - name: Verify the source tree (typecheck, lint, tests, build, published surface)
+        run: pnpm prepublishOnly
+
+      - name: Verify a change to the public declarations carries its CHANGELOG note
+        # Reads the built declarations and the previous published version from the public
+        # registry, and needs no credential. A difference passes only when the CHANGELOG section of
+        # this version holds an "Apply to a derived backend" note.
+        run: node scripts/check-api-surface.mjs
+
       - name: Extract the release notes
         # Before the pack step, which makes the directory read-only. The notes are the CHANGELOG
         # section of this version, written to a file and never interpolated into a shell, so nothing
@@ -151,23 +180,14 @@ jobs:
             exit 1
           fi
 
-      - name: Verify the source tree (typecheck, lint, tests, build, published surface)
-        run: pnpm prepublishOnly
-
-      - name: Verify a change to the public declarations carries its CHANGELOG note
-        # Reads the built declarations and the previous published version from the public
-        # registry, and needs no credential. A difference passes only when the CHANGELOG section of
-        # this version holds an "Apply to a derived backend" note.
-        run: node scripts/check-api-surface.mjs
-
       - name: Pack once
         id: pack
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/package"
           mkdir -p "$out"
-          # The build that goes into the tarball ran in the verify step, so no lifecycle script runs
-          # here. The file is found, not parsed out of npm's output.
+          # The build that goes into the tarball already ran in the verify step, so no lifecycle script
+          # runs here. The file is found, not parsed out of npm's output.
           npm pack --ignore-scripts --pack-destination "$out" > "$RUNNER_TEMP/pack.log" 2>&1 || { cat "$RUNNER_TEMP/pack.log"; exit 1; }
           set -- "$out"/*.tgz
           if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
@@ -235,7 +255,7 @@ jobs:
         # endpoints are always allowed, and the githubapp, actions and blob hosts serve GitHub Actions.
         # api.github.com serves the GitHub calls, the Release included; the registry takes the package,
         # and Fulcio and Rekor sign and log its provenance. A step that needs another host (a Node
-        # version the runner does not cache, say) adds it here, or the release fails.
+        # version the runner does not cache, say) adds it in the template first, or the release fails.
         # The hosts a release is expected to reach are in egress-baseline.json, in the bymaxone/.github
         # repository next to this template (.github/workflow-templates).
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -251,12 +271,10 @@ jobs:
             *.blob.core.windows.net:443
 
       # No checkout and no install in this job: nothing from the package runs while the token exists.
-      # Node 24 is the template's own step, which the organisation's release check compares key for
-      # key; this job runs npm only, never the package, so the package's Node floor does not apply.
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.x
+          node-version: 26.x
 
       - name: Require an npm that can publish with OIDC
         run: |
