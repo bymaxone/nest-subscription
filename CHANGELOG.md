@@ -18,6 +18,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-14
+
 ### Added
 
 - `./admin` subpath: `SubscriptionAdminModule` and `SubscriptionAdminService`, read-only operator reads: list and count accounts, one account, the configuration and the last reconciliation run of the process. It mounts no route and authorizes no one.
@@ -274,7 +276,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/bymaxone/nest-subscription/compare/v1.0.3...v1.0.4
