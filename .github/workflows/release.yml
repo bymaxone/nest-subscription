@@ -87,11 +87,11 @@ jobs:
       version: ${{ steps.pack.outputs.version }}
     steps:
       - name: Harden runner
-        # Egress is blocked outside this list. The hosts were read from the audit of the 1.2.1 release
-        # run: the checkout, the npm registry, the artifact upload, and the pages the README links to,
-        # which `pnpm check:published` (the last gate of `prepublishOnly`) opens. That run found Node in
-        # the runner's cache, so a Node download is untested (`nodejs.org` is listed for it), and it
-        # did not call `api.github.com`. A new README link, or another host, is added here.
+        # Egress is blocked outside this list: the checkout, the npm registry, the Node.js downloads,
+        # the artifact upload, and the pages the README links to, which `pnpm check:published` (the
+        # last gate of `prepublishOnly`) opens. The hosts come from an egress audit of this job with
+        # Node already in the runner's cache, so a Node download through `nodejs.org` is untested, and
+        # `api.github.com` was not called. A new README link, or another host, is added here.
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
