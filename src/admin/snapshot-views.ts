@@ -1,8 +1,8 @@
 /**
  * @fileoverview The stored snapshot as an admin answer shows it. A store is the host's code and may
  * hold more than the model declares, so each object is built by naming its fields: nothing else
- * comes through. The return types make a field added to the model fail to compile until it is
- * named here or left out on purpose.
+ * comes through. A field added to the model, optional or not, fails to compile until it is named
+ * here or left out of the view's type on purpose.
  * @layer admin
  */
 import type {
@@ -14,6 +14,15 @@ import type {
 
 import type { AccountDetailView } from './admin.types'
 
+/** Every field of a view, an optional one included, so that a literal has to name each. */
+type EveryField<View> = { readonly [Field in keyof View & string]: View[Field] }
+
+/** A frozen view from its named fields, without those the stored value does not have. */
+function frozenView<View extends object>(named: EveryField<View>): View {
+  const held = Object.entries(named).filter(([, value]) => value !== undefined)
+  return Object.freeze(Object.fromEntries(held)) as View
+}
+
 /** A frozen copy of a list of names. */
 function namesOf(names: readonly string[]): readonly string[] {
   return Object.freeze([...names])
@@ -23,7 +32,7 @@ function namesOf(names: readonly string[]): readonly string[] {
 function subscriptionView(
   record: SubscriptionRecord
 ): Omit<SubscriptionRecord, 'managementReference'> {
-  return Object.freeze({
+  return frozenView<Omit<SubscriptionRecord, 'managementReference'>>({
     subscriptionReference: record.subscriptionReference,
     status: record.status,
     givesAccess: record.givesAccess,
@@ -43,7 +52,7 @@ function subscriptionView(
 
 /** A non-renewing purchase. */
 function purchaseView(record: NonRenewingPurchaseRecord): NonRenewingPurchaseRecord {
-  return Object.freeze({
+  return frozenView<NonRenewingPurchaseRecord>({
     purchaseReference: record.purchaseReference,
     entitlementNames: namesOf(record.entitlementNames),
     givesAccess: record.givesAccess,
@@ -58,7 +67,7 @@ function purchaseView(record: NonRenewingPurchaseRecord): NonRenewingPurchaseRec
 
 /** An entitlement as the snapshot holds it. */
 function entitlementStateView(state: EntitlementState): EntitlementState {
-  return Object.freeze({
+  return frozenView<EntitlementState>({
     name: state.name,
     active: state.active,
     until: state.until,
@@ -75,15 +84,14 @@ export function snapshotView(
   snapshot: SubscriptionSnapshot,
   ageMs: number
 ): AccountDetailView['snapshot'] {
-  const { tenantId, nonRenewingPurchases: purchases } = snapshot
-  return Object.freeze({
+  const purchases = snapshot.nonRenewingPurchases
+  return frozenView<AccountDetailView['snapshot']>({
     accountId: snapshot.accountId,
-    ...(tenantId === undefined ? {} : { tenantId }),
+    tenantId: snapshot.tenantId,
     entitlements: Object.freeze(snapshot.entitlements.map(entitlementStateView)),
     subscriptions: Object.freeze(snapshot.subscriptions.map(subscriptionView)),
-    ...(purchases === undefined
-      ? {}
-      : { nonRenewingPurchases: Object.freeze(purchases.map(purchaseView)) }),
+    nonRenewingPurchases:
+      purchases === undefined ? undefined : Object.freeze(purchases.map(purchaseView)),
     source: snapshot.source,
     fetchedAt: snapshot.fetchedAt,
     sourceUpdatedAt: snapshot.sourceUpdatedAt,

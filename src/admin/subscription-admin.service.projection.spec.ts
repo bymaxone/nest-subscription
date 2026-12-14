@@ -26,7 +26,8 @@ import { AdminReads } from './admin-reads'
 import { SubscriptionAdminService } from './subscription-admin.service'
 
 const T0 = '2026-01-01T00:00:00.000Z'
-const END = '2026-02-01T00:00:00.000Z'
+/** A different instant for each day, so that a date read from another field shows. */
+const day = (of: number): string => `2026-02-${String(of).padStart(2, '0')}T00:00:00.000Z`
 
 const HOST: AdminHostOptions = {
   failPolicy: 'refuse',
@@ -64,11 +65,11 @@ const SUBSCRIPTION = {
   productReference: 'pro_monthly',
   billingInterval: 'P1M',
   currentPeriodStart: T0,
-  currentPeriodEnd: END,
-  accessUntil: END,
-  billingIssueSince: null,
-  cancelledAt: null,
-  refundedAt: null
+  currentPeriodEnd: day(1),
+  accessUntil: day(2),
+  billingIssueSince: day(3),
+  cancelledAt: day(4),
+  refundedAt: day(5)
 } as const
 
 const PURCHASE = {
@@ -78,22 +79,22 @@ const PURCHASE = {
   origin: 'web',
   environment: 'production',
   productReference: 'lifetime',
-  purchasedAt: T0,
-  accessUntil: null,
-  refundedAt: null
+  purchasedAt: day(6),
+  accessUntil: day(7),
+  refundedAt: day(8)
 } as const
 
 const ENTITLEMENT = {
   name: 'pro',
   active: true,
-  until: null,
+  until: day(9),
   grantingSubscriptionReference: 'sub-1',
   grantingSubscriptionReferences: ['buy-1', 'sub-1']
 } as const
 
 const SNAPSHOT = {
   ...createEmptySnapshot({ accountId: 'acc-1', tenantId: 'a', source: 'fake', fetchedAt: T0 }),
-  sourceUpdatedAt: T0
+  sourceUpdatedAt: day(10)
 }
 
 /** A snapshot in which the object and every record carry fields the model does not declare. */
@@ -174,6 +175,14 @@ describe('SubscriptionAdminService.getAccount, fields of the view', () => {
         'tenantId'
       ].sort()
     )
+    expect(snapshot).toMatchObject({
+      accountId: 'acc-1',
+      tenantId: 'a',
+      source: 'fake',
+      fetchedAt: T0,
+      sourceUpdatedAt: day(10),
+      ageMs: 0
+    })
   })
 
   it('copies every declared field of each record and no other, frozen', async () => {
