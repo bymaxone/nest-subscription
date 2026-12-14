@@ -8,8 +8,11 @@
 /** The most accounts a run attempts when the caller does not say. */
 export const DEFAULT_RECONCILE_BATCH_SIZE = 100
 
-/** The most source reads a run starts in one second when the caller does not say. */
-export const DEFAULT_RECONCILE_CALLS_PER_SECOND = 10
+/**
+ * The most source reads a run starts in one second when the caller does not say: at one request a
+ * read, 360 a minute, three quarters of RevenueCat's default limit of 480.
+ */
+export const DEFAULT_RECONCILE_CALLS_PER_SECOND = 6
 
 /** How one reconciliation run ended. */
 export interface ReconciliationRun {

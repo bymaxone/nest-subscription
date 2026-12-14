@@ -20,6 +20,7 @@ import { InMemorySubscriptionStore, ManualClock } from '@bymax-one/nest-subscrip
 
 import { versionOne } from '../../src/revenuecat/management/management-context'
 import { RevenueCatHttp } from '../../src/revenuecat/revenuecat-http'
+import { NO_RETRY } from '../../src/revenuecat/revenuecat.fixture'
 import {
   fixtureLists,
   startStandIn,
@@ -657,7 +658,8 @@ describe('revenuecat management: without a version 1 key', () => {
       baseUrl: 'http://127.0.0.1:9/v2',
       apiKey: new Secret(KEY),
       timeoutMs: 1000,
-      fetch: () => Promise.reject(new Error('no request is made'))
+      fetch: () => Promise.reject(new Error('no request is made')),
+      rateLimit: NO_RETRY
     })
     expect(() => versionOne({ http, httpV1: null, projectId: 'proj_PLACEHOLDER' })).toThrow(
       expect.objectContaining({ code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE })

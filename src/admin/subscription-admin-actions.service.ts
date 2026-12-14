@@ -96,9 +96,12 @@ export class SubscriptionAdminActionsService {
         const result = await withinRunDeadline(options, deadline, (run) =>
           this.actions.reconciliationRun(options, run)
         )
-        const { refreshed, failed, isDeadlineReached } = result
-        const flag = isDeadlineReached === undefined ? {} : { isDeadlineReached }
-        return { value: result, details: { refreshed, failed, ...flag } }
+        const { refreshed, failed, isDeadlineReached, rateLimited } = result
+        const flags = {
+          ...(isDeadlineReached === undefined ? {} : { isDeadlineReached }),
+          ...(rateLimited === undefined ? {} : { rateLimited })
+        }
+        return { value: result, details: { refreshed, failed, ...flags } }
       })
     } finally {
       release()

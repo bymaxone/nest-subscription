@@ -18,7 +18,7 @@ import {
 import { Secret } from '@bymax-one/nest-subscription'
 import { diffSnapshots } from '../../src/core/notifications/diff-snapshots'
 import { RevenueCatHttp } from '../../src/revenuecat/revenuecat-http'
-import { fixtureFetch, loadFixture } from '../../src/revenuecat/revenuecat.fixture'
+import { fixtureFetch, loadFixture, NO_RETRY } from '../../src/revenuecat/revenuecat.fixture'
 import { startStandIn, type StandIn, type StandInAnswer } from './fixtures/revenuecat-stand-in'
 
 const KEY = 'sentinel-api-key-edge-4c2a'
@@ -391,7 +391,8 @@ describe('the HTTP client and the options', () => {
       baseUrl: stand.baseUrl,
       apiKey: new Secret(KEY),
       timeoutMs: 5000,
-      fetch: (url, init) => fetch(url, init)
+      fetch: (url, init) => fetch(url, init),
+      rateLimit: NO_RETRY
     })
     expect(await http.post('/projects/p/x', { a: 1 })).toStrictEqual({ done: true })
     expect(await http.get('/projects/p/y')).toStrictEqual({ read: true })

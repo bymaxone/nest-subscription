@@ -60,11 +60,19 @@ class RevenueCatSource implements SubscriptionSource {
   constructor(options: ResolvedRevenueCatOptions) {
     this.#options = options
     this.admitsSandbox = options.allowSandbox
+    const rateLimit = {
+      attempts: options.rateLimitAttempts,
+      maxWaitMs: options.rateLimitMaxWaitMs,
+      wait: options.wait,
+      clock: options.clock,
+      logger: options.logger
+    }
     const http = new RevenueCatHttp({
       baseUrl: options.baseUrl,
       apiKey: options.apiKey,
       timeoutMs: options.requestTimeoutMs,
-      fetch: options.fetch
+      fetch: options.fetch,
+      rateLimit
     })
     this.#management = {
       http,
@@ -75,7 +83,8 @@ class RevenueCatSource implements SubscriptionSource {
               baseUrl: options.baseUrlV1,
               apiKey: options.apiKeyV1,
               timeoutMs: options.requestTimeoutMs,
-              fetch: options.fetch
+              fetch: options.fetch,
+              rateLimit
             }),
       projectId: options.projectId
     }

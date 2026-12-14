@@ -44,9 +44,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // notifications, the observer bridge and the webhook receiver (processor, controller, deadline and
 // outcomes), so its budget is the largest.
 // The `revenuecat` bundle holds the adapter: the options, the client, the read, the mapping tables, the
-// webhook verification and the event parser. The `testing` bundle also carries the signing function the
+// webhook verification, the event parser and the rate limit policy. The `testing` bundle also carries the signing function the
 // request builder shares with it.
-// The `shared` bundle holds the one `SubscriptionError`, the instant parser and the entitlement resolution; every other bundle
+// The `shared` bundle holds the one `SubscriptionError`, the rate limit subclass of it, the instant parser and the entitlement resolution; every other bundle
 // imports `shared` by package specifier and carries no copy of it.
 // The `shared` bundle also holds the stable log codes, and the root the calls to the tracer port. The
 // `observability` bundle holds the metrics contributor, the observer combiner and the spans; its peers
@@ -56,10 +56,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
 // actions.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 21824 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3595 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 22067 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3789 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 3157 },
-  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9196 },
+  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 10342 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10063 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },

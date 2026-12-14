@@ -14,7 +14,7 @@ import {
 
 import { RevenueCatHttp } from '../revenuecat-http'
 import type { RevenueCatFetch } from '../revenuecat.options'
-import { fixtureFetch, loadFixture, type FetchCall } from '../revenuecat.fixture'
+import { fixtureFetch, loadFixture, NO_RETRY, type FetchCall } from '../revenuecat.fixture'
 import { MAX_PAGES, PAGE_LIMIT } from './list-all'
 import { readRevenueCatAccount } from './read-account'
 import type { RevenueCatReadContext } from './read-context'
@@ -34,7 +34,8 @@ function contextFor(
       baseUrl: 'http://127.0.0.1:9/v2',
       apiKey: new Secret('sentinel-api-key-7f3a'),
       timeoutMs: 1_000,
-      fetch: fetchStub
+      fetch: fetchStub,
+      rateLimit: NO_RETRY
     }),
     projectId: 'proj_PLACEHOLDER',
     sourceName: 'revenuecat',

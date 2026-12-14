@@ -106,6 +106,7 @@ describe('status and access', () => {
       .sort()
     expect(functions).toEqual([
       'SubscriptionError',
+      'SubscriptionRateLimitError',
       'createEmptySnapshot',
       'isAccessHeld',
       'parseInstant',

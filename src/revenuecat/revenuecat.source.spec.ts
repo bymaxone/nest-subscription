@@ -9,7 +9,12 @@ import { createHmac } from 'node:crypto'
 import { inspect } from 'node:util'
 
 import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
-import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_LOG_CODES,
+  SubscriptionRateLimitError,
+  type SubscriptionLogEntry
+} from '@bymax-one/nest-subscription/shared'
 
 import { fixtureFetch, loadFixture, type FetchCall } from './revenuecat.fixture'
 import type { RevenueCatSourceOptions } from './revenuecat.options'
@@ -97,6 +102,69 @@ describe('revenueCatSource', () => {
       outcome: 'customer_action_required',
       managementReference: 'https://apps.apple.com/account/subscriptions'
     })
+  })
+})
+
+describe('revenueCatSource when RevenueCat limits the rate', () => {
+  const limited = (): Response => new Response('', { status: 429, headers: { 'retry-after': '4' } })
+
+  it('retries a read with the wait, the attempts and the cap of the options', async () => {
+    // Scenario: every option reaches the client, through the default timer of the runtime.
+    jest.useFakeTimers()
+    try {
+      let requests = 0
+      const source = sourceWith({
+        rateLimitAttempts: 2,
+        fetch: () => {
+          requests += 1
+          return Promise.resolve(limited())
+        }
+      })
+      const read = source.readAccount({ accountId: 'c' }).catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(3999)
+      expect(requests).toBe(1)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(await read).toBeInstanceOf(SubscriptionRateLimitError)
+      expect(requests).toBe(2)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('gives up with one warning to the logger when the cap is below what is asked', async () => {
+    // Scenario: the host's cap and logger are the ones used.
+    const wait = jest.fn(() => Promise.resolve())
+    const warnings: SubscriptionLogEntry[] = []
+    const source = sourceWith({
+      rateLimitMaxWaitMs: 3999,
+      wait,
+      logger: { warn: (entry) => void warnings.push(entry) },
+      fetch: () => Promise.resolve(limited())
+    })
+    await expect(source.readAccount({ accountId: 'c' })).rejects.toMatchObject({
+      retryAfterMs: 4000
+    })
+    expect(wait).not.toHaveBeenCalled()
+    expect(warnings.map((entry) => entry.event)).toContain(
+      SUBSCRIPTION_LOG_CODES.SOURCE_RATE_LIMITED
+    )
+  })
+
+  it('applies the same policy to the version 1 client', async () => {
+    // Scenario: a Google Play operation under the version 1 key is given up with the typed error.
+    const source = sourceWith({
+      apiKeyV1: 'sentinel-v1-key',
+      rateLimitAttempts: 1,
+      fetch: () => Promise.resolve(limited())
+    })
+    const active = await sourceWith({ fetch: fixtureFetch('active-subscription') }).readAccount({
+      accountId: 'c'
+    })
+    const subscription = active.subscriptions[0]
+    if (subscription === undefined) throw new Error('the fixture holds a subscription')
+    await expect(
+      source.stopRenewal({ accountId: 'c' }, { ...subscription, origin: 'play_store' })
+    ).rejects.toBeInstanceOf(SubscriptionRateLimitError)
   })
 })
 

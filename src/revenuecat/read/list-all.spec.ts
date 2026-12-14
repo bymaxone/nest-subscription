@@ -8,6 +8,7 @@ import { Secret } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { RevenueCatHttp } from '../revenuecat-http'
+import { NO_RETRY } from '../revenuecat.fixture'
 
 import { MAX_PAGES, PAGE_LIMIT, listAll } from './list-all'
 
@@ -21,6 +22,7 @@ function scripted(pages: readonly unknown[]): {
     baseUrl: 'http://127.0.0.1:9/v2',
     apiKey: new Secret('k'),
     timeoutMs: 1000,
+    rateLimit: NO_RETRY,
     fetch: (url) => {
       urls.push(url)
       return Promise.resolve(new Response(JSON.stringify(pages[urls.length - 1])))

@@ -53,8 +53,8 @@ describe('ReconciliationLog', () => {
 })
 
 describe('the defaults of a run', () => {
-  it('are a hundred accounts at ten reads a second', () => {
+  it('are a hundred accounts at six reads a second', () => {
     // Scenario: what a run uses when the caller passes neither.
-    expect([DEFAULT_RECONCILE_BATCH_SIZE, DEFAULT_RECONCILE_CALLS_PER_SECOND]).toEqual([100, 10])
+    expect([DEFAULT_RECONCILE_BATCH_SIZE, DEFAULT_RECONCILE_CALLS_PER_SECOND]).toEqual([100, 6])
   })
 })

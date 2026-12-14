@@ -51,6 +51,8 @@ export interface StandInAnswer {
   readonly body?: unknown
   /** An address to redirect to, sent as `Location`. */
   readonly location?: string
+  /** A `Retry-After` header to send. */
+  readonly retryAfter?: string
 }
 
 /** Decides the answer to one request, or leaves it to the customers the stand-in serves. */
@@ -126,7 +128,8 @@ interface Script {
 function reply(response: ServerResponse, answer: StandInAnswer): void {
   response.writeHead(answer.status, {
     'content-type': 'application/json',
-    ...(answer.location === undefined ? {} : { location: answer.location })
+    ...(answer.location === undefined ? {} : { location: answer.location }),
+    ...(answer.retryAfter === undefined ? {} : { 'retry-after': answer.retryAfter })
   })
   response.end(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body ?? {}))
 }

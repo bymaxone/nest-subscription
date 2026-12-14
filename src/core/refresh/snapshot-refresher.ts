@@ -22,6 +22,7 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
+  SubscriptionRateLimitError,
   parseInstant,
   summarizeSnapshot,
   type SubscriptionChange,
@@ -317,7 +318,8 @@ export class SnapshotRefresher {
   }
 
   /**
-   * Reads the source. A failure becomes one error that carries the original as its cause, and a
+   * Reads the source. A rate limit passes unchanged. Any other failure becomes one error that
+   * carries the original as its cause, and a
    * snapshot that does not name the account asked for or holds an unreadable instant becomes the
    * same error with none.
    */
@@ -326,6 +328,8 @@ export class SnapshotRefresher {
     try {
       read = await this.source.readAccount(account)
     } catch (cause) {
+      // A rate limit passes unchanged, for reconciliation to pause on; its code is this one.
+      if (cause instanceof SubscriptionRateLimitError) throw cause
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
     }
     if (!isSnapshotFor(read, account)) {

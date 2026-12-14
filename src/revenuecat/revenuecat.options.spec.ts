@@ -11,6 +11,8 @@ import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import {
   DEFAULT_BASE_URL,
+  DEFAULT_RATE_LIMIT_ATTEMPTS,
+  DEFAULT_RATE_LIMIT_MAX_WAIT_MS,
   DEFAULT_REQUEST_TIMEOUT_MS,
   DEFAULT_SIGNATURE_TOLERANCE_MS,
   MAX_REQUEST_TIMEOUT_MS,
@@ -101,6 +103,44 @@ describe('resolveRevenueCatOptions', () => {
     expect(DEFAULT_BASE_URL).toBe('https://api.revenuecat.com/v2')
   })
 
+  it('retries a limited read twice, waiting at most ten seconds, when nothing is set', () => {
+    // Scenario: the documented defaults of the rate limit options.
+    const resolved = resolveRevenueCatOptions(minimal)
+    expect([resolved.rateLimitAttempts, resolved.rateLimitMaxWaitMs]).toStrictEqual([3, 10_000])
+    expect([DEFAULT_RATE_LIMIT_ATTEMPTS, DEFAULT_RATE_LIMIT_MAX_WAIT_MS]).toStrictEqual([3, 10_000])
+  })
+
+  it.each([
+    [1, 0],
+    [5, 60_000]
+  ])('keeps %s attempts and a wait cap of %s', (rateLimitAttempts, rateLimitMaxWaitMs) => {
+    // Scenario: both ends of each accepted range.
+    const wait = (): Promise<void> => Promise.resolve()
+    const resolved = resolveRevenueCatOptions({
+      ...minimal,
+      rateLimitAttempts,
+      rateLimitMaxWaitMs,
+      wait
+    })
+    expect(resolved).toMatchObject({ rateLimitAttempts, rateLimitMaxWaitMs })
+    expect(resolved.wait).toBe(wait)
+  })
+
+  it('waits on a timer of the runtime when no wait is given', async () => {
+    // Scenario: the default wait ends when its time has passed, and not before.
+    jest.useFakeTimers()
+    try {
+      const done = jest.fn()
+      void resolveRevenueCatOptions(minimal).wait(500).then(done)
+      await jest.advanceTimersByTimeAsync(499)
+      expect(done).not.toHaveBeenCalled()
+      await jest.advanceTimersByTimeAsync(1)
+      expect(done).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('keeps the largest tolerance below the retry window of about 80 minutes', () => {
     // Scenario: RevenueCat warns against sizing the tolerance to its retry window.
     expect(MAX_SIGNATURE_TOLERANCE_MS).toBeLessThan(80 * 60_000)
@@ -181,6 +221,24 @@ describe('resolveRevenueCatOptions', () => {
       { ...minimal, requestTimeoutMs: MAX_REQUEST_TIMEOUT_MS + 1 },
       ['requestTimeoutMs']
     ],
+    ['no attempts', { ...minimal, rateLimitAttempts: 0 }, ['rateLimitAttempts']],
+    ['six attempts', { ...minimal, rateLimitAttempts: 6 }, ['rateLimitAttempts']],
+    ['a fractional attempt', { ...minimal, rateLimitAttempts: 1.5 }, ['rateLimitAttempts']],
+    ['attempts that are a string', { ...minimal, rateLimitAttempts: '3' }, ['rateLimitAttempts']],
+    ['attempts that are null', { ...minimal, rateLimitAttempts: null }, ['rateLimitAttempts']],
+    ['a negative wait cap', { ...minimal, rateLimitMaxWaitMs: -1 }, ['rateLimitMaxWaitMs']],
+    [
+      'a wait cap past a minute',
+      { ...minimal, rateLimitMaxWaitMs: 60_001 },
+      ['rateLimitMaxWaitMs']
+    ],
+    ['a fractional wait cap', { ...minimal, rateLimitMaxWaitMs: 0.5 }, ['rateLimitMaxWaitMs']],
+    [
+      'a wait cap that is a string',
+      { ...minimal, rateLimitMaxWaitMs: '0' },
+      ['rateLimitMaxWaitMs']
+    ],
+    ['a wait that is not a function', { ...minimal, wait: 5 }, ['wait']],
     ['a fetch that is not a function', { ...minimal, fetch: 'fetch' }, ['fetch']],
     ['a clock without now', { ...minimal, clock: {} }, ['clock']],
     ['a logger without warn', { ...minimal, logger: {} }, ['logger']],

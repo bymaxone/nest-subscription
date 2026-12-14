@@ -55,6 +55,7 @@ describe('entry points', () => {
       'SUBSCRIPTION_ORIGINS',
       'SUBSCRIPTION_STATUSES',
       'SubscriptionError',
+      'SubscriptionRateLimitError',
       'WILL_RENEW_VALUES',
       'createEmptySnapshot',
       'isAccessHeld',
@@ -62,7 +63,7 @@ describe('entry points', () => {
       'resolveEntitlements',
       'summarizeSnapshot'
     ])
-    expect(Object.values(shared)).toHaveLength(14)
+    expect(Object.values(shared)).toHaveLength(15)
     expect([...shared.SUBSCRIPTION_ENVIRONMENTS]).toEqual(['production', 'sandbox'])
   })
 

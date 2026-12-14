@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { RateLimitPolicy } from './rate-limit'
 import type { JsonRecord } from './read/parse-customer'
 import type { RevenueCatFetch } from './revenuecat.options'
 
@@ -58,4 +59,13 @@ export function fixtureFetch(name: string, calls: FetchCall[] = []): RevenueCatF
     if (body === undefined) return Promise.resolve(new Response('{}', { status: 404 }))
     return Promise.resolve(new Response(JSON.stringify(body), { status: hasStatus ? status : 200 }))
   }
+}
+
+/** The rate limit policy of a spec that does not exercise one: one request, and no warning. */
+export const NO_RETRY: RateLimitPolicy = {
+  attempts: 1,
+  maxWaitMs: 0,
+  wait: Promise.resolve.bind(Promise),
+  clock: { now: Date.prototype.constructor.bind(Date, 0) as () => Date },
+  logger: null
 }

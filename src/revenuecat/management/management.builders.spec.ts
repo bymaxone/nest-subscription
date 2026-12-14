@@ -12,6 +12,7 @@ import type {
 
 import type { RevenueCatManagementContext } from './management-context'
 import { RevenueCatHttp } from '../revenuecat-http'
+import { NO_RETRY } from '../revenuecat.fixture'
 
 /** The key the stub context carries, which no error or log may show. */
 export const KEY = 'sentinel-api-key-91c2'
@@ -65,7 +66,7 @@ export function stubbed(respond: Responder, versionOne = true): Stubbed {
       new Response(JSON.stringify(answer.body ?? {}), { status: answer.status })
     )
   }
-  const config = { apiKey: new Secret(KEY), timeoutMs: 1000, fetch }
+  const config = { apiKey: new Secret(KEY), timeoutMs: 1000, fetch, rateLimit: NO_RETRY }
   return {
     context: {
       http: new RevenueCatHttp({ ...config, baseUrl: 'https://rc.test/v2' }),
