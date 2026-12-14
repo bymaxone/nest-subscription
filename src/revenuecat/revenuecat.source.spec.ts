@@ -458,3 +458,60 @@ describe('revenueCatSource containment', () => {
     expect(Object.keys(source)).toStrictEqual(['name', 'admitsSandbox'])
   })
 })
+
+describe('revenueCatSource describing itself', () => {
+  it('says what is checked, what is being rotated and the time limits', () => {
+    // Scenario: both webhook checks configured, each with a previous value.
+    const source = sourceWith({
+      webhookAuthorization: { current: AUTHORIZATION, previous: `${AUTHORIZATION}-old` },
+      webhookSigningSecret: { current: SIGNING, previous: `${SIGNING}-old` },
+      signatureToleranceMs: 1000,
+      requestTimeoutMs: 2000
+    })
+    expect(source.describe?.()).toStrictEqual({
+      webhookVerification: {
+        isSignatureChecked: true,
+        isAuthorizationHeaderChecked: true,
+        hasPreviousSigningSecret: true,
+        hasPreviousAuthorization: true,
+        signatureToleranceMs: 1000
+      },
+      requestTimeoutMs: 2000
+    })
+  })
+
+  it('reports no signature tolerance and no previous value when only the header is checked', () => {
+    // Scenario: one authorization value and no signing secret, with the default time limit.
+    const source = sourceWith({ webhookAuthorization: AUTHORIZATION, logger: { warn: () => {} } })
+    expect(source.describe?.()).toStrictEqual({
+      webhookVerification: {
+        isSignatureChecked: false,
+        isAuthorizationHeaderChecked: true,
+        hasPreviousSigningSecret: false,
+        hasPreviousAuthorization: false,
+        signatureToleranceMs: null
+      },
+      requestTimeoutMs: 10_000
+    })
+  })
+
+  it('reports the header as unchecked when only the signature is', () => {
+    // Scenario: a signing secret and no authorization value.
+    const source = sourceWith({ webhookSigningSecret: SIGNING, logger: { warn: () => {} } })
+    expect(source.describe?.().webhookVerification).toMatchObject({
+      isSignatureChecked: true,
+      isAuthorizationHeaderChecked: false,
+      hasPreviousAuthorization: false
+    })
+  })
+
+  it('holds no secret', () => {
+    // Scenario: every credential and webhook secret is a marker, searched for in the description.
+    const source = sourceWith({
+      webhookAuthorization: AUTHORIZATION,
+      webhookSigningSecret: SIGNING
+    })
+    const printed = inspect(source.describe?.(), { depth: null })
+    for (const sentinel of SENTINELS) expect(printed).not.toContain(sentinel)
+  })
+})

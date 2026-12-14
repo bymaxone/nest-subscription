@@ -12,9 +12,11 @@ import type {
   ExtendRequest,
   OperationResult,
   SourceCapabilities,
+  SourceDescription,
   SubscriptionSource,
   WebhookRequest,
-  WebhookVerification
+  WebhookVerification,
+  Secret
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_LOG_CODES,
@@ -95,6 +97,22 @@ class RevenueCatSource implements SubscriptionSource {
     const { notification, unidentified } = parseEvent(request.rawBody, this.#options.clock.now())
     if (unidentified) this.#reportUnidentified(notification.kind, notification.environment)
     return Promise.resolve({ accepted: true, notification })
+  }
+
+  describe(): SourceDescription {
+    const { webhookAuthorization, webhookSigningSecret } = this.#options
+    const hasPrevious = (secret: Secret | null): boolean => (secret?.candidates().length ?? 0) > 1
+    return {
+      webhookVerification: {
+        isSignatureChecked: webhookSigningSecret !== null,
+        isAuthorizationHeaderChecked: webhookAuthorization !== null,
+        hasPreviousSigningSecret: hasPrevious(webhookSigningSecret),
+        hasPreviousAuthorization: hasPrevious(webhookAuthorization),
+        signatureToleranceMs:
+          webhookSigningSecret === null ? null : this.#options.signatureToleranceMs
+      },
+      requestTimeoutMs: this.#options.requestTimeoutMs
+    }
   }
 
   capabilities(_account: AccountReference, target: ManagedRecord): Promise<SourceCapabilities> {

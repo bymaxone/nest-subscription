@@ -108,7 +108,7 @@ const BOUNDARIES = {
       subpath('revenuecat'),
       subpath('finance'),
       subpath('testing'),
-      sibling(['core', 'revenuecat', 'finance', 'testing', 'observability']),
+      sibling(['core', 'revenuecat', 'finance', 'testing', 'observability', 'admin']),
       OBSERVABILITY_ONLY
     ]
   },
@@ -117,7 +117,7 @@ const BOUNDARIES = {
     patterns: [
       subpath('revenuecat'),
       subpath('finance'),
-      sibling(['revenuecat', 'finance', 'testing', 'internal', 'observability']),
+      sibling(['revenuecat', 'finance', 'testing', 'internal', 'observability', 'admin']),
       OBSERVABILITY_ONLY
     ],
     sourceOnly: [subpath('testing')]
@@ -126,7 +126,7 @@ const BOUNDARIES = {
     paths: [{ name: PACKAGE, message: BOUNDARY_MESSAGE }],
     patterns: [
       subpath('finance'),
-      sibling(['core', 'finance', 'testing', 'internal', 'observability']),
+      sibling(['core', 'finance', 'testing', 'internal', 'observability', 'admin']),
       OBSERVABILITY_ONLY
     ],
     sourceOnly: [subpath('testing')]
@@ -135,13 +135,23 @@ const BOUNDARIES = {
     paths: [{ name: PACKAGE, message: BOUNDARY_MESSAGE }],
     patterns: [
       subpath('revenuecat'),
-      sibling(['core', 'revenuecat', 'testing', 'internal', 'observability']),
+      sibling(['core', 'revenuecat', 'testing', 'internal', 'observability', 'admin']),
+      OBSERVABILITY_ONLY
+    ],
+    sourceOnly: [subpath('testing')]
+  },
+  admin: {
+    paths: [{ name: PACKAGE, message: BOUNDARY_MESSAGE }],
+    patterns: [
+      subpath('revenuecat'),
+      subpath('finance'),
+      sibling(['core', 'revenuecat', 'finance', 'testing', 'internal', 'observability']),
       OBSERVABILITY_ONLY
     ],
     sourceOnly: [subpath('testing')]
   },
   testing: {
-    patterns: [sibling(['core', 'internal', 'observability']), OBSERVABILITY_ONLY]
+    patterns: [sibling(['core', 'internal', 'observability', 'admin']), OBSERVABILITY_ONLY]
   },
   observability: {
     paths: [],

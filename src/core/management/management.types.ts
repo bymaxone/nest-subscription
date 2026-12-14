@@ -4,9 +4,8 @@
  * and a request the read-back contradicts is reported as not done (FR38).
  * @layer core
  */
+import { type AgedSnapshot } from '@bymax-one/nest-subscription/internal'
 import type { ManagementOperation } from '@bymax-one/nest-subscription/internal'
-
-import type { AgedSnapshot } from '../snapshot-view'
 
 /** What kind of record an operation can act on. */
 export type ManagedRecordKind = 'subscription' | 'purchase'

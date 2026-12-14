@@ -1,0 +1,22 @@
+/**
+ * @fileoverview The two refusals the admin reads raise themselves.
+ * @layer admin
+ */
+import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
+import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+
+/** The refusal of a parameter the caller got wrong. */
+export function invalidInput(): SubscriptionError {
+  return new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+}
+
+/**
+ * The failure of a store: it rejected, ran out of time, was aborted or answered something that
+ * cannot be read. The cause stays on `cause` and is never serialized.
+ */
+export function storeUnavailable(cause?: unknown): SubscriptionError {
+  return new SubscriptionError(
+    SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE,
+    cause === undefined ? undefined : { cause }
+  )
+}

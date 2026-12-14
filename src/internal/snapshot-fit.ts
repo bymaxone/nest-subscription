@@ -6,9 +6,8 @@
  *
  * The fields are listed as records keyed by the model's own field names, so adding a field to the
  * model without listing it here does not compile.
- * @layer core
+ * @layer internal
  */
-import type { AccountReference } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ENVIRONMENTS,
   SUBSCRIPTION_ORIGINS,
@@ -21,6 +20,8 @@ import {
   type SubscriptionRecord,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
+
+import type { AccountReference } from './source.port'
 
 /** Decides whether one value is acceptable for one field. */
 type Check = (value: unknown) => boolean

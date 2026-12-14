@@ -14,12 +14,16 @@ import {
   encodeAccountKey,
   type AccountReference,
   type Clock,
+  type SnapshotTrigger,
+  type SnapshotWriteContext,
   type SubscriptionSource,
-  type SubscriptionStore
+  type SubscriptionStore,
+  isSnapshotFor
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
   parseInstant,
+  summarizeSnapshot,
   type SubscriptionChange,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -28,7 +32,6 @@ import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { diffSnapshots } from '../notifications/diff-snapshots'
 import { ObserverBridge } from '../observer/observer-bridge'
-import { isSnapshotFor } from '../snapshot-fit'
 import { SingleFlight } from './single-flight'
 
 /** The changes of a refresh that stored nothing, and of one with no hook to tell. */
@@ -134,10 +137,16 @@ export class SnapshotRefresher {
    * snapshot is untouched and the source's own error is the `cause`, or when the stored snapshot
    * kept changing under the conditional write, where this refresh wrote nothing and the `cause`
    * says so.
+   *
+   * `trigger` is handed to the store with the write. A call that joins a flight keeps the trigger
+   * of the call that started it.
    */
-  async refresh(account: AccountReference): Promise<RefreshResult> {
+  async refresh(
+    account: AccountReference,
+    trigger: SnapshotTrigger = 'request'
+  ): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
-    const flight = await this.#flights.run(key, () => this.#traced(key, account))
+    const flight = await this.#flights.run(key, () => this.#traced(key, account, trigger))
     // The flight has been released here, so a hook that refreshes this account starts a flight of
     // its own. Every caller that shared the flight gets the one result, and its delivery is
     // started once.
@@ -154,19 +163,19 @@ export class SnapshotRefresher {
    * @throws {SubscriptionError} as {@link SnapshotRefresher.refresh} does; an older refresh that
    * failed does not fail this one.
    */
-  async refreshAfter(account: AccountReference): Promise<RefreshResult> {
+  async refreshAfter(account: AccountReference, trigger: SnapshotTrigger): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
-    const flight = await this.#flights.runAfter(key, () => this.#traced(key, account))
+    const flight = await this.#flights.runAfter(key, () => this.#traced(key, account, trigger))
     return flight.finish()
   }
 
   /** The work of one flight inside its span, so one read of the source has one span. */
-  #traced(key: string, account: AccountReference): Promise<Flight> {
+  #traced(key: string, account: AccountReference, trigger: SnapshotTrigger): Promise<Flight> {
     let failure: 'source_error' | 'store_error' = 'source_error'
     return this.observer.trace(
       'subscription.refresh',
       () =>
-        this.#refreshOnce(key, account, () => {
+        this.#refreshOnce(key, account, trigger, () => {
           failure = 'store_error'
         }),
       (flight) => (flight.written ? 'written' : 'superseded'),
@@ -181,6 +190,7 @@ export class SnapshotRefresher {
   async #refreshOnce(
     key: string,
     account: AccountReference,
+    trigger: SnapshotTrigger,
     sourceRead: () => void
   ): Promise<Flight> {
     const started = this.observer.mark()
@@ -198,7 +208,7 @@ export class SnapshotRefresher {
     let result: Flight
     try {
       const fetchedAt = new Date(readFrom).toISOString()
-      result = await this.#store(key, account, { ...read, fetchedAt })
+      result = await this.#store(key, account, { ...read, fetchedAt }, trigger)
     } catch (error) {
       this.observer.storeError(this.source.name, started)
       throw error
@@ -221,7 +231,8 @@ export class SnapshotRefresher {
   async #store(
     key: string,
     account: AccountReference,
-    snapshot: SubscriptionSnapshot
+    snapshot: SubscriptionSnapshot,
+    trigger: SnapshotTrigger
   ): Promise<Flight> {
     const orderedAt = orderInstant(snapshot)
     const replace = this.store.replaceSnapshot?.bind(this.store)
@@ -235,21 +246,27 @@ export class SnapshotRefresher {
       // The changes are computed from the two snapshots before the write and stored with the
       // snapshot in that one write, so a crash after it cannot lose them.
       const changes = this.dispatcher === null ? NO_CHANGES : diffSnapshots(previous, next)
+      const context = this.#contextOf(next, trigger)
       // No condition can name a stored snapshot that does not fit the account.
       if (replace !== undefined && (held === undefined || previous !== null)) {
         const expected = previous?.fetchedAt ?? null
-        if (await replace(key, expected, next, changes, orderInstant(next))) {
+        if (await replace(key, expected, next, changes, orderInstant(next), context)) {
           return this.#written(key, account, previous, next, changes)
         }
         if (attempt < CONDITIONAL_ATTEMPTS) continue
         const cause = new Error(CONTENDED)
         throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
       }
-      if (await this.store.putSnapshot(key, next, changes, orderInstant(next))) {
+      if (await this.store.putSnapshot(key, next, changes, orderInstant(next), context)) {
         return this.#written(key, account, previous, next, changes)
       }
       return this.#kept(previous, (await this.#stored(key, account)) ?? snapshot, snapshot)
     }
+  }
+
+  /** What the store is told about a write: its cause and the summary at this instant. */
+  #contextOf(snapshot: SubscriptionSnapshot, trigger: SnapshotTrigger): SnapshotWriteContext {
+    return { trigger, summary: summarizeSnapshot(snapshot, this.clock.now()) }
   }
 
   /** The result of a refresh whose snapshot was stored, once the cache dropped the old one. */

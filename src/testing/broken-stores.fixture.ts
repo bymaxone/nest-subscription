@@ -14,6 +14,7 @@ import {
   type SubscriptionChange
 } from '@bymax-one/nest-subscription/shared'
 
+import { countsEveryStatusWithZeros, listingReadDefects } from './broken-stores.listing.fixture'
 import { InMemorySubscriptionStore } from './in-memory.store'
 
 /** An instant later than any a test uses, so a write carrying it is never refused as older. */
@@ -645,6 +646,7 @@ export const VALID_VARIANTS: Readonly<Record<string, () => SubscriptionStore>> =
         reversed(await base.listKeysWithPendingChanges(limit, cursor))
     })
   },
+  countsEveryStatusWithZeros,
   pagesOneKeyShort: () => {
     const base = good()
     const shorter = (limit: number): number => Math.max(1, limit - 1)
@@ -663,5 +665,6 @@ export const BROKEN_STORES: Readonly<Record<string, () => SubscriptionStore>> = 
   ...snapshotDefects,
   ...pendingDefects,
   ...listingDefects,
-  ...exactnessDefects
+  ...exactnessDefects,
+  ...listingReadDefects
 }

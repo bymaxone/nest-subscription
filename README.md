@@ -91,6 +91,7 @@ The library has **zero direct dependencies**. NestJS, `reflect-metadata` and `rx
 | **`.`**               | `@bymax-one/nest-subscription`               | Module, service, guard, decorator, webhook controller and processor, option and result types, ports, tokens, error class | NestJS peers                                                          |
 | **`./shared`**        | `@bymax-one/nest-subscription/shared`        | The model's types, closed value sets, error codes, `createEmptySnapshot`, `resolveEntitlements`, `parseInstant`          | none                                                                  |
 | **`./revenuecat`**    | `@bymax-one/nest-subscription/revenuecat`    | `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types                                               | none (imports no NestJS package)                                      |
+| **`./admin`**         | `@bymax-one/nest-subscription/admin`         | Read-only service for an operator screen: list, count, one account, configuration, last reconciliation                   | NestJS peers                                                          |
 | **`./finance`**       | `@bymax-one/nest-subscription/finance`       | Reserved for the Bymax Finance adapter: **planned, not available**. It exports nothing yet                               | none                                                                  |
 | **`./testing`**       | `@bymax-one/nest-subscription/testing`       | In-memory store, fake source, manual clock, request builders, capture helpers, store conformance cases                   | none (imports no NestJS package)                                      |
 | **`./observability`** | `@bymax-one/nest-subscription/observability` | Prometheus metrics contributor, observer combiner, OpenTelemetry tracer                                                  | `@bymax-one/nest-core`, `@prometheus-io/client`, `@opentelemetry/api` |
@@ -107,6 +108,7 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
           ▼        ▼
         /internal ───────▶ /shared          (no dependencies)
 
+   /admin           (read-only; needs the module registered)
    /observability   (optional peers; takes only types from the root)
 ```
 
@@ -563,6 +565,108 @@ What RevenueCat allows a server to do, by origin (version 2 of the API unless it
 
 ---
 
+## 🔎 Admin reads
+
+`@bymax-one/nest-subscription/admin` is the read side of an operator screen: `SubscriptionAdminService` lists and counts accounts, shows one account, describes the configuration and reports the last reconciliation run. It writes nothing and reads no billing source.
+
+> **It authorizes no one.** The subpath mounts no route and checks no caller. A controller that exposes the service without a guard that admits only operators publishes the purchase state of every account to whoever can reach it.
+
+```ts
+// admin-subscriptions.module.ts
+import { CanActivate, Controller, ExecutionContext, Get, Injectable } from '@nestjs/common'
+import { Module, Query, UseGuards } from '@nestjs/common'
+import {
+  SubscriptionAdminModule,
+  SubscriptionAdminService
+} from '@bymax-one/nest-subscription/admin'
+
+/** The host's own rule for who is an operator. This one reads what its authentication left. */
+@Injectable()
+export class OperatorGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest<{ user?: { isOperator: boolean } }>()
+    return request.user?.isOperator === true
+  }
+}
+
+@Controller('admin/subscriptions')
+@UseGuards(OperatorGuard)
+export class AdminSubscriptionsController {
+  constructor(private readonly admin: SubscriptionAdminService) {}
+
+  @Get()
+  list(@Query('cursor') cursor?: string): ReturnType<SubscriptionAdminService['listAccounts']> {
+    return this.admin.listAccounts(cursor === undefined ? {} : { cursor })
+  }
+}
+
+// `SubscriptionModule` is registered with `global: true`; otherwise pass it in `imports`.
+@Module({
+  imports: [SubscriptionAdminModule.forRoot({ maxPageSize: 100 })],
+  controllers: [AdminSubscriptionsController]
+})
+export class AdminSubscriptionsModule {}
+```
+
+| Method                                                                                        | Returns                                                                         |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })` | One page of rows and `nextCursor`, `null` on the last page                      |
+| `countByStatus({ tenantId? })`                                                                | A count for every status, the total, and `asOf`                                 |
+| `getAccount({ tenantId?, accountId })`                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust` |
+| `describeConfig()`                                                                            | The configuration, as a `SubscriptionAdminConfig`                               |
+| `getLastReconciliation()`                                                                     | The last run that ended in this process, or `null`                              |
+
+The reads that reach the store also take a `signal`.
+
+| Option of `forRoot` and `forRootAsync` | Default | Ceiling | Meaning                                    |
+| -------------------------------------- | ------- | ------- | ------------------------------------------ |
+| `defaultPageSize`                      | 50      | 1000    | The page size of a listing that names none |
+| `maxPageSize`                          | 200     | 1000    | The largest `limit` a caller may ask for   |
+| `timeoutMs`                            | 10 000  | 60 000  | How long one read of the store may take    |
+
+A value out of range is refused, never lowered: an option stops the boot with `SUBSCRIPTION_CONFIG_INVALID`, and a parameter is refused with `SUBSCRIPTION_INVALID_INPUT`. An account or tenant identifier is at most 256 characters. A store that fails or takes too long is `SUBSCRIPTION_STORE_UNAVAILABLE`.
+
+What to know before showing these numbers:
+
+- **A listed status and a count are as of each account's last write.** An access that ended since then still shows as it was. `getAccount` works the status out at the instant of the read.
+- **Rows are ordered by account key, ascending**, not by date. A row that changes while the pages are read is neither skipped nor listed twice as long as it still matches the filter.
+- **A cursor carries a checksum of its filter, not a signature.** It catches a cursor that is corrupted or used with another filter; it authenticates nothing. The tenant and the filter always come from the call.
+- **A multi-tenant host must pass `tenantId`**, taken from the authenticated operator and never from a parameter the caller chooses.
+- **`listAccounts` and `countByStatus` need a store that implements them**; without it they answer `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`, and `describeConfig().capabilities` says which the store has.
+- **`getAccount` leaves out the provider's customer identifier and never returns a provider management link**, and `describeConfig` reports a secret only as whether it is set.
+- **The views of `listAccounts` and `getAccount` hold the declared fields only.** Anything else your store puts beside them is left out.
+- **A stored snapshot that does not parse reads as none**, as the guard reads it; `getAccount` does not flag it as corrupt.
+
+### Listing in your store
+
+`listAccounts` and `countAccountsByStatus` are optional in `SubscriptionStore`. Each snapshot write hands the store a `context` with the `trigger` of the write and the `summary` of the snapshot, so it can keep the columns a listing filters on. A store that lists accounts also returns the `trigger` in the `StoredSnapshot` of `getSnapshot`; `getAccount` reports `null` for a store that returns none. `storeConformanceCases()` covers both.
+
+The cursor a listing receives is untrusted input, because the caller of the admin read can forge it. Bind it as a query parameter, and apply the tenant filter to every page, whatever the cursor says.
+
+For the PostgreSQL store of [`docs/reference-store.md`](docs/reference-store.md), the columns are:
+
+```sql
+ALTER TABLE subscription_snapshot
+  ADD COLUMN tenant_id         text,
+  ADD COLUMN account_id        text,
+  ADD COLUMN status            text NOT NULL DEFAULT 'unknown',
+  ADD COLUMN origin            text,
+  ADD COLUMN environment       text,
+  ADD COLUMN product_reference text,
+  ADD COLUMN until             timestamptz,
+  ADD COLUMN will_renew        text,
+  ADD COLUMN entitlements      text[] NOT NULL DEFAULT '{}',
+  ADD COLUMN has_lifetime_access boolean NOT NULL DEFAULT false,
+  ADD COLUMN "trigger"         text;
+
+CREATE INDEX subscription_snapshot_listing
+  ON subscription_snapshot (tenant_id, status, key);
+```
+
+A row written before the columns existed has no account, and the status `unknown`, until it is written again. Backfill them from the stored snapshot with `summarizeSnapshot` before you list or count.
+
+---
+
 ## 🔌 RevenueCat adapter: what it maps, and what it does not
 
 The adapter reads `GET /projects/{id}/customers/{id}/subscriptions`, `/purchases` and `/active_entitlements` and maps them to the normalized snapshot. Its limits, stated where the code makes them:
@@ -803,7 +907,7 @@ The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm
 | `SubscriptionError`, `SUBSCRIPTION_ERROR_CODES`, `SubscriptionErrorCode`                                                                                                | errors           | The one error class and the closed catalogue                                                                                                                       |
 | `Secret`, `SECRET_PLACEHOLDER`, `encodeAccountKey`, `decodeAccountKey`, `hashAccountKey`, the `SUBSCRIPTION_*` injection tokens                                         | support          | Held secrets, account keys and the symbol tokens                                                                                                                   |
 
-`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SUBSCRIPTION_LOG_CODES` and its types.
+`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SUBSCRIPTION_LOG_CODES` and its types, and `ACCOUNT_STATUSES`, `AccountStatus`, `AccountSummary`, `summarizeSnapshot` and `isAccessHeld`; the root exports `ACCOUNT_STATUSES` and `summarizeSnapshot` too. `./admin` exports `SubscriptionAdminModule`, `SubscriptionAdminService`, their option, parameter and view types, and the `ADMIN_WAIT` and `SUBSCRIPTION_ADMIN_OPTIONS` tokens, shown under [Admin reads](#-admin-reads).
 
 ### Examples by subpath
 
@@ -942,10 +1046,11 @@ Every error the library raises is a `SubscriptionError` with one of these codes.
 | `SUBSCRIPTION_ENTITLEMENT_REQUIRED`   | The required entitlement is not held.                | The guard, `403`                                                                                                                 |
 | `SUBSCRIPTION_NO_ACCESS`              | The subscription does not give access.               | The guard, `403`                                                                                                                 |
 | `SUBSCRIPTION_SOURCE_UNAVAILABLE`     | The billing source could not be read.                | The guard, `503`; the webhook answer, `503`; `refresh`, also when it gives up on a contended store; the operations; the adapter  |
-| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` | The operation is not possible for this subscription. | Reserved in the catalogue. The library does not raise it: an operation a server cannot do is the `person_must_act` result        |
+| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` | The operation is not possible for this subscription. | `listAccounts` and `countByStatus` of `./admin`, when the store cannot list or count                                             |
 | `SUBSCRIPTION_CONFIG_MISSING`         | A required option is missing.                        | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID` |
 | `SUBSCRIPTION_CONFIG_INVALID`         | An option is invalid.                                | Module and adapter validation at boot                                                                                            |
 | `SUBSCRIPTION_INVALID_INPUT`          | An argument is invalid.                              | A blank account, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit     |
+| `SUBSCRIPTION_STORE_UNAVAILABLE`      | The subscription store could not be read.            | The admin reads of `./admin`                                                                                                     |
 
 ---
 
@@ -955,7 +1060,7 @@ Every error the library raises is a `SubscriptionError` with one of these codes.
 - It does not decide what a subscription is worth in a product. Prices, benefits and limits belong to the host.
 - It is not a billing platform, a product catalogue or a pricing engine.
 - It ships no database client and no migration. The host implements the store port; [`docs/reference-store.md`](docs/reference-store.md) is a reference for PostgreSQL.
-- It mounts no route for the management operations. The host writes those controllers.
+- It mounts no route for the management operations or the admin reads, and authorizes no caller of either. The host writes those controllers and their guards.
 - It runs no background schedule and reads no environment variable. The host schedules reconciliation and passes its own configuration.
 - **The Bymax Finance adapter is planned and is not available.** It is built when Bymax Finance publishes the API it needs, and the `./finance` subpath exports nothing until then.
 - It does not guarantee exactly-once delivery of a change, ordering between a webhook and a read, or that RevenueCat's state is correct.

@@ -4,7 +4,14 @@
  * suite of the `testing` subpath tests every guarantee stated here, through this port alone.
  * @layer internal
  */
-import type { SubscriptionChange, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
+import type {
+  AccountStatus,
+  AccountSummary,
+  SubscriptionChange,
+  SubscriptionEnvironment,
+  SubscriptionOrigin,
+  SubscriptionSnapshot
+} from '@bymax-one/nest-subscription/shared'
 
 /** A stored snapshot with the changes the host has not been told about yet. */
 export interface StoredSnapshot {
@@ -12,12 +19,64 @@ export interface StoredSnapshot {
   readonly snapshot: SubscriptionSnapshot
   /** The changes stored with the snapshot and not yet cleared, oldest first. */
   readonly pendingChanges: readonly SubscriptionChange[]
+  /**
+   * What caused the last write, as its context said. A store that keeps no trigger omits it, and a
+   * row written with no context has none; both read as `null`.
+   */
+  readonly trigger?: SnapshotTrigger | null
 }
 
 /** One page of keys. Pass `nextCursor` back to read the next page; `null` ends the listing. */
 export interface KeyPage {
   /** At most the requested number of keys, each once. */
   readonly keys: readonly string[]
+  /** An opaque cursor for the next page, or `null` when there is none. */
+  readonly nextCursor: string | null
+}
+
+/** What caused a write. */
+export type SnapshotTrigger = 'webhook' | 'reconciliation' | 'request' | 'background' | 'management'
+
+/** Handed to the store with every write, so that it can keep the columns a listing needs. */
+export interface SnapshotWriteContext {
+  /** What caused the write. A refresh that joined a read in flight keeps that read's cause. */
+  readonly trigger: SnapshotTrigger
+  /** The summary of the snapshot being written, at the instant of the write. */
+  readonly summary: AccountSummary
+}
+
+/** Which accounts one page of a listing holds. */
+export interface AccountListQuery {
+  /** The tenant listed. It is given when the host is multi-tenant; a listing never crosses tenants. */
+  readonly tenantId?: string
+  /** Only accounts with one of these statuses. */
+  readonly statuses?: readonly AccountStatus[]
+  /** Only accounts with one of these origins. */
+  readonly origins?: readonly SubscriptionOrigin[]
+  /** Only accounts of this environment. */
+  readonly environment?: SubscriptionEnvironment
+  /** Only the account with exactly this identifier. */
+  readonly accountId?: string
+  /** The most rows the page holds. */
+  readonly limit: number
+  /** `null` for the first page, otherwise the `nextCursor` of the page before. */
+  readonly cursor: string | null
+}
+
+/** One account as a listing gives it. */
+export interface StoredAccountRow {
+  /** The summary kept at the last write. */
+  readonly summary: AccountSummary
+  /** What caused the last write; `null` for one made with no context. */
+  readonly trigger: SnapshotTrigger | null
+  /** How many changes are still pending. */
+  readonly pendingChangeCount: number
+}
+
+/** One page of accounts. */
+export interface AccountPage {
+  /** At most the requested number of rows, each account once. */
+  readonly rows: readonly StoredAccountRow[]
   /** An opaque cursor for the next page, or `null` when there is none. */
   readonly nextCursor: string | null
 }
@@ -48,12 +107,16 @@ export interface SubscriptionStore {
    *   written separately, so a crash cannot keep the snapshot and lose its changes. A change whose
    *   key is already pending is not added twice.
    * - Writes to one key are ordered: of two concurrent writes the older instant never wins.
+   *
+   * `context` describes the write for a store that keeps listable columns, and is stored in the
+   * same step. A store that keeps none ignores it.
    */
   putSnapshot(
     key: string,
     snapshot: SubscriptionSnapshot,
     pendingChanges: readonly SubscriptionChange[],
-    sourceUpdatedAt: string
+    sourceUpdatedAt: string,
+    context?: SnapshotWriteContext
   ): Promise<boolean>
 
   /**
@@ -93,7 +156,8 @@ export interface SubscriptionStore {
     expectedFetchedAt: string | null,
     snapshot: SubscriptionSnapshot,
     pendingChanges: readonly SubscriptionChange[],
-    sourceUpdatedAt: string
+    sourceUpdatedAt: string,
+    context?: SnapshotWriteContext
   ): Promise<boolean>
 
   /**
@@ -135,4 +199,25 @@ export interface SubscriptionStore {
    * next one.
    */
   listStaleKeys(olderThan: string, limit: number, cursor: string | null): Promise<KeyPage>
+
+  /**
+   * Optional. One page of the accounts that match the query, ordered by key ascending, with the
+   * cursor rules of {@link SubscriptionStore.listStaleKeys}: a row that changes while the listing
+   * is read is neither skipped nor listed twice as long as it still matches.
+   *
+   * A row written with no context has no trigger. A store that cannot work out its status lists
+   * and counts it as `unknown`.
+   *
+   * The caller can forge the cursor, so it is untrusted input: bind it as a query parameter, and
+   * apply the tenant filter to every page, whatever the cursor says.
+   */
+  listAccounts?(query: AccountListQuery): Promise<AccountPage>
+
+  /**
+   * Optional. How many accounts of the tenant, or of the whole store when the host is
+   * single-tenant, have each status. A status no account has may be left out.
+   */
+  countAccountsByStatus?(
+    tenantId?: string
+  ): Promise<Readonly<Partial<Record<AccountStatus, number>>>>
 }

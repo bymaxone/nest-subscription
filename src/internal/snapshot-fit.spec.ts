@@ -4,10 +4,9 @@
  * what they may be, and identity and instants fit. A table lists every field of the model, and a
  * case fails when a field of the fixture is missing from it, so a field added to the model cannot
  * go unchecked.
- * @layer core
+ * @layer internal
  */
 import { createEmptySnapshot, type SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
-import { InMemorySubscriptionStore } from '@bymax-one/nest-subscription/testing'
 
 import { isSnapshotFor } from './snapshot-fit'
 
@@ -242,13 +241,9 @@ describe('isSnapshotFor', () => {
     ).toBe(true)
   })
 
-  it('accepts what the in-memory store returns after a JSON round trip', async () => {
-    // Scenario: a snapshot written to the store and read back, as a cache or a database would hold it.
-    const store = new InMemorySubscriptionStore({ logger: () => undefined })
-    await store.putSnapshot('k', full(), [], T0)
-    const read = (await store.getSnapshot('k'))?.snapshot
-    expect(isSnapshotFor(JSON.parse(JSON.stringify(read)), TENANTED)).toBe(true)
-    expect(isSnapshotFor(read, TENANTED)).toBe(true)
+  it('accepts a snapshot after a JSON round trip', () => {
+    // Scenario: a snapshot as a cache or a database would give it back.
+    expect(isSnapshotFor(JSON.parse(JSON.stringify(full())), TENANTED)).toBe(true)
   })
 
   it.each([null, undefined, 'text', 3, [], true])('refuses %j, which is not an object', (value) => {

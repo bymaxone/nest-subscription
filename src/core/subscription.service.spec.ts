@@ -8,6 +8,7 @@
 import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import { Logger } from '@nestjs/common'
 import {
+  ReconciliationLog,
   SubscriptionError,
   encodeAccountKey,
   type AccountReference
@@ -119,7 +120,15 @@ function setup(extra: SetupOptions = {}): {
       options,
       refresher,
       snapshotCache,
-      new Reconciler(store, clock, refresher, options, null, new ObserverBridge(null, clock)),
+      new Reconciler(
+        store,
+        clock,
+        refresher,
+        options,
+        null,
+        new ObserverBridge(null, clock),
+        new ReconciliationLog()
+      ),
       new ObserverBridge(options.observer, clock)
     )
   }

@@ -102,8 +102,17 @@ const OBSERVABILITY_EXPORTS = [
   'combineSubscriptionObservers'
 ]
 
+/** Every runtime name of the `admin` subpath. */
+const ADMIN_EXPORTS = [
+  'ADMIN_WAIT',
+  'SUBSCRIPTION_ADMIN_OPTIONS',
+  'SubscriptionAdminModule',
+  'SubscriptionAdminService'
+]
+
 /** Every runtime name of the root entry point. */
 const ROOT_EXPORTS = [
+  'ACCOUNT_STATUSES',
   'EntitlementGuard',
   'RequiresEntitlement',
   'SECRET_PLACEHOLDER',
@@ -126,6 +135,7 @@ const ROOT_EXPORTS = [
   'encodeAccountKey',
   'hashAccountKey',
   'resolveOptions',
+  'summarizeSnapshot',
   'toHttpAnswer',
   'validateOptions'
 ]
@@ -133,6 +143,7 @@ const ROOT_EXPORTS = [
 /** Every runtime name of the `shared` subpath: the closed value sets, the error codes
  * and the pure functions of the model. */
 const SHARED_EXPORTS = [
+  'ACCOUNT_STATUSES',
   'CHANGE_KINDS',
   'SUBSCRIPTION_ENVIRONMENTS',
   'SUBSCRIPTION_ERROR_CODES',
@@ -142,8 +153,10 @@ const SHARED_EXPORTS = [
   'SubscriptionError',
   'WILL_RENEW_VALUES',
   'createEmptySnapshot',
+  'isAccessHeld',
   'parseInstant',
-  'resolveEntitlements'
+  'resolveEntitlements',
+  'summarizeSnapshot'
 ]
 
 /** The directories of the build, as they appear in a resolved file URL. */
@@ -152,6 +165,7 @@ const INTERNAL_DIR = '/dist/internal/'
 const REVENUECAT_DIR = '/dist/revenuecat/'
 const FINANCE_DIR = '/dist/finance/'
 const OBSERVABILITY_DIR = '/dist/observability/'
+const ADMIN_DIR = '/dist/admin/'
 
 /**
  * The probes: which subpaths load together, which namespaces are denied and what is exported.
@@ -209,6 +223,13 @@ const PROBES = [
     loaded: [CORE_DIR, OBSERVABILITY_DIR],
     notLoaded: [REVENUECAT_DIR, FINANCE_DIR]
   },
+  {
+    label: 'admin beside the root, loading no adapter',
+    deny: OPTIONAL_PEERS,
+    entries: { '.': ROOT_EXPORTS, './admin': ADMIN_EXPORTS },
+    loaded: [CORE_DIR, ADMIN_DIR],
+    notLoaded: [REVENUECAT_DIR, FINANCE_DIR, OBSERVABILITY_DIR]
+  },
   // NFR05: an adapter the host did not configure loads none of its code. Each probe loads the root
   // and at most one adapter, and reads back which files the resolver handed out.
   {
@@ -216,7 +237,7 @@ const PROBES = [
     deny: OPTIONAL_PEERS,
     entries: { '.': ROOT_EXPORTS },
     loaded: [CORE_DIR, INTERNAL_DIR],
-    notLoaded: [REVENUECAT_DIR, FINANCE_DIR, OBSERVABILITY_DIR]
+    notLoaded: [REVENUECAT_DIR, FINANCE_DIR, OBSERVABILITY_DIR, ADMIN_DIR]
   },
   {
     label: 'root and the RevenueCat adapter load no file of the Finance adapter',

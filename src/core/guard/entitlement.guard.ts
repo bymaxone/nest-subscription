@@ -9,7 +9,12 @@ import type { CanActivate } from '@nestjs/common'
 import { Inject, Injectable, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 
-import { SUBSCRIPTION_OPTIONS, type AccountReference } from '@bymax-one/nest-subscription/internal'
+import {
+  SUBSCRIPTION_OPTIONS,
+  type AccountReference,
+  isStale,
+  hasTenant
+} from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
   type SubscriptionSnapshot
@@ -17,9 +22,7 @@ import {
 
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
-import { isStale } from '../refresh/staleness'
 import { SubscriptionService } from '../subscription.service'
-import { hasTenant } from '../tenant'
 import type { ResolvedAccount } from './account-resolver.types'
 import { decideAccess } from './decide-access'
 import { applyFailPolicy } from './fail-policy'

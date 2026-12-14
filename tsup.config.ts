@@ -38,5 +38,6 @@ export default defineConfig([
   { ...common, entry: { 'revenuecat/index': 'src/revenuecat/index.ts' } },
   { ...common, entry: { 'finance/index': 'src/finance/index.ts' } },
   { ...common, entry: { 'testing/index': 'src/testing/index.ts' } },
-  { ...common, entry: { 'observability/index': 'src/observability/index.ts' } }
+  { ...common, entry: { 'observability/index': 'src/observability/index.ts' } },
+  { ...common, entry: { 'admin/index': 'src/admin/index.ts' } }
 ])

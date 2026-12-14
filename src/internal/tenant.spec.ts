@@ -1,6 +1,6 @@
 /**
  * @fileoverview Pins what counts as a tenant: a present identifier that is not blank.
- * @layer core
+ * @layer internal
  */
 import { hasTenant } from './tenant'
 

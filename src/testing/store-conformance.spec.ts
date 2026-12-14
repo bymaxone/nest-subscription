@@ -3,8 +3,9 @@
  * each deliberately broken store fails on the named cases that state the guarantee it breaks.
  * @layer testing
  */
-import type { KeyPage, StoredSnapshot } from '@bymax-one/nest-subscription/internal'
+import { type KeyPage, type StoredSnapshot } from '@bymax-one/nest-subscription/internal'
 import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+
 import { BROKEN_STORES, VALID_VARIANTS } from './broken-stores.fixture'
 import { InMemorySubscriptionStore } from './in-memory.store'
 import {
@@ -70,10 +71,27 @@ const CASE = {
   exactEventIds:
     'keeps apart event identifiers that differ by case, by a trailing space or at their end',
   milliseconds: 'orders writes and judges staleness by the millisecond',
+  storedTrigger: 'getSnapshot gives back the trigger of a store that lists accounts',
   replaceExpected: 'replaceSnapshot writes only over the fetch instant it expects',
   replaceOlder: 'replaceSnapshot refuses an older instant',
   replaceOnce: 'replaceSnapshot lets exactly one of two overlapping writes of one state through',
-  replaceMillisecond: 'replaceSnapshot tells apart two states fetched one millisecond apart'
+  replaceMillisecond: 'replaceSnapshot tells apart two states fetched one millisecond apart',
+  listedInKeyOrder: 'listAccounts gives every account once, in key order, across pages',
+  listedLastPage: 'listAccounts ends a page that holds the last rows with no cursor',
+  listedWhileRewritten: 'listAccounts lists once a row rewritten while it is paged',
+  listedColumns: 'listAccounts gives back the summary, the trigger and the pending count',
+  listedWithoutContext: 'listAccounts lists a row written with no context with no trigger',
+  listedAfterRefusal: 'listAccounts keeps the row of a refused write',
+  listedByStatus: 'listAccounts filters by status',
+  listedByOrigin: 'listAccounts filters by origin',
+  listedByEnvironment: 'listAccounts filters by environment',
+  listedByAccount: 'listAccounts filters by account',
+  listedByEveryFilter: 'listAccounts filters by every filter at once',
+  listedByNothing: 'listAccounts filters by nothing that matches',
+  listedByTenant: 'listAccounts keeps tenants apart',
+  listedEveryTenant: 'listAccounts lists every tenant when none is named',
+  countedByTenant: 'countAccountsByStatus counts each status of one tenant',
+  countedWhole: 'countAccountsByStatus counts the whole store when no tenant is named'
 }
 
 // The cases each broken store fails, by the defect it has. A defect that touches the keys or the
@@ -92,7 +110,13 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   forgetEventForgetsEverything: [CASE.forgetOnlyNamed],
   retentionDeletesNothing: [CASE.milliseconds, CASE.retention],
   retentionDeletesTheBoundary: [CASE.milliseconds, CASE.retention],
-  noOrdering: [CASE.olderRefused, CASE.olderAddsNoChanges, CASE.interleaved, CASE.milliseconds],
+  noOrdering: [
+    CASE.olderRefused,
+    CASE.olderAddsNoChanges,
+    CASE.interleaved,
+    CASE.milliseconds,
+    CASE.listedAfterRefusal
+  ],
   refusesAnEqualInstant: [CASE.equalReplaces, CASE.overlapKeepsChanges, CASE.overlapOnStored],
   keepsTheStoredSnapshotOnAnEqualInstant: [CASE.equalReplaces],
   keepsTheStoredSnapshotOnANewerInstant: [
@@ -101,7 +125,12 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.accumulates,
     CASE.emptyWriteKeeps
   ],
-  refusedWriteReportsTrue: [CASE.olderRefused, CASE.olderAddsNoChanges, CASE.milliseconds],
+  refusedWriteReportsTrue: [
+    CASE.olderRefused,
+    CASE.olderAddsNoChanges,
+    CASE.milliseconds,
+    CASE.listedAfterRefusal
+  ],
   staleUsesTheWriteInstant: [CASE.staleByFetch],
   pendingChangeAddedTwice: [CASE.accumulates],
   pendingNewestFirst: [CASE.accumulates],
@@ -207,7 +236,41 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   replaceCheckedThenWritten: [CASE.replaceOnce],
   replaceExpectsByTheSecond: [CASE.replaceMillisecond],
   replaceKeepsRefusedChanges: [CASE.replaceExpected, CASE.replaceMillisecond],
-  staleListingIncludesTheThreshold: [CASE.milliseconds, CASE.staleOnly]
+  staleListingIncludesTheThreshold: [CASE.milliseconds, CASE.staleOnly],
+  accountListingHidesTenantsWhenNoneIsNamed: [CASE.listedEveryTenant],
+  accountListingIgnoresStatus: [CASE.listedByStatus, CASE.listedByNothing],
+  accountListingIgnoresOrigin: [CASE.listedByOrigin, CASE.listedByEveryFilter],
+  accountListingIgnoresEnvironment: [CASE.listedByEnvironment, CASE.listedByNothing],
+  accountListingIgnoresAccount: [CASE.listedByAccount],
+  accountListingIgnoresTenant: [CASE.listedByTenant],
+  accountListingByWriteOrder: [CASE.listedInKeyOrder, CASE.listedWhileRewritten],
+  accountListingIgnoresLimit: [
+    CASE.listedInKeyOrder,
+    CASE.listedWhileRewritten,
+    CASE.listedByStatus,
+    CASE.listedByOrigin
+  ],
+  accountListingEndsOnAFullPage: [CASE.listedLastPage],
+  accountListingNeverEnds: [
+    CASE.listedInKeyOrder,
+    CASE.listedLastPage,
+    CASE.listedWhileRewritten,
+    CASE.listedByStatus,
+    CASE.listedByOrigin,
+    CASE.listedByEnvironment,
+    CASE.listedByAccount,
+    CASE.listedByEveryFilter,
+    CASE.listedByNothing,
+    CASE.listedEveryTenant,
+    CASE.listedByTenant
+  ],
+  accountSnapshotDropsTheTrigger: [CASE.storedTrigger],
+  accountListingDropsTheTrigger: [CASE.listedColumns],
+  accountListingInventsATrigger: [CASE.listedWithoutContext],
+  accountListingDropsThePendingCount: [CASE.listedColumns],
+  accountListingRelistsARefusedWrite: [CASE.listedAfterRefusal],
+  statusCountIgnoresTenant: [CASE.countedByTenant],
+  statusCountOfNothingWithoutATenant: [CASE.countedWhole]
 }
 
 describe('storeConformanceCases', () => {

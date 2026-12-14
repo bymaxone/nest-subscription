@@ -2,7 +2,7 @@
  * @fileoverview The view of a snapshot that the service hands to a caller: a deeply frozen copy
  * that carries the snapshot's age. A copy, because the object a store or a cache returned may be
  * held by the host and must not be frozen or changed from here.
- * @layer core
+ * @layer internal
  */
 import type { SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
 

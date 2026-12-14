@@ -4,6 +4,7 @@
  * pin the builders.
  * @layer core
  */
+import { ReconciliationLog, type AgedSnapshot } from '@bymax-one/nest-subscription/internal'
 import type { AccountReference } from '@bymax-one/nest-subscription/internal'
 import {
   createEmptySnapshot,
@@ -22,7 +23,6 @@ import { resolveOptions } from '../options/resolve-options'
 import { Reconciler } from '../reconciliation/reconciler'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { SubscriptionService } from '../subscription.service'
-import type { AgedSnapshot } from '../snapshot-view'
 import type { ManagementContext } from './perform-operation'
 
 /** The account the specs act as. */
@@ -128,7 +128,15 @@ export function harness(multiTenant = false): Harness {
     options,
     refresher,
     null,
-    new Reconciler(store, clock, refresher, options, null, new ObserverBridge(null, clock)),
+    new Reconciler(
+      store,
+      clock,
+      refresher,
+      options,
+      null,
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
+    ),
     bridge
   )
   return {

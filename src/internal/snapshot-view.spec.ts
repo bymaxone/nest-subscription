@@ -1,7 +1,7 @@
 /**
  * @fileoverview Pins the view a caller receives: an independent, deeply frozen copy of a stored
  * snapshot that carries its age, so no caller can change what the store or the cache holds.
- * @layer core
+ * @layer internal
  */
 import { createEmptySnapshot, resolveEntitlements } from '@bymax-one/nest-subscription/shared'
 import type { SubscriptionRecord, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'

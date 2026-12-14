@@ -6,6 +6,7 @@
 import * as core from '@bymax-one/nest-subscription'
 import * as finance from '@bymax-one/nest-subscription/finance'
 import * as internal from '@bymax-one/nest-subscription/internal'
+import * as admin from '@bymax-one/nest-subscription/admin'
 import * as observability from '@bymax-one/nest-subscription/observability'
 import * as revenuecat from '@bymax-one/nest-subscription/revenuecat'
 import * as shared from '@bymax-one/nest-subscription/shared'
@@ -13,6 +14,8 @@ import * as testing from '@bymax-one/nest-subscription/testing'
 
 /** Every name the root exports: the library's own and those it takes from the internal bundle. */
 const ROOT_NAMES = [
+  'ACCOUNT_STATUSES',
+  'summarizeSnapshot',
   'SUBSCRIPTION_CACHE',
   'SUBSCRIPTION_CLOCK',
   'SUBSCRIPTION_OBSERVER',
@@ -44,6 +47,7 @@ describe('entry points', () => {
     // Scenario: a consumer imports the shared subpath; a name exported without its owning code
     // would show here. Reading every value resolves each re-export to the real value.
     expect(Object.keys(shared).sort()).toEqual([
+      'ACCOUNT_STATUSES',
       'CHANGE_KINDS',
       'SUBSCRIPTION_ENVIRONMENTS',
       'SUBSCRIPTION_ERROR_CODES',
@@ -53,10 +57,12 @@ describe('entry points', () => {
       'SubscriptionError',
       'WILL_RENEW_VALUES',
       'createEmptySnapshot',
+      'isAccessHeld',
       'parseInstant',
-      'resolveEntitlements'
+      'resolveEntitlements',
+      'summarizeSnapshot'
     ])
-    expect(Object.values(shared)).toHaveLength(11)
+    expect(Object.values(shared)).toHaveLength(14)
     expect([...shared.SUBSCRIPTION_ENVIRONMENTS]).toEqual(['production', 'sandbox'])
   })
 
@@ -64,7 +70,7 @@ describe('entry points', () => {
     // Scenario: the root and the internal bundle re-export the error class that the shared subpath
     // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
-    expect(Object.values(core)).toHaveLength(24)
+    expect(Object.values(core)).toHaveLength(26)
     expect(Object.keys(internal).sort()).toEqual(
       [
         'SUBSCRIPTION_CACHE',
@@ -78,10 +84,22 @@ describe('entry points', () => {
         'SubscriptionError',
         'decodeAccountKey',
         'encodeAccountKey',
-        'hashAccountKey'
+        'hashAccountKey',
+        'DEFAULT_RECONCILE_BATCH_SIZE',
+        'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+        'ReconciliationLog',
+        'ageOf',
+        'hasTenant',
+        'isSnapshotFor',
+        'isStale',
+        'isWithinTolerance',
+        'storeCapabilities',
+        'timerWait',
+        'toSnapshotView',
+        'withDeadline'
       ].sort()
     )
-    expect(Object.values(internal)).toHaveLength(12)
+    expect(Object.values(internal)).toHaveLength(24)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })
@@ -117,6 +135,16 @@ describe('entry points', () => {
       'combineSubscriptionObservers'
     ])
     expect(Object.values(observability)).toHaveLength(4)
+  })
+
+  it('exposes exactly the names of the admin subpath', () => {
+    // Scenario: the module, its service and the two tokens a test replaces.
+    expect(Object.keys(admin).sort()).toEqual([
+      'ADMIN_WAIT',
+      'SUBSCRIPTION_ADMIN_OPTIONS',
+      'SubscriptionAdminModule',
+      'SubscriptionAdminService'
+    ])
   })
 
   it('raises one error class whichever entry point it is reached from', () => {

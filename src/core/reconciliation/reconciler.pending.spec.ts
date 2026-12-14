@@ -7,6 +7,7 @@
  */
 import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 import {
+  ReconciliationLog,
   encodeAccountKey,
   type AccountReference,
   type SubscriptionStore
@@ -109,7 +110,8 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
       refresher,
       options,
       null,
-      new ObserverBridge(null, clock)
+      new ObserverBridge(null, clock),
+      new ReconciliationLog()
     ),
     reads
   }
@@ -196,7 +198,15 @@ function withHook(
     observer
   )
   const refresher = new SnapshotRefresher(source, view, clock, null, dispatcher, observer)
-  const reconciler = new Reconciler(view, clock, refresher, options, dispatcher, observer)
+  const reconciler = new Reconciler(
+    view,
+    clock,
+    refresher,
+    options,
+    dispatcher,
+    observer,
+    new ReconciliationLog()
+  )
   return { source, store, view, clock, lines, reconciler }
 }
 

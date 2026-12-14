@@ -4,7 +4,7 @@
  * recovers on request.
  * @layer testing
  */
-import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+import { createEmptySnapshot, summarizeSnapshot } from '@bymax-one/nest-subscription/shared'
 
 import { createFailingStore, type FailingStoreMethod } from './failing.store'
 import { InMemorySubscriptionStore } from './in-memory.store'
@@ -33,7 +33,9 @@ const CALLS: Readonly<
   markEventProcessed: (store) => store.markEventProcessed('fake', 'e1', AT),
   forgetEvent: (store) => store.forgetEvent('fake', 'e1'),
   deleteEventsOlderThan: (store) => store.deleteEventsOlderThan(AT),
-  listStaleKeys: (store) => store.listStaleKeys(AT, 10, null)
+  listStaleKeys: (store) => store.listStaleKeys(AT, 10, null),
+  listAccounts: async (store) => store.listAccounts?.({ limit: 10, cursor: null }),
+  countAccountsByStatus: async (store) => store.countAccountsByStatus?.('tenant-a')
 }
 const METHODS = Object.keys(CALLS) as FailingStoreMethod[]
 
@@ -99,6 +101,31 @@ describe('createFailingStore', () => {
     // Scenario: the wrapper adds no capability to the store it wraps.
     const wrapped = Object.assign(inner(), { replaceSnapshot: undefined })
     expect(createFailingStore(wrapped).replaceSnapshot).toBeUndefined()
+  })
+
+  it.each(['listAccounts', 'countAccountsByStatus'] as const)(
+    'offers no %s over a store that has none',
+    (method) => {
+      // Scenario: the wrapper adds no listing to a store without one.
+      const wrapped = Object.assign(inner(), { [method]: undefined })
+      expect(createFailingStore(wrapped)[method]).toBeUndefined()
+    }
+  )
+
+  it('hands the write context to the wrapped store', async () => {
+    // Scenario: both writes carry what the wrapped store needs for its listed columns.
+    const wrapped = inner()
+    const put = jest.spyOn(wrapped, 'putSnapshot')
+    const replace = jest.spyOn(wrapped, 'replaceSnapshot')
+    const store = createFailingStore(wrapped)
+    const context = {
+      trigger: 'webhook',
+      summary: summarizeSnapshot(SNAPSHOT, new Date(AT))
+    } as const
+    await store.putSnapshot(KEY, SNAPSHOT, [], AT, context)
+    await store.replaceSnapshot?.(KEY, AT, SNAPSHOT, [], AT, context)
+    expect(put).toHaveBeenNthCalledWith(1, KEY, SNAPSHOT, [], AT, context)
+    expect(replace).toHaveBeenCalledWith(KEY, AT, SNAPSHOT, [], AT, context)
   })
 
   it('reaches the wrapped store with a write that is not named', async () => {

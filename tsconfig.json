@@ -29,7 +29,8 @@
       "@bymax-one/nest-subscription/revenuecat": ["./src/revenuecat/index.ts"],
       "@bymax-one/nest-subscription/finance": ["./src/finance/index.ts"],
       "@bymax-one/nest-subscription/testing": ["./src/testing/index.ts"],
-      "@bymax-one/nest-subscription/observability": ["./src/observability/index.ts"]
+      "@bymax-one/nest-subscription/observability": ["./src/observability/index.ts"],
+      "@bymax-one/nest-subscription/admin": ["./src/admin/index.ts"]
     }
   },
   "include": ["src/**/*"],

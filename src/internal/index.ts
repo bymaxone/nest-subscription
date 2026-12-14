@@ -5,8 +5,23 @@
 export { SubscriptionError } from '@bymax-one/nest-subscription/shared'
 export { hashAccountKey } from './account-hash'
 export { decodeAccountKey, encodeAccountKey } from './account-key'
+export { timerWait, withDeadline } from './deadline'
+export type { DeadlineResult, DeadlineWait } from './deadline'
+export {
+  DEFAULT_RECONCILE_BATCH_SIZE,
+  DEFAULT_RECONCILE_CALLS_PER_SECOND,
+  ReconciliationLog
+} from './reconciliation-log'
+export type { ReconciliationRun } from './reconciliation-log'
 export { SECRET_PLACEHOLDER, Secret } from './secret'
+export { storeCapabilities } from './store-capabilities'
+export type { StoreCapabilities } from './store-capabilities'
 export type { SecretInput } from './secret'
+export { ageOf, isStale, isWithinTolerance } from './snapshot-age'
+export { isSnapshotFor } from './snapshot-fit'
+export { toSnapshotView } from './snapshot-view'
+export type { AgedSnapshot } from './snapshot-view'
+export { hasTenant } from './tenant'
 export {
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
@@ -25,8 +40,18 @@ export type {
   OperationResult,
   SourceCapabilities,
   SourceNotification,
+  SourceDescription,
   SubscriptionSource,
   WebhookRequest,
   WebhookVerification
 } from './source.port'
-export type { KeyPage, StoredSnapshot, SubscriptionStore } from './store.port'
+export type {
+  AccountListQuery,
+  AccountPage,
+  KeyPage,
+  SnapshotTrigger,
+  SnapshotWriteContext,
+  StoredAccountRow,
+  StoredSnapshot,
+  SubscriptionStore
+} from './store.port'

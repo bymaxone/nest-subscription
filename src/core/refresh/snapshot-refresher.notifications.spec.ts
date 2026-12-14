@@ -490,8 +490,9 @@ describe('SnapshotRefresher observer', () => {
   })
 
   it('reads the clock no more often with no observer than the refresh itself needs', async () => {
-    // Scenario: one refresh reads the clock once, for the fetch instant, when no observer is set;
-    // with an observer that wants durations it reads it twice more.
+    // Scenario: one refresh reads the clock twice when no observer is set, for the fetch instant
+    // and for the summary handed to the store; with an observer that wants durations it reads it
+    // twice more.
     const reads = async (observer: SubscriptionObserver | null): Promise<number> => {
       const { source, clock, refresher } = observed(observer)
       const now = jest.spyOn(clock, 'now')
@@ -499,8 +500,8 @@ describe('SnapshotRefresher observer', () => {
       await refresher.refresh(ACCOUNT)
       return now.mock.calls.length
     }
-    expect(await reads(null)).toBe(1)
-    expect(await reads({ onRefresh: jest.fn() })).toBe(3)
+    expect(await reads(null)).toBe(2)
+    expect(await reads({ onRefresh: jest.fn() })).toBe(4)
   })
 })
 

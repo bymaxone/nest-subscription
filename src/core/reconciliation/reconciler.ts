@@ -9,6 +9,9 @@
 import { Inject, Injectable } from '@nestjs/common'
 
 import {
+  DEFAULT_RECONCILE_BATCH_SIZE,
+  DEFAULT_RECONCILE_CALLS_PER_SECOND,
+  ReconciliationLog,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_STORE,
@@ -16,7 +19,8 @@ import {
   decodeAccountKey,
   type AccountReference,
   type Clock,
-  type SubscriptionStore
+  type SubscriptionStore,
+  hasTenant
 } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
@@ -26,15 +30,10 @@ import { ObserverBridge } from '../observer/observer-bridge'
 import type { ReconcileOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
-import { hasTenant } from '../tenant'
 import { RateLimiter, type Wait } from './rate-limiter'
 
 /** The most keys one listing asks for while accounts are being refreshed. */
 const PAGE_SIZE = 100
-/** The most accounts a run attempts when the caller does not say. */
-const DEFAULT_BATCH_SIZE = 100
-/** The most source reads a run starts in one second when the caller does not say. */
-const DEFAULT_MAX_CALLS_PER_SECOND = 10
 /** The length of the window the rate is measured in. */
 const RATE_WINDOW_MS = 1000
 
@@ -94,6 +93,8 @@ export interface ReconcileResult {
 
 /** The settings of a run, with defaults applied and every value checked. */
 interface RunConfig {
+  /** When the run started, in milliseconds since the epoch. */
+  readonly startedAtMs: number
   /** The instant before which a snapshot must have been fetched to be reconciled. */
   readonly olderThan: string
   readonly batchSize: number
@@ -118,7 +119,8 @@ export class Reconciler {
     @Inject(SnapshotRefresher) private readonly refresher: SnapshotRefresher,
     @Inject(SUBSCRIPTION_OPTIONS) private readonly options: ResolvedSubscriptionOptions,
     @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
-    @Inject(ObserverBridge) private readonly observer: ObserverBridge
+    @Inject(ObserverBridge) private readonly observer: ObserverBridge,
+    @Inject(ReconciliationLog) private readonly log: ReconciliationLog
   ) {}
 
   /**
@@ -151,7 +153,19 @@ export class Reconciler {
       return result
     } finally {
       this.observer.reconcile(outcome, tally.refreshed, tally.failed, started)
+      this.#remember(outcome, tally, config.startedAtMs)
     }
+  }
+
+  /**
+   * Records the run as the last one of this process. A clock that gives no real instant leaves the
+   * record as it was, so that the result or the failure of the run still reaches the caller.
+   */
+  #remember(outcome: ReconcileOutcome, tally: Tally, startedAtMs: number): void {
+    const ended = this.clock.now()
+    const durationMs = ended.getTime() - startedAtMs
+    if (!Number.isFinite(durationMs)) return
+    this.log.record({ outcome, ...tally, durationMs, endedAt: ended.toISOString() })
   }
 
   /** The work of one run, counting each account into `tally` as it goes. */
@@ -219,8 +233,9 @@ export class Reconciler {
   /** Applies the defaults and refuses a value out of range. */
   #configure(input: ReconcileOptions): RunConfig {
     const olderThanMs = input.olderThanMs ?? this.options.maxSnapshotAgeMs
-    const batchSize = input.batchSize ?? DEFAULT_BATCH_SIZE
-    const threshold = new Date(this.clock.now().getTime() - olderThanMs)
+    const batchSize = input.batchSize ?? DEFAULT_RECONCILE_BATCH_SIZE
+    const startedAtMs = this.clock.now().getTime()
+    const threshold = new Date(startedAtMs - olderThanMs)
     if (
       !Number.isInteger(batchSize) ||
       batchSize < 1 ||
@@ -230,13 +245,14 @@ export class Reconciler {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     }
     return {
+      startedAtMs,
       olderThan: threshold.toISOString(),
       batchSize,
       cursor: input.cursor ?? null,
       pendingCursor: input.pendingCursor ?? null,
       limiter: new RateLimiter(
         this.clock,
-        input.maxCallsPerSecond ?? DEFAULT_MAX_CALLS_PER_SECOND,
+        input.maxCallsPerSecond ?? DEFAULT_RECONCILE_CALLS_PER_SECOND,
         RATE_WINDOW_MS
       )
     }
@@ -267,7 +283,7 @@ export class Reconciler {
   /** Refreshes one account and counts the outcome; a failure is counted and goes no further. */
   async #refreshOne(account: AccountReference, tally: Tally): Promise<void> {
     try {
-      const { delivery } = await this.refresher.refresh(account)
+      const { delivery } = await this.refresher.refresh(account, 'reconciliation')
       // The run is done with an account when the host has heard of its changes, so a run never
       // leaves a hook call running after it returns.
       await delivery
