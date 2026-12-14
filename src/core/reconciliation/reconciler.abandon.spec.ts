@@ -60,18 +60,12 @@ interface Built {
   readonly calls: Record<keyof Holds, number>
 }
 
-/** A reconciler over pages of at most two keys, holding the one call a case names. */
-function setup(holds: Holds): Built {
-  const source = new FakeSubscriptionSource()
-  const store = new InMemorySubscriptionStore({ logger: () => undefined })
-  const clock = new ManualClock(T0)
-  const held = gate()
-  const calls = { purge: 0, pending: 0, stale: 0, read: 0, hook: 0 }
-  const step = async (name: keyof Holds): Promise<void> => {
-    calls[name] += 1
-    if (holds[name] === calls[name]) await held.pass()
-  }
-  const view: SubscriptionStore = {
+/** The store behind pages of at most two keys, passing each step through `step`. */
+function viewOf(
+  store: InMemorySubscriptionStore,
+  step: (name: keyof Holds) => Promise<void>
+): SubscriptionStore {
+  return {
     getSnapshot: (key) => store.getSnapshot(key),
     putSnapshot: (key, snapshot, changes, at) => store.putSnapshot(key, snapshot, changes, at),
     clearPendingChanges: (key, keys) => store.clearPendingChanges(key, keys),
@@ -90,6 +84,20 @@ function setup(holds: Holds): Built {
       return store.listStaleKeys(olderThan, Math.min(limit, 2), cursor)
     }
   }
+}
+
+/** A reconciler over pages of at most two keys, holding the one call a case names. */
+function setup(holds: Holds): Built {
+  const source = new FakeSubscriptionSource()
+  const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const clock = new ManualClock(T0)
+  const held = gate()
+  const calls = { purge: 0, pending: 0, stale: 0, read: 0, hook: 0 }
+  const step = async (name: keyof Holds): Promise<void> => {
+    calls[name] += 1
+    if (holds[name] === calls[name]) await held.pass()
+  }
+  const view = viewOf(store, step)
   const read = source.readAccount.bind(source)
   source.readAccount = async (account) => {
     await step('read')
