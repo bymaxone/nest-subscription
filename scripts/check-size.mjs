@@ -56,14 +56,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
 // actions.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 21705 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 21824 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3595 },
-  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 2971 },
+  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 3157 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 9196 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10063 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 7619 }
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 7941 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

@@ -619,11 +619,12 @@ export class AdminSubscriptionsModule {}
 
 The reads that reach the store also take a `signal`.
 
-| Option of `forRoot` and `forRootAsync` | Default | Ceiling | Meaning                                    |
-| -------------------------------------- | ------- | ------- | ------------------------------------------ |
-| `defaultPageSize`                      | 50      | 1000    | The page size of a listing that names none |
-| `maxPageSize`                          | 200     | 1000    | The largest `limit` a caller may ask for   |
-| `timeoutMs`                            | 10 000  | 60 000  | How long one read of the store may take    |
+| Option of `forRoot` and `forRootAsync` | Default | Ceiling   | Meaning                                      |
+| -------------------------------------- | ------- | --------- | -------------------------------------------- |
+| `defaultPageSize`                      | 50      | 1000      | The page size of a listing that names none   |
+| `maxPageSize`                          | 200     | 1000      | The largest `limit` a caller may ask for     |
+| `timeoutMs`                            | 10 000  | 60 000    | How long one read of the store may take      |
+| `reconcileDeadlineMs`                  | none    | 3 600 000 | How long `runReconciliation` waits for a run |
 
 A value out of range is refused, never lowered: an option stops the boot with `SUBSCRIPTION_CONFIG_INVALID`, and a parameter is refused with `SUBSCRIPTION_INVALID_INPUT`. An account or tenant identifier is at most 256 characters. A store that fails or takes too long is `SUBSCRIPTION_STORE_UNAVAILABLE`.
 
@@ -701,7 +702,11 @@ What to know before exposing them:
 
 - **One reconciliation at a time per process.** A second one is `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`. It is not a lock across instances, and it does not see runs your own scheduler starts: with more than one instance, run reconciliation from your queue or scheduler.
 - **A refresh joins a read of the same account that is already in flight.** The stored row then keeps that read's trigger. The audit entry is `succeeded` either way, and its `isSnapshotWritten` says whether the store took what was read.
-- **A run is not bounded by `timeoutMs`.** One that never settles, such as on a store or source call that hangs, keeps every later one refused until the process restarts, so bound the calls of your store and source.
+- **A run is not bounded by `timeoutMs`.** Without `reconcileDeadlineMs`, one that never settles, such as on a store or source call that hangs, keeps every later one refused until the process restarts, so bound the calls of your store and source.
+- **`reconcileDeadlineMs` bounds the wait, not the call in flight.** Past it `runReconciliation` answers what the run did so far with `isDeadlineReached: true`, the next run is accepted, and the abandoned one starts no further page, account or redelivery. Each cursor it answers is where to go on: after the last page that listing finished, or as the run was given it when it finished none. Pass both back as usual; with the flag a `null` does not say that a listing is exhausted, and the next run may start it from the beginning; with no hook `pendingCursor` is `null` or as given. A page that outlasts the deadline moves no cursor, so the next run starts it again; if its accounts keep failing slowly, no run gets past it. Lower `batchSize`.
+- The audit entry of a run past its deadline is `succeeded`, not `failed`: nothing was refused and the counts are real. Filter on `details.isDeadlineReached` to find those runs. It is written once, at the deadline.
+- The source, store or hook call in flight at the deadline is not cancelled, and what it writes is still written. A refresh that never settles keeps its account's single flight: a later run that lists the account joins it and reaches its own deadline there.
+- `getLastReconciliation()` shows an abandoned run once its last call settles, unless a run that started after it is already recorded.
 
 ### Listing in your store
 

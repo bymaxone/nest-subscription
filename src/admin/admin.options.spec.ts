@@ -48,6 +48,28 @@ describe('resolveAdminOptions', () => {
   })
 })
 
+describe('the reconciliation deadline', () => {
+  it.each([1, 3_600_000])('keeps %s', (reconcileDeadlineMs) => {
+    // Scenario: both ends of the range.
+    expect(resolveAdminOptions({ reconcileDeadlineMs })).toStrictEqual({
+      defaultPageSize: 50,
+      maxPageSize: 200,
+      timeoutMs: 10_000,
+      reconcileDeadlineMs
+    })
+  })
+
+  it.each([0, -1, 1.5, 3_600_001, '1000', null, Number.NaN])('refuses %s', (value) => {
+    // Scenario: a deadline that is not a whole number in range.
+    expect(() => resolveAdminOptions({ reconcileDeadlineMs: value })).toThrow(
+      expect.objectContaining({
+        code: 'SUBSCRIPTION_CONFIG_INVALID',
+        optionPaths: ['reconcileDeadlineMs']
+      })
+    )
+  })
+})
+
 describe('the audit option', () => {
   it.each<[string, unknown]>([
     ['null', null],

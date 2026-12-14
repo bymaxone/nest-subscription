@@ -27,16 +27,25 @@ describe('ReconciliationLog', () => {
   it('holds the latest run only', () => {
     // Scenario: two runs, one after the other.
     const log = new ReconciliationLog()
-    log.record(RUN)
-    log.record({ ...RUN, outcome: 'failed', refreshed: 0 })
+    log.record(RUN, log.start(), false)
+    log.record({ ...RUN, outcome: 'failed', refreshed: 0 }, log.start(), false)
     expect(log.last()).toEqual({ ...RUN, outcome: 'failed', refreshed: 0 })
+  })
+
+  it('takes an abandoned run when no later one is on record', () => {
+    // Scenario: the run on record is this one, so no run started after it.
+    const log = new ReconciliationLog()
+    const ticket = log.start()
+    log.record(RUN, ticket, false)
+    log.record({ ...RUN, refreshed: 0 }, ticket, true)
+    expect(log.last()).toMatchObject({ refreshed: 0 })
   })
 
   it('is not changed by what is done to the object recorded or read', () => {
     // Scenario: the caller keeps and changes both objects.
     const log = new ReconciliationLog()
     const given = { ...RUN }
-    log.record(given)
+    log.record(given, log.start(), false)
     given.refreshed = 99
     Object.assign(log.last() as object, { failed: 99 })
     expect(log.last()).toEqual(RUN)

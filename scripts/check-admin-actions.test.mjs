@@ -84,6 +84,16 @@ describe('the admin actions gate', () => {
     ['another member of the operations', SITE, inSite('return this.subscriptions.purge()')],
     ['a computed member', SITE, inSite('return this.subscriptions[x]')],
     ['the class passed whole', SITE, inSite('return Object.values(this)')],
+    ['the run key returned', SITE, inSite('return RUN_CONTROL')],
+    ['the run key read from the options', SITE, inSite('return x[RUN_CONTROL]')],
+    ['the run key on another object', SITE, inSite('return { [RUN_CONTROL]: x }')],
+    ['the run key handed to another call', SITE, inSite('return String({ [RUN_CONTROL]: x })')],
+    ['the run key re-exported', SITE, line('export { RUN_CONTROL }')],
+    [
+      'the run key under another name',
+      SITE,
+      line(`import { RUN_CONTROL as other } from '${INTERNAL}'`)
+    ],
     ['the token used elsewhere in the site', SITE, line('export const t = SUBSCRIPTION_ACTIONS')],
     ['an action outside the trail', SERVICE, inService('return this.actions.reconciliationRun(x)')],
     [
@@ -149,7 +159,12 @@ describe('the admin actions gate', () => {
     })
   }
 
-  for (const name of ['REFRESH_REPORTING', 'SUBSCRIPTION_ACTIONS', 'SubscriptionActions']) {
+  for (const name of [
+    'REFRESH_REPORTING',
+    'RUN_CONTROL',
+    'SUBSCRIPTION_ACTIONS',
+    'SubscriptionActions'
+  ]) {
     it(`leaves ${name} to the site, as the read-only gate holds`, () => {
       // Scenario: a second file imports what leads to the operations.
       const edit = line(`import { ${name} as other } from '${INTERNAL}'`)

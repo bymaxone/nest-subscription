@@ -41,6 +41,8 @@ export interface SubscriptionAdminAuditDetails {
   readonly refreshed?: number
   /** Of a reconciliation run: the accounts that failed. */
   readonly failed?: number
+  /** Of a reconciliation run: its deadline passed and the counts are those at that moment. */
+  readonly isDeadlineReached?: true
 }
 
 /** One entry of the audit log. */

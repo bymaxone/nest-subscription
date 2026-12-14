@@ -11,6 +11,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import {
   DEFAULT_RECONCILE_BATCH_SIZE,
   DEFAULT_RECONCILE_CALLS_PER_SECOND,
+  RUN_CONTROL,
   ReconciliationLog,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OPTIONS,
@@ -19,6 +20,7 @@ import {
   decodeAccountKey,
   type AccountReference,
   type Clock,
+  type RunControl,
   type SubscriptionStore,
   hasTenant
 } from '@bymax-one/nest-subscription/internal'
@@ -104,10 +106,13 @@ interface RunConfig {
   readonly limiter: RateLimiter
 }
 
-/** How many accounts were refreshed and how many failed so far in one run. */
-interface Tally {
-  refreshed: number
-  failed: number
+/** The result of a run: its counts and where the next one goes on. */
+function resultOf(
+  { refreshed, failed }: RunControl,
+  cursor: string | null,
+  pendingCursor: string | null
+): ReconcileResult {
+  return { refreshed, failed, cursor, pendingCursor }
 }
 
 /** Reconciles stale snapshots through the refresher, so each account keeps one source read at a time. */
@@ -138,22 +143,31 @@ export class Reconciler {
    * before anything is listed or read. A failure of the store's listing, of pending changes or of
    * stale snapshots, rejects the run.
    */
-  async run(input: ReconcileOptions): Promise<ReconcileResult> {
+  async run(
+    input: ReconcileOptions & { readonly [RUN_CONTROL]?: RunControl }
+  ): Promise<ReconcileResult> {
     const config = this.#configure(input)
     const started = this.observer.mark()
-    const tally: Tally = { refreshed: 0, failed: 0 }
+    const progress: RunControl = input[RUN_CONTROL] ?? {
+      isAbandoned: false,
+      refreshed: 0,
+      failed: 0,
+      cursor: config.cursor,
+      pendingCursor: config.pendingCursor
+    }
+    const ticket = this.log.start()
     let outcome: ReconcileOutcome = 'failed'
     try {
       const result = await this.observer.trace(
         'subscription.reconcile',
-        () => this.#reconcile(config, input.wait, tally),
+        () => this.#reconcile(config, input.wait, progress),
         () => 'completed'
       )
       outcome = 'completed'
       return result
     } finally {
-      this.observer.reconcile(outcome, tally.refreshed, tally.failed, started)
-      this.#remember(outcome, tally, config.startedAtMs)
+      this.observer.reconcile(outcome, progress.refreshed, progress.failed, started)
+      this.#remember(outcome, progress, ticket, config.startedAtMs)
     }
   }
 
@@ -161,21 +175,31 @@ export class Reconciler {
    * Records the run as the last one of this process. A clock that gives no real instant leaves the
    * record as it was, so that the result or the failure of the run still reaches the caller.
    */
-  #remember(outcome: ReconcileOutcome, tally: Tally, startedAtMs: number): void {
+  #remember(
+    outcome: ReconcileOutcome,
+    progress: RunControl,
+    ticket: number,
+    startedAtMs: number
+  ): void {
     const ended = this.clock.now()
     const durationMs = ended.getTime() - startedAtMs
     if (!Number.isFinite(durationMs)) return
-    this.log.record({ outcome, ...tally, durationMs, endedAt: ended.toISOString() })
+    const { refreshed, failed, isAbandoned } = progress
+    const run = { outcome, refreshed, failed, durationMs, endedAt: ended.toISOString() }
+    this.log.record(run, ticket, isAbandoned)
   }
 
-  /** The work of one run, counting each account into `tally` as it goes. */
+  /**
+   * The work of one run, counting each account into `progress` as it goes. Once the caller has
+   * abandoned the run it starts no further page, account or redelivery.
+   */
   async #reconcile(
     config: RunConfig,
     wait: Wait | undefined,
-    tally: Tally
+    progress: RunControl
   ): Promise<ReconcileResult> {
     await this.#purgeEvents()
-    const pendingCursor = await this.#deliverPending(config.batchSize, config.pendingCursor)
+    const pendingCursor = await this.#deliverPending(config.batchSize, progress)
     const { limiter, olderThan } = config
     let budget = config.batchSize
     let cursor = config.cursor
@@ -184,12 +208,14 @@ export class Reconciler {
       // ends between pages and the cursor it returns is exactly where it stopped.
       const slots = wait === undefined ? limiter.available() : budget
       const limit = Math.min(PAGE_SIZE, budget, slots)
-      if (limit === 0) return { ...tally, cursor, pendingCursor }
+      if (limit === 0 || progress.isAbandoned) return resultOf(progress, cursor, pendingCursor)
       const page = await this.store.listStaleKeys(olderThan, limit, cursor)
-      await this.#work(page.keys, limiter, wait, tally)
+      await this.#work(page.keys, limiter, wait, progress)
+      if (progress.isAbandoned) return resultOf(progress, cursor, pendingCursor)
       budget -= page.keys.length
       cursor = page.nextCursor
-      if (cursor === null) return { ...tally, cursor, pendingCursor }
+      progress.cursor = cursor
+      if (cursor === null) return resultOf(progress, cursor, pendingCursor)
     }
   }
 
@@ -213,18 +239,23 @@ export class Reconciler {
    * one whose key the library cannot use is skipped. Returns where to go on, or `null` when the
    * listing is exhausted or there is no hook.
    */
-  async #deliverPending(batchSize: number, from: string | null): Promise<string | null> {
-    if (this.dispatcher === null) return null
+  async #deliverPending(batchSize: number, progress: RunControl): Promise<string | null> {
+    if (this.dispatcher === null) {
+      progress.pendingCursor = null
+      return null
+    }
     let budget = batchSize
-    let cursor = from
-    while (budget > 0) {
+    let cursor = progress.pendingCursor
+    while (budget > 0 && !progress.isAbandoned) {
       const page = await this.store.listKeysWithPendingChanges(Math.min(PAGE_SIZE, budget), cursor)
       for (const key of page.keys) {
+        if (progress.isAbandoned) return cursor
         const account = this.#accountOf(key)
         if (account !== null) await this.dispatcher.redeliver(key, account)
       }
       budget -= page.keys.length
       cursor = page.nextCursor
+      progress.pendingCursor = cursor
       if (cursor === null) return null
     }
     return cursor
@@ -266,30 +297,31 @@ export class Reconciler {
     keys: readonly string[],
     limiter: RateLimiter,
     wait: Wait | undefined,
-    tally: Tally
+    progress: RunControl
   ): Promise<void> {
     for (const key of keys) {
+      if (progress.isAbandoned) return
       const account = this.#accountOf(key)
       if (account === null) {
-        tally.failed += 1
+        progress.failed += 1
       } else {
         if (wait === undefined) limiter.tryAcquire()
         else await limiter.acquire(wait)
-        await this.#refreshOne(account, tally)
+        await this.#refreshOne(account, progress)
       }
     }
   }
 
   /** Refreshes one account and counts the outcome; a failure is counted and goes no further. */
-  async #refreshOne(account: AccountReference, tally: Tally): Promise<void> {
+  async #refreshOne(account: AccountReference, progress: RunControl): Promise<void> {
     try {
       const { delivery } = await this.refresher.refresh(account, 'reconciliation')
       // The run is done with an account when the host has heard of its changes, so a run never
       // leaves a hook call running after it returns.
       await delivery
-      tally.refreshed += 1
+      progress.refreshed += 1
     } catch {
-      tally.failed += 1
+      progress.failed += 1
     }
   }
 

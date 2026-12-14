@@ -14,7 +14,19 @@ export type ResolvedOptionsServeTheAdminReads = Expect<
 >
 
 /** The admin declares its own shapes of a run, which must stay the reconciler's. */
-export type ARunAnswersWhatTheReconcilerDoes = Expect<Equal<AdminReconcileResult, ReconcileResult>>
+export type ARunAnswersWhatTheReconcilerDoes = Expect<
+  Equal<Omit<AdminReconcileResult, 'isDeadlineReached'>, ReconcileResult>
+>
+
+/** A deadline adds only its flag, which an answer may leave out. */
+export type ADeadlineOnlyAddsItsFlag = Expect<
+  Equal<Exclude<keyof AdminReconcileResult, keyof ReconcileResult>, 'isDeadlineReached'>
+>
+
+/** What the reconciler answers may be returned as the admin's answer as it is. */
+export type AReconcilerResultIsAnAdminAnswer = Expect<
+  Assignable<ReconcileResult, AdminReconcileResult>
+>
 
 export type ARunTakesTheReconcilersOptionsWithoutTheWait = Expect<
   Equal<keyof RunReconciliationParams, Exclude<keyof ReconcileOptions, 'wait'> | 'actor'>

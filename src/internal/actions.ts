@@ -14,6 +14,28 @@ import type { AccountReference } from './source.port'
  */
 export const REFRESH_REPORTING = Symbol('SUBSCRIPTION_REFRESH_REPORTING')
 
+/**
+ * The key of the control a caller puts on the options of a run it may abandon. A module-local
+ * symbol, so no value from a request can name it.
+ *
+ * @internal Unstable: the admin actions are its only caller.
+ */
+export const RUN_CONTROL = Symbol('SUBSCRIPTION_RUN_CONTROL')
+
+/** What a run and a caller that may abandon it share. The run keeps the progress current. */
+export interface RunControl {
+  /** Set by the caller: the run starts no further page, account or redelivery. */
+  isAbandoned: boolean
+  /** Accounts refreshed so far. */
+  refreshed: number
+  /** Accounts that failed so far. */
+  failed: number
+  /** The `cursor` after the last page of stale accounts the run finished. */
+  cursor: string | null
+  /** The `pendingCursor` after the last page of pending changes the run finished. */
+  pendingCursor: string | null
+}
+
 /** The options of one reconciliation run, without the wait a scheduler may pass. */
 export interface ReconcileCall {
   readonly olderThanMs?: number
@@ -40,5 +62,7 @@ export interface SubscriptionActions {
   /** As `refresh`, plus whether the store took the snapshot just read. */
   [REFRESH_REPORTING](account: AccountReference): Promise<{ readonly isSnapshotWritten: boolean }>
   /** As `SubscriptionService.reconcile`. */
-  reconcile(options: ReconcileCall): Promise<ReconcileTally>
+  reconcile(
+    options: ReconcileCall & { readonly [RUN_CONTROL]?: RunControl }
+  ): Promise<ReconcileTally>
 }

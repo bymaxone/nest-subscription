@@ -6,6 +6,7 @@ import type { Config } from 'jest'
  * `jest.repository.config.ts`.
  */
 const REPOSITORY_SPECS = [
+  '<rootDir>/check-file-length\\.spec\\.ts$',
   '<rootDir>/check-function-length(\\.baseline|\\.key)?\\.spec\\.ts$',
   '<rootDir>/socket-gate\\.spec\\.ts$'
 ]

@@ -18,6 +18,12 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Added
+
+- `./admin`: the module option `reconcileDeadlineMs`, a whole number of milliseconds from 1 to 3,600,000. Past it `runReconciliation` answers the counts and cursors so far with `isDeadlineReached: true`, audits the run as `succeeded` with that flag, accepts the next run, and the abandoned run starts no further page, account or redelivery. The call in flight is not cancelled.
+
+**Apply to a derived backend:** nothing is required. The option has no default and without it a run is waited for to its end, as before.
+
 ### Changed
 
 - `./admin`: `runReconciliation` refuses a `cursor` or `pendingCursor` longer than 4096 characters with `SUBSCRIPTION_INVALID_INPUT`. A store whose reconciliation cursors are longer than that cannot resume a run through this service.
