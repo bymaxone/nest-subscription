@@ -43,6 +43,22 @@ describe('SubscriptionError', () => {
     expect(serialized).not.toContain('sentinel-secret-value')
   })
 
+  it('serializes the details of a refused parameter, as its own frozen copy', () => {
+    // Scenario: a refusal names the parameter; a caller's extra key is not carried.
+    const given = { field: 'actor', value: 'x' } as const
+    const error = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, { details: given })
+    expect(error.details).toStrictEqual({ field: 'actor' })
+    expect(Object.isFrozen(error.details)).toBe(true)
+    expect(error.toJSON()).toStrictEqual({
+      code: 'SUBSCRIPTION_INVALID_INPUT',
+      message: SUBSCRIPTION_ERROR_MESSAGES.SUBSCRIPTION_INVALID_INPUT,
+      details: { field: 'actor' }
+    })
+    const plain = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+    expect(plain.details).toBeNull()
+    expect(Object.keys(plain.toJSON())).toStrictEqual(['code', 'message'])
+  })
+
   it('has no option paths when none are given', () => {
     // Scenario: an error raised without paths exposes an empty list and keeps the fixed message.
     const error = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID)

@@ -6,7 +6,9 @@ import type {
   AgedSnapshot,
   ReconciliationRun,
   SnapshotTrigger,
-  SourceDescription
+  SourceDescription,
+  ReconcileCall,
+  ReconcileTally
 } from '@bymax-one/nest-subscription/internal'
 import type {
   AccountStatus,
@@ -15,6 +17,8 @@ import type {
   SubscriptionRecord,
   WillRenew
 } from '@bymax-one/nest-subscription/shared'
+
+import type { AdminActor } from './admin-audit'
 
 /** The parameters of a listing. */
 export interface ListAccountsParams {
@@ -149,3 +153,18 @@ export interface SubscriptionAdminConfig {
 
 /** The last reconciliation run of this process. */
 export type LastReconciliationView = ReconciliationRun
+
+/** The parameters of {@link SubscriptionAdminActionsService.refreshAccount}. */
+export interface RefreshAccountParams extends GetAccountParams {
+  /** Who asks, from the application's verified authentication. */
+  readonly actor: AdminActor
+}
+
+/** The parameters of {@link SubscriptionAdminActionsService.runReconciliation}. */
+export type RunReconciliationParams = ReconcileCall & {
+  /** Who asks, from the application's verified authentication. */
+  readonly actor: AdminActor
+}
+
+/** What one reconciliation run did and where the next one goes on from. */
+export type AdminReconcileResult = ReconcileTally

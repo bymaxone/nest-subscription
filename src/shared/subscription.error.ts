@@ -21,6 +21,12 @@ function composeMessage(
     : `${String(fixed)} Offending options: ${optionPaths.join(', ')}.`
 }
 
+/** What a refusal says about the parameter it refused: its name, never its value. */
+export interface SubscriptionErrorDetails {
+  /** The parameter that was refused. */
+  readonly field: 'actor'
+}
+
 /**
  * The error every part of the library raises. The message is the fixed text of the code, so it
  * never holds an account or tenant identifier, a secret or a provider payload. The optional cause
@@ -37,23 +43,37 @@ export class SubscriptionError extends Error {
   /** The paths of the offending options, in the order they were given; empty when none apply. */
   readonly optionPaths: readonly string[]
 
+  /** The refused parameter; `null` when the error names none. */
+  readonly details: SubscriptionErrorDetails | null
+
   /**
    * @param code A code of the catalogue; its fixed message becomes the error's message.
-   * @param options The standard options bag, plus the option paths a configuration error names.
+   * @param options The standard options bag, plus the option paths a configuration error names and
+   * the details of a refused parameter.
    */
   constructor(
     code: SubscriptionErrorCode,
-    options?: { readonly cause?: unknown; readonly optionPaths?: readonly string[] }
+    options?: {
+      readonly cause?: unknown
+      readonly optionPaths?: readonly string[]
+      readonly details?: SubscriptionErrorDetails
+    }
   ) {
     const optionPaths = Object.freeze([...(options?.optionPaths ?? [])])
     super(composeMessage(code, optionPaths), options)
     this.name = 'SubscriptionError'
     this.code = code
     this.optionPaths = optionPaths
+    this.details = options?.details ? Object.freeze({ field: options.details.field }) : null
   }
 
-  /** The serialized form: the code and the message, nothing else. */
-  toJSON(): { readonly code: SubscriptionErrorCode; readonly message: string } {
-    return { code: this.code, message: this.message }
+  /** The serialized form: the code, the message and the details when there are any. */
+  toJSON(): {
+    readonly code: SubscriptionErrorCode
+    readonly message: string
+    readonly details?: SubscriptionErrorDetails
+  } {
+    const answer = { code: this.code, message: this.message }
+    return this.details === null ? answer : { ...answer, details: this.details }
   }
 }

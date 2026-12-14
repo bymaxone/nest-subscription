@@ -503,6 +503,7 @@ Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ 
 | `SUBSCRIPTION_CHANGE_READ_FAILED`        | The pending changes of an account could not be read              | yes                  |
 | `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`     | A failed webhook event could not be forgotten                    | yes                  |
 | `SUBSCRIPTION_EVENT_PURGE_FAILED`        | Old processed event identifiers could not be purged              | yes                  |
+| `SUBSCRIPTION_ADMIN_AUDIT_FAILED`        | The outcome of an admin action was not recorded                  | no                   |
 | `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once     | no                   |
 | `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
 | `SUBSCRIPTION_EVENT_UNIDENTIFIED`        | A provider event named only anonymous identifiers                | no                   |
@@ -567,7 +568,7 @@ What RevenueCat allows a server to do, by origin (version 2 of the API unless it
 
 ## 🔎 Admin reads
 
-`@bymax-one/nest-subscription/admin` is the read side of an operator screen: `SubscriptionAdminService` lists and counts accounts, shows one account, describes the configuration and reports the last reconciliation run. It writes nothing and reads no billing source.
+`@bymax-one/nest-subscription/admin` is the read side of an operator screen: `SubscriptionAdminService` lists and counts accounts, shows one account, describes the configuration and reports the last reconciliation run. It writes nothing and reads no billing source. What changes something is in a second class, `SubscriptionAdminActionsService`, shown under [Admin actions](#admin-actions).
 
 > **It authorizes no one.** The subpath mounts no route and checks no caller. A controller that exposes the service without a guard that admits only operators publishes the purchase state of every account to whoever can reach it.
 
@@ -626,6 +627,8 @@ The reads that reach the store also take a `signal`.
 
 A value out of range is refused, never lowered: an option stops the boot with `SUBSCRIPTION_CONFIG_INVALID`, and a parameter is refused with `SUBSCRIPTION_INVALID_INPUT`. An account or tenant identifier is at most 256 characters. A store that fails or takes too long is `SUBSCRIPTION_STORE_UNAVAILABLE`.
 
+`forRoot` and `forRootAsync` also take `audit`, the sink of the actions below. It has no default.
+
 What to know before showing these numbers:
 
 - **A listed status and a count are as of each account's last write.** An access that ended since then still shows as it was. `getAccount` works the status out at the instant of the read.
@@ -636,6 +639,69 @@ What to know before showing these numbers:
 - **`getAccount` leaves out the provider's customer identifier and never returns a provider management link**, and `describeConfig` reports a secret only as whether it is set.
 - **The views of `listAccounts` and `getAccount` hold the declared fields only.** Anything else your store puts beside them is left out.
 - **A stored snapshot that does not parse reads as none**, as the guard reads it; `getAccount` does not flag it as corrupt.
+
+### Admin actions
+
+`SubscriptionAdminActionsService`, exported by the same module, refreshes one account and runs one reconciliation. Every action that runs is recorded in an audit sink you provide, and without one every action is refused.
+
+> **It authorizes no one.** A route over these methods changes stored state and spends requests of your billing provider. Put your operator guard and a rate limit on it, and take the actor from your authentication, never from the request body.
+
+```ts
+// admin-actions.controller.ts
+import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common'
+import type { CanActivate } from '@nestjs/common'
+import { SubscriptionAdminActionsService } from '@bymax-one/nest-subscription/admin'
+import type { SubscriptionAdminAudit } from '@bymax-one/nest-subscription/admin'
+
+// Your own guards and audit log: one admits operators only, one limits what each may spend.
+declare class OperatorGuard implements CanActivate {
+  canActivate(): boolean
+}
+declare class RateLimitGuard implements CanActivate {
+  canActivate(): boolean
+}
+declare const auditLog: { append(event: object): Promise<void> }
+
+// The sink must answer within `timeoutMs`.
+const audit: SubscriptionAdminAudit = {
+  record: (event) => auditLog.append(event)
+}
+
+@Controller('admin/subscriptions')
+@UseGuards(OperatorGuard, RateLimitGuard)
+export class AdminActionsController {
+  constructor(private readonly actions: SubscriptionAdminActionsService) {}
+
+  @Post(':accountId/refresh')
+  refresh(@Param('accountId') accountId: string, @Req() request: { user: { id: string } }) {
+    return this.actions.refreshAccount({ accountId, actor: { id: request.user.id } })
+  }
+}
+
+// SubscriptionAdminModule.forRoot({ audit })
+```
+
+| Method                                                                                                | Action of the audit entry         | Returns                             |
+| ----------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------- |
+| `refreshAccount({ tenantId?, accountId, actor })`                                                     | `subscription.account.refresh`    | What `getAccount` returns, after it |
+| `runReconciliation({ actor, olderThanMs?, batchSize?, maxCallsPerSecond?, cursor?, pendingCursor? })` | `subscription.reconciliation.run` | The counts and cursors of the run   |
+
+The actor is `{ id, plane?, tenantId? }`; `id` has 1 to 200 printable characters. A missing or invalid actor is `SUBSCRIPTION_INVALID_INPUT` with `details.field` set to `actor`, and nothing is recorded or run.
+
+Each action that runs writes two entries, `requested` and then `succeeded` or `failed`:
+
+- `requested` is written first. If the sink throws or does not answer in `timeoutMs`, the action is refused with `SUBSCRIPTION_AUDIT_FAILED` and nothing runs. With no sink it is `SUBSCRIPTION_AUDIT_UNAVAILABLE`.
+- A failure to write the outcome never changes the result of an action that ran. It is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`.
+- An entry is a `SubscriptionAdminAuditEvent`. It holds no payload, secret or address.
+- A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run.
+- A refresh refuses, the same way, an `accountId` or `tenantId` with an unprintable character.
+- A process that stops between the two writes, or a `requested` write the sink completes after `timeoutMs` (the action is then refused), leaves a `requested` entry with no outcome.
+
+What to know before exposing them:
+
+- **One reconciliation at a time per process.** A second one is `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS`. It is not a lock across instances, and it does not see runs your own scheduler starts: with more than one instance, run reconciliation from your queue or scheduler.
+- **A refresh joins a read of the same account that is already in flight.** The stored row then keeps that read's trigger. The audit entry is `succeeded` either way, and its `isSnapshotWritten` says whether the store took what was read.
+- **A run is not bounded by `timeoutMs`.** One that never settles, such as on a store or source call that hangs, keeps every later one refused until the process restarts, so bound the calls of your store and source.
 
 ### Listing in your store
 
@@ -907,7 +973,7 @@ The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm
 | `SubscriptionError`, `SUBSCRIPTION_ERROR_CODES`, `SubscriptionErrorCode`                                                                                                | errors           | The one error class and the closed catalogue                                                                                                                       |
 | `Secret`, `SECRET_PLACEHOLDER`, `encodeAccountKey`, `decodeAccountKey`, `hashAccountKey`, the `SUBSCRIPTION_*` injection tokens                                         | support          | Held secrets, account keys and the symbol tokens                                                                                                                   |
 
-`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SUBSCRIPTION_LOG_CODES` and its types, and `ACCOUNT_STATUSES`, `AccountStatus`, `AccountSummary`, `summarizeSnapshot` and `isAccessHeld`; the root exports `ACCOUNT_STATUSES` and `summarizeSnapshot` too. `./admin` exports `SubscriptionAdminModule`, `SubscriptionAdminService`, their option, parameter and view types, and the `ADMIN_WAIT` and `SUBSCRIPTION_ADMIN_OPTIONS` tokens, shown under [Admin reads](#-admin-reads).
+`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SUBSCRIPTION_LOG_CODES` and its types, and `ACCOUNT_STATUSES`, `AccountStatus`, `AccountSummary`, `summarizeSnapshot` and `isAccessHeld`; the root exports `ACCOUNT_STATUSES` and `summarizeSnapshot` too. `./admin` exports `SubscriptionAdminModule`, `SubscriptionAdminService`, `SubscriptionAdminActionsService`, their option, parameter, view and audit types, `ADMIN_ACTIONS`, and the `ADMIN_WAIT`, `SUBSCRIPTION_ADMIN_OPTIONS` and `SUBSCRIPTION_ADMIN_AUDIT` tokens, shown under [Admin reads](#-admin-reads). `./shared` and the root also export the `SubscriptionErrorDetails` type.
 
 ### Examples by subpath
 
@@ -1038,19 +1104,22 @@ for (const { name, run } of storeConformanceCases()) {
 
 Every error the library raises is a `SubscriptionError` with one of these codes. The codes are exported as `SUBSCRIPTION_ERROR_CODES` from the root and from `./shared`, and a test fails if this table and the catalogue differ.
 
-| Code                                  | Meaning                                              | Raised or answered by                                                                                                            |
-| ------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `SUBSCRIPTION_WEBHOOK_REFUSED`        | The webhook request was refused.                     | The webhook answer, `401`, for any failed check                                                                                  |
-| `SUBSCRIPTION_ACCOUNT_UNKNOWN`        | The account or subscription is not known.            | A management operation on a record the caller's snapshot does not hold                                                           |
-| `SUBSCRIPTION_UNAUTHENTICATED`        | The request carries no account.                      | The guard, `401`                                                                                                                 |
-| `SUBSCRIPTION_ENTITLEMENT_REQUIRED`   | The required entitlement is not held.                | The guard, `403`                                                                                                                 |
-| `SUBSCRIPTION_NO_ACCESS`              | The subscription does not give access.               | The guard, `403`                                                                                                                 |
-| `SUBSCRIPTION_SOURCE_UNAVAILABLE`     | The billing source could not be read.                | The guard, `503`; the webhook answer, `503`; `refresh`, also when it gives up on a contended store; the operations; the adapter  |
-| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` | The operation is not possible for this subscription. | `listAccounts` and `countByStatus` of `./admin`, when the store cannot list or count                                             |
-| `SUBSCRIPTION_CONFIG_MISSING`         | A required option is missing.                        | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID` |
-| `SUBSCRIPTION_CONFIG_INVALID`         | An option is invalid.                                | Module and adapter validation at boot                                                                                            |
-| `SUBSCRIPTION_INVALID_INPUT`          | An argument is invalid.                              | A blank account, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit     |
-| `SUBSCRIPTION_STORE_UNAVAILABLE`      | The subscription store could not be read.            | The admin reads of `./admin`                                                                                                     |
+| Code                                      | Meaning                                                  | Raised or answered by                                                                                                            |
+| ----------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `SUBSCRIPTION_WEBHOOK_REFUSED`            | The webhook request was refused.                         | The webhook answer, `401`, for any failed check                                                                                  |
+| `SUBSCRIPTION_ACCOUNT_UNKNOWN`            | The account or subscription is not known.                | A management operation on a record the caller's snapshot does not hold                                                           |
+| `SUBSCRIPTION_UNAUTHENTICATED`            | The request carries no account.                          | The guard, `401`                                                                                                                 |
+| `SUBSCRIPTION_ENTITLEMENT_REQUIRED`       | The required entitlement is not held.                    | The guard, `403`                                                                                                                 |
+| `SUBSCRIPTION_NO_ACCESS`                  | The subscription does not give access.                   | The guard, `403`                                                                                                                 |
+| `SUBSCRIPTION_SOURCE_UNAVAILABLE`         | The billing source could not be read.                    | The guard, `503`; the webhook answer, `503`; `refresh`, also when it gives up on a contended store; the operations; the adapter  |
+| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`     | The operation is not possible for this subscription.     | `listAccounts` and `countByStatus` of `./admin`, when the store cannot list or count                                             |
+| `SUBSCRIPTION_CONFIG_MISSING`             | A required option is missing.                            | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID` |
+| `SUBSCRIPTION_CONFIG_INVALID`             | An option is invalid.                                    | Module and adapter validation at boot                                                                                            |
+| `SUBSCRIPTION_INVALID_INPUT`              | An argument is invalid.                                  | A blank account, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit     |
+| `SUBSCRIPTION_STORE_UNAVAILABLE`          | The subscription store could not be read.                | The admin reads and actions of `./admin`                                                                                         |
+| `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS` | A reconciliation run is already in progress.             | `runReconciliation` of `./admin`; a route should answer `409`                                                                    |
+| `SUBSCRIPTION_AUDIT_UNAVAILABLE`          | The action is refused: no audit sink is configured.      | The actions of `./admin`, with no `audit` option; a route should answer `503`                                                    |
+| `SUBSCRIPTION_AUDIT_FAILED`               | The action is refused: the audit sink did not record it. | The actions of `./admin`, when the `requested` entry fails; a route should answer `503`                                          |
 
 ---
 

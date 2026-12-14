@@ -79,6 +79,8 @@ describe('entry points', () => {
         'SUBSCRIPTION_OPTIONS',
         'SUBSCRIPTION_SOURCE',
         'SUBSCRIPTION_STORE',
+        'SUBSCRIPTION_ACTIONS',
+        'REFRESH_REPORTING',
         'SECRET_PLACEHOLDER',
         'Secret',
         'SubscriptionError',
@@ -99,7 +101,7 @@ describe('entry points', () => {
         'withDeadline'
       ].sort()
     )
-    expect(Object.values(internal)).toHaveLength(24)
+    expect(Object.values(internal)).toHaveLength(26)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })
@@ -138,10 +140,13 @@ describe('entry points', () => {
   })
 
   it('exposes exactly the names of the admin subpath', () => {
-    // Scenario: the module, its service and the two tokens a test replaces.
+    // Scenario: the module, its two services, the action list and the three tokens.
     expect(Object.keys(admin).sort()).toEqual([
+      'ADMIN_ACTIONS',
       'ADMIN_WAIT',
+      'SUBSCRIPTION_ADMIN_AUDIT',
       'SUBSCRIPTION_ADMIN_OPTIONS',
+      'SubscriptionAdminActionsService',
       'SubscriptionAdminModule',
       'SubscriptionAdminService'
     ])

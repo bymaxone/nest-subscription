@@ -16,8 +16,10 @@ describe('internal entry point', () => {
     expect(Object.keys(entry).sort()).toEqual([
       'DEFAULT_RECONCILE_BATCH_SIZE',
       'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+      'REFRESH_REPORTING',
       'ReconciliationLog',
       'SECRET_PLACEHOLDER',
+      'SUBSCRIPTION_ACTIONS',
       'SUBSCRIPTION_CACHE',
       'SUBSCRIPTION_CLOCK',
       'SUBSCRIPTION_OBSERVER',

@@ -122,6 +122,9 @@ jobs:
       - name: Admin subpath only reads
         run: pnpm check:admin-readonly
 
+      - name: Every admin action runs inside the audit trail
+        run: pnpm check:admin-actions
+
       - name: Mutation directives parse and carry their reason
         run: pnpm check:mutants
       - name: Documentation snippets reference symbols that exist

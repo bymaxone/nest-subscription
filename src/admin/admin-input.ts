@@ -1,9 +1,9 @@
 /**
- * @fileoverview The validation of what a caller passes to an admin read. It reads untrusted values
- * and returns only what it checked.
+ * @fileoverview The validation of what a caller passes to an admin read or action. It reads
+ * untrusted values and returns only what it checked.
  * @layer admin
  */
-import { hasTenant, type AccountReference } from '@bymax-one/nest-subscription/internal'
+import { hasTenant, type ReconcileCall } from '@bymax-one/nest-subscription/internal'
 import {
   ACCOUNT_STATUSES,
   SUBSCRIPTION_ENVIRONMENTS,
@@ -13,10 +13,21 @@ import {
   type SubscriptionOrigin
 } from '@bymax-one/nest-subscription/shared'
 
-import { invalidInput } from './admin-errors'
+import type { AdminActor } from './admin-audit'
+import { invalidActor, invalidInput } from './admin-errors'
+import type { GetAccountParams } from './admin.types'
 
 /** The longest account or tenant identifier a read accepts. */
 export const MAX_IDENTIFIER_LENGTH = 256
+
+/** The longest value of an actor. */
+const MAX_ACTOR_LENGTH = 200
+
+/** A control, format, unassigned, line or paragraph character: none belongs in an audit entry. */
+const UNPRINTABLE = /[\p{C}\p{Zl}\p{Zp}]/u
+
+/** The furthest a `Date` reaches from the epoch: an age past it may give no threshold. */
+const MAX_AGE_MS = 8_640_000_000_000_000
 
 /** What a listing is restricted to. */
 export interface AccountFilter {
@@ -49,11 +60,24 @@ export function tenantOf(params: object, isMultiTenant: boolean): string | undef
 }
 
 /** The account one read is about. */
-export function accountOf(params: object, isMultiTenant: boolean): AccountReference {
+export function accountOf(
+  params: object,
+  isMultiTenant: boolean
+): Pick<GetAccountParams, 'accountId' | 'tenantId'> {
   const accountId = identifierOf(Reflect.get(params, 'accountId'))
   if (accountId === undefined) throw invalidInput()
   const tenantId = tenantOf(params, isMultiTenant)
   return tenantId === undefined ? { accountId } : { accountId, tenantId }
+}
+
+/** The account one action is about: its identifiers reach the audit entry, so they are printable. */
+export function actionAccountOf(
+  params: object,
+  isMultiTenant: boolean
+): Pick<GetAccountParams, 'accountId' | 'tenantId'> {
+  const account = accountOf(params, isMultiTenant)
+  if (Object.values(account).some((value) => UNPRINTABLE.test(value))) throw invalidInput()
+  return account
 }
 
 /** A non-empty subset of a catalogue with no repeats, in the catalogue's order. */
@@ -103,4 +127,64 @@ export function signalOf(params: object): AbortSignal | undefined {
   if (value === undefined) return undefined
   if (!(value instanceof AbortSignal)) throw invalidInput()
   return value
+}
+
+/** One value of an actor: non-blank printable text of bounded length. */
+function actorValueOf(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '') throw invalidActor()
+  if (value.length > MAX_ACTOR_LENGTH || UNPRINTABLE.test(value)) throw invalidActor()
+  return value
+}
+
+/** The actor of an action, as a frozen copy of the three values it may hold. */
+export function actorOf(params: object): AdminActor {
+  const given: unknown = Reflect.get(params, 'actor')
+  if (typeof given !== 'object' || given === null) throw invalidActor()
+  const id = actorValueOf(Reflect.get(given, 'id'))
+  const plane: unknown = Reflect.get(given, 'plane')
+  const tenantId: unknown = Reflect.get(given, 'tenantId')
+  return Object.freeze({
+    id,
+    ...(plane === undefined ? {} : { plane: actorValueOf(plane) }),
+    ...(tenantId === undefined ? {} : { tenantId: actorValueOf(tenantId) })
+  })
+}
+
+/** A position of a run: text a previous run returned, or `null`. */
+function isCursor(value: unknown): boolean {
+  return value === null || typeof value === 'string'
+}
+
+/** A whole number of at least one. */
+function isCount(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) >= 1
+}
+
+/** A finite age in milliseconds that a `Date` can reach back. */
+function isAge(value: unknown): boolean {
+  return typeof value === 'number' && value >= 0 && value <= MAX_AGE_MS
+}
+
+/** What each option of a run has to be. */
+const RUN_OPTIONS = {
+  olderThanMs: isAge,
+  batchSize: isCount,
+  maxCallsPerSecond: isCount,
+  cursor: isCursor,
+  pendingCursor: isCursor
+} satisfies Record<keyof ReconcileCall, (value: unknown) => boolean>
+
+/**
+ * The options of a reconciliation run, holding only what was given. Each is checked before the
+ * run is claimed or recorded, and no `wait` is taken from the caller.
+ */
+export function reconcileCallOf(params: object): ReconcileCall {
+  const call: Record<string, unknown> = {}
+  for (const [name, isValid] of Object.entries(RUN_OPTIONS)) {
+    const value: unknown = Reflect.get(params, name)
+    if (value === undefined) continue
+    if (!isValid(value)) throw invalidInput()
+    call[name] = value
+  }
+  return call
 }

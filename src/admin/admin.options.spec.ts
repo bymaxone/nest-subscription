@@ -3,7 +3,7 @@
  * refused and named, never lowered.
  * @layer admin
  */
-import { resolveAdminOptions } from './admin.options'
+import { auditOf, resolveAdminOptions } from './admin.options'
 
 describe('resolveAdminOptions', () => {
   it.each([undefined, null, {}, 'none'])('uses the defaults for %s', (options) => {
@@ -45,5 +45,39 @@ describe('resolveAdminOptions', () => {
     expect(() => resolveAdminOptions(options)).toThrow(
       expect.objectContaining({ code: 'SUBSCRIPTION_CONFIG_INVALID', optionPaths })
     )
+  })
+})
+
+describe('the audit option', () => {
+  it.each<[string, unknown]>([
+    ['null', null],
+    ['text', 'log'],
+    ['an object with no record', {}],
+    ['a record that is no function', { record: true }],
+    ['a function itself', () => undefined]
+  ])('refuses %s and names it', (_name, audit) => {
+    // Scenario: a sink that cannot record would refuse every action at run time.
+    expect(() => resolveAdminOptions({ audit })).toThrow(
+      expect.objectContaining({ optionPaths: ['audit'] })
+    )
+    expect(auditOf({ audit })).toBeNull()
+  })
+
+  it('names it beside the other offending options', () => {
+    // Scenario: two mistakes are reported at once.
+    expect(() => resolveAdminOptions({ timeoutMs: 0, audit: null })).toThrow(
+      expect.objectContaining({ optionPaths: ['timeoutMs', 'audit'] })
+    )
+  })
+
+  it('keeps the sink out of the resolved bounds and hands it out on its own', () => {
+    // Scenario: the bounds are what `describeConfig` reports.
+    class Sink {
+      record(): void {}
+    }
+    const audit = new Sink()
+    expect(Object.keys(resolveAdminOptions({ audit }))).not.toContain('audit')
+    expect(auditOf({ audit })).toBe(audit)
+    expect([auditOf(undefined), auditOf(null), auditOf({})]).toStrictEqual([null, null, null])
   })
 })

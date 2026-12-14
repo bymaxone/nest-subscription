@@ -4,6 +4,7 @@
  * resolved options satisfy it.
  * @layer admin
  */
+import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 
 /** What the admin reads of the host's configuration. */
 export interface AdminHostOptions {
@@ -35,4 +36,6 @@ export interface AdminHostOptions {
   readonly webhookDeadlineMs: number
   /** How long processed event identifiers are kept, in milliseconds. */
   readonly eventRetentionMs: number
+  /** Where the library writes its warnings. */
+  readonly logger: { warn(entry: SubscriptionLogEntry): void }
 }

@@ -35,7 +35,8 @@ const HOST: AdminHostOptions = {
   webhookController: false,
   webhookPath: null,
   webhookDeadlineMs: 5000,
-  eventRetentionMs: 7000
+  eventRetentionMs: 7000,
+  logger: { warn: () => undefined }
 }
 
 /** A wait that never ends by itself: only the signal it is given ends it. */

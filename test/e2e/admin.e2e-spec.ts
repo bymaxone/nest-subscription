@@ -40,6 +40,8 @@ import {
   createFailingStore
 } from '@bymax-one/nest-subscription/testing'
 
+import { heldWait } from './fixtures/held-wait'
+
 const T0 = '2026-01-01T00:00:00.000Z'
 const DAY = 86_400_000
 const LATER = '2026-03-01T00:00:00.000Z'
@@ -401,6 +403,8 @@ describe('admin reads', () => {
   it('stops waiting for a store that does not answer', async () => {
     // Scenario: a read the caller aborted, one it aborts while it waits and one over its limit.
     const store = memory()
+    // The time limit ends only when the case ends it, as the silent store is read the second time.
+    const held = heldWait()
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -411,7 +415,10 @@ describe('admin reads', () => {
         }),
         SubscriptionAdminModule.forRoot({ timeoutMs: 5 })
       ]
-    }).compile()
+    })
+      .overrideProvider(ADMIN_WAIT)
+      .useValue(held.wait)
+      .compile()
     const admin = app.get(SubscriptionAdminService)
     const unavailable = { code: SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE }
     await expect(
@@ -422,7 +429,15 @@ describe('admin reads', () => {
     const waiting = admin.getAccount({ accountId: 'a', signal: controller.signal })
     controller.abort()
     await expect(waiting).rejects.toMatchObject(unavailable)
+    Object.assign(store, {
+      getSnapshot: () => {
+        // The read starts before its wait does, so the end comes a turn later.
+        queueMicrotask(() => held.end())
+        return new Promise(() => undefined)
+      }
+    })
     await expect(admin.getAccount({ accountId: 'a' })).rejects.toMatchObject(unavailable)
+    expect(held.limits).toStrictEqual([5, 5])
     await app.close()
   })
 
@@ -592,5 +607,37 @@ describe('admin reads', () => {
       of(record({ subscriptionReference: 's1', givesAccess: false, accessUntil: earlier })).status
     ).toBe('expired')
     expect(of(record({ subscriptionReference: 's1', givesAccess: false })).status).toBe('unknown')
+  })
+
+  it('shows none of a stored leaf that is not the kind it should be', async () => {
+    // Scenario: a host store answers an object where an instant or a name belongs; the snapshot
+    // does not fit, so the account reads as never stored and nothing of the object is answered.
+    const store = memory()
+    const { app, admin } = await boot(store)
+    const nested = { secret: 'nested-secret' }
+    const base = createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 })
+    for (const snapshot of [
+      { ...base, source: nested },
+      { ...base, fetchedAt: nested },
+      { ...base, sourceCustomer: { id: nested } }
+    ]) {
+      Object.assign(store, {
+        getSnapshot: () =>
+          Promise.resolve({ snapshot, trigger: nested, syncedAt: T0, pendingChanges: [] })
+      })
+      const answer = await admin.getAccount({ accountId: 'a' })
+      expect(answer).toMatchObject({ trust: 'absent' })
+      expect(JSON.stringify(answer)).not.toContain('nested-secret')
+    }
+    // A snapshot that fits keeps its place; a trigger that is not one of the five reads as none.
+    const answer = await admin.getAccount({ accountId: 'a' })
+    Object.assign(store, {
+      getSnapshot: () =>
+        Promise.resolve({ snapshot: base, trigger: nested, syncedAt: T0, pendingChanges: [] })
+    })
+    const fitted = await admin.getAccount({ accountId: 'a' })
+    expect([answer.trust, fitted.summary.trigger]).toStrictEqual(['absent', null])
+    expect(JSON.stringify(fitted)).not.toContain('nested-secret')
+    await app.close()
   })
 })

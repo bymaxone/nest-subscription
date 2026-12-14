@@ -56,6 +56,7 @@ export type {
   SubscriptionChange,
   SubscriptionEnvironment,
   SubscriptionErrorCode,
+  SubscriptionErrorDetails,
   SubscriptionLogCode,
   SubscriptionLogEntry,
   SubscriptionOrigin,

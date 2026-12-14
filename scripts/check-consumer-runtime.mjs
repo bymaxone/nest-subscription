@@ -104,8 +104,11 @@ const OBSERVABILITY_EXPORTS = [
 
 /** Every runtime name of the `admin` subpath. */
 const ADMIN_EXPORTS = [
+  'ADMIN_ACTIONS',
   'ADMIN_WAIT',
+  'SUBSCRIPTION_ADMIN_AUDIT',
   'SUBSCRIPTION_ADMIN_OPTIONS',
+  'SubscriptionAdminActionsService',
   'SubscriptionAdminModule',
   'SubscriptionAdminService'
 ]
