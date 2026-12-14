@@ -303,7 +303,10 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     const built = setup(sinkOf({ requested: () => new Promise(() => undefined) }), { wait })
     await expect(
       built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
-    ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED })
+    ).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.AUDIT_FAILED,
+      cause: new Error('The audit sink did not answer in time.')
+    })
     expect(built.refresh.mock.calls).toStrictEqual([])
     expect(waited).toStrictEqual([10_000])
   })
