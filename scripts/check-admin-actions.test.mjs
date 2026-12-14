@@ -94,6 +94,45 @@ describe('the admin actions gate', () => {
     ['the actions kept in a local', SERVICE, inService('const held = this.actions; return held')],
     ['a computed action', SERVICE, inService('return this.actions[x]({})')],
     [
+      'the actions reached by a string and then computed',
+      SERVICE,
+      inService("return this['actions'][x]({})")
+    ],
+    [
+      'the actions taken out of the service',
+      SERVICE,
+      inService('const { actions } = this; return actions[x]({})')
+    ],
+    [
+      'an action inside the run of something else',
+      SERVICE,
+      inService('return x.run(x, () => this.actions.reconciliationRun(x))')
+    ],
+    [
+      'something else kept as the trail',
+      SERVICE,
+      inService('const trail = x; return trail.run(x, () => this.actions.reconciliationRun(x))')
+    ],
+    [
+      'an action handed to the trail in place of the call it records',
+      SERVICE,
+      inService('return this.#trail().run(() => this.actions.reconciliationRun(x))')
+    ],
+    [
+      'a trail that is not the audit trail',
+      SERVICE,
+      (text) => text.replace('return new AuditTrail(', 'return x.wrap(')
+    ],
+    ['another class under the name of the trail', SERVICE, line('class AuditTrail {}')],
+    ['a trail that can be replaced', SERVICE, inService('let trail = this.#trail(); trail = x')],
+    ['a trail taken from the caller', SERVICE, inService('const [trail] = x')],
+    ['an import under the name of the trail', SERVICE, line("import { t as trail } from './t'")],
+    [
+      'a trail that is a property',
+      SERVICE,
+      (text) => text.replace('  /** The trail over', '  #trail = () => x\n\n  /** The trail over')
+    ],
+    [
       'an action reached by a string',
       OTHER,
       line("export const f = (a) => a['refreshReported']()")

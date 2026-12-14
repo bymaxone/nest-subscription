@@ -1,7 +1,7 @@
 /**
  * @fileoverview The audit port of the admin actions: the closed list of actions, the event the
- * library hands to the application's sink and the sink itself. The event is the one place the
- * library gives an account identifier to an application hook in clear.
+ * library hands to the application's sink and the sink itself. The event carries the account
+ * identifier in clear.
  * @layer admin
  */
 import type { AccountReference } from '@bymax-one/nest-subscription/internal'
