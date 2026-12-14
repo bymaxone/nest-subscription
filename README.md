@@ -705,8 +705,8 @@ What to know before exposing them:
 - **A run is not bounded by `timeoutMs`.** Without `reconcileDeadlineMs`, one that never settles, such as on a store or source call that hangs, keeps every later one refused until the process restarts, so bound the calls of your store and source.
 - **`reconcileDeadlineMs` bounds the wait, not the call in flight.** Past it `runReconciliation` answers what the run did so far with `isDeadlineReached: true`, the next run is accepted, and the abandoned one starts no further page, account or redelivery. Each cursor it answers is where to go on: after the last page that listing finished, or as the run was given it when it finished none. Pass both back as usual; with the flag a `null` does not say that a listing is exhausted, and the next run may start it from the beginning.
 - The audit entry of a run past its deadline is `succeeded`, not `failed`: nothing was refused and the counts are real. Filter on `details.isDeadlineReached` to find those runs. It is written once, at the deadline.
-- The source, store or hook call in flight at the deadline is not cancelled, and what it writes is still written. A refresh that never settles keeps its account's single flight: a later run that lists the account joins it and reaches its own deadline there, until your source's request timeout ends the call.
-- `getLastReconciliation()` records an abandoned run when its last call settles, unless a run that started after it is already recorded.
+- The source, store or hook call in flight at the deadline is not cancelled, and what it writes is still written. A refresh that never settles keeps its account's single flight: a later run that lists the account joins it and reaches its own deadline there.
+- `getLastReconciliation()` shows an abandoned run once its last call settles, unless a run that started after it is already recorded.
 
 ### Listing in your store
 

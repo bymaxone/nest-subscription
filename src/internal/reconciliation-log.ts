@@ -45,7 +45,7 @@ export class ReconciliationLog {
 
   /**
    * Replaces the record with a run that just ended. An abandoned run is left out when a run that
-   * started after it is already on record: its caller stopped waiting for it long before.
+   * started after it is already on record: its caller stopped waiting for it.
    */
   record(run: ReconciliationRun, ticket: number, isAbandoned: boolean): void {
     if (isAbandoned && ticket < this.#recorded) return

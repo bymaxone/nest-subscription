@@ -26,8 +26,8 @@ export interface SubscriptionAdminOptions {
   readonly timeoutMs?: number
   /**
    * How long `runReconciliation` waits for a run, in milliseconds; at most 3 600 000. Past it the
-   * call answers what the run did so far, with `isDeadlineReached`, and the run starts nothing
-   * further. Without it the call waits for the run to end.
+   * call answers what the run did so far, with `isDeadlineReached`, and the run is abandoned.
+   * Without it the call waits for the run to end.
    */
   readonly reconcileDeadlineMs?: number
   /** Where the actions are audited. Without it both actions are refused. */
