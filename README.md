@@ -693,8 +693,8 @@ Each action that runs writes two entries, `requested` and then `succeeded` or `f
 - `requested` is written first. If the sink throws or does not answer in `timeoutMs`, the action is refused with `SUBSCRIPTION_AUDIT_FAILED` and nothing runs. With no sink it is `SUBSCRIPTION_AUDIT_UNAVAILABLE`.
 - A failure to write the outcome never changes the result of an action that ran. It is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`.
 - An entry is a `SubscriptionAdminAuditEvent`. It holds no payload, secret or address.
-- A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run: `olderThanMs` is a number from 0 to 8.64e15, `batchSize` and `maxCallsPerSecond` are whole numbers from 1, and `cursor` and `pendingCursor` are a string or `null`.
-- A refresh refuses, the same way, an `accountId` or `tenantId` with a control, format, unassigned, line or paragraph character.
+- A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run.
+- A refresh refuses, the same way, an `accountId` or `tenantId` with an unprintable character.
 - A process that stops between the two writes, or a `requested` write the sink completes after `timeoutMs` (the action is then refused), leaves a `requested` entry with no outcome.
 
 What to know before exposing them:
