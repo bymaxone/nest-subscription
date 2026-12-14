@@ -18,6 +18,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-14
+
 ### Added
 
 - `./admin`: the module option `reconcileDeadlineMs`, a whole number of milliseconds from 1 to 3,600,000. Past it `runReconciliation` answers the counts and cursors so far with `isDeadlineReached: true`, audits the run as `succeeded` with that flag, accepts the next run, and the abandoned run starts no further page, account or redelivery. The call in flight is not cancelled.
@@ -290,7 +292,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/bymaxone/nest-subscription/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/bymaxone/nest-subscription/compare/v1.0.4...v1.1.0
