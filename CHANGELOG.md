@@ -18,6 +18,12 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Changed
+
+- `./admin`: `runReconciliation` refuses a `cursor` or `pendingCursor` longer than 4096 characters with `SUBSCRIPTION_INVALID_INPUT`. A store whose reconciliation cursors are longer than that cannot resume a run through this service.
+
+**Apply to a derived backend:** nothing is required, unless it calls `runReconciliation` and its store issues reconciliation cursors longer than 4096 characters; such a store has to issue cursors of at most that length.
+
 ## [1.2.1] - 2026-12-14
 
 ### Added
