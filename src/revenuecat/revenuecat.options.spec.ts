@@ -103,7 +103,7 @@ describe('resolveRevenueCatOptions', () => {
     expect(DEFAULT_BASE_URL).toBe('https://api.revenuecat.com/v2')
   })
 
-  it('retries a limited read twice, waiting at most ten seconds, when nothing is set', () => {
+  it('defaults to three attempts and a ten second cap on the wait when nothing is set', () => {
     // Scenario: the documented defaults of the rate limit options.
     const resolved = resolveRevenueCatOptions(minimal)
     expect([resolved.rateLimitAttempts, resolved.rateLimitMaxWaitMs]).toStrictEqual([3, 10_000])

@@ -108,8 +108,9 @@ describe('revenueCatSource', () => {
 describe('revenueCatSource when RevenueCat limits the rate', () => {
   const limited = (): Response => new Response('', { status: 429, headers: { 'retry-after': '4' } })
 
-  it('retries a read with the wait, the attempts and the cap of the options', async () => {
-    // Scenario: every option reaches the client, through the default timer of the runtime.
+  it('retries a read with the attempts of the options, on the default wait', async () => {
+    // Scenario: the attempts option reaches the client, which waits what is asked on the default
+    // timer of the runtime.
     jest.useFakeTimers()
     try {
       let requests = 0
@@ -145,26 +146,41 @@ describe('revenueCatSource when RevenueCat limits the rate', () => {
       retryAfterMs: 4000
     })
     expect(wait).not.toHaveBeenCalled()
-    expect(warnings.map((entry) => entry.event)).toContain(
+    expect(warnings.map((entry) => entry.event)).toStrictEqual([
       SUBSCRIPTION_LOG_CODES.SOURCE_RATE_LIMITED
-    )
+    ])
   })
 
-  it('applies the same policy to the version 1 client', async () => {
-    // Scenario: a Google Play operation under the version 1 key is given up with the typed error.
+  it('gives a limited version 1 write up at once, with the typed error and one warning', async () => {
+    // Scenario: the version 2 read of the store detail answers, and the Google Play cancel under
+    // the version 1 key is limited.
+    const active = await sourceWith().readAccount({ accountId: 'c' })
+    const [subscription] = active.subscriptions
+    if (subscription === undefined) throw new Error('the fixture holds a subscription')
+    const wait = jest.fn(() => Promise.resolve())
+    const warnings: SubscriptionLogEntry[] = []
+    const writes: string[] = []
+    const detail = { store: 'play_store', store_subscription_identifier: 'store-sub-1' }
     const source = sourceWith({
       apiKeyV1: 'sentinel-v1-key',
-      rateLimitAttempts: 1,
-      fetch: () => Promise.resolve(limited())
+      wait,
+      logger: { warn: (entry) => void warnings.push(entry) },
+      fetch: (url, init) => {
+        if (init.method === 'GET') return Promise.resolve(new Response(JSON.stringify(detail)))
+        writes.push(url)
+        return Promise.resolve(limited())
+      }
     })
-    const active = await sourceWith({ fetch: fixtureFetch('active-subscription') }).readAccount({
-      accountId: 'c'
-    })
-    const subscription = active.subscriptions[0]
-    if (subscription === undefined) throw new Error('the fixture holds a subscription')
     await expect(
       source.stopRenewal({ accountId: 'c' }, { ...subscription, origin: 'play_store' })
-    ).rejects.toBeInstanceOf(SubscriptionRateLimitError)
+    ).rejects.toMatchObject({ name: 'SubscriptionRateLimitError', retryAfterMs: 4000 })
+    expect(writes).toStrictEqual([
+      'http://127.0.0.1:9/v1/subscribers/c/subscriptions/store-sub-1/cancel'
+    ])
+    expect(wait).not.toHaveBeenCalled()
+    expect(warnings.map((entry) => entry.event)).toStrictEqual([
+      SUBSCRIPTION_LOG_CODES.SOURCE_RATE_LIMITED
+    ])
   })
 })
 

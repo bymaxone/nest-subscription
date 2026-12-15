@@ -204,7 +204,7 @@ describe('Reconciler when its caller abandons the run', () => {
 
   it('counts no key it meets after the run is abandoned', async () => {
     // Scenario: the first key of a page is being read at the abandonment; the second, listed after
-    // it because it was fetched later, is one the library did not write.
+    // it because its key sorts later, is one the library did not write.
     const built = setup({ read: 1 })
     await seed(built.store, 1)
     const later = '2026-01-01T00:00:00.001Z'

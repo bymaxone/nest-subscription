@@ -75,8 +75,8 @@ function limit(...headers: readonly (string | undefined)[]): void {
 }
 
 describe('the RevenueCat adapter when the stand-in limits the rate', () => {
-  it('waits what each form of Retry-After asks and reads the account', async () => {
-    // Scenario: seconds, the three date forms and a past date, then the customer is read.
+  it('waits what Retry-After asks, in seconds or as a date, and reads the account', async () => {
+    // Scenario: seconds, an IMF-fixdate, an asctime date and a past date, then the customer is read.
     stand.serveFixture('c', 'active-subscription')
     limit(
       '2',

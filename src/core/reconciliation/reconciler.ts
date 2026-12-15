@@ -3,8 +3,8 @@
  * retention, delivers the changes still marked as not delivered, then refreshes
  * the accounts whose snapshot is older than a threshold, each in a bounded batch and the second
  * under a rate limit, for the host to call from its own scheduler. A source that limits the request
- * rate pauses the run, or ends it where it stands. It starts no timer and no job; a run does its
- * work when called and returns.
+ * rate pauses the run, or ends it where it stands. Reconciliation itself starts no timer and no
+ * job; a run does its work when called and returns.
  * @layer core
  */
 import { Inject, Injectable } from '@nestjs/common'
@@ -76,7 +76,7 @@ export interface ReconcileOptions {
   /**
    * Waits for the given number of milliseconds when the rate is spent, or when the source limits
    * it. Without it a run that spends its rate, or is limited, ends there and returns the cursor to
-   * go on from; the library starts no timer for a run.
+   * go on from. Reconciliation itself starts no timer; a source may use one within a read.
    */
   readonly wait?: Wait
 }
@@ -310,7 +310,8 @@ export class Reconciler {
 
   /**
    * Refreshes the accounts of one page in order. A key the library cannot use is counted as failed
-   * and takes no slot of the rate. Returns whether the source's rate limit stopped the page.
+   * and takes no slot of the rate. Returns `true` when an account ended the run: the source's rate
+   * limit stopped it there, or a pause on it ended with the run abandoned.
    */
   async #work(
     keys: readonly string[],

@@ -98,7 +98,7 @@ describe('SubscriptionError', () => {
 
 describe('SubscriptionRateLimitError', () => {
   it('is an unavailable source that carries the wait asked for', () => {
-    // Scenario: a host that reads only the code sees what it saw before.
+    // Scenario: a host that reads only the code receives the source-unavailable code and message.
     const error = new SubscriptionRateLimitError(2000)
     expect(error).toBeInstanceOf(SubscriptionError)
     expect(error.name).toBe('SubscriptionRateLimitError')

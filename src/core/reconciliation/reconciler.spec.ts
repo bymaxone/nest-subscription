@@ -696,7 +696,7 @@ describe('Reconciler when the source limits the rate', () => {
     expect(asked).toStrictEqual(['acc-00001', 'acc-00002', 'acc-00002', 'acc-00002'])
   })
 
-  it('returns the cursor it was given when a later page is limited, and resumes from it', async () => {
+  it('returns the cursor of the later page that is limited, and resumes from it', async () => {
     // Scenario: 101 accounts; the first account of the second page is limited and nothing waits.
     const built = await later(101)
     const clean = Array.from({ length: 100 }, () => null)

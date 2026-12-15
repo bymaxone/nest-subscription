@@ -34,7 +34,7 @@ describe('parseRetryAfter', () => {
     ['an ISO date', '2026-11-25T12:00:30Z'],
     ['a date with no zone', 'Wed, 25 Nov 2026 12:00:30'],
     ['a date in another zone', 'Wed, 25 Nov 2026 12:00:30 UTC'],
-    ['a date with no such month', 'Wed, 25 Nov 2026 12:00:30 GMT and more'],
+    ['text after a date', 'Wed, 25 Nov 2026 12:00:30 GMT and more'],
     ['a date the runtime cannot hold', 'Wed, 99 Nov 2026 12:00:30 GMT'],
     ['text before a date', 'on Wed, 25 Nov 2026 12:00:30 GMT'],
     ['text before the obsolete weekday form', 'on Wednesday, 25-Nov-26 12:00:05 GMT'],
