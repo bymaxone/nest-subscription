@@ -148,6 +148,27 @@ describe('revenuecat management: stop renewal', () => {
     expect(version2.every((request) => request.authorization === `Bearer ${KEY}`)).toBe(true)
   })
 
+  it('reads the store detail again after a rate limit and writes once', async () => {
+    // Scenario: the lookup of one subscription is limited once, outside any account read.
+    running = await boot('rc_billing')
+    const { service, stand } = running
+    const answers = serving('rc_billing', () => {
+      stand.serve(ACCOUNT.accountId, customerOf('rc_billing', 'will_not_renew'))
+      return { status: 200, body: {} }
+    })
+    let isLimited = false
+    stand.respondWith((request) => {
+      if (isLimited || request.url !== `${PROJECT}/subscriptions/${SUBSCRIPTION}`) {
+        return answers(request)
+      }
+      isLimited = true
+      return { status: 429, retryAfter: '0' }
+    })
+    expect((await service.stopRenewal(ACCOUNT, SUBSCRIPTION)).outcome).toBe('stopped')
+    expect(isLimited).toBe(true)
+    expect(writes(stand)).toHaveLength(1)
+  })
+
   it('stops a web billing renewal with one version 2 write', async () => {
     // Scenario: RevenueCat's own web billing; the origin is web and the store decides.
     running = await boot('rc_billing')

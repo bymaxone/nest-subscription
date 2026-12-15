@@ -114,6 +114,17 @@ describe('the RevenueCat adapter when the stand-in limits the rate', () => {
     expect(warnings).toStrictEqual(['SUBSCRIPTION_SOURCE_RATE_LIMITED'])
   })
 
+  it('gives a read up once its waits add up to the longest one wait', async () => {
+    // Scenario: two waits of 2 s are asked for under a cap of 3 s; the second does not fit.
+    stand.serveFixture('c', 'active-subscription')
+    limit('2', '2')
+    const { source, waits } = adapter({ rateLimitMaxWaitMs: 3000 })
+    await expect(source.readAccount({ accountId: 'c' })).rejects.toMatchObject({
+      retryAfterMs: 2000
+    })
+    expect(waits).toStrictEqual([2000])
+  })
+
   it('takes its own timer when no wait is given', async () => {
     // Scenario: a Retry-After of zero on the default wait.
     stand.serveFixture('c', 'active-subscription')
@@ -210,6 +221,25 @@ describe('reconciliation when the source limits the rate', () => {
       rateLimited: true
     })
     expect(waits).toStrictEqual(taken)
+    await app.close()
+  })
+
+  it('takes no pause when the run was abandoned while the read was open', async () => {
+    // Scenario: the deadline of an operator's run passes before the limited answer arrives.
+    const { app, source, service, waits, wait } = await boot()
+    const run: RunControl = {
+      isAbandoned: false,
+      refreshed: 0,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null
+    }
+    source.readAccount = () => {
+      run.isAbandoned = true
+      return limited(5)()
+    }
+    await service.reconcile({ wait, [RUN_CONTROL]: run } as Parameters<typeof service.reconcile>[0])
+    expect(waits).toStrictEqual([])
     await app.close()
   })
 
