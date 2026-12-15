@@ -108,15 +108,16 @@ describe('SubscriptionRateLimitError', () => {
     expect(error.toJSON()).toStrictEqual({ code: error.code, message: error.message })
   })
 
-  it.each([
+  it.each<[unknown, number | null]>([
     [null, null],
     [0, 0],
     [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
     [-1, null],
     [Number.NaN, null],
-    ['5' as unknown as number, null]
+    ['5', null]
   ])('keeps %s as %s', (given, kept) => {
-    // Scenario: a source of the host's own may pass anything.
-    expect(new SubscriptionRateLimitError(given).retryAfterMs).toBe(kept)
+    // Scenario: an untyped source of the host's own may pass anything.
+    const error: unknown = Reflect.construct(SubscriptionRateLimitError, [given])
+    expect(error).toHaveProperty('retryAfterMs', kept)
   })
 })

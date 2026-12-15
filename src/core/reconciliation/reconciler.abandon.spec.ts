@@ -202,6 +202,20 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(first.keys).toHaveLength(2)
   })
 
+  it('counts no key it meets after the run is abandoned', async () => {
+    // Scenario: the first key of a page is being read at the abandonment; the second, listed after
+    // it because it was fetched later, is one the library did not write.
+    const built = setup({ read: 1 })
+    await seed(built.store, 1)
+    const later = '2026-01-01T00:00:00.001Z'
+    const foreign = createEmptySnapshot({ accountId: 'x', source: 'fake', fetchedAt: later })
+    await built.store.putSnapshot('foreign-key', foreign, [], later)
+    built.clock.advance(1)
+    const run = control()
+    await abandonAtHold(built, run)
+    expect(run).toMatchObject({ refreshed: 1, failed: 0 })
+  })
+
   it('keeps the pending cursor of the last finished page of redeliveries', async () => {
     // Scenario: the third redelivery, the first of the second page, is open.
     const built = setup({ hook: 3 })
