@@ -37,6 +37,7 @@ const HELPERS: ReadonlySet<string> = new Set([
   'ageOf',
   'hasTenant',
   'isStale',
+  'isWellFormed',
   'isWithinTolerance',
   'timerWait',
   'toSnapshotView',

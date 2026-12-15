@@ -8,6 +8,7 @@ import {
   isRecord,
   parseEntitlements,
   parseList,
+  readIdentifier,
   readMillis,
   readString,
   type ParsedEntitlement
@@ -42,7 +43,7 @@ export interface ParsedPurchase {
  */
 export function parsePurchase(value: unknown): ParsedPurchase | null {
   if (!isRecord(value)) return null
-  const id = readString(value, 'id')
+  const id = readIdentifier(value, 'id')
   if (id === null) return null
   const nested = parseList(Reflect.get(value, 'entitlements'))
   return {

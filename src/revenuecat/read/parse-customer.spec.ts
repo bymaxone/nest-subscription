@@ -9,6 +9,7 @@ import {
   parseList,
   parseSubscription,
   readBoolean,
+  readIdentifier,
   readMillis,
   readString
 } from './parse-customer'
@@ -35,6 +36,17 @@ describe('field readers', () => {
     expect(readString({ a: '' }, 'a')).toBeNull()
     expect(readString({ a: 1 }, 'a')).toBeNull()
     expect(readString({}, 'a')).toBeNull()
+  })
+
+  it('reads an identifier only when it is not empty and holds no lone surrogate', () => {
+    // Scenario: an identifier a hash or a path will carry; a lone surrogate would make two of them
+    // equal, so it is as good as absent.
+    expect(readIdentifier({ a: 'x' }, 'a')).toBe('x')
+    expect(readIdentifier({ a: '😀' }, 'a')).toBe('😀')
+    expect(readIdentifier({ a: '' }, 'a')).toBeNull()
+    expect(readIdentifier({ a: 1 }, 'a')).toBeNull()
+    expect(readIdentifier({ a: 'x\ud800' }, 'a')).toBeNull()
+    expect(readIdentifier({ a: '\udfffx' }, 'a')).toBeNull()
   })
 
   it('reads a boolean only when it is one', () => {
@@ -167,7 +179,7 @@ describe('parseSubscription', () => {
     ]).toStrictEqual([true, true, true])
   })
 
-  it.each([null, 'x', [], {}, { id: '' }, { id: 1 }])(
+  it.each([null, 'x', [], {}, { id: '' }, { id: 1 }, { id: 's\ud800' }, { id: '\udc00' }])(
     'refuses %j, which cannot be named',
     (value) => {
       // Scenario: an item with no usable id cannot be referred to.

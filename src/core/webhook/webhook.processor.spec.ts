@@ -400,6 +400,14 @@ describe('WebhookProcessor refusals', () => {
     ['an acceptance whose accounts are not a list', () => accept({ accountIds: 'acc-1' })],
     ['an acceptance naming a blank account', () => accept({ accountIds: ['acc-1', ' '] })],
     ['an acceptance naming an account that is not text', () => accept({ accountIds: [7] })],
+    [
+      'an acceptance with a lone surrogate in the event identifier',
+      () => accept({ eventId: 'e\ud800' })
+    ],
+    [
+      'an acceptance naming an account with a lone surrogate',
+      () => accept({ accountIds: ['acc-1', 'x\udfff'] })
+    ],
     ['an answer that is null', () => null],
     ['an answer that is a string', () => 'accepted'],
     ['an acceptance flag that is not true', () => ({ accepted: 'yes', notification: NOTIFICATION })]
@@ -619,7 +627,8 @@ describe('WebhookProcessor tenants', () => {
   it.each([
     ['no context', undefined],
     ['an empty context', {}],
-    ['a blank tenant', { tenantId: '  ' }]
+    ['a blank tenant', { tenantId: '  ' }],
+    ['a tenant with a lone surrogate', { tenantId: 't\ud800' }]
   ])('throws for %s in a multi-tenant host before anything is called', async (_name, context) => {
     // Scenario: a multi-tenant host that forgot the tenant gets a programming error, and the
     // adapter, the store and the source are never called.
@@ -633,6 +642,18 @@ describe('WebhookProcessor tenants', () => {
     expect(mark).toHaveBeenCalledTimes(0)
     expect(h.source.totalReads).toBe(0)
     expect(h.capture.payloads).toStrictEqual([])
+  })
+
+  it('throws for a tenant with a lone surrogate in a host that is not multi-tenant', async () => {
+    // Scenario: a tenant that has no UTF-8 form would key two tenants alike, so it is refused
+    // before anything is called whether or not the host is multi-tenant.
+    const h = harness()
+    const verify = jest.spyOn(h.source, 'verifyWebhook')
+    await expect(
+      h.processor.process(h.source.buildRequest(NOTIFICATION), { tenantId: '\udc00' })
+    ).rejects.toMatchObject({ code: 'SUBSCRIPTION_INVALID_INPUT' })
+    expect(verify).toHaveBeenCalledTimes(0)
+    expect(h.source.totalReads).toBe(0)
   })
 
   it.each([

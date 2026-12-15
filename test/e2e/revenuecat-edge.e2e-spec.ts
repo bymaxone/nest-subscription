@@ -195,6 +195,15 @@ describe('lists the adapter cannot use', () => {
     }
   })
 
+  it('refuses an identifier with a lone surrogate before any request, as a typed failure', async () => {
+    // Scenario: a host that calls the source directly; the platform would throw a bare URIError,
+    // and the refusal is the invalid-input code with nothing sent (DEC-402).
+    await expect(adapter().readAccount({ accountId: 'x\ud800' })).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
+    })
+    expect(stand.requests).toHaveLength(0)
+  })
+
   it('carries the tenant into a snapshot it reads', async () => {
     // Scenario: a tenant given with the account is on the snapshot.
     stand.serveFixture('c', 'active-subscription')

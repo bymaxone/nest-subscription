@@ -32,6 +32,17 @@ describe('the listing cursor', () => {
     expect(readCursor(FILTER, cursor)).toBe('key/ção')
   })
 
+  it('keeps two store cursors that differ only by a lone surrogate apart', () => {
+    // Scenario: the digest and the encoding go through JSON, which writes a lone surrogate as an
+    // escape, so no two cursors collapse to the replacement character (DEC-402).
+    const high = issueCursor(FILTER, 'k\ud800')
+    const low = issueCursor(FILTER, 'k\udfff')
+    expect(high).not.toBe(low)
+    expect(readCursor(FILTER, high)).toBe('k\ud800')
+    expect(readCursor(FILTER, low)).toBe('k\udfff')
+    expect(() => readCursor(FILTER, `${high.split('.')[0]}.${low.split('.')[1]}`)).toThrow(invalid)
+  })
+
   it('starts a listing when there is none', () => {
     // Scenario: the first page.
     expect(readCursor(FILTER, undefined)).toBeNull()

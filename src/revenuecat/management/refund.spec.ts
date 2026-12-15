@@ -126,6 +126,12 @@ describe('refundAt', () => {
         ok(call.method === 'GET' ? { items: [{ nope: 1 }], next_page: null } : {})
     ],
     [
+      'a Google Play subscription whose newest transaction id has a lone surrogate',
+      sub('play_store'),
+      (call: { method: string }) =>
+        ok(call.method === 'GET' ? { items: [{ id: 'txn\ud800' }], next_page: null } : {})
+    ],
+    [
       'a Google Play subscription whose transactions are not a list',
       sub('play_store'),
       (call: { method: string }) => ok(call.method === 'GET' ? [] : {})

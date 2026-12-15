@@ -17,6 +17,7 @@
 import { SUBSCRIPTION_ERROR_CODES, SubscriptionError } from '@bymax-one/nest-subscription/shared'
 
 import type { AccountReference } from './source.port'
+import { isWellFormed } from './well-formed'
 
 /** A field written as its length, a colon and its content. */
 function field(marker: string, value: string): string {
@@ -29,10 +30,16 @@ function field(marker: string, value: string): string {
  * that has one, including a tenant that is the empty string.
  *
  * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the account identifier is
- * empty or blank.
+ * empty or blank, or when it or the tenant holds a lone surrogate: such an identifier has no UTF-8
+ * form, so a hash or a host's store would write the same bytes for two different identifiers.
  */
 export function encodeAccountKey(account: AccountReference): string {
-  if (account.accountId.trim().length === 0) {
+  const { tenantId, accountId } = account
+  if (
+    accountId.trim().length === 0 ||
+    !isWellFormed(accountId) ||
+    (tenantId !== undefined && !isWellFormed(tenantId))
+  ) {
     throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
   }
   const encodedAccount = field('a', account.accountId)
