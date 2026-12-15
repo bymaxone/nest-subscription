@@ -18,6 +18,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
 ### Added
 
 - `./revenuecat`: a read RevenueCat answers with `429` is made again, honouring `Retry-After` (seconds or HTTP-date) under a cap, with a doubling, jittered backoff without it. All the waits of one account read add up to no more than that cap, however many pages it reads. Writes are never sent twice. New options: `rateLimitAttempts` (1 to 5, default 3), `rateLimitMaxWaitMs` (0 to 60,000, default 10,000) and `wait`, checked at boot.
@@ -305,7 +307,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/bymaxone/nest-subscription/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/bymaxone/nest-subscription/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/bymaxone/nest-subscription/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/bymaxone/nest-subscription/compare/v1.1.0...v1.2.0
