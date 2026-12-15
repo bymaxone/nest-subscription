@@ -4,7 +4,8 @@
  * never travels to another host, and maps every failure to the library's errors with a fixed
  * message: no key, identifier, address or response body reaches an error. A read that RevenueCat
  * limits (429) is sent again within the policy of the client; nothing else is retried, and a
- * request that changes something is never sent twice.
+ * request that changes something is never sent twice. A client made for one read of an account
+ * also bounds what all its requests pause in all.
  * @layer revenuecat
  */
 import { SubscriptionError, type Secret } from '@bymax-one/nest-subscription/internal'
@@ -31,6 +32,11 @@ export interface RevenueCatHttpConfig {
   readonly fetch: RevenueCatFetch
   /** What to do when RevenueCat limits the request rate. */
   readonly rateLimit: RateLimitPolicy
+}
+
+/** The pauses one read may still take; every request of the read draws on it. */
+interface PauseBudget {
+  remainingMs: number
 }
 
 /** One request as `#send` takes it. */
@@ -96,6 +102,8 @@ async function saysResourceMissing(response: Response): Promise<boolean> {
 
 /** The client of the RevenueCat REST API. */
 export class RevenueCatHttp {
+  readonly #config: RevenueCatHttpConfig
+  readonly #budget: PauseBudget | null
   readonly #baseUrl: string
   readonly #apiKey: Secret
   readonly #timeoutMs: number
@@ -105,13 +113,24 @@ export class RevenueCatHttp {
   /**
    * @param config The address, the credential, the time limit, the `fetch` to use and the rate
    * limit policy.
+   * @param budget What the pauses of all requests may add up to, or `null` for no total.
    */
-  constructor(config: RevenueCatHttpConfig) {
+  constructor(config: RevenueCatHttpConfig, budget: PauseBudget | null = null) {
+    this.#config = config
+    this.#budget = budget
     this.#baseUrl = config.baseUrl
     this.#apiKey = config.apiKey
     this.#timeoutMs = config.timeoutMs
     this.#fetch = config.fetch
     this.#rateLimit = config.rateLimit
+  }
+
+  /**
+   * This client for one read of an account, which makes many requests: the pauses of all of them
+   * add up to no more than the longest one wait may be.
+   */
+  forOneRead(): RevenueCatHttp {
+    return new RevenueCatHttp(this.#config, { remainingMs: this.#config.rateLimit.maxWaitMs })
   }
 
   /**
@@ -124,7 +143,8 @@ export class RevenueCatHttp {
    *   error, a timeout, a redirect, a 5xx, any other non-success status, or a body that is not
    *   JSON.
    * @throws SubscriptionRateLimitError, with that same code, for a 429 once the client gives the
-   *   read up: its requests are spent, or `Retry-After` asks for more than one wait may be.
+   *   read up: its requests are spent, `Retry-After` asks for more than one wait may be, or the
+   *   pause is more than what is left of the total of this client.
    */
   get(path: string, query?: RevenueCatQuery): Promise<unknown> {
     return this.#send(path, query, { method: 'GET' })
@@ -197,8 +217,11 @@ export class RevenueCatHttp {
     const isRead = method === 'GET'
     if (isRead && attempt < attempts && (asked === null || asked <= maxWaitMs)) {
       // A `Retry-After` is within the cap here; only the backoff can be cut to it.
-      await wait(Math.min(asked ?? backoffMs(attempt), maxWaitMs))
-      return
+      const pause = Math.min(asked ?? backoffMs(attempt), maxWaitMs)
+      if (this.#takeFromBudget(pause)) {
+        await wait(pause)
+        return
+      }
     }
     writeWarning(logger, {
       event: SUBSCRIPTION_LOG_CODES.SOURCE_RATE_LIMITED,
@@ -206,6 +229,14 @@ export class RevenueCatHttp {
       errorCode: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
     })
     throw new SubscriptionRateLimitError(asked)
+  }
+
+  /** Whether a pause still fits the total of this client; one that does is taken from it. */
+  #takeFromBudget(pause: number): boolean {
+    if (this.#budget === null) return true
+    if (pause > this.#budget.remainingMs) return false
+    this.#budget.remainingMs -= pause
+    return true
   }
 
   async #parse(response: Response): Promise<unknown> {

@@ -12,7 +12,10 @@ import {
   type RunControl,
   type SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
-import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+import {
+  createEmptySnapshot,
+  SubscriptionRateLimitError
+} from '@bymax-one/nest-subscription/shared'
 import {
   FakeSubscriptionSource,
   InMemorySubscriptionStore,
@@ -53,6 +56,7 @@ type Holds = Partial<Record<'purge' | 'pending' | 'stale' | 'read' | 'hook', num
 
 interface Built {
   readonly reconciler: Reconciler
+  readonly source: FakeSubscriptionSource
   readonly store: InMemorySubscriptionStore
   readonly clock: ManualClock
   readonly log: ReconciliationLog
@@ -121,7 +125,7 @@ function setup(holds: Holds): Built {
     observer,
     log
   )
-  return { reconciler, store, clock, log, held, calls }
+  return { reconciler, source, store, clock, log, held, calls }
 }
 
 /** The account `acc-<n>`. */
@@ -180,6 +184,28 @@ describe('Reconciler when its caller abandons the run', () => {
     await seed(built.store, 5, true)
     await abandonAtHold(built, control())
     expect(built.calls).toMatchObject(expected)
+  })
+
+  it('takes no pause for a rate limit that arrives after the run is abandoned', async () => {
+    // Scenario: the run is abandoned while the read that ends in a rate limit is open.
+    const built = setup({})
+    await seed(built.store, 1)
+    const run = control()
+    built.source.readAccount = () => {
+      run.isAbandoned = true
+      return Promise.reject(new SubscriptionRateLimitError(5))
+    }
+    const waits: number[] = []
+    built.clock.advance(1)
+    await built.reconciler.run({
+      ...OPTIONS,
+      wait: (milliseconds) => {
+        waits.push(milliseconds)
+        return Promise.resolve()
+      },
+      [RUN_CONTROL]: run
+    })
+    expect(waits).toStrictEqual([])
   })
 
   it('keeps the counts so far and the cursor of the last finished page', async () => {

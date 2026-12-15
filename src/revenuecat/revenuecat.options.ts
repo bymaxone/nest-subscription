@@ -102,8 +102,8 @@ export interface RevenueCatSourceOptions {
   readonly rateLimitAttempts?: number
   /**
    * The longest one wait on a rate limit may be, in milliseconds: a whole number from 0 to 60 000.
-   * A `Retry-After` above it gives the request up at once; a backoff above it is cut to it.
-   * Defaults to 10 000.
+   * A `Retry-After` above it gives the request up at once; a backoff above it is cut to it. It is
+   * also what all the waits of one read of an account may add up to. Defaults to 10 000.
    */
   readonly rateLimitMaxWaitMs?: number
   /** Waits between those requests. Defaults to a timer; a test passes a stub. */
@@ -151,7 +151,7 @@ export interface ResolvedRevenueCatOptions {
   readonly requestTimeoutMs: number
   /** The most requests sent for one rate-limited read. */
   readonly rateLimitAttempts: number
-  /** The longest one wait on a rate limit, in milliseconds. */
+  /** The longest one wait on a rate limit, and the total of one account read, in milliseconds. */
   readonly rateLimitMaxWaitMs: number
   /** Waits between those requests. */
   readonly wait: RevenueCatWait

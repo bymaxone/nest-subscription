@@ -277,7 +277,7 @@ The options of `revenueCatSource`:
 | `signatureToleranceMs`                                       | How far a signature's timestamp may be from now. Default 5 minutes, at most 1 hour                                                                                                        |
 | `requestTimeoutMs`                                           | How long one request to RevenueCat may take. Default 10 seconds, at most 60 seconds                                                                                                       |
 | `rateLimitAttempts`                                          | Requests one read makes while RevenueCat answers `429`, a whole number from 1 (no retry) to 5. Default 3                                                                                  |
-| `rateLimitMaxWaitMs`                                         | Longest wait before a retry, a whole number of milliseconds from 0 to 60,000. Default 10 seconds                                                                                          |
+| `rateLimitMaxWaitMs`                                         | Longest wait before a retry, and longest all the waits of one account read may add up to: whole milliseconds from 0 to 60,000. Default 10 seconds                                         |
 | `wait`                                                       | The function that waits before a retry. Default a timer of the runtime                                                                                                                    |
 | `baseUrl`                                                    | The address of the REST API; HTTPS, or plain HTTP to a loopback address (for a local stand-in)                                                                                            |
 | `allowSandbox`, `confirmSandboxInProduction`, `isProduction` | Sandbox handling of the adapter, see the Security Model                                                                                                                                   |
@@ -287,9 +287,13 @@ The options of `revenueCatSource`:
 
 A read that RevenueCat answers with `429` is made again, up to `rateLimitAttempts` requests. The wait is what [`Retry-After`](https://www.revenuecat.com/docs/api-v2#tag/Rate-Limit) asks, in seconds or as an HTTP-date; without a usable header it doubles with a random part, up to `rateLimitMaxWaitMs`. A `Retry-After` above that cap is not waited: the read is given up at once. A write is never sent twice.
 
+One account read makes several requests, and their waits are counted together: once the next wait would take the total past `rateLimitMaxWaitMs`, the read is given up. So a long list under a rate limit fails within that total, however many pages it has. The single lookups a management operation makes before it writes are not part of an account read; each has its own attempts.
+
 A read that is given up throws `SubscriptionRateLimitError`, exported from `./shared`. It is a `SubscriptionError` with the code `SUBSCRIPTION_SOURCE_UNAVAILABLE`, so the guard and the webhook treat it as any unavailable source, and its `retryAfterMs` is the wait RevenueCat asked for, or `null`. The adapter writes one `SUBSCRIPTION_SOURCE_RATE_LIMITED` warning then, with no response body and no identifier.
 
-A read can take longer than `requestTimeoutMs`: with the defaults one request, its retries included, takes at most about 50 seconds, and one read can make several requests.
+A read can take longer than `requestTimeoutMs`: with the defaults one request, its retries included, takes at most about 40 seconds within an account read, and an account read can make several requests.
+
+No limiter is shared between reads: reads of different accounts that are limited at the same time back off independently of each other. After `app.close()`, an account read still waiting on a `429` can keep the process alive for up to `rateLimitMaxWaitMs`.
 
 Secrets are held in a `Secret` that prints `[Secret]` to JSON, `util.inspect` and spread. A secret is read back only by a deliberate call.
 

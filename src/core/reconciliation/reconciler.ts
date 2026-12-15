@@ -363,6 +363,8 @@ export class Reconciler {
         if (wait === undefined || pauses === RATE_LIMIT_PAUSES || pause > RATE_LIMIT_MAX_PAUSE_MS) {
           return true
         }
+        // A run abandoned while the read was open takes no pause for it.
+        if (progress.isAbandoned) return true
         await wait(pause)
       }
     }

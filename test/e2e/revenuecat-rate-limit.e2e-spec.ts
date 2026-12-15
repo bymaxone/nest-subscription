@@ -77,6 +77,7 @@ function limit(...headers: readonly (string | undefined)[]): void {
 describe('the RevenueCat adapter when the stand-in limits the rate', () => {
   it('waits what Retry-After asks, in seconds or as a date, and reads the account', async () => {
     // Scenario: seconds, an IMF-fixdate, an asctime date and a past date, then the customer is read.
+    // The cap is what the four waits add up to, the most one account read may wait in all.
     stand.serveFixture('c', 'active-subscription')
     limit(
       '2',
@@ -84,7 +85,7 @@ describe('the RevenueCat adapter when the stand-in limits the rate', () => {
       'Wed Nov 25 12:00:04 2026',
       'Wed, 25 Nov 2026 11:00:00 GMT'
     )
-    const { source, waits } = adapter({ rateLimitAttempts: 5, rateLimitMaxWaitMs: 4000 })
+    const { source, waits } = adapter({ rateLimitAttempts: 5, rateLimitMaxWaitMs: 9000 })
     const snapshot = await source.readAccount({ accountId: 'c' })
     expect(snapshot.entitlements).toHaveLength(1)
     expect(waits).toStrictEqual([2000, 3000, 4000, 0])

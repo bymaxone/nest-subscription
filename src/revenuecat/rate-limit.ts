@@ -12,7 +12,7 @@ import type { RevenueCatLogger, RevenueCatWait } from './revenuecat.options'
 export interface RateLimitPolicy {
   /** The most requests sent for one read, the first included; `1` never retries. */
   readonly attempts: number
-  /** The longest one wait may be, in milliseconds. */
+  /** The longest one wait may be, and the total of one account read, in milliseconds. */
   readonly maxWaitMs: number
   /** Waits for the given number of milliseconds. */
   readonly wait: RevenueCatWait
