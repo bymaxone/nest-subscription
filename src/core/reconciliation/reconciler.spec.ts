@@ -747,7 +747,8 @@ describe('Reconciler when the source limits the rate', () => {
   })
 
   it('reads nothing again once the run is abandoned during a pause', async () => {
-    // Scenario: an admin deadline passes while the run is paused.
+    // Scenario: an admin deadline passes while the run is paused. The exact result also pins that
+    // an abandoned run is never reported as rate limited, whatever the account step answered.
     const built = await later(2)
     const asked = failReads(built.source, limit(5))
     const run: RunControl = {

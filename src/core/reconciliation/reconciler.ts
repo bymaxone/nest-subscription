@@ -319,7 +319,7 @@ export class Reconciler {
     progress: RunControl
   ): Promise<boolean> {
     for (const key of keys) {
-      if (progress.isAbandoned) return false
+      if (progress.isAbandoned) break
       const account = this.#accountOf(key)
       if (account === null) {
         progress.failed += 1
@@ -334,7 +334,8 @@ export class Reconciler {
    * Refreshes one account and counts the outcome, taking a slot of the rate for each read; a
    * failure is counted and goes no further. A read the source limited is made again after a pause,
    * for the same account. Returns `true`, with nothing counted, when the run has to end instead: it
-   * cannot wait, the pauses are spent, or the source asks for longer than one may be.
+   * cannot wait, the pauses are spent, the source asks for longer than one may be, or a pause ends
+   * with the run abandoned.
    */
   async #refreshOne(
     account: AccountReference,
@@ -342,7 +343,7 @@ export class Reconciler {
     wait: Wait | undefined,
     progress: RunControl
   ): Promise<boolean> {
-    for (let pauses = 0; ; pauses += 1) {
+    for (let pauses = 0; !progress.isAbandoned; pauses += 1) {
       if (wait === undefined) limiter.tryAcquire()
       else await limiter.acquire(wait)
       try {
@@ -362,9 +363,9 @@ export class Reconciler {
           return true
         }
         await wait(pause)
-        if (progress.isAbandoned) return false
       }
     }
+    return progress.isAbandoned
   }
 
   /** The account a stored key names, or `null` for a key that is not usable in this configuration. */
