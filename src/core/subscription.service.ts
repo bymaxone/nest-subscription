@@ -151,9 +151,9 @@ export class SubscriptionService implements SubscriptionActions {
 
   /**
    * Refreshes the accounts whose snapshot was fetched before a threshold, up to a batch bound and
-   * under a rate, for the host to call from its own scheduler. Reconciliation itself starts no
-   * timer: the host decides when to call and, with `wait`, how a run waits for its rate and for a source that
-   * limits it. One account's failure does not end the run. The cursor of the result says where to
+   * under a rate, for the host to call from its own scheduler. Reconciliation schedules nothing:
+   * the host decides when to call and, with `wait`, how a run waits for its rate and for a source
+   * that limits it. One account's failure does not end the run. The cursor of the result says where to
    * go on; it is `null` only when the listing is exhausted, except in a result with `rateLimited`,
    * where `null` means from the start. The rate is kept per run, not across runs: run one at a
    * time, because concurrent runs add their rates together.

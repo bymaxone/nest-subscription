@@ -3,7 +3,7 @@
  * retention, delivers the changes still marked as not delivered, then refreshes
  * the accounts whose snapshot is older than a threshold, each in a bounded batch and the second
  * under a rate limit, for the host to call from its own scheduler. A source that limits the request
- * rate pauses the run, or ends it where it stands. Reconciliation itself starts no timer and no
+ * rate pauses the run, or ends it where it stands. Reconciliation schedules nothing and starts no
  * job; a run does its work when called and returns.
  * @layer core
  */
@@ -76,7 +76,7 @@ export interface ReconcileOptions {
   /**
    * Waits for the given number of milliseconds when the rate is spent, or when the source limits
    * it. Without it a run that spends its rate, or is limited, ends there and returns the cursor to
-   * go on from. Reconciliation itself starts no timer; a source may use one within a read.
+   * go on from. Reconciliation pauses only through this function.
    */
   readonly wait?: Wait
 }
