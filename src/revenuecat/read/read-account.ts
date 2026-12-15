@@ -3,7 +3,7 @@
  * snapshot. A customer RevenueCat does not know is the empty snapshot, not an error. The
  * entitlements come from the grantors the source names (each subscription's and each purchase's
  * own entitlement list), the sandbox filter runs before they are resolved, and access is the
- * source's flag.
+ * source's flag. One read draws every pause for a rate limit from one total.
  * @layer revenuecat
  */
 import { SubscriptionError, type AccountReference } from '@bymax-one/nest-subscription/internal'
@@ -140,9 +140,10 @@ export async function readRevenueCatAccount(
   account: AccountReference
 ): Promise<SubscriptionSnapshot> {
   const fetchedAt = context.clock.now().toISOString()
+  const read = { ...context, http: context.http.forOneRead() }
   let subscriptions: readonly ParsedSubscription[]
   try {
-    subscriptions = await readSubscriptions(context, account.accountId)
+    subscriptions = await readSubscriptions(read, account.accountId)
   } catch (error) {
     if (
       error instanceof SubscriptionError &&
@@ -157,5 +158,5 @@ export async function readRevenueCatAccount(
     }
     throw error
   }
-  return buildSnapshot(context, account, subscriptions, fetchedAt)
+  return buildSnapshot(read, account, subscriptions, fetchedAt)
 }

@@ -10,7 +10,7 @@ import { SUBSCRIPTION_ERROR_CODES } from './error-codes'
 import { SUBSCRIPTION_LOG_CODES } from './log-codes'
 import { resolveEntitlements } from './entitlements'
 import { parseInstant } from './instant'
-import { SubscriptionError } from './subscription.error'
+import { SubscriptionError, SubscriptionRateLimitError } from './subscription.error'
 import * as values from './values'
 
 describe('shared entry point', () => {
@@ -26,6 +26,7 @@ describe('shared entry point', () => {
       'SUBSCRIPTION_ORIGINS',
       'SUBSCRIPTION_STATUSES',
       'SubscriptionError',
+      'SubscriptionRateLimitError',
       'WILL_RENEW_VALUES',
       'createEmptySnapshot',
       'isAccessHeld',
@@ -43,6 +44,7 @@ describe('shared entry point', () => {
     expect(entry.createEmptySnapshot).toBe(createEmptySnapshot)
     expect(entry.resolveEntitlements).toBe(resolveEntitlements)
     expect(entry.SubscriptionError).toBe(SubscriptionError)
+    expect(entry.SubscriptionRateLimitError).toBe(SubscriptionRateLimitError)
     expect(entry.parseInstant).toBe(parseInstant)
     expect(entry.SUBSCRIPTION_ORIGINS).toBe(values.SUBSCRIPTION_ORIGINS)
     expect(entry.SUBSCRIPTION_STATUSES).toBe(values.SUBSCRIPTION_STATUSES)

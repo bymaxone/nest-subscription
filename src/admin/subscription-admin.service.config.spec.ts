@@ -106,7 +106,7 @@ describe('SubscriptionAdminService.describeConfig', () => {
       isProduction: true,
       isMultiTenant: true,
       hasChangeHook: true,
-      reconcileDefaults: { batchSize: 100, maxCallsPerSecond: 10, olderThanMs: 1000 },
+      reconcileDefaults: { batchSize: 100, maxCallsPerSecond: 6, olderThanMs: 1000 },
       bounds: { defaultPageSize: 50, maxPageSize: 200, timeoutMs: 10_000 },
       capabilities: { accountListing: true, statusCounts: true, conditionalWrite: true }
     })

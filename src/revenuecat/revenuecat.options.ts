@@ -32,6 +32,21 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 10_000
 /** The largest request limit accepted: the 60 seconds after which RevenueCat drops a delivery. */
 export const MAX_REQUEST_TIMEOUT_MS = 60_000
 
+/** How many requests one read sends when it is rate limited and none is set: the first and two more. */
+export const DEFAULT_RATE_LIMIT_ATTEMPTS = 3
+
+/** The largest number of requests accepted for one rate-limited read. */
+export const MAX_RATE_LIMIT_ATTEMPTS = 5
+
+/** The longest wait on a rate limit when none is set. */
+export const DEFAULT_RATE_LIMIT_MAX_WAIT_MS = 10_000
+
+/** The longest such wait accepted: the 60 seconds after which RevenueCat drops a delivery. */
+export const MAX_RATE_LIMIT_WAIT_MS = 60_000
+
+/** Waits for the given number of milliseconds. */
+export type RevenueCatWait = (milliseconds: number) => Promise<void>
+
 /** The `fetch` of the runtime, or a stand-in with the same call shape. */
 export type RevenueCatFetch = (input: string, init: RequestInit) => Promise<Response>
 
@@ -79,6 +94,20 @@ export interface RevenueCatSourceOptions {
   readonly signatureToleranceMs?: number
   /** How long one request to RevenueCat may take, in milliseconds. Defaults to 10 000. */
   readonly requestTimeoutMs?: number
+  /**
+   * How many requests one read sends when RevenueCat answers 429, the first included: a whole
+   * number from 1 to 5, `1` meaning no retry. Defaults to 3. An operation that changes something
+   * is never sent twice.
+   */
+  readonly rateLimitAttempts?: number
+  /**
+   * The longest one wait on a rate limit may be, in milliseconds: a whole number from 0 to 60 000.
+   * A `Retry-After` above it gives the request up at once; a backoff above it is cut to it. It is
+   * also what all the waits of one read of an account may add up to. Defaults to 10 000.
+   */
+  readonly rateLimitMaxWaitMs?: number
+  /** Waits between those requests. Defaults to a timer; a test passes a stub. */
+  readonly wait?: RevenueCatWait
   /** The `fetch` to call. Defaults to the runtime's; a test passes a stub. */
   readonly fetch?: RevenueCatFetch
   /**
@@ -120,6 +149,12 @@ export interface ResolvedRevenueCatOptions {
   readonly signatureToleranceMs: number
   /** The time limit of one request, in milliseconds. */
   readonly requestTimeoutMs: number
+  /** The most requests sent for one rate-limited read. */
+  readonly rateLimitAttempts: number
+  /** The longest one wait on a rate limit, and the total of one account read, in milliseconds. */
+  readonly rateLimitMaxWaitMs: number
+  /** Waits between those requests. */
+  readonly wait: RevenueCatWait
   /** The `fetch` to call. */
   readonly fetch: RevenueCatFetch
   /** Whether sandbox purchases grant access. */
@@ -170,6 +205,10 @@ function isBoundedInteger(max: number): (value: unknown) => boolean {
     typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= max
 }
 
+function isRateLimitWait(value: unknown): boolean {
+  return value === 0 || isBoundedInteger(MAX_RATE_LIMIT_WAIT_MS)(value)
+}
+
 /**
  * A loopback host as `URL` spells it: `localhost`, an address of `127.0.0.0/8`, or `[::1]`. A host
  * name that ends in four dotted numbers is always an IPv4 address to the URL parser, which has
@@ -218,6 +257,9 @@ const RULES: readonly Rule[] = [
   optional('webhookSigningSecret', isSecretInput),
   optional('signatureToleranceMs', isBoundedInteger(MAX_SIGNATURE_TOLERANCE_MS)),
   optional('requestTimeoutMs', isBoundedInteger(MAX_REQUEST_TIMEOUT_MS)),
+  optional('rateLimitAttempts', isBoundedInteger(MAX_RATE_LIMIT_ATTEMPTS)),
+  optional('rateLimitMaxWaitMs', isRateLimitWait),
+  optional('wait', isFunction),
   optional('fetch', isFunction),
   optional('baseUrl', (value) => parseBaseUrl(value) !== undefined),
   optional('allowSandbox', isBoolean),
@@ -243,6 +285,13 @@ function versionOneOf(baseUrl: string): string {
 /** Calls the runtime's `fetch`, looked up at call time. */
 function runtimeFetch(url: string, init: RequestInit): Promise<Response> {
   return fetch(url, init)
+}
+
+/** Waits on a timer of the runtime. */
+function timerWait(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds)
+  })
 }
 
 function secretOrNull(value: SecretInput | undefined): Secret | null {
@@ -286,6 +335,9 @@ export function resolveRevenueCatOptions(input: unknown): ResolvedRevenueCatOpti
     webhookSigningSecret: secretOrNull(input.webhookSigningSecret),
     signatureToleranceMs: input.signatureToleranceMs ?? DEFAULT_SIGNATURE_TOLERANCE_MS,
     requestTimeoutMs: input.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    rateLimitAttempts: input.rateLimitAttempts ?? DEFAULT_RATE_LIMIT_ATTEMPTS,
+    rateLimitMaxWaitMs: input.rateLimitMaxWaitMs ?? DEFAULT_RATE_LIMIT_MAX_WAIT_MS,
+    wait: input.wait ?? timerWait,
     fetch: input.fetch ?? runtimeFetch,
     allowSandbox: input.allowSandbox ?? false,
     clock: input.clock ?? SYSTEM_CLOCK,

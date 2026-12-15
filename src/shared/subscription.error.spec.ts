@@ -4,7 +4,7 @@
  * @layer shared
  */
 import { SUBSCRIPTION_ERROR_CODES, SUBSCRIPTION_ERROR_MESSAGES } from './error-codes'
-import { SubscriptionError } from './subscription.error'
+import { SubscriptionError, SubscriptionRateLimitError } from './subscription.error'
 
 describe('SubscriptionError', () => {
   it('carries the code and the fixed message of the catalogue', () => {
@@ -93,5 +93,31 @@ describe('SubscriptionError', () => {
     // Scenario: an untyped caller passes a code the type forbids, with no option paths.
     const error: unknown = Reflect.construct(SubscriptionError, ['NOT_IN_THE_CATALOGUE'])
     expect(error).toHaveProperty('message', '')
+  })
+})
+
+describe('SubscriptionRateLimitError', () => {
+  it('is an unavailable source that carries the wait asked for', () => {
+    // Scenario: a host that reads only the code receives the source-unavailable code and message.
+    const error = new SubscriptionRateLimitError(2000)
+    expect(error).toBeInstanceOf(SubscriptionError)
+    expect(error.name).toBe('SubscriptionRateLimitError')
+    expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
+    expect(error.message).toBe(SUBSCRIPTION_ERROR_MESSAGES.SUBSCRIPTION_SOURCE_UNAVAILABLE)
+    expect(error.retryAfterMs).toBe(2000)
+    expect(error.toJSON()).toStrictEqual({ code: error.code, message: error.message })
+  })
+
+  it.each<[unknown, number | null]>([
+    [null, null],
+    [0, 0],
+    [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY],
+    [-1, null],
+    [Number.NaN, null],
+    ['5', null]
+  ])('keeps %s as %s', (given, kept) => {
+    // Scenario: an untyped source of the host's own may pass anything.
+    const error: unknown = Reflect.construct(SubscriptionRateLimitError, [given])
+    expect(error).toHaveProperty('retryAfterMs', kept)
   })
 })

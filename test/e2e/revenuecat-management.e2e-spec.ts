@@ -20,6 +20,7 @@ import { InMemorySubscriptionStore, ManualClock } from '@bymax-one/nest-subscrip
 
 import { versionOne } from '../../src/revenuecat/management/management-context'
 import { RevenueCatHttp } from '../../src/revenuecat/revenuecat-http'
+import { NO_RETRY } from '../../src/revenuecat/revenuecat.fixture'
 import {
   fixtureLists,
   startStandIn,
@@ -145,6 +146,27 @@ describe('revenuecat management: stop renewal', () => {
     ])
     const version2 = stand.requests.filter((request) => request.url.startsWith('/v2/'))
     expect(version2.every((request) => request.authorization === `Bearer ${KEY}`)).toBe(true)
+  })
+
+  it('reads the store detail again after a rate limit and writes once', async () => {
+    // Scenario: the lookup of one subscription is limited once, outside any account read.
+    running = await boot('rc_billing')
+    const { service, stand } = running
+    const answers = serving('rc_billing', () => {
+      stand.serve(ACCOUNT.accountId, customerOf('rc_billing', 'will_not_renew'))
+      return { status: 200, body: {} }
+    })
+    let isLimited = false
+    stand.respondWith((request) => {
+      if (isLimited || request.url !== `${PROJECT}/subscriptions/${SUBSCRIPTION}`) {
+        return answers(request)
+      }
+      isLimited = true
+      return { status: 429, retryAfter: '0' }
+    })
+    expect((await service.stopRenewal(ACCOUNT, SUBSCRIPTION)).outcome).toBe('stopped')
+    expect(isLimited).toBe(true)
+    expect(writes(stand)).toHaveLength(1)
   })
 
   it('stops a web billing renewal with one version 2 write', async () => {
@@ -657,7 +679,8 @@ describe('revenuecat management: without a version 1 key', () => {
       baseUrl: 'http://127.0.0.1:9/v2',
       apiKey: new Secret(KEY),
       timeoutMs: 1000,
-      fetch: () => Promise.reject(new Error('no request is made'))
+      fetch: () => Promise.reject(new Error('no request is made')),
+      rateLimit: NO_RETRY
     })
     expect(() => versionOne({ http, httpV1: null, projectId: 'proj_PLACEHOLDER' })).toThrow(
       expect.objectContaining({ code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE })

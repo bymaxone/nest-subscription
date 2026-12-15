@@ -6,14 +6,17 @@
  * @layer core
  */
 import {
+  RUN_CONTROL,
   ReconciliationLog,
   SubscriptionError,
   encodeAccountKey,
   type AccountReference,
+  type RunControl,
   type SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
+  SubscriptionRateLimitError,
   createEmptySnapshot,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -611,5 +614,172 @@ describe('Reconciler', () => {
     const result = await reconciler.run({ olderThanMs: DAY, wait: advancing(clock) })
     expect(Object.keys(result).sort()).toEqual(['cursor', 'failed', 'pendingCursor', 'refreshed'])
     expect(JSON.stringify(result)).not.toContain('acc-00001')
+  })
+})
+
+/** Makes the reads of the source fail in order with the given errors; the rest succeed. */
+function failReads(source: FakeSubscriptionSource, ...errors: readonly (Error | null)[]): string[] {
+  const asked: string[] = []
+  const queue = [...errors]
+  const read = FakeSubscriptionSource.prototype.readAccount.bind(source)
+  jest.spyOn(source, 'readAccount').mockImplementation((reference) => {
+    asked.push(reference.accountId)
+    const next = queue.shift()
+    return next ? Promise.reject(next) : read(reference)
+  })
+  return asked
+}
+
+const limit = (retryAfterMs: number | null): SubscriptionRateLimitError =>
+  new SubscriptionRateLimitError(retryAfterMs)
+
+/** A wait that records what it was asked and lets that time pass on the clock. */
+function waiting(clock: ManualClock): {
+  readonly waits: number[]
+  wait(ms: number): Promise<void>
+} {
+  const waits: number[] = []
+  return {
+    waits,
+    wait(ms) {
+      waits.push(ms)
+      clock.advance(ms)
+      return Promise.resolve()
+    }
+  }
+}
+
+describe('Reconciler when the source limits the rate', () => {
+  const later = async (count: number): Promise<ReturnType<typeof setup>> => {
+    const built = setup()
+    await seed(built.store, count)
+    built.clock.advance(2 * DAY)
+    return built
+  }
+
+  it('pauses for what the source asks and reads the same account again', async () => {
+    // Scenario: the second account is limited once; nothing is skipped or counted failed.
+    const built = await later(3)
+    const asked = failReads(built.source, null, limit(5000))
+    const timer = waiting(built.clock)
+    const result = await built.reconciler.run({ wait: timer.wait })
+    expect(result).toStrictEqual({ refreshed: 3, failed: 0, cursor: null, pendingCursor: null })
+    expect(timer.waits).toStrictEqual([5000])
+    expect(asked).toStrictEqual(['acc-00001', 'acc-00002', 'acc-00002', 'acc-00003'])
+  })
+
+  it('pauses one and then two seconds when the source names no wait', async () => {
+    // Scenario: two limits in a row on one account, then the read succeeds.
+    const built = await later(1)
+    failReads(built.source, limit(null), limit(null))
+    const timer = waiting(built.clock)
+    expect(await built.reconciler.run({ wait: timer.wait })).toMatchObject({
+      refreshed: 1,
+      failed: 0
+    })
+    expect(timer.waits).toStrictEqual([1000, 2000])
+  })
+
+  it('ends after the second pause, returning the cursor of the page', async () => {
+    // Scenario: page 1 is limited for good, so the cursor is null and does not mean exhausted.
+    const built = await later(3)
+    const asked = failReads(built.source, null, limit(1), limit(1), limit(1))
+    const timer = waiting(built.clock)
+    expect(await built.reconciler.run({ wait: timer.wait })).toStrictEqual({
+      refreshed: 1,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      rateLimited: true
+    })
+    expect(timer.waits).toStrictEqual([1, 1])
+    expect(asked).toStrictEqual(['acc-00001', 'acc-00002', 'acc-00002', 'acc-00002'])
+  })
+
+  it('returns the cursor of the later page that is limited, and resumes from it', async () => {
+    // Scenario: 101 accounts; the first account of the second page is limited and nothing waits.
+    const built = await later(101)
+    const clean = Array.from({ length: 100 }, () => null)
+    failReads(built.source, ...clean, limit(1000))
+    const first = await built.reconciler.run({ batchSize: 101, maxCallsPerSecond: 200 })
+    expect(first).toMatchObject({ refreshed: 100, failed: 0, rateLimited: true })
+    expect(first.cursor).not.toBeNull()
+    const next = await built.reconciler.run({ cursor: first.cursor })
+    expect(next).toStrictEqual({ refreshed: 1, failed: 0, cursor: null, pendingCursor: null })
+  })
+
+  it('refreshes what was left when a run limited on the first page is resumed', async () => {
+    // Scenario: the returned null is passed back and no account is lost.
+    const built = await later(3)
+    failReads(built.source, null, limit(1000))
+    const first = await built.reconciler.run({})
+    expect(first).toStrictEqual({
+      refreshed: 1,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      rateLimited: true
+    })
+    const next = await built.reconciler.run({ cursor: first.cursor })
+    expect(next).toStrictEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
+  })
+
+  it.each([
+    ['a minute', 60_000, [60_000], undefined],
+    ['more than a minute', 60_001, [], true]
+  ])('pauses at most a minute: asked %s', async (_name, asked, waits, rateLimited) => {
+    // Scenario: the longest pause is taken; a longer one ends the run.
+    const built = await later(1)
+    failReads(built.source, limit(asked))
+    const timer = waiting(built.clock)
+    const result = await built.reconciler.run({ wait: timer.wait })
+    expect(timer.waits).toStrictEqual(waits)
+    expect(result.rateLimited).toBe(rateLimited)
+  })
+
+  it('takes a slot of the rate for the read it makes again', async () => {
+    // Scenario: one slot a second, and a pause shorter than the window: the run waits for the slot.
+    const built = await later(1)
+    failReads(built.source, limit(10))
+    const timer = waiting(built.clock)
+    await built.reconciler.run({ wait: timer.wait, maxCallsPerSecond: 1 })
+    expect(timer.waits).toStrictEqual([10, 990])
+  })
+
+  it('reads nothing again once the run is abandoned during a pause', async () => {
+    // Scenario: an admin deadline passes while the run is paused. The exact result also pins that
+    // an abandoned run is never reported as rate limited, whatever the account step answered.
+    const built = await later(2)
+    const asked = failReads(built.source, limit(5))
+    const run: RunControl = {
+      isAbandoned: false,
+      refreshed: 0,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null
+    }
+    const result = await built.reconciler.run({
+      wait: () => {
+        run.isAbandoned = true
+        return Promise.resolve()
+      },
+      [RUN_CONTROL]: run
+    })
+    expect(result).toStrictEqual({ refreshed: 0, failed: 0, cursor: null, pendingCursor: null })
+    expect(asked).toStrictEqual(['acc-00001'])
+  })
+
+  it('counts another failure and does not pause for it', async () => {
+    // Scenario: only the typed error pauses a run.
+    const built = await later(2)
+    failReads(built.source, new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE))
+    const timer = waiting(built.clock)
+    expect(await built.reconciler.run({ wait: timer.wait })).toStrictEqual({
+      refreshed: 1,
+      failed: 1,
+      cursor: null,
+      pendingCursor: null
+    })
+    expect(timer.waits).toStrictEqual([])
   })
 })

@@ -1,9 +1,14 @@
 /**
- * @fileoverview The one error class of the library. It carries a code from the closed catalogue
- * and the catalogue's fixed message, and serializes to nothing else.
+ * @fileoverview The error class of the library, and its one subclass for a source that limited the
+ * request rate. It carries a code from the closed catalogue and the catalogue's fixed message, and
+ * serializes to nothing else.
  * @layer shared
  */
-import { SUBSCRIPTION_ERROR_MESSAGES, type SubscriptionErrorCode } from './error-codes'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_ERROR_MESSAGES,
+  type SubscriptionErrorCode
+} from './error-codes'
 
 /** The catalogue as a map, so a code is looked up and never used as an object key. */
 const FIXED_MESSAGES = new Map(Object.entries(SUBSCRIPTION_ERROR_MESSAGES))
@@ -75,5 +80,25 @@ export class SubscriptionError extends Error {
   } {
     const answer = { code: this.code, message: this.message }
     return this.details === null ? answer : { ...answer, details: this.details }
+  }
+}
+
+/**
+ * The source limited the request rate and the request was given up. Its code is
+ * `SUBSCRIPTION_SOURCE_UNAVAILABLE`, so a host that reads only the code sees an unavailable source.
+ * A source of the host's own may throw it, and reconciliation reacts to it from any source.
+ */
+export class SubscriptionRateLimitError extends SubscriptionError {
+  /** How long the source asked to wait, in milliseconds; `null` when it did not say. */
+  readonly retryAfterMs: number | null
+
+  /**
+   * @param retryAfterMs The wait the source asked for; anything but a number of at least 0 is kept
+   * as `null`.
+   */
+  constructor(retryAfterMs: number | null) {
+    super(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
+    this.name = 'SubscriptionRateLimitError'
+    this.retryAfterMs = typeof retryAfterMs === 'number' && retryAfterMs >= 0 ? retryAfterMs : null
   }
 }

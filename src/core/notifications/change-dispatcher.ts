@@ -2,7 +2,7 @@
  * @fileoverview Delivers stored changes to the host's hook. The pending mark in the store is the
  * only delivery state: a change is cleared after the hook returned for it and never before, so a
  * crash, a failing hook or a failing clear leaves it pending for the next reconciliation run.
- * Delivery is at least once. The library keeps no queue, no timer and no retry loop of its own.
+ * Delivery is at least once. It keeps no queue, no timer and no retry loop of its own.
  * @layer core
  */
 import {

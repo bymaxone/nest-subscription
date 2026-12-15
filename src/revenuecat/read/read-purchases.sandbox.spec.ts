@@ -10,6 +10,7 @@ import { Secret } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
 
 import { RevenueCatHttp } from '../revenuecat-http'
+import { NO_RETRY } from '../revenuecat.fixture'
 import type { RevenueCatFetch } from '../revenuecat.options'
 import { readRevenueCatAccount } from './read-account'
 import type { RevenueCatReadContext } from './read-context'
@@ -23,7 +24,8 @@ function contextFor(fetchStub: RevenueCatFetch, allowSandbox: boolean): RevenueC
       baseUrl: 'http://127.0.0.1:9/v2',
       apiKey: new Secret('sentinel-api-key-7f3a'),
       timeoutMs: 1_000,
-      fetch: fetchStub
+      fetch: fetchStub,
+      rateLimit: NO_RETRY
     }),
     projectId: 'proj_PLACEHOLDER',
     sourceName: 'revenuecat',

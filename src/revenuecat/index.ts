@@ -9,5 +9,6 @@ export type {
   RevenueCatFetch,
   RevenueCatLogger,
   RevenueCatSourceOptions,
+  RevenueCatWait,
   UnidentifiedEvent
 } from './revenuecat.options'

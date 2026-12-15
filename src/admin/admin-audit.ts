@@ -43,6 +43,8 @@ export interface SubscriptionAdminAuditDetails {
   readonly failed?: number
   /** Of a reconciliation run: its deadline passed and the counts are those at that moment. */
   readonly isDeadlineReached?: true
+  /** Of a reconciliation run: the source limited the request rate and the run ended for it. */
+  readonly rateLimited?: true
 }
 
 /** One entry of the audit log. */

@@ -2,8 +2,9 @@
  * @fileoverview Reconciliation: purges the processed webhook event identifiers older than the
  * retention, delivers the changes still marked as not delivered, then refreshes
  * the accounts whose snapshot is older than a threshold, each in a bounded batch and the second
- * under a rate limit, for the host to call from its own scheduler. It starts no timer and no job;
- * a run does its work when called and returns.
+ * under a rate limit, for the host to call from its own scheduler. A source that limits the request
+ * rate pauses the run, or ends it where it stands. Reconciliation schedules nothing and starts no
+ * job; a run does its work when called and returns.
  * @layer core
  */
 import { Inject, Injectable } from '@nestjs/common'
@@ -24,7 +25,10 @@ import {
   type SubscriptionStore,
   hasTenant
 } from '@bymax-one/nest-subscription/internal'
-import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SubscriptionRateLimitError
+} from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
@@ -38,6 +42,12 @@ import { RateLimiter, type Wait } from './rate-limiter'
 const PAGE_SIZE = 100
 /** The length of the window the rate is measured in. */
 const RATE_WINDOW_MS = 1000
+/** The most pauses a run takes for one account the source limits. */
+const RATE_LIMIT_PAUSES = 2
+/** The longest such pause: the minute RevenueCat counts its rate over. */
+const RATE_LIMIT_MAX_PAUSE_MS = 60_000
+/** The first pause when the source names none; it doubles from there. */
+const RATE_LIMIT_PAUSE_MS = 1000
 
 /** What a caller may set for one run. */
 export interface ReconcileOptions {
@@ -52,7 +62,7 @@ export interface ReconcileOptions {
    */
   readonly batchSize?: number
   /**
-   * The most source reads one run starts in any second, a positive whole number. Defaults to 10.
+   * The most source reads one run starts in any second, a positive whole number. Defaults to 6.
    */
   readonly maxCallsPerSecond?: number
   /** Where the previous run stopped: the `cursor` of its result. Absent starts from the first. */
@@ -64,8 +74,9 @@ export interface ReconcileOptions {
    */
   readonly pendingCursor?: string | null
   /**
-   * Waits for the given number of milliseconds when the rate is spent. Without it a run that
-   * spends its rate ends there and returns the cursor to go on from; the library starts no timer.
+   * Waits for the given number of milliseconds when the rate is spent, or when the source limits
+   * it. Without it a run that spends its rate, or is limited, ends there and returns the cursor to
+   * go on from. The run's own pauses use this function; a read may also wait inside the source.
    */
   readonly wait?: Wait
 }
@@ -80,7 +91,8 @@ export interface ReconcileResult {
    * Pass this as `cursor` to the next run to go on after the last account this run attempted. It
    * is `null` only when the listing is exhausted: nothing further was left at this run's threshold.
    * A run that ends at its batch bound or its rate always returns a cursor to go on from, and the
-   * host decides from the cursor alone whether to call again.
+   * host decides from the cursor alone whether to call again. The exception is a run with
+   * `rateLimited`: its cursor is where to resume, and `null` then means from the start.
    */
   readonly cursor: string | null
   /**
@@ -91,6 +103,12 @@ export interface ReconcileResult {
    * stale snapshots.
    */
   readonly pendingCursor: string | null
+  /**
+   * Present when the source limited the request rate and the run ended for it. `cursor` is the one
+   * of the page it was working, so no account is skipped, and the account it stopped at is not
+   * counted as failed; `null` means to resume from the start.
+   */
+  readonly rateLimited?: true
 }
 
 /** The settings of a run, with defaults applied and every value checked. */
@@ -210,8 +228,9 @@ export class Reconciler {
       const limit = Math.min(PAGE_SIZE, budget, slots)
       if (limit === 0 || progress.isAbandoned) return resultOf(progress, cursor, pendingCursor)
       const page = await this.store.listStaleKeys(olderThan, limit, cursor)
-      await this.#work(page.keys, limiter, wait, progress)
+      const isLimited = await this.#work(page.keys, limiter, wait, progress)
       if (progress.isAbandoned) return resultOf(progress, cursor, pendingCursor)
+      if (isLimited) return { ...resultOf(progress, cursor, pendingCursor), rateLimited: true }
       budget -= page.keys.length
       cursor = page.nextCursor
       progress.cursor = cursor
@@ -290,39 +309,66 @@ export class Reconciler {
   }
 
   /**
-   * Refreshes the accounts of one page in order, taking a slot of the rate for each. A key the
-   * library cannot use is counted as failed and takes none.
+   * Refreshes the accounts of one page in order. A key the library cannot use is counted as failed
+   * and takes no slot of the rate. Returns `true` when an account ended the run: the source's rate
+   * limit stopped it there, or a pause on it ended with the run abandoned.
    */
   async #work(
     keys: readonly string[],
     limiter: RateLimiter,
     wait: Wait | undefined,
     progress: RunControl
-  ): Promise<void> {
+  ): Promise<boolean> {
     for (const key of keys) {
-      if (progress.isAbandoned) return
+      if (progress.isAbandoned) break
       const account = this.#accountOf(key)
       if (account === null) {
         progress.failed += 1
-      } else {
-        if (wait === undefined) limiter.tryAcquire()
-        else await limiter.acquire(wait)
-        await this.#refreshOne(account, progress)
+      } else if (await this.#refreshOne(account, limiter, wait, progress)) {
+        return true
       }
     }
+    return false
   }
 
-  /** Refreshes one account and counts the outcome; a failure is counted and goes no further. */
-  async #refreshOne(account: AccountReference, progress: RunControl): Promise<void> {
-    try {
-      const { delivery } = await this.refresher.refresh(account, 'reconciliation')
-      // The run is done with an account when the host has heard of its changes, so a run never
-      // leaves a hook call running after it returns.
-      await delivery
-      progress.refreshed += 1
-    } catch {
-      progress.failed += 1
+  /**
+   * Refreshes one account and counts the outcome, taking a slot of the rate for each read; a
+   * failure is counted and goes no further. A read the source limited is made again after a pause,
+   * for the same account. Returns `true`, with nothing counted, when the run has to end instead: it
+   * cannot wait, the pauses are spent, the source asks for longer than one may be, or a pause ends
+   * with the run abandoned.
+   */
+  async #refreshOne(
+    account: AccountReference,
+    limiter: RateLimiter,
+    wait: Wait | undefined,
+    progress: RunControl
+  ): Promise<boolean> {
+    for (let pauses = 0; !progress.isAbandoned; pauses += 1) {
+      if (wait === undefined) limiter.tryAcquire()
+      else await limiter.acquire(wait)
+      try {
+        const { delivery } = await this.refresher.refresh(account, 'reconciliation')
+        // The run is done with an account when the host has heard of its changes, so a run never
+        // leaves a hook call running after it returns.
+        await delivery
+        progress.refreshed += 1
+        return false
+      } catch (error) {
+        if (!(error instanceof SubscriptionRateLimitError)) {
+          progress.failed += 1
+          return false
+        }
+        const pause = error.retryAfterMs ?? RATE_LIMIT_PAUSE_MS * 2 ** pauses
+        if (wait === undefined || pauses === RATE_LIMIT_PAUSES || pause > RATE_LIMIT_MAX_PAUSE_MS) {
+          return true
+        }
+        // A run abandoned while the read was open takes no pause for it.
+        if (progress.isAbandoned) break
+        await wait(pause)
+      }
     }
+    return progress.isAbandoned
   }
 
   /** The account a stored key names, or `null` for a key that is not usable in this configuration. */

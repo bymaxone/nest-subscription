@@ -443,6 +443,21 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
 })
 
 describe('SubscriptionAdminActionsService.runReconciliation', () => {
+  it('answers a run the source limited, and records that it was', async () => {
+    // Scenario: without a wait a rate limit ends the run; the audit entry says so.
+    const audit = sinkOf()
+    const built = setup(audit)
+    const tally: ReconcileTally = { ...TALLY, rateLimited: true }
+    built.reconcile.mockResolvedValueOnce(tally)
+    await expect(built.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(tally)
+    expect(audit.events[1]?.details).toStrictEqual({
+      durationMs: 0,
+      refreshed: 3,
+      failed: 1,
+      rateLimited: true
+    })
+  })
+
   it('hands on only the options of a run and records what it did', async () => {
     // Scenario: edge 20, with a wait and a stray parameter the caller may not set.
     const audit = sinkOf()

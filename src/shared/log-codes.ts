@@ -29,6 +29,8 @@ export const SUBSCRIPTION_LOG_CODES = Object.freeze({
   WEBHOOK_HEADER_ONLY: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
   /** A provider event named only anonymous identifiers. */
   EVENT_UNIDENTIFIED: 'SUBSCRIPTION_EVENT_UNIDENTIFIED',
+  /** RevenueCat limited the request rate and the request was given up. */
+  SOURCE_RATE_LIMITED: 'SUBSCRIPTION_SOURCE_RATE_LIMITED',
   /** The outcome of an admin action could not be recorded by the audit sink. */
   ADMIN_AUDIT_FAILED: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED'
 } as const)

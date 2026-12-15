@@ -9,7 +9,12 @@ import { createHmac } from 'node:crypto'
 import { inspect } from 'node:util'
 
 import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
-import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_LOG_CODES,
+  SubscriptionRateLimitError,
+  type SubscriptionLogEntry
+} from '@bymax-one/nest-subscription/shared'
 
 import { fixtureFetch, loadFixture, type FetchCall } from './revenuecat.fixture'
 import type { RevenueCatSourceOptions } from './revenuecat.options'
@@ -97,6 +102,87 @@ describe('revenueCatSource', () => {
       outcome: 'customer_action_required',
       managementReference: 'https://apps.apple.com/account/subscriptions'
     })
+  })
+})
+
+describe('revenueCatSource when RevenueCat limits the rate', () => {
+  const limited = (): Response => new Response('', { status: 429, headers: { 'retry-after': '4' } })
+
+  it('retries a read with the attempts of the options, on the default wait', async () => {
+    // Scenario: the attempts option reaches the client, which waits what is asked on the default
+    // timer of the runtime.
+    jest.useFakeTimers()
+    try {
+      let requests = 0
+      const source = sourceWith({
+        rateLimitAttempts: 2,
+        fetch: () => {
+          requests += 1
+          return Promise.resolve(limited())
+        }
+      })
+      const read = source.readAccount({ accountId: 'c' }).catch((error: unknown) => error)
+      await jest.advanceTimersByTimeAsync(3999)
+      expect(requests).toBe(1)
+      await jest.advanceTimersByTimeAsync(1)
+      expect(await read).toBeInstanceOf(SubscriptionRateLimitError)
+      expect(requests).toBe(2)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
+  it('gives up with one warning to the logger when the cap is below what is asked', async () => {
+    // Scenario: the host's cap and logger are the ones used.
+    const wait = jest.fn(() => Promise.resolve())
+    const warnings: SubscriptionLogEntry[] = []
+    const source = sourceWith({
+      rateLimitMaxWaitMs: 3999,
+      wait,
+      logger: { warn: (entry) => void warnings.push(entry) },
+      fetch: () => Promise.resolve(limited())
+    })
+    await expect(source.readAccount({ accountId: 'c' })).rejects.toMatchObject({
+      retryAfterMs: 4000
+    })
+    expect(wait).not.toHaveBeenCalled()
+    expect(warnings.map((entry) => entry.event)).toStrictEqual([
+      SUBSCRIPTION_LOG_CODES.SOURCE_RATE_LIMITED
+    ])
+  })
+
+  it('gives a limited version 1 write up at once, with the typed error and one warning', async () => {
+    // Scenario: the version 2 read of the store detail answers, and the Google Play cancel under
+    // the version 1 key is limited.
+    const active = await sourceWith().readAccount({ accountId: 'c' })
+    const [subscription] = active.subscriptions
+    if (subscription === undefined) throw new Error('the fixture holds a subscription')
+    const wait = jest.fn(() => Promise.resolve())
+    const warnings: SubscriptionLogEntry[] = []
+    const writes: string[] = []
+    const detail = { store: 'play_store', store_subscription_identifier: 'store-sub-1' }
+    const source = sourceWith({
+      apiKeyV1: 'sentinel-v1-key',
+      wait,
+      logger: { warn: (entry) => void warnings.push(entry) },
+      fetch: (url, init) => {
+        if (init.method === 'GET') return Promise.resolve(new Response(JSON.stringify(detail)))
+        writes.push(url)
+        return Promise.resolve(limited())
+      }
+    })
+    const failure = await source
+      .stopRenewal({ accountId: 'c' }, { ...subscription, origin: 'play_store' })
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(SubscriptionRateLimitError)
+    expect(failure).toHaveProperty('retryAfterMs', 4000)
+    expect(writes).toStrictEqual([
+      'http://127.0.0.1:9/v1/subscribers/c/subscriptions/store-sub-1/cancel'
+    ])
+    expect(wait).not.toHaveBeenCalled()
+    expect(warnings.map((entry) => entry.event)).toStrictEqual([
+      SUBSCRIPTION_LOG_CODES.SOURCE_RATE_LIMITED
+    ])
   })
 })
 

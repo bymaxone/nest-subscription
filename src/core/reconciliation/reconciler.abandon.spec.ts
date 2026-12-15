@@ -12,7 +12,10 @@ import {
   type RunControl,
   type SubscriptionStore
 } from '@bymax-one/nest-subscription/internal'
-import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+import {
+  createEmptySnapshot,
+  SubscriptionRateLimitError
+} from '@bymax-one/nest-subscription/shared'
 import {
   FakeSubscriptionSource,
   InMemorySubscriptionStore,
@@ -53,6 +56,7 @@ type Holds = Partial<Record<'purge' | 'pending' | 'stale' | 'read' | 'hook', num
 
 interface Built {
   readonly reconciler: Reconciler
+  readonly source: FakeSubscriptionSource
   readonly store: InMemorySubscriptionStore
   readonly clock: ManualClock
   readonly log: ReconciliationLog
@@ -121,7 +125,7 @@ function setup(holds: Holds): Built {
     observer,
     log
   )
-  return { reconciler, store, clock, log, held, calls }
+  return { reconciler, source, store, clock, log, held, calls }
 }
 
 /** The account `acc-<n>`. */
@@ -182,6 +186,28 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(built.calls).toMatchObject(expected)
   })
 
+  it('takes no pause for a rate limit that arrives after the run is abandoned', async () => {
+    // Scenario: the run is abandoned while the read that ends in a rate limit is open.
+    const built = setup({})
+    await seed(built.store, 1)
+    const run = control()
+    built.source.readAccount = () => {
+      run.isAbandoned = true
+      return Promise.reject(new SubscriptionRateLimitError(5))
+    }
+    const waits: number[] = []
+    built.clock.advance(1)
+    await built.reconciler.run({
+      ...OPTIONS,
+      wait: (milliseconds) => {
+        waits.push(milliseconds)
+        return Promise.resolve()
+      },
+      [RUN_CONTROL]: run
+    })
+    expect(waits).toStrictEqual([])
+  })
+
   it('keeps the counts so far and the cursor of the last finished page', async () => {
     // Scenario: the third read, the first of the second page, is open when the run is abandoned.
     const built = setup({ read: 3 })
@@ -200,6 +226,20 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(run.cursor).toBe(atDeadline.cursor)
     expect(built.calls.read).toBe(3)
     expect(first.keys).toHaveLength(2)
+  })
+
+  it('counts no key it meets after the run is abandoned', async () => {
+    // Scenario: the first key of a page is being read at the abandonment; the second, listed after
+    // it because its key sorts later, is one the library did not write.
+    const built = setup({ read: 1 })
+    await seed(built.store, 1)
+    const later = '2026-01-01T00:00:00.001Z'
+    const foreign = createEmptySnapshot({ accountId: 'x', source: 'fake', fetchedAt: later })
+    await built.store.putSnapshot('foreign-key', foreign, [], later)
+    built.clock.advance(1)
+    const run = control()
+    await abandonAtHold(built, run)
+    expect(run).toMatchObject({ refreshed: 1, failed: 0 })
   })
 
   it('keeps the pending cursor of the last finished page of redeliveries', async () => {

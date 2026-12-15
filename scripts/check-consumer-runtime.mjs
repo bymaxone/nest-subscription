@@ -154,6 +154,7 @@ const SHARED_EXPORTS = [
   'SUBSCRIPTION_ORIGINS',
   'SUBSCRIPTION_STATUSES',
   'SubscriptionError',
+  'SubscriptionRateLimitError',
   'WILL_RENEW_VALUES',
   'createEmptySnapshot',
   'isAccessHeld',

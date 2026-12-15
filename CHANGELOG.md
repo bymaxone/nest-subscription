@@ -18,6 +18,19 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Added
+
+- `./revenuecat`: a read RevenueCat answers with `429` is made again, honouring `Retry-After` (seconds or HTTP-date) under a cap, with a doubling, jittered backoff without it. All the waits of one account read add up to no more than that cap, however many pages it reads. Writes are never sent twice. New options: `rateLimitAttempts` (1 to 5, default 3), `rateLimitMaxWaitMs` (0 to 60,000, default 10,000) and `wait`, checked at boot.
+- `./shared`: `SubscriptionRateLimitError`, a `SubscriptionError` with the code `SUBSCRIPTION_SOURCE_UNAVAILABLE` and the field `retryAfterMs`; the log code `SUBSCRIPTION_SOURCE_RATE_LIMITED`, written once when a request is given up.
+- Reconciliation: a rate limit pauses the run and reads the same account again; a run that cannot go on answers `rateLimited: true` with the cursor of the current page, and counts no failure for it. A `null` cursor with that flag means "from the start". The audit entry of an admin run carries the flag.
+
+### Changed
+
+- **Behaviour change:** the default `maxCallsPerSecond` of a reconciliation run is 6, not 10. Six is three quarters of RevenueCat's [Customer Information limit](https://www.revenuecat.com/docs/api-v2#tag/Rate-Limit) of 480 requests a minute when a read is one request, leaving room for the reads of webhooks.
+- `./revenuecat`: a `429` no longer always fails a read at once; with the defaults an account read can spend at most 10 seconds waiting on top of the time of its requests before it fails.
+
+**Apply to a derived backend:** nothing is required. Pass `maxCallsPerSecond: 10` to keep the old rate, `rateLimitAttempts: 1` to keep no retry. A caller of `reconcile` or `runReconciliation` should read `rateLimited` before it takes a `null` cursor as the end.
+
 ## [1.2.2] - 2026-12-14
 
 ### Added

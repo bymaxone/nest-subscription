@@ -51,6 +51,8 @@ export interface ReconcileTally {
   readonly failed: number
   readonly cursor: string | null
   readonly pendingCursor: string | null
+  /** Present when the source limited the request rate and the run ended for it. */
+  readonly rateLimited?: true
 }
 
 /**
