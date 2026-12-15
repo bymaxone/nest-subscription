@@ -76,7 +76,7 @@ export interface ReconcileOptions {
   /**
    * Waits for the given number of milliseconds when the rate is spent, or when the source limits
    * it. Without it a run that spends its rate, or is limited, ends there and returns the cursor to
-   * go on from. Reconciliation pauses only through this function.
+   * go on from. The run's own pauses use this function; a read may also wait inside the source.
    */
   readonly wait?: Wait
 }

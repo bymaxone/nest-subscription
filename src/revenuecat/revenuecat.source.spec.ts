@@ -171,9 +171,11 @@ describe('revenueCatSource when RevenueCat limits the rate', () => {
         return Promise.resolve(limited())
       }
     })
-    await expect(
-      source.stopRenewal({ accountId: 'c' }, { ...subscription, origin: 'play_store' })
-    ).rejects.toMatchObject({ name: 'SubscriptionRateLimitError', retryAfterMs: 4000 })
+    const failure = await source
+      .stopRenewal({ accountId: 'c' }, { ...subscription, origin: 'play_store' })
+      .catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(SubscriptionRateLimitError)
+    expect(failure).toHaveProperty('retryAfterMs', 4000)
     expect(writes).toStrictEqual([
       'http://127.0.0.1:9/v1/subscribers/c/subscriptions/store-sub-1/cancel'
     ])
