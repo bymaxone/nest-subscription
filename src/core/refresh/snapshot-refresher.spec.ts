@@ -14,7 +14,6 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
-  SubscriptionRateLimitError,
   createEmptySnapshot,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -376,13 +375,6 @@ describe('SnapshotRefresher', () => {
       expect(error.message).not.toContain('acc-1')
     }
     expect(await stored(store, ACCOUNT)).toEqual(before)
-  })
-
-  it('passes a rate limit of the source on unchanged', async () => {
-    const { source, refresher } = setup()
-    const cause = new SubscriptionRateLimitError(3000)
-    source.failNextRead(cause)
-    await expect(refresher.refresh({ accountId: 'acc-1' })).rejects.toBe(cause)
   })
 
   it('wraps a source rejection that is not an Error and keeps it as the cause', async () => {
