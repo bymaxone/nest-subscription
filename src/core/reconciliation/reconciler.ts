@@ -364,7 +364,7 @@ export class Reconciler {
           return true
         }
         // A run abandoned while the read was open takes no pause for it.
-        if (progress.isAbandoned) return true
+        if (progress.isAbandoned) break
         await wait(pause)
       }
     }
