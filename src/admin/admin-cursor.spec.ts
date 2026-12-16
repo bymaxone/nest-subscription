@@ -34,7 +34,7 @@ describe('the listing cursor', () => {
 
   it('keeps two store cursors that differ only by a lone surrogate apart', () => {
     // Scenario: the digest and the encoding go through JSON, which writes a lone surrogate as an
-    // escape, so no two cursors collapse to the replacement character (DEC-402).
+    // escape, so no two cursors collapse to the replacement character.
     const high = issueCursor(FILTER, 'k\ud800')
     const low = issueCursor(FILTER, 'k\udfff')
     expect(high).not.toBe(low)

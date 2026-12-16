@@ -5,9 +5,9 @@
  */
 import { isWellFormed } from './well-formed'
 
-/** The platform's answer, reached through a cast because the compiled lib predates the method. */
+/** The platform's answer, typed here because the compiled lib predates the method. */
 function platformAnswer(value: string): boolean {
-  return (value as unknown as { isWellFormed(): boolean }).isWellFormed()
+  return (value as string & { isWellFormed(): boolean }).isWellFormed()
 }
 
 describe('isWellFormed', () => {

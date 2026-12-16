@@ -261,7 +261,7 @@ describe('an invalid request behind the controller (AC02)', () => {
   })
 })
 
-describe('a signed notification whose identifiers have no UTF-8 form (DEC-402)', () => {
+describe('a signed notification whose identifiers have no UTF-8 form', () => {
   /** The recorded purchase with the given fields of its event replaced. */
   function withEvent(fields: Record<string, unknown>): unknown {
     const fixture = eventFixture('webhook-initial-purchase') as { event: Record<string, unknown> }

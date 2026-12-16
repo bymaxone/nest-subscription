@@ -55,9 +55,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // what the root and the `admin` subpath both use (tenant resolution, the snapshot view, its age and
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
 // actions.
-// DEC-402: the lone surrogate refusal (the `internal` helper, and its checks in the account key, the
-// webhook processor, the admin input and the RevenueCat reads and paths) added behaviour to four
-// bundles, so their rows are re-derived as the measured size plus 30 bytes.
+// The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
+// root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
   { name: 'root', path: 'dist/core/index.mjs', brotli: 22073 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3734 },
