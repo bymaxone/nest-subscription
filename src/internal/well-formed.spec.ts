@@ -5,9 +5,9 @@
  */
 import { isWellFormed } from './well-formed'
 
-/** The platform's answer, typed here because the compiled lib predates the method. */
+/** The platform's answer, typed by the `ES2024.String` lib the tsconfig lists. */
 function platformAnswer(value: string): boolean {
-  return (value as string & { isWellFormed(): boolean }).isWellFormed()
+  return value.isWellFormed()
 }
 
 describe('isWellFormed', () => {
