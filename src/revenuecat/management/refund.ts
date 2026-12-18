@@ -12,7 +12,7 @@ import type {
   OperationResult
 } from '@bymax-one/nest-subscription/internal'
 
-import { isRecord, parseList, readString } from '../read/parse-customer'
+import { isRecord, parseList, readIdentifier } from '../read/parse-customer'
 import { unreadable } from '../read/read-context'
 import { encodeSegment } from '../revenuecat-http'
 import { permitted } from './capabilities'
@@ -38,7 +38,7 @@ async function latestTransaction(
     })
   )
   const first = parseList(body)?.items[0]
-  const id = isRecord(first) ? readString(first, 'id') : null
+  const id = isRecord(first) ? readIdentifier(first, 'id') : null
   if (id === null) throw unreadable()
   return id
 }

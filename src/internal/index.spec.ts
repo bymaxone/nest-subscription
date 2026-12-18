@@ -36,6 +36,7 @@ describe('internal entry point', () => {
       'hashAccountKey',
       'isSnapshotFor',
       'isStale',
+      'isWellFormed',
       'isWithinTolerance',
       'storeCapabilities',
       'timerWait',

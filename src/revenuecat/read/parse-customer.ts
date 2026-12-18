@@ -4,6 +4,7 @@
  * the wrong type is absent, and an item that cannot be named is refused by the caller.
  * @layer revenuecat
  */
+import { isWellFormed } from '@bymax-one/nest-subscription/internal'
 
 /** A JSON object whose fields are not yet known. */
 export type JsonRecord = Readonly<Record<string, unknown>>
@@ -17,6 +18,16 @@ export function isRecord(value: unknown): value is JsonRecord {
 export function readString(record: JsonRecord, key: string): string | null {
   const value: unknown = Reflect.get(record, key)
   return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+/**
+ * The field of an object when it is a non-empty string that holds no lone surrogate, and `null`
+ * otherwise. It reads an identifier that a hash or a path will carry, which a lone surrogate would
+ * make equal to another identifier.
+ */
+export function readIdentifier(record: JsonRecord, key: string): string | null {
+  const value = readString(record, key)
+  return value !== null && isWellFormed(value) ? value : null
 }
 
 /** The field of an object when it is a boolean, and `null` otherwise. */
@@ -117,12 +128,12 @@ export interface ParsedSubscription {
 
 /**
  * Reads one item of a subscriptions list. It returns `null` for an item that is not an object or
- * has no `id`, because a subscription that cannot be named cannot be referred to by an
+ * has no `id` (an `id` with a lone surrogate counts as none), because a subscription that cannot be named cannot be referred to by an
  * entitlement; the caller treats that as a source it cannot read.
  */
 export function parseSubscription(value: unknown): ParsedSubscription | null {
   if (!isRecord(value)) return null
-  const id = readString(value, 'id')
+  const id = readIdentifier(value, 'id')
   if (id === null) return null
   const nested = parseList(Reflect.get(value, 'entitlements'))
   return {

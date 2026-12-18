@@ -326,6 +326,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     ['an origin that does not exist', { origins: ['nowhere'] }],
     ['an environment that does not exist', { environment: 'staging' }],
     ['a blank account', { accountId: ' ' }],
+    ['an account with a lone surrogate', { accountId: 'acc\ud800' }],
+    ['a tenant with a lone surrogate', { tenantId: '\udc00' }],
     ['an account that is not text', { accountId: 7 }],
     ['an account of 257 characters', { accountId: 'a'.repeat(257) }],
     ['a cursor that is not text', { cursor: 4 }],
@@ -665,6 +667,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     ['no parameters', undefined],
     ['no account', {}],
     ['a blank account', { accountId: '' }],
+    ['an account with a lone surrogate', { accountId: 'acc\udfff' }],
+    ['a tenant with a lone surrogate', { accountId: 'acc-1', tenantId: 't\ud800' }],
     ['a signal that is not one', { accountId: 'acc-1', signal: 1 }]
   ])('refuses %s', async (_name, params) => {
     // Scenario: one invalid parameter at a time.

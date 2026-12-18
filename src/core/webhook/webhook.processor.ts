@@ -19,7 +19,8 @@ import {
   type SubscriptionSource,
   type SubscriptionStore,
   type WebhookRequest,
-  hasTenant
+  hasTenant,
+  isWellFormed
 } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
@@ -50,9 +51,9 @@ interface Settled {
   readonly removal?: Promise<boolean>
 }
 
-/** Whether a value is a non-empty string that is not blank. */
-function isFilled(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
+/** Whether a value is a string that is not blank and holds no lone surrogate. */
+function isIdentifier(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && isWellFormed(value)
 }
 
 /** What the receiver uses of a verified notification: nothing of its payload but these two. */
@@ -73,9 +74,9 @@ function acceptedTrigger(result: unknown): Trigger | null {
   if (verification['accepted'] !== true) return null
   const notification: Record<string, unknown> = Object(verification['notification'])
   const { eventId, accountIds } = notification
-  if (!isFilled(eventId) || !Array.isArray(accountIds)) return null
+  if (!isIdentifier(eventId) || !Array.isArray(accountIds)) return null
   const names: unknown[] = accountIds
-  return names.every(isFilled) ? { eventId, accountIds: names } : null
+  return names.every(isIdentifier) ? { eventId, accountIds: names } : null
 }
 
 /**
@@ -132,7 +133,7 @@ export class WebhookProcessor {
    * @param request The raw body and headers, untouched.
    * @param context Where the request came from; its tenant is required in a multi-tenant host.
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the host is multi-tenant and
-   * the context names no tenant. It is thrown before the adapter, the store or the source is
+   * the context names no tenant, or when the tenant holds a lone surrogate. It is thrown before the adapter, the store or the source is
    * called, because it is a mistake of the host's routing and not a property of the request.
    */
   async process(request: WebhookRequest, context: WebhookContext = {}): Promise<WebhookOutcome> {
@@ -162,7 +163,10 @@ export class WebhookProcessor {
   /** The tenant to read under, or `undefined` when the host is not multi-tenant and gave none. */
   #tenantOf(context: WebhookContext): string | undefined {
     const { tenantId } = context
-    if (this.options.multiTenant && !hasTenant(tenantId)) {
+    if (
+      (this.options.multiTenant && !hasTenant(tenantId)) ||
+      (tenantId !== undefined && !isWellFormed(tenantId))
+    ) {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     }
     return hasTenant(tenantId) ? tenantId : undefined

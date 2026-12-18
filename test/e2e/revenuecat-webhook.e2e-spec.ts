@@ -120,8 +120,17 @@ async function deliver(
   name: string,
   flaw?: RevenueCatRequestFlaw
 ): Promise<{ status: number; body: unknown }> {
+  return deliverBody(current, eventFixture(name), flaw)
+}
+
+/** Signs and sends a body, which the caller built, to the controller. */
+async function deliverBody(
+  current: Running,
+  body: unknown,
+  flaw?: RevenueCatRequestFlaw
+): Promise<{ status: number; body: unknown }> {
   const built = buildRevenueCatWebhookRequest({
-    body: eventFixture(name),
+    body,
     signingSecret: SIGNING,
     authorization: AUTHORIZATION,
     now: current.clock.now(),
@@ -249,6 +258,45 @@ describe('an invalid request behind the controller (AC02)', () => {
     running = await boot()
     running.stand.serveFixture(USER, 'active-subscription')
     expect((await deliver(running, 'webhook-initial-purchase')).status).toBe(200)
+  })
+})
+
+describe('a signed notification whose identifiers have no UTF-8 form', () => {
+  /** The recorded purchase with the given fields of its event replaced. */
+  function withEvent(fields: Record<string, unknown>): unknown {
+    const fixture = eventFixture('webhook-initial-purchase') as { event: Record<string, unknown> }
+    return { ...fixture, event: { ...fixture.event, ...fields } }
+  }
+
+  it.each([
+    ['the event id', { id: 'event\ud800' }],
+    ['the user', { app_user_id: 'user_PLACEHOLDER_a\udfff', aliases: [] }]
+  ])(
+    'refuses a lone surrogate in %s with the one answer and changes nothing',
+    async (_n, fields) => {
+      // Scenario: the JSON escape `\ud800` decodes to a lone surrogate behind the fatal UTF-8
+      // decoder; the signed body is refused, the source is not read and no dedup record is made.
+      running = await boot()
+      running.stand.serveFixture(USER, 'active-subscription')
+      const body = withEvent(fields)
+      expect(JSON.stringify(body)).toMatch(/\\ud[89a-f][0-9a-f]{2}/)
+      const mark = jest.spyOn(running.store, 'markEventProcessed')
+      expect(await deliverBody(running, body)).toStrictEqual({
+        status: REFUSED.status,
+        body: REFUSED.body
+      })
+      expect(running.stand.requests).toHaveLength(0)
+      expect(mark).not.toHaveBeenCalled()
+      expect(await running.store.getSnapshot(encodeAccountKey(ACCOUNT))).toBeNull()
+      expect(running.notifications).toHaveLength(0)
+    }
+  )
+
+  it('processes the same body with well-formed identifiers', async () => {
+    // Scenario: the control for the table above, with a valid astral character in the event id.
+    running = await boot()
+    running.stand.serveFixture(USER, 'active-subscription')
+    expect((await deliverBody(running, withEvent({ id: 'event-😀' }))).status).toBe(200)
   })
 })
 
