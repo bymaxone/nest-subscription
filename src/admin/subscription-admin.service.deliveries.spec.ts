@@ -23,6 +23,7 @@ import {
 
 import type { AdminHostOptions } from './admin-host'
 import { AdminReads } from './admin-reads'
+import type { DeliveryResult } from './admin.types'
 import { SubscriptionAdminService } from './subscription-admin.service'
 
 const T0 = '2026-01-01T00:00:00.000Z'
@@ -193,6 +194,35 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     ])
   })
 
+  it.each<[DeliveryResult, readonly string[]]>([
+    ['accepted', ['processed', 'ignored']],
+    ['duplicate', ['duplicate']],
+    ['refused', ['refused']],
+    ['failed', ['failed']]
+  ])('maps the result %s to its outcomes', async (result, outcomes) => {
+    // Scenario: one result asked for; the log is asked for exactly its outcomes.
+    const { list, asked } = answering({ deliveries: [], nextCursor: null })
+    await setup(list).listDeliveries({ results: [result] })
+    expect(asked[0]?.outcomes).toStrictEqual(outcomes)
+  })
+
+  it('leaves outcomes out of the query when no result is asked for', async () => {
+    // Scenario: no results given.
+    const { list, asked } = answering({ deliveries: [], nextCursor: null })
+    await setup(list).listDeliveries()
+    expect(asked[0]).not.toHaveProperty('outcomes')
+  })
+
+  it('accepts a page of exactly the limit and counts and durations of zero', async () => {
+    // Scenario: as many deliveries as the limit, each with zero accounts read and zero duration.
+    const { list } = answering({
+      deliveries: [delivery({ accountsRead: 0, durationMs: 0 })],
+      nextCursor: null
+    })
+    const view = await setup(list).listDeliveries({ limit: 1 })
+    expect(view.items).toMatchObject([{ accountsRead: 0, durationMs: 0 }])
+  })
+
   it('never hands the raw account identifier to the log', async () => {
     // Scenario: the account is only ever a hash in the query.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
@@ -272,6 +302,7 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     ['an instant that is not text', { from: 4 }],
     ['an instant with no zone', { from: '2026-01-01T00:00:00' }],
     ['an interval that ends before it starts', { from: '2026-01-02T00:00:00Z', to: T0 }],
+    ['an interval that ends where it starts', { from: T0, to: T0 }],
     ['a cursor that is not text', { cursor: 4 }],
     ['a signal that is not one', { signal: {} }]
   ])('refuses %s', async (_name, params) => {
@@ -343,6 +374,18 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     [
       'an event that is not text',
       { deliveries: [delivery({ eventId: 4 as never })], nextCursor: null }
+    ],
+    [
+      'a source that is not text',
+      { deliveries: [delivery({ source: 4 as never })], nextCursor: null }
+    ],
+    [
+      'hashes that mix text and other values',
+      { deliveries: [delivery({ accountHashes: ['abc', 4] as never })], nextCursor: null }
+    ],
+    [
+      'change kinds that mix text and other values',
+      { deliveries: [delivery({ changeKinds: ['started', 4] as never })], nextCursor: null }
     ],
     [
       'an unknown environment',

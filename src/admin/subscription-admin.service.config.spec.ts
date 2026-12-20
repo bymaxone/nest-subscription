@@ -5,6 +5,7 @@
  */
 import {
   ReconciliationLog,
+  Secret,
   type DeadlineWait,
   type SubscriptionSource,
   type SubscriptionStore
@@ -121,6 +122,20 @@ describe('SubscriptionAdminService.describeConfig', () => {
       capabilities: { accountListing: true, statusCounts: true, conditionalWrite: true }
     })
     expect(service.describeConfig()).not.toBe(view)
+  })
+
+  it('reports a configured delivery log and a stable account hash', () => {
+    // Scenario: a log and a salt are set, the opposite of the default view.
+    const { service } = setup({
+      host: {
+        deliveryLog: { list: () => Promise.reject(new Error('never')) },
+        accountHashSalt: new Secret('salt-1')
+      }
+    })
+    expect(service.describeConfig().deliveryLog).toMatchObject({
+      isConfigured: true,
+      isHashStable: true
+    })
   })
 
   it('reports the mounted route and no cache or hook', () => {

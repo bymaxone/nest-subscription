@@ -26,7 +26,7 @@ export interface BoundedDeliveryLogOptions {
 }
 
 /** A delivery with the position it was recorded at, which orders deliveries of one instant. */
-interface Entry {
+export interface Entry {
   readonly position: number
   readonly delivery: WebhookDelivery
 }
@@ -47,11 +47,13 @@ function isWanted(delivery: WebhookDelivery, query: WebhookDeliveryQuery): boole
   )
 }
 
-/** Orders two entries newest first: by instant, then by the order they were recorded in. */
-function newestFirst(a: Entry, b: Entry): number {
-  if (a.delivery.receivedAt !== b.delivery.receivedAt) {
-    return a.delivery.receivedAt < b.delivery.receivedAt ? 1 : -1
-  }
+/**
+ * Orders two entries newest first: by instant, then by the order they were recorded in. The
+ * answer for a pair does not depend on which of the two a sort passes first.
+ */
+export function newestFirst(a: Entry, b: Entry): number {
+  if (a.delivery.receivedAt < b.delivery.receivedAt) return 1
+  if (a.delivery.receivedAt > b.delivery.receivedAt) return -1
   return b.position - a.position
 }
 
@@ -79,8 +81,10 @@ function placeOf(cursor: string): Place | null {
 
 /** Whether an entry comes after a place, in the newest-first order. */
 function isAfter(entry: Entry, place: Place): boolean {
-  if (entry.delivery.receivedAt !== place.instant) return entry.delivery.receivedAt < place.instant
-  return entry.position < place.position
+  return (
+    entry.delivery.receivedAt < place.instant ||
+    (entry.delivery.receivedAt === place.instant && entry.position < place.position)
+  )
 }
 
 /** A copy of a delivery that no later change of the caller's arrays can reach. */

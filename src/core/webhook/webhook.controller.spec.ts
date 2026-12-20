@@ -35,6 +35,7 @@ interface FakeRequest {
 function build(): {
   controller: SubscriptionWebhookController
   process: jest.SpyInstance
+  unreadable: jest.SpyInstance
   capture: ReturnType<typeof createCapture>
   status: jest.Mock
 } {
@@ -64,8 +65,9 @@ function build(): {
   const process = jest
     .spyOn(processor, 'process')
     .mockResolvedValue({ kind: 'processed', accounts: 1 })
+  const unreadable = jest.spyOn(processor, 'recordUnreadableRequest').mockReturnValue(undefined)
   const controller = new SubscriptionWebhookController(processor, bridge, options)
-  return { controller, process, capture, status: jest.fn() }
+  return { controller, process, unreadable, capture, status: jest.fn() }
 }
 
 const SIGNED = Buffer.from('{"id": "evt-1",  "spacing":  "kept"}')
@@ -137,6 +139,13 @@ describe('SubscriptionWebhookController receive', () => {
     expect(process).toHaveBeenCalledTimes(0)
     expect(status).toHaveBeenCalledWith(503)
     expect(body).toBe(toHttpAnswer({ kind: 'failed' }).body)
+  })
+
+  it('tells the processor about a request whose raw body is not enabled', async () => {
+    // Scenario: one such request reaches the processor's unreadable-request record once.
+    const { controller, unreadable, status } = build()
+    await controller.receive({ headers: {}, body: { id: 'evt-1' } }, { status })
+    expect(unreadable).toHaveBeenCalledTimes(1)
   })
 
   it('logs one warning for two such requests and reports each to the observer', async () => {

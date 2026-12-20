@@ -254,6 +254,14 @@ describe('validateOptions', () => {
     expect(() => validateOptions({ ...valid(), ...good })).not.toThrow()
   })
 
+  it.each([{ current: 'a' }, { current: 'a', previous: 'b' }])(
+    'accepts the salt rotation pair %j',
+    (accountHashSalt) => {
+      // Scenario: a current salt alone, and a current salt with a previous one.
+      expect(() => validateOptions({ ...valid(), accountHashSalt })).not.toThrow()
+    }
+  )
+
   describe.each(ROWS)('the rule for $path', ({ path, bad }) => {
     it.each(bad.map((value, index) => [index, value] as const))(
       'refuses invalid value #%i and names only this option',

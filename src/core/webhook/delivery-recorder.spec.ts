@@ -114,6 +114,7 @@ describe('shortText and environmentOf', () => {
       null,
       null
     ])
+    expect(shortText('x'.repeat(200))).toBe('x'.repeat(200))
     expect([environmentOf('sandbox'), environmentOf('staging')]).toEqual(['sandbox', null])
   })
 })
@@ -215,6 +216,25 @@ describe('DeliveryRecorder.write', () => {
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ retained: true }))
   })
 
+  it('records retained false when the caller gives no flag', async () => {
+    // Scenario: a write without the retained argument.
+    const record = jest.fn(() => Promise.resolve())
+    const { recorder } = setup(stubLog(record))
+    recorder.write(delivery())
+    await flush()
+    expect(record).toHaveBeenCalledWith(expect.objectContaining({ retained: false }))
+  })
+
+  it('logs no failure for a write that settles within the deadline', async () => {
+    // Scenario: the log settles at once and the deadline then passes; nothing is logged.
+    const { recorder, lines, expire } = setup(stubLog(() => Promise.resolve()))
+    recorder.write(delivery())
+    await flush()
+    expire()
+    await flush()
+    expect(lines).toHaveLength(0)
+  })
+
   it('logs a rejected write by its code and carries on', async () => {
     // Scenario: the log rejects.
     const { recorder, lines } = setup(
@@ -262,6 +282,29 @@ describe('DeliveryRecorder.write', () => {
     expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND + 1)
   })
 
+  it('logs a second backed-up stretch once the first slot was released', async () => {
+    // Scenario: the bound is reached and a drop is logged; a slot is released and refilled; the
+    // next drop starts a new stretch and is logged again.
+    const settlers: (() => void)[] = []
+    const record = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settlers.push(resolve)
+        })
+    )
+    const { recorder, lines } = setup(stubLog(record))
+    const one = delivery()
+    for (let index = 0; index < DELIVERY_IN_FLIGHT_BOUND + 1; index += 1) recorder.write(one)
+    await flush()
+    expect(lines).toHaveLength(1)
+    settlers[0]?.()
+    await flush()
+    recorder.write(one)
+    recorder.write(one)
+    await flush()
+    expect(lines).toHaveLength(2)
+  })
+
   it('keeps a write that outlasted the deadline counted until the log settles', async () => {
     // Scenario: the bound of writes is unsettled and every deadline passes; the log still holds
     // them, so the next write is dropped until one of them settles.
@@ -286,6 +329,21 @@ describe('DeliveryRecorder.write', () => {
     recorder.write(one)
     await flush()
     expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND + 1)
+  })
+})
+
+describe('DeliveryRecorder.prepare of a verified request', () => {
+  it('lists the account hashes sorted and records retained false', () => {
+    // Scenario: accounts named in an order that differs from their hash order.
+    const { recorder } = setup(createBoundedDeliveryLog(), { accountHashSalt: SALT })
+    const trace = recorder.begin(undefined)
+    const ids = ['a1', 'a2', 'a3', 'a4', 'a5']
+    trace.named(ids.map((accountId) => ({ accountId })))
+    const hashes = ids.map((accountId) => deliveryHashOf({ accountId }, Secret.from(SALT)))
+    const delivery = recorder.prepare(trace, 'processed')
+    expect(delivery?.accountHashes).toEqual([...hashes].sort())
+    expect(hashes).not.toEqual([...hashes].sort())
+    expect(delivery?.retained).toBe(false)
   })
 })
 
