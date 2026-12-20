@@ -20,13 +20,22 @@ export const WEBHOOK_DELIVERY_OUTCOMES: readonly WebhookDeliveryOutcome[] = Obje
   'failed'
 ])
 
+/**
+ * The longest identifier a delivery keeps and an admin read accepts, in UTF-16 code units. An event
+ * identifier past it is recorded as `null`, because no filter could name it.
+ */
+export const MAX_EVENT_ID_LENGTH = 256
+
 /** One webhook request, as the receiver handled it. */
 export interface WebhookDelivery {
   /** When the request was received, ISO 8601 in UTC. */
   readonly receivedAt: string
   /** The name of the configured source adapter, never a value of the request. */
   readonly source: string
-  /** The identifier of the event; `null` when verification failed or the request had no body. */
+  /**
+   * The identifier of the event; `null` when verification failed, the request had no body, or the
+   * identifier is longer than `MAX_EVENT_ID_LENGTH`.
+   */
   readonly eventId: string | null
   /** The kind as the source names it; `null` when verification failed or the request had no body. */
   readonly kind: string | null

@@ -132,18 +132,18 @@ describe('resolveOptions', () => {
       deliveryLog,
       deliveryRetentionMs: 1000,
       accountHashSalt: 'a-salt',
-      recordRefusedDeliveries: false
+      recordRefusedDeliveries: true
     })
     expect(resolved).toMatchObject({
       deliveryLog,
       deliveryRetentionMs: 1000,
-      recordRefusedDeliveries: false
+      recordRefusedDeliveries: true
     })
     expect(resolved.accountHashSalt?.reveal()).toBe('a-salt')
     expect(resolveOptions(minimal())).toMatchObject({
       deliveryLog: null,
       accountHashSalt: null,
-      recordRefusedDeliveries: true,
+      recordRefusedDeliveries: false,
       deliveryRetentionMs: 604_800_000
     })
   })

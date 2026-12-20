@@ -6,6 +6,7 @@
  */
 import {
   ReconciliationLog,
+  MAX_EVENT_ID_LENGTH,
   Secret,
   SubscriptionError,
   deliveryHashOf,
@@ -204,6 +205,19 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await setup(list).listDeliveries({ results: [result] })
     expect(asked[0]?.outcomes).toStrictEqual(outcomes)
+  })
+
+  it('accepts exactly the longest event identifier a delivery keeps and no longer one', async () => {
+    // Scenario: the filter limit equals the limit the receiver records; a delivery kept with an
+    // identifier is therefore always one the filter can name.
+    const { list } = answering({ deliveries: [], nextCursor: null })
+    const service = setup(list)
+    await expect(
+      service.listDeliveries({ eventId: 'e'.repeat(MAX_EVENT_ID_LENGTH) })
+    ).resolves.toBeDefined()
+    await expect(
+      codeOf(service.listDeliveries({ eventId: 'e'.repeat(MAX_EVENT_ID_LENGTH + 1) }))
+    ).resolves.toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
   })
 
   it('leaves outcomes out of the query when no result is asked for', async () => {

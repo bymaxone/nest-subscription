@@ -80,7 +80,10 @@ describe('delivery log', () => {
   it('lists what the receiver kept and nothing of the request', async () => {
     // Scenario: one accepted delivery, one repeat and one forged request; the operator sees the
     // outcomes and a hashed account, and no raw account id or signature anywhere.
-    const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() })
+    const { app, admin } = await boot({
+      deliveryLog: createBoundedDeliveryLog(),
+      recordRefusedDeliveries: true
+    })
     const good = signed(app)
     await send(app, CONTROLLER_ROUTE, good)
     await send(app, CONTROLLER_ROUTE, good)
@@ -101,7 +104,10 @@ describe('delivery log', () => {
   it('filters, pages and refuses what is not valid', async () => {
     // Scenario: filters by event with account and by window; a page of one with its cursor;
     // parameters that are refused; a limit above the ceiling names the ceiling.
-    const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() })
+    const { app, admin } = await boot({
+      deliveryLog: createBoundedDeliveryLog(),
+      recordRefusedDeliveries: true
+    })
     const good = signed(app)
     await send(app, CONTROLLER_ROUTE, good)
     await send(app, CONTROLLER_ROUTE, good)
@@ -172,7 +178,7 @@ describe('delivery log', () => {
       ...createBoundedDeliveryLog(),
       record: () => new Promise<void>(() => undefined)
     }
-    const { app } = await boot({ deliveryLog: log })
+    const { app } = await boot({ deliveryLog: log, recordRefusedDeliveries: true })
     for (let batch = 0; batch < 11; batch += 1) {
       await Promise.all(
         Array.from({ length: 100 }, () => send(app, CONTROLLER_ROUTE, { bytes: Buffer.alloc(0) }))
@@ -185,12 +191,9 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
-  it('does not record a refused request when refusals are off', async () => {
-    // Scenario: recordRefusedDeliveries false; only the accepted delivery is kept.
-    const { app, admin } = await boot({
-      deliveryLog: createBoundedDeliveryLog(),
-      recordRefusedDeliveries: false
-    })
+  it('does not record a refused request unless refusals are turned on', async () => {
+    // Scenario: recordRefusedDeliveries left at its default; only the accepted delivery is kept.
+    const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() })
     await send(app, CONTROLLER_ROUTE, { bytes: Buffer.alloc(0) })
     await send(app, CONTROLLER_ROUTE, signed(app))
     const shown = await admin.listDeliveries({ includeRefused: true })
@@ -425,7 +428,10 @@ describe('delivery log listing refusals', () => {
   it('pages across instants and keeps no more than its capacity', async () => {
     // Scenario: deliveries at different instants are paged by cursor; a log of two keeps the two
     // newest.
-    const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() })
+    const { app, admin } = await boot({
+      deliveryLog: createBoundedDeliveryLog(),
+      recordRefusedDeliveries: true
+    })
     for (let n = 0; n < 3; n += 1) {
       await send(app, CONTROLLER_ROUTE, { bytes: Buffer.alloc(0) })
       app.clock.advance(1000)

@@ -18,6 +18,7 @@ describe('internal entry point', () => {
       'DEFAULT_RECONCILE_BATCH_SIZE',
       'DEFAULT_RECONCILE_CALLS_PER_SECOND',
       'MAX_DELIVERY_LOG_CAPACITY',
+      'MAX_EVENT_ID_LENGTH',
       'REFRESH_REPORTING',
       'RUN_CONTROL',
       'ReconciliationLog',

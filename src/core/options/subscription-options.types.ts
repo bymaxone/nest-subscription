@@ -157,9 +157,10 @@ export interface SubscriptionOptionsInput {
    */
   readonly accountHashSalt?: SecretInput
   /**
-   * Whether a request that fails verification is recorded too. Defaults to `true`; a refused
-   * delivery carries only its time, source, outcome and duration. The refusal is counted by the
-   * observer either way.
+   * Whether a request that fails verification is recorded too. Defaults to `false`: anyone who can
+   * reach the endpoint can send one, so turning it on lets an anonymous sender fill the log with
+   * refusals. A refused delivery carries only its time, source, outcome and duration. The refusal
+   * is counted by the observer either way.
    */
   readonly recordRefusedDeliveries?: boolean
   /**

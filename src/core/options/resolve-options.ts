@@ -70,7 +70,7 @@ function build(input: SubscriptionOptionsInput): ResolvedSubscriptionOptions {
     deliveryRetentionMs: input.deliveryRetentionMs ?? DEFAULT_DELIVERY_RETENTION_MS,
     accountHashSalt:
       input.accountHashSalt === undefined ? null : Secret.from(input.accountHashSalt),
-    recordRefusedDeliveries: input.recordRefusedDeliveries ?? true,
+    recordRefusedDeliveries: input.recordRefusedDeliveries ?? false,
     webhookDeadlineMs: input.webhookDeadlineMs ?? DEFAULT_WEBHOOK_DEADLINE_MS,
     webhookController: input.webhookController ?? DEFAULT_WEBHOOK_CONTROLLER,
     webhookPath: input.webhookPath ?? null,

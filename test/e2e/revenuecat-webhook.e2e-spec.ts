@@ -100,6 +100,7 @@ async function boot(allowSandbox = false): Promise<Running> {
         logger: capture.logger,
         observer: capture.observer,
         deliveryLog: deliveries,
+        recordRefusedDeliveries: true,
         webhookController: true,
         webhookPath: ROUTE
       })

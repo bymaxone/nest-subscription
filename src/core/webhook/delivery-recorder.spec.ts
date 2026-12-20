@@ -117,11 +117,23 @@ describe('DeliveryRecorder.prepare', () => {
     expect(recorder.prepare(recorder.begin(undefined), 'processed')).toBeNull()
   })
 
-  it('prepares nothing for a refusal when refusals are not recorded', () => {
-    // Scenario: recordRefusedDeliveries is off; a processed delivery is still prepared.
-    const { recorder } = setup(createBoundedDeliveryLog(), { recordRefusedDeliveries: false })
+  it('prepares nothing for a refusal unless refusals are turned on', () => {
+    // Scenario: recordRefusedDeliveries left at its default; a processed delivery is still prepared.
+    const { recorder } = setup(createBoundedDeliveryLog())
     expect(recorder.prepare(recorder.begin(undefined), 'refused')).toBeNull()
     expect(recorder.prepare(recorder.begin(undefined), 'processed')).not.toBeNull()
+  })
+
+  it('records an event identifier no longer than the filter accepts as null', () => {
+    // Scenario: an identifier of 256 characters is kept, one of 257 is recorded as null.
+    const { recorder } = setup(createBoundedDeliveryLog())
+    const recorded = (eventId: string): string | null | undefined => {
+      const trace = recorder.begin(undefined)
+      trace.verified({ eventId, kind: 'RENEWAL', environment: 'production', eventTime: T0 })
+      return recorder.prepare(trace, 'processed')?.eventId
+    }
+    expect(recorded('e'.repeat(256))).toBe('e'.repeat(256))
+    expect(recorded('e'.repeat(257))).toBeNull()
   })
 
   it('holds the unique hashed account, and no raw identifier or salt', () => {
@@ -140,7 +152,7 @@ describe('DeliveryRecorder.prepare', () => {
 
   it('records a refusal with nothing but when, what source, the outcome and how long', () => {
     // Scenario: a refusal after the clock moved 7 ms, even for a trace that knew more.
-    const { recorder, clock } = setup(createBoundedDeliveryLog())
+    const { recorder, clock } = setup(createBoundedDeliveryLog(), { recordRefusedDeliveries: true })
     const trace = tracedAccount(recorder, 'tenant-a')
     clock.advance(7)
     expect(recorder.prepare(trace, 'refused')).toStrictEqual({

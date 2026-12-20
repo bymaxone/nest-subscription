@@ -7,6 +7,7 @@
  * @layer core
  */
 import {
+  MAX_EVENT_ID_LENGTH,
   deliveryHashOf,
   type AccountReference,
   type Clock,
@@ -215,7 +216,7 @@ export class DeliveryRecorder {
     return {
       receivedAt: trace.receivedAt.toISOString(),
       source: this.source,
-      eventId: event?.eventId ?? null,
+      eventId: event !== null && event.eventId.length <= MAX_EVENT_ID_LENGTH ? event.eventId : null,
       kind: event?.kind ?? null,
       environment: event?.environment ?? null,
       eventTime: event?.eventTime ?? null,

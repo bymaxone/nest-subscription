@@ -92,6 +92,7 @@ describe('entry points', () => {
         'hashAccountKey',
         'DEFAULT_DELIVERY_LOG_CAPACITY',
         'MAX_DELIVERY_LOG_CAPACITY',
+        'MAX_EVENT_ID_LENGTH',
         'WEBHOOK_DELIVERY_OUTCOMES',
         'createBoundedDeliveryLog',
         'deliveryHashOf',
@@ -110,7 +111,7 @@ describe('entry points', () => {
         'withDeadline'
       ].sort()
     )
-    expect(Object.values(internal)).toHaveLength(33)
+    expect(Object.values(internal)).toHaveLength(34)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })

@@ -11,7 +11,7 @@ export {
 } from './bounded-delivery-log'
 export type { BoundedDeliveryLogOptions } from './bounded-delivery-log'
 export { deliveryHashOf } from './delivery-hash'
-export { WEBHOOK_DELIVERY_OUTCOMES } from './delivery-log.port'
+export { MAX_EVENT_ID_LENGTH, WEBHOOK_DELIVERY_OUTCOMES } from './delivery-log.port'
 export type {
   WebhookDelivery,
   WebhookDeliveryLog,
