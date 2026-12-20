@@ -148,8 +148,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     })
   })
 
-  it('shows the fields a refused delivery does not know as null', async () => {
-    // Scenario: a refusal with no event, no kind, no environment and a tenant.
+  it('shows the event of a refused delivery as null', async () => {
+    // Scenario: a refusal with no event and a tenant.
     const { list } = answering({
       deliveries: [
         delivery({
@@ -224,8 +224,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     )
   })
 
-  it('refuses a cursor that an account listing issued', async () => {
-    // Scenario: the digest of the deliveries and of the accounts never match.
+  it('refuses, in an account listing, a cursor that a delivery listing issued', async () => {
+    // Scenario: the digest of the deliveries and of the accounts differ.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const { list } = answering({ deliveries: [delivery()], nextCursor: 'position-1' })
     const service = new SubscriptionAdminService(
@@ -315,7 +315,7 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect(view.items[0]?.tenantId).toBe('t1')
   })
 
-  it('lists refusals of every tenant when they are asked for', async () => {
+  it('lists a refusal that names no tenant when refusals are asked for', async () => {
     // Scenario: a refusal names no tenant and is shown with includeRefused.
     const { list } = answering({
       deliveries: [delivery({ outcome: 'refused', eventId: null })],
@@ -392,8 +392,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     )
   })
 
-  it('leaves no raw account, salt or body in what it shows', async () => {
-    // Scenario: a known secret and a raw identifier are nowhere in the view.
+  it('leaves no raw account or salt in what it shows', async () => {
+    // Scenario: a known salt and a raw identifier are nowhere in the view.
     const { list } = answering({ deliveries: [delivery()], nextCursor: null })
     const view = await setup(list, { accountHashSalt: new Secret('SALT-SENTINEL') }).listDeliveries(
       {

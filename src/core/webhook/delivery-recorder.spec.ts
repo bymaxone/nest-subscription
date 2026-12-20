@@ -132,7 +132,7 @@ describe('DeliveryRecorder.prepare', () => {
     expect(recorder.prepare(recorder.begin(undefined), 'processed')).not.toBeNull()
   })
 
-  it('holds the unique hashed accounts, sorted, and no raw identifier or salt', () => {
+  it('holds the unique hashed account, and no raw identifier or salt', () => {
     // Scenario: a notification names one account twice; the delivery holds one hash that is
     // keyed by the salt, and neither the identifier nor the salt appears anywhere in it.
     const { recorder } = setup(createBoundedDeliveryLog(), { accountHashSalt: SALT })
@@ -198,8 +198,8 @@ describe('DeliveryRecorder.write', () => {
     return built
   }
 
-  it('does nothing for no delivery or no log', () => {
-    // Scenario: both guards of the write.
+  it('does nothing for no delivery, and does not throw without a log', () => {
+    // Scenario: a null delivery reaches a log; a delivery is written with no log.
     const record = jest.fn(() => Promise.resolve())
     setup(stubLog(record)).recorder.write(null)
     setup(null).recorder.write(delivery())
@@ -228,8 +228,8 @@ describe('DeliveryRecorder.write', () => {
     expect(lines[0]).toContain('SUBSCRIPTION_STORE_UNAVAILABLE')
   })
 
-  it('logs a write that outlasts the webhook deadline, without waiting for it', async () => {
-    // Scenario: the log never settles; the deadline passes and the write is logged, once.
+  it('logs a write that outlasts the webhook deadline once it passes', async () => {
+    // Scenario: the log never settles; no line before the deadline and one line after it.
     const { recorder, lines, expire } = setup(stubLog(() => new Promise<void>(() => undefined)))
     recorder.write(delivery())
     await flush()

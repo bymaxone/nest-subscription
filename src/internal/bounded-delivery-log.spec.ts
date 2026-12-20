@@ -154,7 +154,7 @@ describe('createBoundedDeliveryLog', () => {
   )
 
   it('accepts the largest capacity and defaults to 1 000', async () => {
-    // Scenario: the bounds themselves are valid.
+    // Scenario: the largest capacity is valid, and a log made with none holds 1 000.
     expect(() => createBoundedDeliveryLog({ capacity: MAX_DELIVERY_LOG_CAPACITY })).not.toThrow()
     const log = createBoundedDeliveryLog()
     for (let index = 0; index <= DEFAULT_DELIVERY_LOG_CAPACITY; index += 1) {
@@ -165,7 +165,7 @@ describe('createBoundedDeliveryLog', () => {
     )
   })
 
-  it('pages across instants whatever the order the deliveries were recorded in', async () => {
+  it('pages across instants for a newer delivery recorded before an older one', async () => {
     // Scenario: an older delivery is recorded after a newer one; one page at a time lists both
     // newest first, the cursor passing from one instant to the next.
     const log = createBoundedDeliveryLog()
