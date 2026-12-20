@@ -514,21 +514,21 @@ The status is `ERROR` for `failed`, `source_error` and `store_error`; its messag
 
 Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); in the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
 
-| `event`                                  | Written when                                                          | `errorCode` possible |
-| ---------------------------------------- | --------------------------------------------------------------------- | -------------------- |
-| `SUBSCRIPTION_BACKGROUND_REFRESH_FAILED` | A background refresh of a stale snapshot failed                       | yes                  |
-| `SUBSCRIPTION_CHANGE_HOOK_FAILED`        | The change hook failed; the changes stay pending                      | yes                  |
-| `SUBSCRIPTION_CHANGE_CLEAR_FAILED`       | Delivered changes could not be cleared; they are delivered again      | yes                  |
-| `SUBSCRIPTION_CHANGE_READ_FAILED`        | The pending changes of an account could not be read                   | yes                  |
-| `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`     | A failed webhook event could not be forgotten                         | yes                  |
-| `SUBSCRIPTION_EVENT_PURGE_FAILED`        | Old processed event identifiers could not be purged                   | yes                  |
-| `SUBSCRIPTION_DELIVERY_RECORD_FAILED`    | A webhook delivery was not recorded (the log failed or was backed up) | no                   |
-| `SUBSCRIPTION_DELIVERY_PURGE_FAILED`     | Old webhook deliveries could not be purged                            | yes                  |
-| `SUBSCRIPTION_ADMIN_AUDIT_FAILED`        | The outcome of an admin action was not recorded                       | no                   |
-| `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once          | no                   |
-| `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only            | no                   |
-| `SUBSCRIPTION_SOURCE_RATE_LIMITED`       | A request RevenueCat limited was given up                             | yes                  |
-| `SUBSCRIPTION_EVENT_UNIDENTIFIED`        | A provider event named only anonymous identifiers                     | no                   |
+| `event`                                  | Written when                                                     | `errorCode` possible |
+| ---------------------------------------- | ---------------------------------------------------------------- | -------------------- |
+| `SUBSCRIPTION_BACKGROUND_REFRESH_FAILED` | A background refresh of a stale snapshot failed                  | yes                  |
+| `SUBSCRIPTION_CHANGE_HOOK_FAILED`        | The change hook failed; the changes stay pending                 | yes                  |
+| `SUBSCRIPTION_CHANGE_CLEAR_FAILED`       | Delivered changes could not be cleared; they are delivered again | yes                  |
+| `SUBSCRIPTION_CHANGE_READ_FAILED`        | The pending changes of an account could not be read              | yes                  |
+| `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`     | A failed webhook event could not be forgotten                    | yes                  |
+| `SUBSCRIPTION_EVENT_PURGE_FAILED`        | Old processed event identifiers could not be purged              | yes                  |
+| `SUBSCRIPTION_DELIVERY_RECORD_FAILED`    | A webhook delivery was not recorded                              | yes                  |
+| `SUBSCRIPTION_DELIVERY_PURGE_FAILED`     | Old webhook deliveries could not be purged                       | yes                  |
+| `SUBSCRIPTION_ADMIN_AUDIT_FAILED`        | The outcome of an admin action was not recorded                  | no                   |
+| `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once     | no                   |
+| `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
+| `SUBSCRIPTION_SOURCE_RATE_LIMITED`       | A request RevenueCat limited was given up                        | yes                  |
+| `SUBSCRIPTION_EVENT_UNIDENTIFIED`        | A provider event named only anonymous identifiers                | no                   |
 
 The `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`, `SUBSCRIPTION_EVENT_UNIDENTIFIED` and `SUBSCRIPTION_SOURCE_RATE_LIMITED` warnings are written by the adapter, to the `logger` given to `revenueCatSource`; without one they are not written.
 
