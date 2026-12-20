@@ -108,8 +108,8 @@ Each of the 30 timeouts is a mutant the run stopped, and a stopped mutant counts
 Hand proofs of the 3 mutants the report gives no reason for, each applied by hand to the source and run against the spec of its file with `nice -n 19`, Node 26.15.0, `--maxWorkers=2` (unmutated, `rate-limiter.spec.ts` passes its 18 tests in 1.5 seconds and `deadline.spec.ts` passes):
 
 1. `src/core/reconciliation/rate-limiter.ts:55`, the fast-path test `this.#taken.length < this.limit` replaced by `false`: `rate-limiter.spec.ts` did not finish within 240 seconds (exit 124). Every call now scans the taken slots; the test that takes 200,000 slots in one window is the one that does not end, and it is the time of that test that detects the mutant.
-2. `src/core/reconciliation/rate-limiter.ts:55`, `<` replaced by `<=`: exit 1, four tests fail ("hands out as many slots as the limit in one window and then says how long to wait", "says how long until the oldest slot leaves the window", "frees a slot exactly one window after it was taken, and not a millisecond earlier", "does not take a slot when it answers with a wait").
-3. `src/internal/deadline.ts:52`, `Promise.race([finished, timeout])` replaced by `Promise.race([])`: exit 1, `deadline.spec.ts` fails four tests, among them "returns the value of work that finishes before the wait". A race over no promise never settles.
+2. `src/core/reconciliation/rate-limiter.ts:55`, `<` replaced by `<=`: exit 1, eight of the 18 tests fail, among them "hands out as many slots as the limit in one window and then says how long to wait", "says how long until the oldest slot leaves the window", "frees a slot exactly one window after it was taken, and not a millisecond earlier", "does not take a slot when it answers with a wait".
+3. `src/internal/deadline.ts:52`, `Promise.race([finished, timeout])` replaced by `Promise.race([])`: exit 1, `deadline.spec.ts` fails eight of its ten tests, among them "returns the value of work that finishes before the wait". A race over no promise never settles.
 
 ## Test runner restarts
 
