@@ -5,7 +5,7 @@
  * secret or otherwise, can reach it.
  * @layer core
  */
-import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
+import { Secret, SubscriptionError } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { MAX_WEBHOOK_DEADLINE_MS } from './defaults'
@@ -36,6 +36,9 @@ export const STORE_METHODS = [
   'deleteEventsOlderThan',
   'listStaleKeys'
 ] as const
+
+/** The methods of the optional delivery log. */
+export const DELIVERY_LOG_METHODS = ['record', 'list', 'deleteOlderThan'] as const
 
 /** The methods of the optional cache. */
 export const CACHE_METHODS = ['get', 'set', 'delete'] as const
@@ -75,6 +78,19 @@ function isSource(value: unknown): boolean {
 
 function isPositiveSafeInteger(value: unknown): boolean {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+/** A non-empty string. */
+function isFilled(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+/** A usable secret: a non-empty string, a rotation pair of them, or a holder already built. */
+function isSecretInput(value: unknown): boolean {
+  if (value instanceof Secret || isFilled(value)) return true
+  if (!isObject(value)) return false
+  const previous = Reflect.get(value, 'previous')
+  return isFilled(Reflect.get(value, 'current')) && (previous === undefined || isFilled(previous))
 }
 
 function isPositiveDuration(value: unknown): boolean {
@@ -156,6 +172,10 @@ const RULES: readonly Rule[] = [
   optional('maxSnapshotAgeMs', isPositiveDuration),
   optional('cacheTtlMs', isPositiveSafeInteger),
   optional('eventRetentionMs', isPositiveSafeInteger),
+  optional('deliveryLog', (value) => hasMethods(value, DELIVERY_LOG_METHODS)),
+  optional('deliveryRetentionMs', isPositiveSafeInteger),
+  optional('accountHashSalt', isSecretInput),
+  optional('recordRefusedDeliveries', isBoolean),
   optional('webhookDeadlineMs', isDeadline),
   optional('allowSandbox', isBoolean),
   optional('confirmSandboxInProduction', isBoolean),

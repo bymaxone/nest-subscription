@@ -137,6 +137,16 @@ describe('logEvent', () => {
       'Processed webhook event identifiers could not be purged'
     ],
     [
+      'delivery_record_failed',
+      'SUBSCRIPTION_DELIVERY_RECORD_FAILED',
+      'A webhook delivery could not be recorded; the request was answered as usual'
+    ],
+    [
+      'delivery_purge_failed',
+      'SUBSCRIPTION_DELIVERY_PURGE_FAILED',
+      'Old webhook deliveries could not be purged'
+    ],
+    [
       'webhook_raw_body_missing',
       'SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING',
       'A webhook request arrived without its raw body; create the application with rawBody: true'

@@ -91,7 +91,8 @@ const TESTING_EXPORTS = [
   'buildRevenueCatWebhookRequest',
   'createCapture',
   'createFailingStore',
-  'storeConformanceCases'
+  'storeConformanceCases',
+  'webhookDeliveryLogConformanceCases'
 ]
 
 /** Every runtime name of the `observability` subpath. */
@@ -133,6 +134,7 @@ const ROOT_EXPORTS = [
   'SubscriptionService',
   'SubscriptionWebhookController',
   'WebhookProcessor',
+  'createBoundedDeliveryLog',
   'decodeAccountKey',
   'diffSnapshots',
   'encodeAccountKey',

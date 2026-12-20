@@ -10,10 +10,10 @@
  * the boundary instead.
  */
 
-/** A code unit of the surrogate range that is not half of a pair; the `u` flag pairs the rest. */
-const LONE_SURROGATE = /\p{Surrogate}/u
-
-/** Whether a string holds no lone surrogate. */
+/**
+ * Whether a string holds no lone surrogate. This is the platform's own `String.prototype.isWellFormed`,
+ * kept behind one function so every boundary names the same rule.
+ */
 export function isWellFormed(value: string): boolean {
-  return !LONE_SURROGATE.test(value)
+  return value.isWellFormed()
 }

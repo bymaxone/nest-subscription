@@ -156,6 +156,40 @@ const ROWS: readonly Row[] = [
     good: { webhookDeadlineMs: 60_000 },
     bad: [SENTINEL, null, -1, 0, 60_001, Number.NaN, Number.POSITIVE_INFINITY]
   },
+  {
+    path: 'deliveryRetentionMs',
+    good: { deliveryRetentionMs: 1 },
+    bad: [SENTINEL, null, -1, 0, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]
+  },
+  {
+    path: 'recordRefusedDeliveries',
+    good: { recordRefusedDeliveries: false },
+    bad: [SENTINEL, null, 0]
+  },
+  {
+    path: 'deliveryLog',
+    good: {
+      deliveryLog: {
+        record: () => undefined,
+        list: () => undefined,
+        deleteOlderThan: () => undefined
+      }
+    },
+    bad: [SENTINEL, null, {}, { record: () => undefined }]
+  },
+  {
+    path: 'accountHashSalt',
+    good: { accountHashSalt: 'a-salt' },
+    bad: [
+      '',
+      null,
+      5,
+      {},
+      { current: '' },
+      { current: 'a', previous: '' },
+      { current: 'a', previous: 5 }
+    ]
+  },
   { path: 'allowSandbox', good: { allowSandbox: true }, bad: [SENTINEL, null, 1, 'true'] },
   {
     path: 'confirmSandboxInProduction',
@@ -219,6 +253,14 @@ describe('validateOptions', () => {
     // Scenario: the row's valid value is added to the minimal options.
     expect(() => validateOptions({ ...valid(), ...good })).not.toThrow()
   })
+
+  it.each([{ current: 'a' }, { current: 'a', previous: 'b' }])(
+    'accepts the salt rotation pair %j',
+    (accountHashSalt) => {
+      // Scenario: a current salt alone, and a current salt with a previous one.
+      expect(() => validateOptions({ ...valid(), accountHashSalt })).not.toThrow()
+    }
+  )
 
   describe.each(ROWS)('the rule for $path', ({ path, bad }) => {
     it.each(bad.map((value, index) => [index, value] as const))(
@@ -463,7 +505,9 @@ describe('validateOptions', () => {
       // all contains the sentinel nowhere it can be read from.
       const everyWrong = {
         ...Object.fromEntries(ROWS.map((row) => [row.path, SENTINEL])),
-        webhookPath: `${SENTINEL}?`
+        webhookPath: `${SENTINEL}?`,
+        // A string is a valid salt, so the wrong shape is a rotation pair whose previous is empty.
+        accountHashSalt: { current: SENTINEL, previous: '' }
       }
       const error = problems(everyWrong)
       expect(error.optionPaths.length).toBe(ROWS.length)

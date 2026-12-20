@@ -5,6 +5,7 @@
  */
 import {
   ReconciliationLog,
+  Secret,
   type DeadlineWait,
   type SubscriptionSource,
   type SubscriptionStore
@@ -36,6 +37,10 @@ const HOST: AdminHostOptions = {
   webhookPath: null,
   webhookDeadlineMs: 5000,
   eventRetentionMs: 7000,
+  deliveryLog: null,
+  deliveryRetentionMs: 8000,
+  recordRefusedDeliveries: true,
+  accountHashSalt: null,
   logger: { warn: () => undefined }
 }
 
@@ -98,6 +103,12 @@ describe('SubscriptionAdminService.describeConfig', () => {
         deadlineMs: 5000,
         eventRetentionMs: 7000
       },
+      deliveryLog: {
+        isConfigured: false,
+        retentionMs: 8000,
+        isRefusedRecorded: true,
+        isHashStable: false
+      },
       failPolicy: 'refuse',
       lastKnownStateToleranceMs: 10_000,
       maxSnapshotAgeMs: 1000,
@@ -111,6 +122,20 @@ describe('SubscriptionAdminService.describeConfig', () => {
       capabilities: { accountListing: true, statusCounts: true, conditionalWrite: true }
     })
     expect(service.describeConfig()).not.toBe(view)
+  })
+
+  it('reports a configured delivery log and a stable account hash', () => {
+    // Scenario: a log and a salt are set, the opposite of the default view.
+    const { service } = setup({
+      host: {
+        deliveryLog: { list: () => Promise.reject(new Error('never')) },
+        accountHashSalt: new Secret('salt-1')
+      }
+    })
+    expect(service.describeConfig().deliveryLog).toMatchObject({
+      isConfigured: true,
+      isHashStable: true
+    })
   })
 
   it('reports the mounted route and no cache or hook', () => {

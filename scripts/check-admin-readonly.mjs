@@ -10,7 +10,9 @@
  * 2. From the internal bundle only the names in {@link INTERNAL} are imported, and those in
  *    {@link ACTION_NAMES} by {@link ACTIONS_SITE} alone.
  * 3. The names that lead to a port ({@link PORT_NAMES}) appear in {@link SITE} only.
- * 4. No member of either port other than the `reads` of {@link PORTS} is accessed or destructured. The
+ * 4. No member of either port, or of the delivery log, other than the `reads` of {@link PORTS} and
+ *    {@link DELIVERY_LOG} is accessed or destructured,
+ *    except `record` in {@link AUDIT_SITE}, which writes to the audit sink. The
  *    members are read from the port declarations, so a method added to a port is refused until it
  *    is listed here.
  * 5. In the site, a port is held as `this.store` or `this.source`, injected by its token, and is
@@ -65,6 +67,17 @@ const PORTS = new Map([
     }
   ]
 ])
+/**
+ * The host's delivery log is reached through `options.deliveryLog`, not injected, so it has no
+ * token and no held member: only its `reads` may be accessed, and every other member is refused.
+ */
+const DELIVERY_LOG = {
+  type: 'WebhookDeliveryLog',
+  file: 'src/internal/delivery-log.port.ts',
+  reads: new Set(['list'])
+}
+/** The one file that writes to the audit sink, whose `record` is not the delivery log's. */
+const AUDIT_SITE = 'src/admin/admin-audit-trail.ts'
 const PORT_NAMES = new Set([
   'storeCapabilities',
   ...[...PORTS.values()].flatMap((port) => [port.type, port.token])
@@ -88,6 +101,9 @@ const INTERNAL = new Set([
   'timerWait',
   'toSnapshotView',
   'withDeadline',
+  'Secret',
+  'WEBHOOK_DELIVERY_OUTCOMES',
+  'deliveryHashOf',
   'AccountListQuery',
   'AccountPage',
   'AccountReference',
@@ -104,7 +120,11 @@ const INTERNAL = new Set([
   'SourceDescription',
   'StoreCapabilities',
   'StoredAccountRow',
-  'StoredSnapshot'
+  'StoredSnapshot',
+  'WebhookDelivery',
+  'WebhookDeliveryOutcome',
+  'WebhookDeliveryPage',
+  'WebhookDeliveryQuery'
 ])
 
 /** The parsed syntax tree of a file. */
@@ -130,7 +150,7 @@ function membersOf(root, { file, type }) {
 /** The members of the ports that nothing in the subpath may name in an access. */
 function refusedMembers(root) {
   return new Set(
-    [...PORTS.values()].flatMap((port) =>
+    [...PORTS.values(), DELIVERY_LOG].flatMap((port) =>
       membersOf(root, port).filter((name) => !port.reads.has(name))
     )
   )
@@ -174,7 +194,8 @@ function commonProblems(node, path, refused) {
       node.expression.getText() === 'require')
   if (isLoad || ts.isImportEqualsDeclaration(node)) return ['loads a module at run time']
   const member = memberNamed(node)
-  if (member !== undefined && refused.has(member)) return [`reaches ${member}`]
+  const isAuditWrite = member === 'record' && path === AUDIT_SITE
+  if (member !== undefined && refused.has(member) && !isAuditWrite) return [`reaches ${member}`]
   if (path !== SITE && ts.isIdentifier(node) && PORT_NAMES.has(node.text)) {
     return [`names ${node.text}`]
   }

@@ -4,6 +4,11 @@
  * resolved options satisfy it.
  * @layer admin
  */
+import type {
+  Secret,
+  WebhookDeliveryPage,
+  WebhookDeliveryQuery
+} from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionLogEntry } from '@bymax-one/nest-subscription/shared'
 
 /** What the admin reads of the host's configuration. */
@@ -36,6 +41,16 @@ export interface AdminHostOptions {
   readonly webhookDeadlineMs: number
   /** How long processed event identifiers are kept, in milliseconds. */
   readonly eventRetentionMs: number
+  /** The host's delivery log, of which the admin reads only `list`, or `null` when it set none. */
+  readonly deliveryLog: {
+    list(query: WebhookDeliveryQuery): Promise<WebhookDeliveryPage>
+  } | null
+  /** How long deliveries are kept, in milliseconds. */
+  readonly deliveryRetentionMs: number
+  /** Whether refused deliveries are recorded. */
+  readonly recordRefusedDeliveries: boolean
+  /** The salt of the account hashes, or `null` when the host set none. */
+  readonly accountHashSalt: Secret | null
   /** Where the library writes its warnings. */
   readonly logger: { warn(entry: SubscriptionLogEntry): void }
 }

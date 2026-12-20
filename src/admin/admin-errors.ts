@@ -10,6 +10,11 @@ export function invalidInput(): SubscriptionError {
   return new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
 }
 
+/** The refusal of a value above its ceiling, which names the parameter and the ceiling. */
+export function invalidCeiling(field: string, max: number): SubscriptionError {
+  return new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, { details: { field, max } })
+}
+
 /** The refusal of a missing or invalid actor, which names the parameter and not its value. */
 export function invalidActor(): SubscriptionError {
   return new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {

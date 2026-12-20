@@ -33,6 +33,7 @@ const ROOT_NAMES = [
   'SubscriptionService',
   'SubscriptionWebhookController',
   'WebhookProcessor',
+  'createBoundedDeliveryLog',
   'decodeAccountKey',
   'diffSnapshots',
   'encodeAccountKey',
@@ -71,7 +72,7 @@ describe('entry points', () => {
     // Scenario: the root and the internal bundle re-export the error class that the shared subpath
     // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
-    expect(Object.values(core)).toHaveLength(26)
+    expect(Object.values(core)).toHaveLength(27)
     expect(Object.keys(internal).sort()).toEqual(
       [
         'SUBSCRIPTION_CACHE',
@@ -89,6 +90,12 @@ describe('entry points', () => {
         'decodeAccountKey',
         'encodeAccountKey',
         'hashAccountKey',
+        'DEFAULT_DELIVERY_LOG_CAPACITY',
+        'MAX_DELIVERY_LOG_CAPACITY',
+        'MAX_EVENT_ID_LENGTH',
+        'WEBHOOK_DELIVERY_OUTCOMES',
+        'createBoundedDeliveryLog',
+        'deliveryHashOf',
         'DEFAULT_RECONCILE_BATCH_SIZE',
         'DEFAULT_RECONCILE_CALLS_PER_SECOND',
         'ReconciliationLog',
@@ -104,7 +111,7 @@ describe('entry points', () => {
         'withDeadline'
       ].sort()
     )
-    expect(Object.values(internal)).toHaveLength(28)
+    expect(Object.values(internal)).toHaveLength(34)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })
@@ -126,9 +133,10 @@ describe('entry points', () => {
       'buildRevenueCatWebhookRequest',
       'createCapture',
       'createFailingStore',
-      'storeConformanceCases'
+      'storeConformanceCases',
+      'webhookDeliveryLogConformanceCases'
     ])
-    expect(Object.values(testing)).toHaveLength(9)
+    expect(Object.values(testing)).toHaveLength(10)
   })
 
   it('exposes exactly the names of the observability subpath', () => {

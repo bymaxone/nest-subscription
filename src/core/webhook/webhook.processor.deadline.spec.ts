@@ -128,7 +128,8 @@ describe('WebhookProcessor deadline', () => {
     expire()
     const outcome = await answer
     expect(outcome).toStrictEqual({ kind: 'failed' })
-    expect(waits).toStrictEqual([DEADLINE_MS])
+    // The second wait bounds the write of the failed delivery behind the removal.
+    expect(waits).toStrictEqual([DEADLINE_MS, DEADLINE_MS])
     await flush()
     expect(capture.payloads.filter((entry) => entry.method === 'onWebhook')).toStrictEqual([
       {
@@ -203,7 +204,7 @@ describe('WebhookProcessor deadline', () => {
     await flush()
     expire()
     expect(await answer).toStrictEqual({ kind: 'failed' })
-    expect(waits).toStrictEqual([DEADLINE_MS])
+    expect(waits).toStrictEqual([DEADLINE_MS, DEADLINE_MS])
     expect(source.readCount(ACCOUNT)).toBe(1)
     release()
     await flush()
@@ -500,6 +501,7 @@ describe('WebhookProcessor default wait', () => {
     expect(jest.getTimerCount()).toBe(1)
     jest.advanceTimersByTime(DEADLINE_MS)
     expect(await answer).toStrictEqual({ kind: 'failed' })
+    await flush()
     expect(jest.getTimerCount()).toBe(0)
     release()
   })

@@ -113,6 +113,7 @@ export class SubscriptionWebhookController {
   #unconfigured(): WebhookAnswer {
     const now = this.observer.mark()
     this.observer.webhook('failed', now, now, false)
+    this.processor.recordUnreadableRequest()
     if (!this.#warned) {
       this.#warned = true
       logEvent(this.options.logger, 'webhook_raw_body_missing', null, null)

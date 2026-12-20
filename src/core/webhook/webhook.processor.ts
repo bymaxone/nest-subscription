@@ -29,6 +29,13 @@ import { ObserverBridge } from '../observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { WEBHOOK_WAIT, withDeadline, type DeadlineWait } from './deadline'
+import {
+  DeliveryRecorder,
+  environmentOf,
+  shortText,
+  type DeliveryTrace,
+  type EventFacts
+} from './delivery-recorder'
 import { UnreleasedEvents } from './unreleased-events'
 import type { WebhookOutcome } from './webhook-outcome'
 
@@ -43,25 +50,37 @@ export interface WebhookContext {
 }
 
 /**
- * What became of the work after verification. A failed event also carries the removal of its
- * identifier, already started and settling to whether the store removed it; it never rejects.
+ * What became of the work after verification. A failed event also carries what became of its
+ * identifier, as a promise of whether it may still be held that never rejects. `removal` is the
+ * removal this delivery started, reported to the observer when it settles; `retention` is the wait
+ * for a removal this delivery did not start, or for a record still unsettled at the deadline, and
+ * the delivery is reported to the observer at once.
  */
 interface Settled {
   readonly outcome: WebhookOutcome
   readonly removal?: Promise<boolean>
+  readonly retention?: Promise<boolean>
 }
+
+/** What the store said of the record of an identifier. */
+type Recorded = 'new' | 'seen' | 'unavailable'
 
 /** Whether a value is a string that is not blank and holds no lone surrogate. */
 function isIdentifier(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && isWellFormed(value)
 }
 
-/** What the receiver uses of a verified notification: nothing of its payload but these two. */
+/**
+ * What the receiver uses of a verified notification. The payload is used for nothing else: the
+ * kind, the environment and the time are kept only as the delivery log's own fields.
+ */
 interface Trigger {
   /** The identifier of the event, which the retries of one delivery share. */
   readonly eventId: string
   /** The accounts to read, as the host names them. */
   readonly accountIds: readonly string[]
+  /** What the notification says about itself, for the delivery log. */
+  readonly event: EventFacts
 }
 
 /**
@@ -76,7 +95,14 @@ function acceptedTrigger(result: unknown): Trigger | null {
   const { eventId, accountIds } = notification
   if (!isIdentifier(eventId) || !Array.isArray(accountIds)) return null
   const names: unknown[] = accountIds
-  return names.every(isIdentifier) ? { eventId, accountIds: names } : null
+  if (!names.every(isIdentifier)) return null
+  const event: EventFacts = {
+    eventId,
+    kind: shortText(notification['kind']),
+    environment: environmentOf(notification['environment']),
+    eventTime: shortText(notification['eventTime'])
+  }
+  return { eventId, accountIds: names, event }
 }
 
 /**
@@ -89,9 +115,10 @@ function acceptedTrigger(result: unknown): Trigger | null {
  * one deadline, so a store that is slow or down cannot hold the answer past it. A record that
  * rejects may have stored the identifier, so it is removed too. A record still unsettled at the
  * deadline is answered as a failure and reported at once; its removal follows when it settles, and
- * until then every delivery of the event is a failure. The observer hears of a failed delivery when the removal that delivery started
- * settles; a delivery answered while another delivery's removal is in flight starts none and is
- * reported at once.
+ * until then every delivery of the event is a failure. The log is given a failed delivery when the
+ * removal it waits for settles, or one deadline after the answer with the identifier retained. The
+ * observer hears of a failed delivery when the removal that delivery started settles, or at the
+ * same bound; a delivery that waits for a removal it did not start is reported at once.
  *
  * An event is never processed while the removal of its identifier is unsettled. The processor
  * remembers in memory the failed events whose removal is in flight or failed, up to
@@ -111,6 +138,9 @@ export class WebhookProcessor {
   /** The failed events whose removal is in flight or failed. */
   readonly #unreleased = new UnreleasedEvents()
 
+  /** Writes what became of each request to the host's delivery log, when it has one. */
+  readonly #deliveries: DeliveryRecorder
+
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
     @Inject(SUBSCRIPTION_STORE) private readonly store: SubscriptionStore,
@@ -119,7 +149,18 @@ export class WebhookProcessor {
     @Inject(SnapshotRefresher) private readonly refresher: SnapshotRefresher,
     @Inject(ObserverBridge) private readonly observer: ObserverBridge,
     @Inject(WEBHOOK_WAIT) private readonly wait: DeadlineWait
-  ) {}
+  ) {
+    this.#deliveries = new DeliveryRecorder(options, clock, wait, source.name)
+  }
+
+  /**
+   * Records a request the controller could not hand over because the application kept no raw
+   * body: a failed delivery that names no event.
+   */
+  recordUnreadableRequest(): void {
+    const trace = this.#deliveries.begin(undefined)
+    this.#deliveries.write(this.#deliveries.prepare(trace, 'failed'))
+  }
 
   /**
    * Handles one request. The adapter verifies it over the bytes exactly as received, so a request
@@ -133,31 +174,47 @@ export class WebhookProcessor {
    * @param request The raw body and headers, untouched.
    * @param context Where the request came from; its tenant is required in a multi-tenant host.
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the host is multi-tenant and
-   * the context names no tenant, or when the tenant holds a lone surrogate. It is thrown before the adapter, the store or the source is
-   * called, because it is a mistake of the host's routing and not a property of the request.
+   * the context names no tenant, or when the tenant holds a lone surrogate. It is thrown before the
+   * adapter, the store or the source is called, because it is a mistake of the host's routing and
+   * not a property of the request.
    */
   async process(request: WebhookRequest, context: WebhookContext = {}): Promise<WebhookOutcome> {
     const tenantId = this.#tenantOf(context)
+    const trace = this.#deliveries.begin(tenantId)
     const started = this.observer.mark()
     const settled = await this.observer.trace(
       'subscription.webhook',
-      () => this.#settle(request, tenantId),
+      () => this.#settle(request, tenantId, trace),
       ({ outcome }) => outcome.kind
     )
     const answered = this.observer.mark()
-    const { outcome, removal } = settled
-    if (removal === undefined) {
-      this.observer.webhook(outcome.kind, started, answered, false)
-    } else {
-      void removal.then((removed) => this.observer.webhook('failed', started, answered, !removed))
+    const { outcome, removal, retention } = settled
+    const delivery = this.#deliveries.prepare(trace, outcome.kind)
+    const pending = removal ?? retention
+    if (removal === undefined) this.observer.webhook(outcome.kind, started, answered, false)
+    if (pending === undefined) this.#deliveries.write(delivery)
+    else {
+      // A failed delivery is written within one deadline of the answer, retained when the
+      // identifier has not been settled by then.
+      void this.#beforeDeadline(pending).then((isHeld) => {
+        const isRetained = isHeld ?? true
+        if (removal !== undefined) this.observer.webhook('failed', started, answered, isRetained)
+        this.#deliveries.write(delivery, isRetained)
+      })
     }
     return outcome
   }
 
   /** Verifies the request and handles what it names. */
-  async #settle(request: WebhookRequest, tenantId: string | undefined): Promise<Settled> {
+  async #settle(
+    request: WebhookRequest,
+    tenantId: string | undefined,
+    trace: DeliveryTrace
+  ): Promise<Settled> {
     const trigger = await this.#verify(request)
-    return trigger === null ? { outcome: { kind: 'refused' } } : this.#handle(trigger, tenantId)
+    if (trigger === null) return { outcome: { kind: 'refused' } }
+    trace.verified(trigger.event)
+    return this.#handle(trigger, tenantId, trace)
   }
 
   /** The tenant to read under, or `undefined` when the host is not multi-tenant and gave none. */
@@ -185,22 +242,28 @@ export class WebhookProcessor {
   }
 
   /** Records the event, reads the accounts it names and settles the outcome. */
-  async #handle(trigger: Trigger, tenantId: string | undefined): Promise<Settled> {
+  async #handle(
+    trigger: Trigger,
+    tenantId: string | undefined,
+    trace: DeliveryTrace
+  ): Promise<Settled> {
     const accountIds = [...new Set(trigger.accountIds)]
     if (accountIds.length === 0) return { outcome: { kind: 'ignored' } }
     const key = JSON.stringify([this.source.name, trigger.eventId])
     // An event whose removal is unsettled is never processed: its identifier is still recorded,
     // or a removal in flight may erase it. A failed removal is started again.
-    const memory = this.#unreleased.memoryOf(key)
-    if (memory === 'removing') return { outcome: { kind: 'failed' } }
-    if (memory === 'failed') {
-      return { outcome: { kind: 'failed' }, removal: this.#release(key, trigger.eventId) }
-    }
     const references = accountIds.map((accountId): AccountReference => ({
       ...(tenantId === undefined ? {} : { tenantId }),
       accountId
     }))
-    return this.#attempt(key, trigger.eventId, references)
+    trace.named(references)
+    const memory = this.#unreleased.memoryOf(key)
+    const removing = this.#unreleased.retentionOf(key)
+    if (removing !== undefined) return { outcome: { kind: 'failed' }, retention: removing }
+    if (memory === 'failed') {
+      return { outcome: { kind: 'failed' }, removal: this.#release(key, trigger.eventId) }
+    }
+    return this.#attempt(key, trigger.eventId, references, trace)
   }
 
   /**
@@ -211,7 +274,8 @@ export class WebhookProcessor {
   async #attempt(
     key: string,
     eventId: string,
-    references: readonly AccountReference[]
+    references: readonly AccountReference[],
+    trace: DeliveryTrace
   ): Promise<Settled> {
     const record = this.#record(eventId)
     let isRemovalDue = false
@@ -220,7 +284,7 @@ export class WebhookProcessor {
       isRemovalDue = recorded !== 'seen'
       if (recorded === 'seen') return { kind: 'duplicate' }
       if (recorded === 'unavailable' || isAbandoned) return { kind: 'failed' }
-      return (await this.#refreshAll(references))
+      return (await this.#refreshAll(references, trace))
         ? { kind: 'processed', accounts: references.length }
         : { kind: 'failed' }
     })
@@ -230,12 +294,14 @@ export class WebhookProcessor {
       return { outcome: { kind: 'failed' }, removal: this.#release(key, eventId) }
     }
     isAbandoned = true
-    this.#releaseOnceRecorded(key, eventId, record)
-    return { outcome: { kind: 'failed' } }
+    return {
+      outcome: { kind: 'failed' },
+      retention: this.#release(key, eventId, record)
+    }
   }
 
-  /** The outcome of the work, or `null` when it did not finish inside the deadline. */
-  async #beforeDeadline(work: Promise<WebhookOutcome>): Promise<WebhookOutcome | null> {
+  /** The value of the work, or `null` when it did not finish inside the deadline. */
+  async #beforeDeadline<T>(work: Promise<T>): Promise<T | null> {
     try {
       const result = await withDeadline(work, this.options.webhookDeadlineMs, this.wait)
       return result.timedOut ? null : result.value
@@ -248,7 +314,7 @@ export class WebhookProcessor {
    * Records the event identifier. `seen` means it was recorded already, and `unavailable` means the
    * store failed, in which case the identifier may or may not be recorded. It never rejects.
    */
-  async #record(eventId: string): Promise<'new' | 'seen' | 'unavailable'> {
+  async #record(eventId: string): Promise<Recorded> {
     try {
       const isNew = await this.store.markEventProcessed(
         this.source.name,
@@ -266,41 +332,42 @@ export class WebhookProcessor {
    * its snapshot. A read still running at the deadline is left to finish; the host's hook for what
    * it stores is never awaited here.
    */
-  async #refreshAll(references: readonly AccountReference[]): Promise<boolean> {
+  async #refreshAll(
+    references: readonly AccountReference[],
+    trace: DeliveryTrace
+  ): Promise<boolean> {
     const reads = await Promise.allSettled(
-      references.map((reference) => this.refresher.refreshAfter(reference, 'webhook'))
+      references.map(async (reference, index) => {
+        return this.refresher.refreshAfter(reference, 'webhook', {
+          sourceRead: () => trace.sourceRead(index),
+          stored: (changes) => trace.stored(index, changes)
+        })
+      })
     )
     return reads.every((read) => read.status === 'fulfilled')
   }
 
   /**
-   * Remembers an event whose record is still unsettled, so no delivery of it is processed, and
-   * removes the identifier once the record settles. An identifier an earlier delivery recorded
-   * stays.
+   * Remembers a failed event and removes its identifier once `record` settles, so no delivery of
+   * the event is processed meanwhile. An identifier an earlier delivery recorded stays. Settles to
+   * whether the identifier may still be held: `true` when an earlier delivery recorded it or when
+   * the store could not remove it. It never rejects.
    */
-  #releaseOnceRecorded(
+  async #release(
     key: string,
     eventId: string,
-    record: Promise<'new' | 'seen' | 'unavailable'>
-  ): void {
-    const removal = this.#unreleased.begin(key)
-    void record.then(async (recorded) => {
-      const removed = recorded === 'seen' || (await this.#forget(eventId))
-      this.#unreleased.settled(key, removal, removed)
+    record: Promise<Recorded> = Promise.resolve('new')
+  ): Promise<boolean> {
+    const outcome = record.then(async (recorded) => {
+      const isSeen = recorded === 'seen'
+      const isRetained = isSeen || !(await this.#forget(eventId))
+      return { isRetained, isDone: isSeen || !isRetained }
     })
-  }
-
-  /**
-   * Remembers a failed event and starts the removal of its identifier. The store is called before
-   * this returns. Settles to whether the store removed the identifier, as soon as it settles, and
-   * never rejects.
-   */
-  #release(key: string, eventId: string): Promise<boolean> {
-    const removal = this.#unreleased.begin(key)
-    return this.#forget(eventId).then((removed) => {
-      this.#unreleased.settled(key, removal, removed)
-      return removed
-    })
+    const retention = outcome.then(({ isRetained }) => isRetained)
+    this.#unreleased.begin(key, retention)
+    const { isRetained, isDone } = await outcome
+    this.#unreleased.settled(key, retention, isDone)
+    return isRetained
   }
 
   /**

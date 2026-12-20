@@ -7,8 +7,11 @@ import type { InjectionToken, ModuleMetadata } from '@nestjs/common'
 
 import type {
   Clock,
+  Secret,
+  SecretInput,
   SubscriptionSource,
-  SubscriptionStore
+  SubscriptionStore,
+  WebhookDeliveryLog
 } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionChange, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
 
@@ -135,6 +138,32 @@ export interface SubscriptionOptionsInput {
    */
   readonly eventRetentionMs?: number
   /**
+   * Where the receiver keeps one record per webhook request: what arrived, what became of it and
+   * whether it changed anything. Defaults to none, and then nothing is recorded and the admin's
+   * `listDeliveries` answers with `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`. The library ships
+   * `createBoundedDeliveryLog`, a ring in the memory of one process. A record carries no raw body,
+   * signature, header or account identifier: only a hashed account key, outcome codes and times.
+   */
+  readonly deliveryLog?: WebhookDeliveryLog
+  /**
+   * How long a delivery is kept, in milliseconds, a positive safe integer. Defaults to 7 days.
+   * Each reconciliation run forgets older deliveries; the library starts no timer for it.
+   */
+  readonly deliveryRetentionMs?: number
+  /**
+   * The salt of the account hash a delivery carries: a non-empty string, a `{ current, previous }`
+   * pair or a `Secret`. Without one the hash is salted per process, so it matches nothing across a
+   * restart or between instances. It is never shown, logged or put in an error.
+   */
+  readonly accountHashSalt?: SecretInput
+  /**
+   * Whether a request that fails verification is recorded too. Defaults to `false`: anyone who can
+   * reach the endpoint can send one, so turning it on lets an anonymous sender fill the log with
+   * refusals. A refused delivery carries only its time, source, outcome and duration. The refusal
+   * is counted by the observer either way.
+   */
+  readonly recordRefusedDeliveries?: boolean
+  /**
    * How long the receiver works on one notification before it answers with a temporary failure,
    * in milliseconds, a positive finite number not above 60 000 (the time after which RevenueCat
    * drops the connection). Defaults to 30 000.
@@ -219,6 +248,14 @@ export interface ResolvedSubscriptionOptions {
   readonly logger: SubscriptionLogger
   /** How long processed event identifiers are kept, in milliseconds. */
   readonly eventRetentionMs: number
+  /** The delivery log, or `null` when the host set none. */
+  readonly deliveryLog: WebhookDeliveryLog | null
+  /** How long a delivery is kept, in milliseconds. */
+  readonly deliveryRetentionMs: number
+  /** The salt of the delivery account hash, or `null` for the per-process salt. */
+  readonly accountHashSalt: Secret | null
+  /** Whether a refused request is recorded. */
+  readonly recordRefusedDeliveries: boolean
   /** How long the receiver works on one notification before answering, in milliseconds. */
   readonly webhookDeadlineMs: number
   /** Whether the webhook controller is mounted. */

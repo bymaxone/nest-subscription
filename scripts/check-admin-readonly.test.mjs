@@ -152,6 +152,15 @@ describe('the admin read-only gate', () => {
     assert.match(result.stderr, /reaches purge/)
   })
 
+  for (const member of ['record', 'deleteOlderThan']) {
+    it(`refuses the delivery log's ${member}`, () => {
+      // Scenario: a file of the subpath reaches a write member of the delivery log.
+      const { status, output } = run(OTHER, line(`const reached = (log) => log.${member}`))
+      assert.equal(status, 1, output)
+      assert.match(output, new RegExp(`reaches ${member}`))
+    })
+  }
+
   it('fails when there is nothing to check', () => {
     // Scenario: the root holds no admin source.
     const root = mkdtempSync(join(tmpdir(), 'admin-readonly-'))

@@ -259,6 +259,10 @@ An account with nothing stored is "no subscription" until a webhook arrives or t
 | `tracer`                                                     | `SubscriptionTracer`                   | none             | Wraps webhook requests, refreshes and reconciliation runs in spans (see [Observability](#-observability))                                               |
 | `logger`                                                     | `SubscriptionLogger`                   | NestJS `Logger`  | Where warnings go: one entry with a stable code, a fixed sentence and, where there is one, an error code (see [Log events](#log-events))                |
 | `eventRetentionMs`                                           | number                                 | 7 days           | How long processed event identifiers are kept for de-duplication                                                                                        |
+| `deliveryLog`                                                | `WebhookDeliveryLog`                   | none             | Where one record per webhook request goes (see [Delivery log](#delivery-log)). Without it nothing is recorded                                           |
+| `deliveryRetentionMs`                                        | number                                 | 7 days           | How long recorded deliveries are kept; reconciliation deletes older ones                                                                                |
+| `recordRefusedDeliveries`                                    | boolean                                | `false`          | Whether a refused request is recorded. Off, because anyone who can reach the endpoint can send one (see [Delivery log](#delivery-log))                  |
+| `accountHashSalt`                                            | `string` or `{ current, previous }`    | none             | Keys the hashes of account identifiers in the delivery log. Without it the hashes change on every restart                                               |
 | `webhookDeadlineMs`                                          | number                                 | 30 seconds       | How long the receiver works on one notification before it answers with a temporary failure (at most 60 seconds)                                         |
 | `webhookController`                                          | boolean                                | `false`          | Mounts the webhook controller. Needs `webhookPath` and cannot be combined with `multiTenant`                                                            |
 | `webhookPath`                                                | string                                 | none             | The route of the controller, chosen by the host                                                                                                         |
@@ -518,6 +522,8 @@ Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ 
 | `SUBSCRIPTION_CHANGE_READ_FAILED`        | The pending changes of an account could not be read              | yes                  |
 | `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`     | A failed webhook event could not be forgotten                    | yes                  |
 | `SUBSCRIPTION_EVENT_PURGE_FAILED`        | Old processed event identifiers could not be purged              | yes                  |
+| `SUBSCRIPTION_DELIVERY_RECORD_FAILED`    | A webhook delivery was not recorded                              | yes                  |
+| `SUBSCRIPTION_DELIVERY_PURGE_FAILED`     | Old webhook deliveries could not be purged                       | yes                  |
 | `SUBSCRIPTION_ADMIN_AUDIT_FAILED`        | The outcome of an admin action was not recorded                  | no                   |
 | `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once     | no                   |
 | `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
@@ -580,6 +586,45 @@ What RevenueCat allows a server to do, by origin (version 2 of the API unless it
 
 `apiKeyV1` (D50) is needed for Google Play stop renewal and Google Play one-time-purchase refund. A version 2 key is refused by version 1. **Without it, those two operations answer "not possible from a server"** with the management reference. The table is as RevenueCat documents it, read on 2026-11-25 ([`docs/revenuecat-facts.md`](docs/revenuecat-facts.md)).
 
+### Delivery log
+
+A host that sets `deliveryLog` gets one record for each webhook request, so an operator can answer "did the notification arrive, and what did it do?". The record holds the time received, the source, the event identifier, its kind and environment, the event time, the outcome (`processed`, `duplicate`, `ignored`, `refused` or `failed`), the tenant, a short keyed hash of each account the event names, how many accounts were read, the kinds of the changes stored, whether a snapshot was written, the duration and whether the event identifier was retained.
+
+**It never holds** the raw body, the signature, any header, or a raw account identifier. Accounts appear only as hashes; set `accountHashSalt` to keep a hash the same across restarts and instances, because `describeConfig().deliveryLog.isHashStable` is `false` without one. The salt is never shown by `describeConfig`, a log line or an error.
+
+- **A refused request carries no tenant, and is not recorded unless `recordRefusedDeliveries` is `true`.** Anyone who can reach the endpoint can send a request that fails verification, so turned on, an anonymous sender fills the log with refusals at its own pace and pushes real deliveries out of a bounded log. Turn it on only behind a rate limit. A recorded refusal is shown by `listDeliveries({ includeRefused: true })` to every tenant that asks, so keep it off for an operator who must see one tenant only. The refusal metric counts them either way.
+- **An event identifier longer than 256 characters is recorded as `null`.** `listDeliveries({ eventId })` accepts no longer one, so a record that kept it could never be found by it.
+- **Recording never delays or changes the answer.** A write that fails, or does not finish before the request's deadline, is logged as `SUBSCRIPTION_DELIVERY_RECORD_FAILED` and the answer goes out unchanged. When a log backs up, further deliveries are dropped and that is logged once for the backed-up stretch.
+- **A failed delivery is recorded within one webhook deadline of the answer.** When its event identifier must be removed, or another delivery's removal of it is still in flight, it is recorded when that removal settles, and `retained` says whether the identifier may still be held: it is `true` when the store could not remove it, when an earlier delivery had recorded it and it stays, or when the removal has not settled one deadline after the answer. A failure that needs no removal is recorded at once. When the store has not answered the record of the identifier by the webhook deadline, the delivery is recorded when the record and the removal behind it settle, or one deadline after the answer with `retained` true if they have not. `accountsRead` counts the accounts the source answered a read of by the time of the answer, whether or not their snapshot was stored.
+- **`createBoundedDeliveryLog({ capacity })` is the shipped log.** It lives in one process, keeps at most `capacity` deliveries (1,000 by default) and loses them on restart; with several instances each lists its own. Use it to try the feature, and implement `WebhookDeliveryLog` over a table for anything you rely on.
+
+A reference table, with the retention delete that `deleteOlderThan` runs:
+
+```sql
+CREATE TABLE webhook_delivery (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  received_at TIMESTAMPTZ NOT NULL,
+  source TEXT NOT NULL,
+  event_id TEXT,
+  kind TEXT,
+  environment TEXT,
+  event_time TEXT,
+  outcome TEXT NOT NULL,
+  tenant_id TEXT,
+  account_hashes TEXT[] NOT NULL,
+  accounts_read INTEGER NOT NULL,
+  change_kinds TEXT[] NOT NULL,
+  is_snapshot_written BOOLEAN NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  retained BOOLEAN NOT NULL
+);
+CREATE INDEX webhook_delivery_received ON webhook_delivery (received_at DESC, id DESC);
+-- deleteOlderThan(instant)
+DELETE FROM webhook_delivery WHERE received_at < $1;
+```
+
+List newest first by `(received_at, id)` and build the cursor from both columns, so deliveries of one instant are neither skipped nor repeated. Run `webhookDeliveryLogConformanceCases()` from `./testing` against your log.
+
 ---
 
 ## 🔎 Admin reads
@@ -625,13 +670,14 @@ export class AdminSubscriptionsController {
 export class AdminSubscriptionsModule {}
 ```
 
-| Method                                                                                        | Returns                                                                         |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })` | One page of rows and `nextCursor`, `null` on the last page                      |
-| `countByStatus({ tenantId? })`                                                                | A count for every status, the total, and `asOf`                                 |
-| `getAccount({ tenantId?, accountId })`                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust` |
-| `describeConfig()`                                                                            | The configuration, as a `SubscriptionAdminConfig`                               |
-| `getLastReconciliation()`                                                                     | The last run that ended in this process, or `null`                              |
+| Method                                                                                                        | Returns                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })`                 | One page of rows and `nextCursor`, `null` on the last page                                                                                           |
+| `countByStatus({ tenantId? })`                                                                                | A count for every status, the total, and `asOf`                                                                                                      |
+| `getAccount({ tenantId?, accountId })`                                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust`                                                                      |
+| `listDeliveries({ tenantId?, results?, eventId?, accountId?, includeRefused?, from?, to?, limit?, cursor? })` | One page of webhook deliveries, newest first (see [Delivery log](#delivery-log)); `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` when no `deliveryLog` is set |
+| `describeConfig()`                                                                                            | The configuration, as a `SubscriptionAdminConfig`                                                                                                    |
+| `getLastReconciliation()`                                                                                     | The last run that ended in this process, or `null`                                                                                                   |
 
 The reads that reach the store also take a `signal`.
 
@@ -1126,22 +1172,22 @@ for (const { name, run } of storeConformanceCases()) {
 
 Every error the library raises is a `SubscriptionError` with one of these codes. The codes are exported as `SUBSCRIPTION_ERROR_CODES` from the root and from `./shared`, and a test fails if this table and the catalogue differ.
 
-| Code                                      | Meaning                                                  | Raised or answered by                                                                                                                                             |
-| ----------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUBSCRIPTION_WEBHOOK_REFUSED`            | The webhook request was refused.                         | The webhook answer, `401`, for any failed check                                                                                                                   |
-| `SUBSCRIPTION_ACCOUNT_UNKNOWN`            | The account or subscription is not known.                | A management operation on a record the caller's snapshot does not hold                                                                                            |
-| `SUBSCRIPTION_UNAUTHENTICATED`            | The request carries no account.                          | The guard, `401`                                                                                                                                                  |
-| `SUBSCRIPTION_ENTITLEMENT_REQUIRED`       | The required entitlement is not held.                    | The guard, `403`                                                                                                                                                  |
-| `SUBSCRIPTION_NO_ACCESS`                  | The subscription does not give access.                   | The guard, `403`                                                                                                                                                  |
-| `SUBSCRIPTION_SOURCE_UNAVAILABLE`         | The billing source could not be read.                    | The guard, `503`; the webhook answer, `503`; `refresh`, also when it gives up on a contended store; the operations; the adapter                                   |
-| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`     | The operation is not possible for this subscription.     | `listAccounts` and `countByStatus` of `./admin`, when the store cannot list or count                                                                              |
-| `SUBSCRIPTION_CONFIG_MISSING`             | A required option is missing.                            | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID`                                  |
-| `SUBSCRIPTION_CONFIG_INVALID`             | An option is invalid.                                    | Module and adapter validation at boot                                                                                                                             |
-| `SUBSCRIPTION_INVALID_INPUT`              | An argument is invalid.                                  | A blank account, an identifier with a lone surrogate, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit |
-| `SUBSCRIPTION_STORE_UNAVAILABLE`          | The subscription store could not be read.                | The admin reads and actions of `./admin`                                                                                                                          |
-| `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS` | A reconciliation run is already in progress.             | `runReconciliation` of `./admin`; a route should answer `409`                                                                                                     |
-| `SUBSCRIPTION_AUDIT_UNAVAILABLE`          | The action is refused: no audit sink is configured.      | The actions of `./admin`, with no `audit` option; a route should answer `503`                                                                                     |
-| `SUBSCRIPTION_AUDIT_FAILED`               | The action is refused: the audit sink did not record it. | The actions of `./admin`, when the `requested` entry fails; a route should answer `503`                                                                           |
+| Code                                      | Meaning                                                       | Raised or answered by                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUBSCRIPTION_WEBHOOK_REFUSED`            | The webhook request was refused.                              | The webhook answer, `401`, for any failed check                                                                                                                   |
+| `SUBSCRIPTION_ACCOUNT_UNKNOWN`            | The account or subscription is not known.                     | A management operation on a record the caller's snapshot does not hold                                                                                            |
+| `SUBSCRIPTION_UNAUTHENTICATED`            | The request carries no account.                               | The guard, `401`                                                                                                                                                  |
+| `SUBSCRIPTION_ENTITLEMENT_REQUIRED`       | The required entitlement is not held.                         | The guard, `403`                                                                                                                                                  |
+| `SUBSCRIPTION_NO_ACCESS`                  | The subscription does not give access.                        | The guard, `403`                                                                                                                                                  |
+| `SUBSCRIPTION_SOURCE_UNAVAILABLE`         | The billing source could not be read.                         | The guard, `503`; the webhook answer, `503`; `refresh`, also when it gives up on a contended store; the operations; the adapter                                   |
+| `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`     | The operation is not possible for this subscription.          | `listAccounts` and `countByStatus` of `./admin`, when the store cannot list or count                                                                              |
+| `SUBSCRIPTION_CONFIG_MISSING`             | A required option is missing.                                 | Reserved in the catalogue. The library does not raise it: a missing required option is reported as `SUBSCRIPTION_CONFIG_INVALID`                                  |
+| `SUBSCRIPTION_CONFIG_INVALID`             | An option is invalid.                                         | Module and adapter validation at boot                                                                                                                             |
+| `SUBSCRIPTION_INVALID_INPUT`              | An argument is invalid.                                       | A blank account, an identifier with a lone surrogate, a missing tenant in a multi-tenant host, a blank product, an extension that is not whole days, a page limit |
+| `SUBSCRIPTION_STORE_UNAVAILABLE`          | The subscription store or the delivery log could not be read. | The admin reads and actions of `./admin`                                                                                                                          |
+| `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS` | A reconciliation run is already in progress.                  | `runReconciliation` of `./admin`; a route should answer `409`                                                                                                     |
+| `SUBSCRIPTION_AUDIT_UNAVAILABLE`          | The action is refused: no audit sink is configured.           | The actions of `./admin`, with no `audit` option; a route should answer `503`                                                                                     |
+| `SUBSCRIPTION_AUDIT_FAILED`               | The action is refused: the audit sink did not record it.      | The actions of `./admin`, when the `requested` entry fails; a route should answer `503`                                                                           |
 
 ---
 

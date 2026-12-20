@@ -19,9 +19,11 @@ import request from 'supertest'
 import {
   SubscriptionModule,
   SubscriptionService,
+  createBoundedDeliveryLog,
   encodeAccountKey,
   toHttpAnswer,
-  type SubscriptionChangeNotification
+  type SubscriptionChangeNotification,
+  type WebhookDeliveryLog
 } from '@bymax-one/nest-subscription'
 import { revenueCatSource } from '@bymax-one/nest-subscription/revenuecat'
 import {
@@ -56,6 +58,7 @@ interface Running {
   readonly stand: StandIn
   readonly clock: ManualClock
   readonly capture: Capture
+  readonly deliveries: WebhookDeliveryLog
   readonly notifications: SubscriptionChangeNotification[]
 }
 
@@ -77,6 +80,7 @@ async function boot(allowSandbox = false): Promise<Running> {
   watch(capture)
   const store = new InMemorySubscriptionStore({ logger: () => undefined })
   const notifications: SubscriptionChangeNotification[] = []
+  const deliveries = createBoundedDeliveryLog()
   const module = await Test.createTestingModule({
     imports: [
       SubscriptionModule.forRoot({
@@ -95,6 +99,8 @@ async function boot(allowSandbox = false): Promise<Running> {
         onChange: (notification) => void notifications.push(notification),
         logger: capture.logger,
         observer: capture.observer,
+        deliveryLog: deliveries,
+        recordRefusedDeliveries: true,
         webhookController: true,
         webhookPath: ROUTE
       })
@@ -110,6 +116,7 @@ async function boot(allowSandbox = false): Promise<Running> {
     stand,
     clock,
     capture,
+    deliveries,
     notifications
   }
 }
@@ -258,6 +265,79 @@ describe('an invalid request behind the controller (AC02)', () => {
     running = await boot()
     running.stand.serveFixture(USER, 'active-subscription')
     expect((await deliver(running, 'webhook-initial-purchase')).status).toBe(200)
+  })
+})
+
+/** What a delivery log holds, as a capture the sentinel check can walk. */
+async function deliveriesAsCapture(current: Running): Promise<{
+  readonly capture: Capture
+  readonly page: Awaited<ReturnType<WebhookDeliveryLog['list']>>
+}> {
+  const page = await current.deliveries.list({ limit: 100, cursor: null, includeRefused: true })
+  const capture: Capture = {
+    ...current.capture,
+    lines: [JSON.stringify(page)],
+    entries: [],
+    payloads: page.deliveries.map((payload) => ({ method: 'deliveryLog', payload }))
+  }
+  return { capture, page }
+}
+
+describe('the delivery log behind the controller (#80)', () => {
+  it.each(REVENUECAT_REQUEST_FLAWS)(
+    'records the flaw %s as a refusal that holds only its time, source, outcome and duration',
+    async (flaw) => {
+      // Scenario: each flaw the builder can make; the one delivery recorded names nothing of the
+      // request, and no secret, header value or account identifier is in it.
+      running = await boot()
+      await deliver(running, 'webhook-initial-purchase', flaw)
+      const { capture, page } = await deliveriesAsCapture(running)
+      expect(page.deliveries).toStrictEqual([
+        {
+          receivedAt: START,
+          source: 'revenuecat',
+          eventId: null,
+          kind: null,
+          environment: null,
+          eventTime: null,
+          outcome: 'refused',
+          accountHashes: [],
+          accountsRead: 0,
+          changeKinds: [],
+          isSnapshotWritten: false,
+          durationMs: 0,
+          retained: false
+        }
+      ])
+      expect(() => {
+        assertNoSentinel(capture, [AUTHORIZATION, SIGNING, API_KEY, USER, 'event_PLACEHOLDER'])
+      }).not.toThrow()
+    }
+  )
+
+  it('records a processed purchase with the hash of the account and no secret or raw identifier', async () => {
+    // Scenario: the recorded purchase is processed; the delivery names the event and what changed.
+    running = await boot()
+    running.stand.serveFixture(USER, 'active-subscription')
+    await deliver(running, 'webhook-initial-purchase')
+    const { capture, page } = await deliveriesAsCapture(running)
+    expect(page.deliveries).toHaveLength(1)
+    expect(page.deliveries[0]).toMatchObject({
+      source: 'revenuecat',
+      eventId: 'event_PLACEHOLDER_initial-purchase',
+      kind: 'initial_purchase',
+      environment: 'production',
+      outcome: 'processed',
+      accountsRead: 1,
+      changeKinds: ['started'],
+      isSnapshotWritten: true,
+      retained: false
+    })
+    expect(page.deliveries[0]?.accountHashes).toHaveLength(1)
+    expect(page.deliveries[0]?.accountHashes[0]).toMatch(/^[0-9a-f]{12}$/)
+    expect(() => {
+      assertNoSentinel(capture, [AUTHORIZATION, SIGNING, API_KEY, USER])
+    }).not.toThrow()
   })
 })
 

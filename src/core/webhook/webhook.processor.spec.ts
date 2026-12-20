@@ -336,6 +336,7 @@ describe('WebhookProcessor observer payloads', () => {
         retained: false
       }))
     )
+    await flush()
     expect(told(down)).toStrictEqual([{ outcome: 'failed', durationMs: 0, retained: false }])
   })
 

@@ -31,6 +31,9 @@ export const DEFAULT_WEBHOOK_CONTROLLER = false
  */
 export const DEFAULT_EVENT_RETENTION_MS = 7 * 24 * HOUR_MS
 
+/** How long a webhook delivery is kept when none is set: 7 days, as for event identifiers. */
+export const DEFAULT_DELIVERY_RETENTION_MS = 7 * 24 * HOUR_MS
+
 /**
  * The longest a webhook deadline may be: 60 seconds, after which RevenueCat disconnects and treats
  * the delivery as failed (webhooks documentation, read 2026-11-25).

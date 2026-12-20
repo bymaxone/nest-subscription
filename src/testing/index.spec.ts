@@ -9,6 +9,7 @@ import { InMemorySubscriptionStore } from './in-memory.store'
 import { createFailingStore } from './failing.store'
 import { ManualClock } from './manual.clock'
 import { REVENUECAT_REQUEST_FLAWS, buildRevenueCatWebhookRequest } from './revenuecat-requests'
+import { webhookDeliveryLogConformanceCases } from './delivery-log-conformance'
 import { storeConformanceCases } from './store-conformance'
 
 describe('testing entry point', () => {
@@ -24,7 +25,8 @@ describe('testing entry point', () => {
       'buildRevenueCatWebhookRequest',
       'createCapture',
       'createFailingStore',
-      'storeConformanceCases'
+      'storeConformanceCases',
+      'webhookDeliveryLogConformanceCases'
     ])
     expect(entry.FakeSubscriptionSource).toBe(FakeSubscriptionSource)
     expect(entry.InMemorySubscriptionStore).toBe(InMemorySubscriptionStore)
@@ -35,6 +37,7 @@ describe('testing entry point', () => {
     expect(entry.createCapture).toBe(createCapture)
     expect(entry.createFailingStore).toBe(createFailingStore)
     expect(entry.storeConformanceCases).toBe(storeConformanceCases)
+    expect(entry.webhookDeliveryLogConformanceCases).toBe(webhookDeliveryLogConformanceCases)
   })
 
   it('does not export the broken stores', () => {

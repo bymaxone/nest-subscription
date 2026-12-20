@@ -14,8 +14,11 @@ describe('internal entry point', () => {
     // Scenario: the entry point is loaded by its relative path; a name exported without its own
     // test would appear here and fail the case, and a re-export must be the module's own value.
     expect(Object.keys(entry).sort()).toEqual([
+      'DEFAULT_DELIVERY_LOG_CAPACITY',
       'DEFAULT_RECONCILE_BATCH_SIZE',
       'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+      'MAX_DELIVERY_LOG_CAPACITY',
+      'MAX_EVENT_ID_LENGTH',
       'REFRESH_REPORTING',
       'RUN_CONTROL',
       'ReconciliationLog',
@@ -29,8 +32,11 @@ describe('internal entry point', () => {
       'SUBSCRIPTION_STORE',
       'Secret',
       'SubscriptionError',
+      'WEBHOOK_DELIVERY_OUTCOMES',
       'ageOf',
+      'createBoundedDeliveryLog',
       'decodeAccountKey',
+      'deliveryHashOf',
       'encodeAccountKey',
       'hasTenant',
       'hashAccountKey',

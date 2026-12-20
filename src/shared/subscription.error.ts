@@ -29,7 +29,9 @@ function composeMessage(
 /** What a refusal says about the parameter it refused: its name, never its value. */
 export interface SubscriptionErrorDetails {
   /** The parameter that was refused. */
-  readonly field: 'actor'
+  readonly field: string
+  /** The ceiling the parameter went over, when it was refused for that. */
+  readonly max?: number
 }
 
 /**
@@ -69,7 +71,13 @@ export class SubscriptionError extends Error {
     this.name = 'SubscriptionError'
     this.code = code
     this.optionPaths = optionPaths
-    this.details = options?.details ? Object.freeze({ field: options.details.field }) : null
+    this.details = options?.details
+      ? Object.freeze(
+          options.details.max === undefined
+            ? { field: options.details.field }
+            : { field: options.details.field, max: options.details.max }
+        )
+      : null
   }
 
   /** The serialized form: the code, the message and the details when there are any. */

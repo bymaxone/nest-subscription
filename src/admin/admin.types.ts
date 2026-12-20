@@ -12,6 +12,7 @@ import type {
 } from '@bymax-one/nest-subscription/internal'
 import type {
   AccountStatus,
+  ChangeKind,
   SubscriptionEnvironment,
   SubscriptionOrigin,
   SubscriptionRecord,
@@ -34,6 +35,61 @@ export interface ListAccountsParams {
   /** The `nextCursor` of the page before, issued for the same filter. */
   readonly cursor?: string
   readonly signal?: AbortSignal
+}
+
+/** What a delivery came to, as an operator reads it. */
+export type DeliveryResult = 'accepted' | 'duplicate' | 'refused' | 'failed'
+
+/** The parameters of a listing of webhook deliveries. */
+export interface ListDeliveriesParams {
+  /** Required when the host is multi-tenant. */
+  readonly tenantId?: string
+  /** Only deliveries with one of these results. */
+  readonly results?: readonly DeliveryResult[]
+  /** Only the deliveries of this event. */
+  readonly eventId?: string
+  /** Only the deliveries that name this account; it is hashed before the log is asked. */
+  readonly accountId?: string
+  /**
+   * Whether refused deliveries are listed. A refused delivery names no tenant, so with this set a
+   * multi-tenant host sees the refusals of every tenant. Defaults to `false`.
+   */
+  readonly includeRefused?: boolean
+  /** Only deliveries received at or after this instant, ISO 8601 with a zone. */
+  readonly from?: string
+  /** Only deliveries received before this instant, ISO 8601 with a zone. */
+  readonly to?: string
+  /** The most deliveries of the page, up to `maxPageSize`. */
+  readonly limit?: number
+  /** The `nextCursor` of the page before, issued for the same filter. */
+  readonly cursor?: string
+  readonly signal?: AbortSignal
+}
+
+/** One webhook request as the admin reads show it. It holds no raw account identifier. */
+export interface WebhookDeliveryView {
+  readonly receivedAt: string
+  readonly source: string
+  readonly eventId: string | null
+  readonly kind: string | null
+  readonly environment: SubscriptionEnvironment | null
+  readonly eventTime: string | null
+  readonly result: DeliveryResult
+  readonly tenantId?: string
+  /** The hash of each account the event named; it matches no raw identifier by itself. */
+  readonly accountHashes: readonly string[]
+  readonly accountsRead: number
+  readonly changeKinds: readonly ChangeKind[]
+  readonly isSnapshotWritten: boolean
+  readonly durationMs: number
+  readonly retained: boolean
+}
+
+/** One page of deliveries, newest first. */
+export interface DeliveryListView {
+  readonly items: readonly WebhookDeliveryView[]
+  /** The cursor of the next page, or `null` when there is none. */
+  readonly nextCursor: string | null
 }
 
 /** The parameters of a count. */
@@ -124,6 +180,14 @@ export interface SubscriptionAdminConfig {
     readonly path: string | null
     readonly deadlineMs: number
     readonly eventRetentionMs: number
+  }
+  /** What is kept of each webhook request. It never holds the salt, only whether hashes are stable. */
+  readonly deliveryLog: {
+    readonly isConfigured: boolean
+    readonly retentionMs: number
+    readonly isRefusedRecorded: boolean
+    /** Whether the hashes stay the same across processes: the host set a salt. */
+    readonly isHashStable: boolean
   }
   readonly failPolicy: 'refuse' | 'last_known_state'
   readonly lastKnownStateToleranceMs: number

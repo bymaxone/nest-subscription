@@ -23,6 +23,10 @@ export const SUBSCRIPTION_LOG_CODES = Object.freeze({
   WEBHOOK_FORGET_FAILED: 'SUBSCRIPTION_WEBHOOK_FORGET_FAILED',
   /** Processed webhook event identifiers could not be purged. */
   EVENT_PURGE_FAILED: 'SUBSCRIPTION_EVENT_PURGE_FAILED',
+  /** A webhook delivery could not be recorded, or was dropped because too many were in flight. */
+  DELIVERY_RECORD_FAILED: 'SUBSCRIPTION_DELIVERY_RECORD_FAILED',
+  /** Old webhook deliveries could not be purged. */
+  DELIVERY_PURGE_FAILED: 'SUBSCRIPTION_DELIVERY_PURGE_FAILED',
   /** A webhook request arrived without its raw body. */
   WEBHOOK_RAW_BODY_MISSING: 'SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING',
   /** RevenueCat webhooks are verified by the static authorization header only. */

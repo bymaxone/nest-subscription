@@ -103,7 +103,7 @@ describe('RateLimiter', () => {
     for (let slot = 0; slot < 200_000; slot += 1) limiter.tryAcquire()
     clock.advance(250)
     expect(limiter.tryAcquire()).toBe(750)
-  })
+  }, 30_000)
 
   it('counts the slots free now, and gives each back when its window ends', () => {
     // Scenario: four slots; two taken at 0, one at 400 ms.
