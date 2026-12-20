@@ -22,7 +22,6 @@ import {
 
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
-import type { RefreshResult } from '../refresh/snapshot-refresher'
 import { withDeadline, type DeadlineWait } from './deadline'
 
 /** How many writes to the log may be unsettled at once; a write beyond it is dropped. */
@@ -55,11 +54,8 @@ export function environmentOf(value: unknown): SubscriptionEnvironment | null {
 
 /** The facts of one request, collected as it is handled. */
 export class DeliveryTrace {
-  /** What each account's read produced, by the position of the account, once it is known. */
-  readonly #reads = new Map<
-    number,
-    { changes: readonly SubscriptionChange[]; isWritten: boolean }
-  >()
+  /** The changes the store wrote for each account, by the position of the account. */
+  readonly #stored = new Map<number, readonly SubscriptionChange[]>()
   #event: EventFacts | null = null
   #references: readonly AccountReference[] = []
   readonly #sourceReads = new Set<number>()
@@ -88,13 +84,7 @@ export class DeliveryTrace {
 
   /** Notes that the store wrote the snapshot read for the account at `index`, with `changes`. */
   stored(index: number, changes: readonly SubscriptionChange[]): void {
-    this.#reads.set(index, { changes, isWritten: true })
-  }
-
-  /** Notes that the read of the account at `index` finished and what it stored. */
-  read(index: number, result: RefreshResult): void {
-    this.#reads.set(index, { changes: result.changes, isWritten: result.written })
-    this.#sourceReads.add(index)
+    this.#stored.set(index, changes)
   }
 
   /** What is known so far of the event. */
@@ -114,14 +104,14 @@ export class DeliveryTrace {
 
   /** The kinds of the changes the finished reads stored, in the order the accounts were named. */
   get changeKinds(): readonly ChangeKind[] {
-    return Array.from(this.#reads)
+    return Array.from(this.#stored)
       .sort(([one], [other]) => one - other)
-      .flatMap(([, one]) => one.changes.map((change) => change.kind))
+      .flatMap(([, changes]) => changes.map((change) => change.kind))
   }
 
   /** Whether any finished read stored a snapshot. */
   get isSnapshotWritten(): boolean {
-    return Array.from(this.#reads.values()).some((one) => one.isWritten)
+    return this.#stored.size > 0
   }
 }
 

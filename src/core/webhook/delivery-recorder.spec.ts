@@ -16,8 +16,8 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
-  createEmptySnapshot,
   type ChangeKind,
+  type SubscriptionChange,
   type SubscriptionLogEntry
 } from '@bymax-one/nest-subscription/shared'
 import {
@@ -36,7 +36,6 @@ import {
   shortText
 } from './delivery-recorder'
 import type { DeadlineWait } from './deadline'
-import type { RefreshResult } from '../refresh/snapshot-refresher'
 
 const T0 = '2026-12-20T10:00:00.000Z'
 const RAW_ACCOUNT = 'raw-account-id-7c1e'
@@ -84,17 +83,9 @@ async function flush(): Promise<void> {
   for (let turn = 0; turn < 30; turn += 1) await Promise.resolve()
 }
 
-/** A finished read that stored the given kinds of change, and a snapshot when `written`. */
-function readOf(written: boolean, kinds: readonly ChangeKind[]): RefreshResult {
-  const snapshot = createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 })
-  return {
-    previous: null,
-    current: snapshot,
-    read: snapshot,
-    written,
-    changes: kinds.map((kind, index) => ({ kind, key: `k${index}` })),
-    delivery: Promise.resolve()
-  }
+/** Changes of the given kinds. */
+function changesOf(kinds: readonly ChangeKind[]): readonly SubscriptionChange[] {
+  return kinds.map((kind, index) => ({ kind, key: `k${index}` }))
 }
 
 /** A trace of a verified notification that named one account. */
@@ -350,48 +341,30 @@ describe('DeliveryRecorder.prepare of a verified request', () => {
 describe('DeliveryTrace', () => {
   it('counts an account once its source read is noted, stored or not, and once only', () => {
     // Scenario: the source answered the read of the second account whose result was never stored;
-    // noting it again, or the result arriving later, does not count it twice.
+    // noting it again does not count it twice.
     const trace = new DeliveryTrace(new Date(T0), undefined)
     trace.sourceRead(1)
     expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([1, [], false])
     trace.sourceRead(1)
-    trace.read(1, readOf(true, []))
     expect(trace.accountsRead).toBe(1)
   })
 
-  it('counts the finished reads, collects their change kinds in order and notes a write', () => {
-    // Scenario: the read of the second account finished first; the first is still a hole.
+  it('collects the change kinds of the stored reads in account order and notes a write', () => {
+    // Scenario: the store wrote the second account first; the first is still a hole.
     const trace = new DeliveryTrace(new Date(T0), 'tenant-1')
     expect(trace.event).toBeNull()
     expect(trace.references).toEqual([])
     expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([0, [], false])
-    trace.read(1, readOf(false, ['refunded']))
-    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([
-      1,
-      ['refunded'],
-      false
-    ])
-    trace.read(0, readOf(true, ['renewed', 'refunded']))
-    expect(trace.accountsRead).toBe(2)
+    trace.stored(1, changesOf(['refunded']))
+    expect([trace.changeKinds, trace.isSnapshotWritten]).toEqual([['refunded'], true])
+    trace.stored(0, changesOf(['renewed', 'refunded']))
     expect(trace.changeKinds).toEqual(['renewed', 'refunded', 'refunded'])
-    expect(trace.isSnapshotWritten).toBe(true)
   })
 
-  it('notes a write and its changes before the read finishes, and keeps them when it does', () => {
-    // Scenario: the store wrote the snapshot of the second account while the refresh was still
-    // waiting on the cache; the write is known then and the finished read does not undo it.
+  it('notes a write without changes as a write, apart from the source read', () => {
+    // Scenario: the store wrote an unchanged snapshot while the refresh was waiting on the cache.
     const trace = new DeliveryTrace(new Date(T0), 'tenant-1')
-    trace.stored(1, readOf(true, ['renewed']).changes)
-    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([
-      0,
-      ['renewed'],
-      true
-    ])
-    trace.read(1, readOf(true, ['renewed']))
-    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([
-      1,
-      ['renewed'],
-      true
-    ])
+    trace.stored(1, [])
+    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([0, [], true])
   })
 })
