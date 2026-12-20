@@ -33,6 +33,7 @@ import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { diffSnapshots } from '../notifications/diff-snapshots'
 import { ObserverBridge } from '../observer/observer-bridge'
+import { FlightStages, type FlightProgress } from './flight-stages'
 import { SingleFlight } from './single-flight'
 
 /** The changes of a refresh that stored nothing, and of one with no hook to tell. */
@@ -113,8 +114,7 @@ function succeeding(
  */
 @Injectable()
 export class SnapshotRefresher {
-  readonly #flights = new SingleFlight<Flight>()
-  readonly #waitingForRead = new Map<string, Array<() => void>>()
+  readonly #flights = new SingleFlight<Flight, FlightStages>(() => new FlightStages())
 
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
@@ -148,7 +148,9 @@ export class SnapshotRefresher {
     trigger: SnapshotTrigger = 'request'
   ): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
-    const flight = await this.#flights.run(key, () => this.#traced(key, account, trigger))
+    const flight = await this.#flights.run(key, (stages) =>
+      this.#traced(key, account, trigger, stages)
+    )
     // The flight has been released here, so a hook that refreshes this account starts a flight of
     // its own. Every caller that shared the flight gets the one result, and its delivery is
     // started once.
@@ -162,8 +164,9 @@ export class SnapshotRefresher {
    * that began after this call is joined. It is for a read that must show a state after an event,
    * such as a write the library just made or a webhook it just verified.
    *
-   * `onSourceRead` is called once the read this call gets has succeeded, before its result is
-   * stored, so a caller can tell a read that was made from one that failed or never finished.
+   * `progress` is told of the flight this call gets and of no other: `sourceRead` once its read
+   * has succeeded, and `stored` once its snapshot was written, each before the flight returns, so
+   * a caller can tell what was done from what failed or never finished.
    *
    * @throws {SubscriptionError} as {@link SnapshotRefresher.refresh} does; an older refresh that
    * failed does not fail this one.
@@ -171,29 +174,36 @@ export class SnapshotRefresher {
   async refreshAfter(
     account: AccountReference,
     trigger: SnapshotTrigger,
-    onSourceRead?: () => void
+    progress?: FlightProgress
   ): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
-    if (onSourceRead !== undefined) {
-      this.#waitingForRead.set(key, [...(this.#waitingForRead.get(key) ?? []), onSourceRead])
-    }
-    const flight = await this.#flights.runAfter(key, () => this.#traced(key, account, trigger))
+    const flight = await this.#flights.runAfter(
+      key,
+      (stages) => this.#traced(key, account, trigger, stages),
+      progress === undefined
+        ? undefined
+        : (stages): void => {
+            void stages.read.then(progress.sourceRead)
+            void stages.stored.then(progress.stored)
+          }
+    )
     return flight.finish()
   }
 
   /** The work of one flight inside its span, so one read of the source has one span. */
-  #traced(key: string, account: AccountReference, trigger: SnapshotTrigger): Promise<Flight> {
+  #traced(
+    key: string,
+    account: AccountReference,
+    trigger: SnapshotTrigger,
+    stages: FlightStages
+  ): Promise<Flight> {
     let failure: 'source_error' | 'store_error' = 'source_error'
-    // The callers waiting for a read of this account are given this flight, the first to start
-    // after they asked, so they are told when its source read succeeds.
-    const listeners = this.#waitingForRead.get(key) ?? []
-    this.#waitingForRead.delete(key)
     return this.observer.trace(
       'subscription.refresh',
       () =>
-        this.#refreshOnce(key, account, trigger, () => {
+        this.#refreshOnce(key, account, trigger, stages, () => {
           failure = 'store_error'
-          for (const listener of listeners) listener()
+          stages.reached()
         }),
       (flight) => (flight.written ? 'written' : 'superseded'),
       () => failure
@@ -208,6 +218,7 @@ export class SnapshotRefresher {
     key: string,
     account: AccountReference,
     trigger: SnapshotTrigger,
+    stages: FlightStages,
     sourceRead: () => void
   ): Promise<Flight> {
     const started = this.observer.mark()
@@ -225,7 +236,7 @@ export class SnapshotRefresher {
     let result: Flight
     try {
       const fetchedAt = new Date(readFrom).toISOString()
-      result = await this.#store(key, account, { ...read, fetchedAt }, trigger)
+      result = await this.#store(key, account, { ...read, fetchedAt }, trigger, stages)
     } catch (error) {
       this.observer.storeError(this.source.name, started)
       throw error
@@ -249,7 +260,8 @@ export class SnapshotRefresher {
     key: string,
     account: AccountReference,
     snapshot: SubscriptionSnapshot,
-    trigger: SnapshotTrigger
+    trigger: SnapshotTrigger,
+    stages: FlightStages
   ): Promise<Flight> {
     const orderedAt = orderInstant(snapshot)
     const replace = this.store.replaceSnapshot?.bind(this.store)
@@ -268,14 +280,14 @@ export class SnapshotRefresher {
       if (replace !== undefined && (held === undefined || previous !== null)) {
         const expected = previous?.fetchedAt ?? null
         if (await replace(key, expected, next, changes, orderInstant(next), context)) {
-          return this.#written(key, account, previous, next, changes)
+          return this.#written(key, account, previous, next, changes, stages)
         }
         if (attempt < CONDITIONAL_ATTEMPTS) continue
         const cause = new Error(CONTENDED)
         throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
       }
       if (await this.store.putSnapshot(key, next, changes, orderInstant(next), context)) {
-        return this.#written(key, account, previous, next, changes)
+        return this.#written(key, account, previous, next, changes, stages)
       }
       return this.#kept(previous, (await this.#stored(key, account)) ?? snapshot, snapshot)
     }
@@ -292,8 +304,10 @@ export class SnapshotRefresher {
     account: AccountReference,
     previous: SubscriptionSnapshot | null,
     current: SubscriptionSnapshot,
-    changes: readonly SubscriptionChange[]
+    changes: readonly SubscriptionChange[],
+    stages: FlightStages
   ): Promise<Flight> {
+    stages.kept(changes)
     await this.cache?.invalidate(account)
     // The hook is called only once the write has succeeded and the cache no longer holds the old
     // snapshot, and only after the flight is released.

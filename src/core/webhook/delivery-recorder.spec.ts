@@ -376,4 +376,22 @@ describe('DeliveryTrace', () => {
     expect(trace.changeKinds).toEqual(['renewed', 'refunded', 'refunded'])
     expect(trace.isSnapshotWritten).toBe(true)
   })
+
+  it('notes a write and its changes before the read finishes, and keeps them when it does', () => {
+    // Scenario: the store wrote the snapshot of the second account while the refresh was still
+    // waiting on the cache; the write is known then and the finished read does not undo it.
+    const trace = new DeliveryTrace(new Date(T0), 'tenant-1')
+    trace.stored(1, readOf(true, ['renewed']).changes)
+    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([
+      0,
+      ['renewed'],
+      true
+    ])
+    trace.read(1, readOf(true, ['renewed']))
+    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([
+      1,
+      ['renewed'],
+      true
+    ])
+  })
 })

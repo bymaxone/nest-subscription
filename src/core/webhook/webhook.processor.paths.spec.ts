@@ -21,6 +21,7 @@ import {
   ManualClock
 } from '@bymax-one/nest-subscription/testing'
 
+import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { ObserverBridge } from '../observer/observer-bridge'
 import { resolveOptions } from '../options/resolve-options'
@@ -44,7 +45,7 @@ async function flush(): Promise<void> {
 }
 
 /** One processor whose deadlines a test expires by hand and whose log keeps what it is given. */
-function build(): {
+function build(cache?: SnapshotCache): {
   source: FakeSubscriptionSource
   store: InMemorySubscriptionStore
   processor: WebhookProcessor
@@ -74,7 +75,7 @@ function build(): {
   })
   const bridge = new ObserverBridge(options.observer, clock)
   const dispatcher = new ChangeDispatcher(() => undefined, store, options.logger, bridge)
-  const refresher = new SnapshotRefresher(source, store, clock, null, dispatcher, bridge)
+  const refresher = new SnapshotRefresher(source, store, clock, cache ?? null, dispatcher, bridge)
   const processor = new WebhookProcessor(source, store, clock, options, refresher, bridge, wait)
   const expire = async (): Promise<void> => {
     deadlines.shift()?.()
@@ -284,5 +285,68 @@ describe('WebhookProcessor delivery of a retry that finds the removal in flight'
     await h.expire()
     await h.expire()
     expect(h.written.map((one) => one.retained)).toEqual([true, true])
+  })
+})
+
+/** A cache whose removal of an entry never answers, so the refresh that waits on it never ends. */
+function holdingCache(): SnapshotCache {
+  const clock = new ManualClock(T0)
+  const held = {
+    get: () => Promise.resolve(null),
+    set: () => Promise.resolve(),
+    delete: () => new Promise<void>(() => undefined)
+  }
+  return new SnapshotCache(held, 30_000, clock, new ObserverBridge(null, clock))
+}
+
+/** The second event, which names the same account as the first. */
+const OTHER: SourceNotification = { ...ONE, eventId: 'evt-2' }
+
+describe('WebhookProcessor delivery of what each read did, as it happened', () => {
+  it('records the snapshot the store wrote while the cache still holds the invalidation', async () => {
+    // Scenario: the store wrote the snapshot and the cache never finished dropping the old one,
+    // so the refresh is still pending at the deadline; the delivery says what was written.
+    const h = build(holdingCache())
+    const answer = h.processor.process(h.source.buildRequest(ONE))
+    await flush()
+    await h.expire()
+    expect((await answer).kind).toBe('failed')
+    expect(h.written[0]).toMatchObject({ accountsRead: 1, isSnapshotWritten: true })
+  })
+
+  it('counts a read for the request whose read answered and not for the one still waiting', async () => {
+    // Scenario: two requests name one account in the same turn, so the second is given the read
+    // that begins after the first; the first read answers and the second is held at the deadline.
+    const h = build()
+    const releaseFirst = h.source.delayNextRead()
+    const first = h.processor.process(h.source.buildRequest(ONE))
+    const second = h.processor.process(h.source.buildRequest(OTHER))
+    await flush()
+    const releaseSecond = h.source.delayNextRead()
+    releaseFirst()
+    await flush()
+    await h.expire()
+    await h.expire()
+    await Promise.all([first, second])
+    releaseSecond()
+    expect(h.written.map((one) => [one.outcome, one.accountsRead]).sort()).toEqual([
+      ['failed', 0],
+      ['processed', 1]
+    ])
+  })
+
+  it('counts the read of each request when both reads answer', async () => {
+    // Scenario: the same two requests, and both reads answer.
+    const h = build()
+    const releaseFirst = h.source.delayNextRead()
+    const first = h.processor.process(h.source.buildRequest(ONE))
+    const second = h.processor.process(h.source.buildRequest(OTHER))
+    await flush()
+    releaseFirst()
+    await Promise.all([first, second])
+    expect(h.written.map((one) => [one.outcome, one.accountsRead])).toEqual([
+      ['processed', 1],
+      ['processed', 1]
+    ])
   })
 })

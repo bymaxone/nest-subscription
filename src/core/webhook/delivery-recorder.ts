@@ -16,6 +16,7 @@ import {
 import {
   SUBSCRIPTION_ENVIRONMENTS,
   type ChangeKind,
+  type SubscriptionChange,
   type SubscriptionEnvironment
 } from '@bymax-one/nest-subscription/shared'
 
@@ -54,8 +55,11 @@ export function environmentOf(value: unknown): SubscriptionEnvironment | null {
 
 /** The facts of one request, collected as it is handled. */
 export class DeliveryTrace {
-  /** Indexed by the position of the account; an account whose read has not finished is a hole. */
-  readonly #reads: RefreshResult[] = []
+  /** What each account's read produced, by the position of the account, once it is known. */
+  readonly #reads = new Map<
+    number,
+    { changes: readonly SubscriptionChange[]; isWritten: boolean }
+  >()
   #event: EventFacts | null = null
   #references: readonly AccountReference[] = []
   readonly #sourceReads = new Set<number>()
@@ -82,9 +86,14 @@ export class DeliveryTrace {
     this.#sourceReads.add(index)
   }
 
+  /** Notes that the store wrote the snapshot read for the account at `index`, with `changes`. */
+  stored(index: number, changes: readonly SubscriptionChange[]): void {
+    this.#reads.set(index, { changes, isWritten: true })
+  }
+
   /** Notes that the read of the account at `index` finished and what it stored. */
   read(index: number, result: RefreshResult): void {
-    this.#reads[index] = result
+    this.#reads.set(index, { changes: result.changes, isWritten: result.written })
     this.#sourceReads.add(index)
   }
 
@@ -105,12 +114,14 @@ export class DeliveryTrace {
 
   /** The kinds of the changes the finished reads stored, in the order the accounts were named. */
   get changeKinds(): readonly ChangeKind[] {
-    return this.#reads.flatMap((one) => one.changes.map((change) => change.kind))
+    return Array.from(this.#reads)
+      .sort(([one], [other]) => one - other)
+      .flatMap(([, one]) => one.changes.map((change) => change.kind))
   }
 
   /** Whether any finished read stored a snapshot. */
   get isSnapshotWritten(): boolean {
-    return this.#reads.some((one) => one.written)
+    return Array.from(this.#reads.values()).some((one) => one.isWritten)
   }
 }
 

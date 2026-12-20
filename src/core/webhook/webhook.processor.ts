@@ -338,9 +338,10 @@ export class WebhookProcessor {
   ): Promise<boolean> {
     const reads = await Promise.allSettled(
       references.map(async (reference, index) => {
-        const result = await this.refresher.refreshAfter(reference, 'webhook', () =>
-          trace.sourceRead(index)
-        )
+        const result = await this.refresher.refreshAfter(reference, 'webhook', {
+          sourceRead: () => trace.sourceRead(index),
+          stored: (changes) => trace.stored(index, changes)
+        })
         trace.read(index, result)
         return result
       })
