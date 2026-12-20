@@ -51,11 +51,14 @@ export interface WebhookContext {
 
 /**
  * What became of the work after verification. A failed event also carries the removal of its
- * identifier, already started and settling to whether the store removed it; it never rejects.
+ * identifier, already started and settling to whether the store removed it; it never rejects. A
+ * failure whose record had not settled at the deadline carries the retention instead: it settles to
+ * whether the identifier may still be held, within one deadline, and never rejects.
  */
 interface Settled {
   readonly outcome: WebhookOutcome
   readonly removal?: Promise<boolean>
+  readonly retention?: Promise<boolean>
 }
 
 /** Whether a value is a string that is not blank and holds no lone surrogate. */
@@ -108,8 +111,9 @@ function acceptedTrigger(result: unknown): Trigger | null {
  * one deadline, so a store that is slow or down cannot hold the answer past it. A record that
  * rejects may have stored the identifier, so it is removed too. A record still unsettled at the
  * deadline is answered as a failure and reported at once; its removal follows when it settles, and
- * until then every delivery of the event is a failure. The observer hears of a failed delivery when the removal that delivery started
- * settles; a delivery answered while another delivery's removal is in flight starts none and is
+ * until then every delivery of the event is a failure. The log is given that delivery when the
+ * record and the removal settle, or one deadline later with the identifier retained. The observer
+ * hears of a failed delivery when the removal that delivery started settles; a delivery answered while another delivery's removal is in flight starts none and is
  * reported at once.
  *
  * An event is never processed while the removal of its identifier is unsettled. The processor
@@ -180,11 +184,12 @@ export class WebhookProcessor {
       ({ outcome }) => outcome.kind
     )
     const answered = this.observer.mark()
-    const { outcome, removal } = settled
+    const { outcome, removal, retention } = settled
     const delivery = this.#deliveries.prepare(trace, outcome.kind)
     if (removal === undefined) {
       this.observer.webhook(outcome.kind, started, answered, false)
-      this.#deliveries.write(delivery)
+      if (retention === undefined) this.#deliveries.write(delivery)
+      else void retention.then((isRetained) => this.#deliveries.write(delivery, isRetained))
     } else {
       void removal.then((removed) => {
         this.observer.webhook('failed', started, answered, !removed)
@@ -282,12 +287,14 @@ export class WebhookProcessor {
       return { outcome: { kind: 'failed' }, removal: this.#release(key, eventId) }
     }
     isAbandoned = true
-    this.#releaseOnceRecorded(key, eventId, record)
-    return { outcome: { kind: 'failed' } }
+    return {
+      outcome: { kind: 'failed' },
+      retention: this.#releaseOnceRecorded(key, eventId, record)
+    }
   }
 
-  /** The outcome of the work, or `null` when it did not finish inside the deadline. */
-  async #beforeDeadline(work: Promise<WebhookOutcome>): Promise<WebhookOutcome | null> {
+  /** The value of the work, or `null` when it did not finish inside the deadline. */
+  async #beforeDeadline<T>(work: Promise<T>): Promise<T | null> {
     try {
       const result = await withDeadline(work, this.options.webhookDeadlineMs, this.wait)
       return result.timedOut ? null : result.value
@@ -335,18 +342,22 @@ export class WebhookProcessor {
   /**
    * Remembers an event whose record is still unsettled, so no delivery of it is processed, and
    * removes the identifier once the record settles. An identifier an earlier delivery recorded
-   * stays.
+   * stays. Settles to whether the identifier may still be held: `true` when an earlier delivery
+   * recorded it, when the store could not remove it, or when the removal did not settle within one
+   * deadline. It never rejects.
    */
-  #releaseOnceRecorded(
+  async #releaseOnceRecorded(
     key: string,
     eventId: string,
     record: Promise<'new' | 'seen' | 'unavailable'>
-  ): void {
+  ): Promise<boolean> {
     const removal = this.#unreleased.begin(key)
-    void record.then(async (recorded) => {
+    const retention = record.then(async (recorded) => {
       const removed = recorded === 'seen' || (await this.#forget(eventId))
       this.#unreleased.settled(key, removal, removed)
+      return recorded === 'seen' || !removed
     })
+    return (await this.#beforeDeadline(retention)) ?? true
   }
 
   /**

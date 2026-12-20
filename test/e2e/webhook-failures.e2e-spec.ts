@@ -11,6 +11,7 @@ import {
   SubscriptionModule,
   SubscriptionError,
   SubscriptionService,
+  createBoundedDeliveryLog,
   encodeAccountKey,
   toHttpAnswer
 } from '@bymax-one/nest-subscription'
@@ -288,6 +289,30 @@ describe('webhook receiver record still unsettled at the deadline', () => {
     for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
     expect(forget).toHaveBeenCalledTimes(removals)
     expect(app.source.totalReads).toBe(0)
+    await app.app.close()
+  })
+})
+
+describe('webhook receiver record that never settles', () => {
+  it('writes the delivery as retained one deadline after the failed answer', async () => {
+    // Scenario: the store never answers the record, so the delivery is written on the second deadline.
+    const log = createBoundedDeliveryLog()
+    const record = jest.spyOn(log, 'record')
+    const app = await buildWebhookApp({ module: { deliveryLog: log } })
+    jest
+      .spyOn(app.store, 'markEventProcessed')
+      .mockImplementationOnce(() => new Promise<boolean>(() => undefined))
+    const processor = app.moduleRef.get(WebhookProcessor)
+    const answer = processor.process(app.source.buildRequest(NOTIFICATION))
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
+    app.expire()
+    expect(await answer).toStrictEqual({ kind: 'failed' })
+    expect(record).toHaveBeenCalledTimes(0)
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
+    app.expire()
+    for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(record.mock.calls[0]?.[0]).toMatchObject({ outcome: 'failed', retained: true })
     await app.app.close()
   })
 })

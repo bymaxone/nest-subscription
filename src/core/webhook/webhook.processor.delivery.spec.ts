@@ -46,8 +46,8 @@ async function flush(): Promise<void> {
   for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
 }
 
-/** One processor whose log keeps every delivery it is given. */
-function build(): {
+/** One processor whose log keeps every delivery it is given, with the deadline the test names. */
+function build(webhookDeadlineMs?: number): {
   source: FakeSubscriptionSource
   store: InMemorySubscriptionStore
   processor: WebhookProcessor
@@ -71,6 +71,7 @@ function build(): {
     accountResolver: () => null,
     logger: { warn: () => undefined },
     deliveryLog,
+    ...(webhookDeadlineMs === undefined ? {} : { webhookDeadlineMs }),
     accountHashSalt: 'delivery-salt'
   })
   const bridge = new ObserverBridge(options.observer, clock)
@@ -202,5 +203,65 @@ describe('WebhookProcessor.recordUnreadableRequest', () => {
       accountsRead: 0,
       retained: false
     })
+  })
+})
+
+/** Waits until the log holds a delivery, or fails after two seconds. */
+async function untilWritten(written: readonly WebhookDelivery[]): Promise<void> {
+  const limit = Date.now() + 2000
+  while (written.length === 0 && Date.now() < limit) {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
+describe('WebhookProcessor delivery of an event whose record is still unsettled at the deadline', () => {
+  it.each([
+    ['is new and its removal succeeds', 'new', true, false],
+    ['is new and its removal fails', 'new', false, true],
+    ['was recorded by an earlier delivery', 'seen', true, true],
+    ['fails and its removal succeeds', 'unavailable', true, false],
+    ['fails and its removal fails', 'unavailable', false, true]
+  ] as const)(
+    'writes the delivery once the record settles and %s',
+    async (_name, settled, removalSucceeds, retained) => {
+      // Scenario: the mark outlasts the deadline, so the request is answered failed at once; the
+      // delivery waits for the record and the removal behind it and carries what they left.
+      const { source, store, processor, written } = build(60)
+      let settleMark: () => void = () => undefined
+      jest.spyOn(store, 'markEventProcessed').mockImplementation(
+        () =>
+          new Promise<boolean>((resolve, reject) => {
+            settleMark = () =>
+              settled === 'unavailable' ? reject(new Error('down')) : resolve(settled === 'new')
+          })
+      )
+      jest
+        .spyOn(store, 'forgetEvent')
+        .mockImplementation(() =>
+          removalSucceeds ? Promise.resolve() : Promise.reject(new Error('store down'))
+        )
+      const outcome = await processor.process(source.buildRequest(NOTIFICATION))
+      expect(outcome.kind).toBe('failed')
+      expect(written).toHaveLength(0)
+      settleMark()
+      await untilWritten(written)
+      expect(written.map((delivery) => [delivery.outcome, delivery.retained])).toEqual([
+        ['failed', retained]
+      ])
+    }
+  )
+
+  it('writes the delivery within one more deadline, retained, when the record never settles', async () => {
+    // Scenario: the store never answers the mark; the delivery is still written, as retained,
+    // because the identifier may be held.
+    const { source, store, processor, written } = build(5)
+    jest
+      .spyOn(store, 'markEventProcessed')
+      .mockImplementation(() => new Promise<boolean>(() => undefined))
+    await processor.process(source.buildRequest(NOTIFICATION))
+    await untilWritten(written)
+    expect(written.map((delivery) => [delivery.outcome, delivery.retained])).toEqual([
+      ['failed', true]
+    ])
   })
 })
