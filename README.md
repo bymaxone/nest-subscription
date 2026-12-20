@@ -594,7 +594,7 @@ A host that sets `deliveryLog` gets one record for each webhook request, so an o
 
 - **A refused request carries no tenant.** The log keeps it, and `listDeliveries({ includeRefused: true })` shows the refusals of every tenant to a tenant that asks, so leave it off for an operator who must see one tenant only. `recordRefusedDeliveries: false` stops them being recorded; the refusal metric still counts them.
 - **Recording never delays or changes the answer.** A write that fails, or does not finish before the request's deadline, is logged as `SUBSCRIPTION_DELIVERY_RECORD_FAILED` and the answer goes out unchanged. When a log backs up, further deliveries are dropped and that is logged once for the backed-up stretch.
-- **A failed delivery is recorded when the removal of its event identifier settles.** A removal that never settles records nothing.
+- **A failed delivery whose event identifier must be removed is recorded when that removal settles**, and `retained` says whether the identifier is still held. A failure that needs no removal is recorded at once. A removal that never settles records nothing.
 - **`createBoundedDeliveryLog({ capacity })` is the shipped log.** It lives in one process, keeps at most `capacity` deliveries (1,000 by default) and loses them on restart; with several instances each lists its own. Use it to try the feature, and implement `WebhookDeliveryLog` over a table for anything you rely on.
 
 A reference table, with the retention delete that `deleteOlderThan` runs:
@@ -603,11 +603,19 @@ A reference table, with the retention delete that `deleteOlderThan` runs:
 CREATE TABLE webhook_delivery (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   received_at TIMESTAMPTZ NOT NULL,
-  tenant_id TEXT,
-  outcome TEXT NOT NULL,
+  source TEXT NOT NULL,
   event_id TEXT,
+  kind TEXT,
+  environment TEXT,
+  event_time TEXT,
+  outcome TEXT NOT NULL,
+  tenant_id TEXT,
   account_hashes TEXT[] NOT NULL,
-  body JSONB NOT NULL
+  accounts_read INTEGER NOT NULL,
+  change_kinds TEXT[] NOT NULL,
+  is_snapshot_written BOOLEAN NOT NULL,
+  duration_ms INTEGER NOT NULL,
+  retained BOOLEAN NOT NULL
 );
 CREATE INDEX webhook_delivery_received ON webhook_delivery (received_at DESC, id DESC);
 -- deleteOlderThan(instant)
