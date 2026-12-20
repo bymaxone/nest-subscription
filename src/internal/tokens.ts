@@ -26,5 +26,8 @@ export const SUBSCRIPTION_ACTIONS = Symbol('SUBSCRIPTION_ACTIONS')
 /** Token of the host's optional cache. */
 export const SUBSCRIPTION_CACHE = Symbol('SUBSCRIPTION_CACHE')
 
+/** Token of the delivery log (a `WebhookDeliveryLog`), or `null` when the host set none. */
+export const SUBSCRIPTION_DELIVERY_LOG = Symbol('SUBSCRIPTION_DELIVERY_LOG')
+
 /** Token of the host's optional observer. */
 export const SUBSCRIPTION_OBSERVER = Symbol('SUBSCRIPTION_OBSERVER')

@@ -4,6 +4,21 @@
  */
 export { SubscriptionError } from '@bymax-one/nest-subscription/shared'
 export { hashAccountKey } from './account-hash'
+export {
+  DEFAULT_DELIVERY_LOG_CAPACITY,
+  MAX_DELIVERY_LOG_CAPACITY,
+  createBoundedDeliveryLog
+} from './bounded-delivery-log'
+export type { BoundedDeliveryLogOptions } from './bounded-delivery-log'
+export { deliveryHashOf } from './delivery-hash'
+export { WEBHOOK_DELIVERY_OUTCOMES } from './delivery-log.port'
+export type {
+  WebhookDelivery,
+  WebhookDeliveryLog,
+  WebhookDeliveryOutcome,
+  WebhookDeliveryPage,
+  WebhookDeliveryQuery
+} from './delivery-log.port'
 export { REFRESH_REPORTING, RUN_CONTROL } from './actions'
 export type { ReconcileCall, ReconcileTally, RunControl, SubscriptionActions } from './actions'
 export { decodeAccountKey, encodeAccountKey } from './account-key'
@@ -29,6 +44,7 @@ export {
   SUBSCRIPTION_ACTIONS,
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
+  SUBSCRIPTION_DELIVERY_LOG,
   SUBSCRIPTION_OBSERVER,
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_SOURCE,

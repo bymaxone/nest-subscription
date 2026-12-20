@@ -1,0 +1,167 @@
+/**
+ * @fileoverview Pins the bounded delivery log: it never grows past its capacity, lists newest first
+ * with no delivery skipped or repeated at one instant, filters, forgets by age and refuses a
+ * capacity or a cursor it cannot read.
+ * @layer internal
+ */
+import { SUBSCRIPTION_ERROR_CODES, SubscriptionError } from '@bymax-one/nest-subscription/shared'
+
+import {
+  DEFAULT_DELIVERY_LOG_CAPACITY,
+  MAX_DELIVERY_LOG_CAPACITY,
+  createBoundedDeliveryLog
+} from './bounded-delivery-log'
+import type { WebhookDelivery } from './delivery-log.port'
+
+/** A delivery with the fields a case names and the rest fixed. */
+function delivery(fields: Partial<WebhookDelivery> = {}): WebhookDelivery {
+  return {
+    receivedAt: '2026-12-20T10:00:00.000Z',
+    source: 'revenuecat',
+    eventId: 'evt_1',
+    kind: 'RENEWAL',
+    environment: 'production',
+    eventTime: '2026-12-20T09:59:00.000Z',
+    outcome: 'processed',
+    accountHashes: ['aaaaaaaaaaaa'],
+    accountsRead: 1,
+    changeKinds: [],
+    isSnapshotWritten: true,
+    durationMs: 5,
+    retained: false,
+    ...fields
+  }
+}
+
+/** The page of a query with the limit and cursor a case leaves out. */
+function query(
+  fields: Record<string, unknown> = {}
+): Parameters<ReturnType<typeof createBoundedDeliveryLog>['list']>[0] {
+  return { limit: 100, cursor: null, ...fields }
+}
+
+describe('createBoundedDeliveryLog', () => {
+  it('never holds more than its capacity, dropping the oldest', async () => {
+    // Scenario: the ring is filled to capacity plus one.
+    const log = createBoundedDeliveryLog({ capacity: 3 })
+    for (const id of ['e1', 'e2', 'e3', 'e4']) await log.record(delivery({ eventId: id }))
+    const page = await log.list(query())
+    expect(page.deliveries.map((one) => one.eventId)).toEqual(['e4', 'e3', 'e2'])
+  })
+
+  it('lists newest first by instant, then by the order recorded in', async () => {
+    // Scenario: a later receivedAt first; at one instant the later record first.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery({ eventId: 'old', receivedAt: '2026-12-20T09:00:00.000Z' }))
+    await log.record(delivery({ eventId: 'tie-1' }))
+    await log.record(delivery({ eventId: 'tie-2' }))
+    const page = await log.list(query())
+    expect(page.deliveries.map((one) => one.eventId)).toEqual(['tie-2', 'tie-1', 'old'])
+  })
+
+  it('neither skips nor repeats deliveries that share an instant across pages', async () => {
+    // Scenario: five deliveries at one instant, read two at a time.
+    const log = createBoundedDeliveryLog()
+    for (let index = 1; index <= 5; index += 1) await log.record(delivery({ eventId: `e${index}` }))
+    const seen: (string | null)[] = []
+    let cursor: string | null = null
+    do {
+      const page = await log.list(query({ limit: 2, cursor }))
+      seen.push(...page.deliveries.map((one) => one.eventId))
+      cursor = page.nextCursor
+    } while (cursor !== null)
+    expect(seen).toEqual(['e5', 'e4', 'e3', 'e2', 'e1'])
+  })
+
+  it('ends the listing with no cursor when the last page is full', async () => {
+    // Scenario: exactly as many deliveries as the limit.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery())
+    await log.record(delivery({ eventId: 'e2' }))
+    expect((await log.list(query({ limit: 2 }))).nextCursor).toBeNull()
+  })
+
+  it('returns an empty page for an empty log', async () => {
+    // Scenario: nothing recorded.
+    const page = await createBoundedDeliveryLog().list(query())
+    expect(page).toEqual({ deliveries: [], nextCursor: null })
+  })
+
+  it('hides refused deliveries unless asked, whatever the tenant', async () => {
+    // Scenario: a tenant query sees only its own; includeRefused adds the refused ones.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery({ eventId: 'mine', tenantId: 't1' }))
+    await log.record(delivery({ eventId: 'theirs', tenantId: 't2' }))
+    await log.record(delivery({ eventId: null, outcome: 'refused' }))
+    const own = await log.list(query({ tenantId: 't1' }))
+    expect(own.deliveries.map((one) => one.eventId)).toEqual(['mine'])
+    const withRefused = await log.list(query({ tenantId: 't1', includeRefused: true }))
+    expect(withRefused.deliveries.map((one) => one.outcome)).toEqual(['refused', 'processed'])
+  })
+
+  it('filters by outcome, event, account hash and time window', async () => {
+    // Scenario: each filter alone narrows the page; `from` is inclusive and `to` exclusive.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery({ eventId: 'a', receivedAt: '2026-12-20T08:00:00.000Z' }))
+    await log.record(
+      delivery({ eventId: 'b', outcome: 'duplicate', accountHashes: ['bbbbbbbbbbbb'] })
+    )
+    await log.record(delivery({ eventId: 'c', receivedAt: '2026-12-20T12:00:00.000Z' }))
+    const ids = async (filter: Record<string, unknown>): Promise<(string | null)[]> =>
+      (await log.list(query(filter))).deliveries.map((one) => one.eventId)
+    expect(await ids({ outcomes: ['duplicate'] })).toEqual(['b'])
+    expect(await ids({ eventId: 'a' })).toEqual(['a'])
+    expect(await ids({ accountHash: 'bbbbbbbbbbbb' })).toEqual(['b'])
+    expect(await ids({ from: '2026-12-20T10:00:00.000Z' })).toEqual(['c', 'b'])
+    expect(await ids({ to: '2026-12-20T10:00:00.000Z' })).toEqual(['a'])
+  })
+
+  it('forgets what was received before an instant and keeps the rest', async () => {
+    // Scenario: retention purge; the boundary instant stays.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery({ eventId: 'old', receivedAt: '2026-12-19T10:00:00.000Z' }))
+    await log.record(delivery({ eventId: 'edge' }))
+    await log.deleteOlderThan('2026-12-20T10:00:00.000Z')
+    expect((await log.list(query())).deliveries.map((one) => one.eventId)).toEqual(['edge'])
+  })
+
+  it('keeps a copy that a later change of the caller cannot reach', async () => {
+    // Scenario: the caller mutates the arrays it handed over.
+    const log = createBoundedDeliveryLog()
+    const hashes = ['aaaaaaaaaaaa']
+    await log.record(delivery({ accountHashes: hashes }))
+    hashes.push('cccccccccccc')
+    const [stored] = (await log.list(query())).deliveries
+    expect(stored?.accountHashes).toEqual(['aaaaaaaaaaaa'])
+    expect(Object.isFrozen(stored)).toBe(true)
+  })
+
+  it.each(['no-separator', '#5', 'x#y', '2026#'])('refuses the cursor %s', async (cursor) => {
+    // Scenario: a cursor that is not one this log issued.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery())
+    await expect(log.list(query({ cursor }))).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
+    })
+  })
+
+  it.each([0, -1, 1.5, MAX_DELIVERY_LOG_CAPACITY + 1, Number.NaN])(
+    'refuses a capacity of %s',
+    (capacity) => {
+      // Scenario: the capacity is outside 1 to 10 000 or not a whole number.
+      expect(() => createBoundedDeliveryLog({ capacity })).toThrow(SubscriptionError)
+    }
+  )
+
+  it('accepts the largest capacity and defaults to 1 000', async () => {
+    // Scenario: the bounds themselves are valid.
+    expect(() => createBoundedDeliveryLog({ capacity: MAX_DELIVERY_LOG_CAPACITY })).not.toThrow()
+    const log = createBoundedDeliveryLog()
+    for (let index = 0; index <= DEFAULT_DELIVERY_LOG_CAPACITY; index += 1) {
+      await log.record(delivery({ eventId: `e${index}` }))
+    }
+    expect((await log.list(query({ limit: 5000 }))).deliveries).toHaveLength(
+      DEFAULT_DELIVERY_LOG_CAPACITY
+    )
+  })
+})
