@@ -58,14 +58,15 @@ function later(instant: string): string {
   return new Date(Date.parse(instant) + 1000).toISOString()
 }
 
-const KEYS: readonly (keyof WebhookDeliveryQuery)[] = [
-  'tenantId',
-  'outcomes',
-  'eventId',
-  'accountHash',
-  'includeRefused',
-  'from',
-  'to'
+/** Each filter of a query, with the case that states the guarantee it carries. */
+const FILTER_CASES: readonly (readonly [keyof WebhookDeliveryQuery, string])[] = [
+  ['tenantId', 'keeps the deliveries of two tenants apart'],
+  ['outcomes', 'lists only the outcomes asked for'],
+  ['eventId', 'lists only the event asked for'],
+  ['accountHash', 'lists only the deliveries that name the account hash asked for'],
+  ['includeRefused', 'leaves out refused deliveries unless they are asked for'],
+  ['from', 'takes the start of an interval in and its end out'],
+  ['to', 'takes the start of an interval in and its end out']
 ]
 
 /** A query with one filter left out. */
@@ -127,10 +128,18 @@ describe('the delivery log conformance suite', () => {
     expect(await failures(factory)).toContain(expected)
   })
 
-  it.each(KEYS)('fails a log that ignores the %s of a query', async (key) => {
-    // Scenario: a log that drops one filter lists what the filter should have left out.
-    const failed = await failures(broken({ ask: without(key) }))
-    expect(failed.length).toBeGreaterThan(0)
+  it.each(FILTER_CASES)('fails a log that ignores the %s of a query', async (key, expected) => {
+    // Scenario: a log that drops one filter fails the case that states that filter.
+    expect(await failures(broken({ ask: without(key) }))).toContain(expected)
+  })
+
+  it('fails a log that ignores the event of a query and answers two other events', async () => {
+    // Scenario: a log that drops the event filter and caps a page at two lists two events that
+    // are not the one asked for, so a count of two is not enough.
+    const failed = await failures(
+      broken({ ask: (query) => ({ ...without('eventId')(query), limit: 2 }) })
+    )
+    expect(failed).toContain('lists only the event asked for')
   })
 
   it('fails a log that includes the end of an interval', async () => {

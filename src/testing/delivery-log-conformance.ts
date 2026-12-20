@@ -168,7 +168,7 @@ const cases: readonly DeliveryLogConformanceCase[] = [
         delivery(at(2), { eventId: 'two' }),
         delivery(at(3), { eventId: 'one' })
       ])
-      assert.equal((await eventsOf(log, query({ eventId: 'one' }))).length, 2)
+      assert.deepEqual(await eventsOf(log, query({ eventId: 'one' })), ['one', 'one'])
     }
   },
   {
