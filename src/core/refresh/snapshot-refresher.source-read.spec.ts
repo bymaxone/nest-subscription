@@ -61,6 +61,16 @@ describe('SnapshotRefresher.refreshAfter source read notice', () => {
     expect(told).toHaveBeenCalledTimes(1)
   })
 
+  it('tells a caller once and not again when a later read of the account answers', async () => {
+    // Scenario: the notice belongs to the read the caller got; a read started afterwards must
+    // not call it a second time.
+    const { refresher } = build()
+    const told = jest.fn()
+    await refresher.refreshAfter(ACCOUNT, 'webhook', told)
+    await refresher.refresh(ACCOUNT)
+    expect(told).toHaveBeenCalledTimes(1)
+  })
+
   it('tells nobody when the source could not be read', async () => {
     // Scenario: the source refuses the read.
     const { source, refresher } = build()

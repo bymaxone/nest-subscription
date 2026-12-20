@@ -359,14 +359,15 @@ export class WebhookProcessor {
     eventId: string,
     record: Promise<Recorded> = Promise.resolve('new')
   ): Promise<boolean> {
-    let isSeen = false
-    const retention = record.then(async (recorded) => {
-      isSeen = recorded === 'seen'
-      return isSeen || !(await this.#forget(eventId))
+    const outcome = record.then(async (recorded) => {
+      const isSeen = recorded === 'seen'
+      const isRetained = isSeen || !(await this.#forget(eventId))
+      return { isRetained, isDone: isSeen || !isRetained }
     })
+    const retention = outcome.then(({ isRetained }) => isRetained)
     this.#unreleased.begin(key, retention)
-    const isRetained = await retention
-    this.#unreleased.settled(key, retention, isSeen || !isRetained)
+    const { isRetained, isDone } = await outcome
+    this.#unreleased.settled(key, retention, isDone)
     return isRetained
   }
 
