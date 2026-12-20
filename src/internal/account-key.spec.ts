@@ -162,7 +162,7 @@ describe('decodeAccountKey', () => {
   })
 
   it('returns null for a key that holds a lone surrogate', () => {
-    // Scenario: a key stored before the refusal existed reads as absent, never as an account.
+    // Scenario: a stored key holding a lone surrogate decodes as absent, never as an account.
     expect(decodeAccountKey('a2:x\ud800')).toBeNull()
     expect(decodeAccountKey('t1:\udc00:a1:x')).toBeNull()
   })
