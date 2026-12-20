@@ -133,9 +133,9 @@ describe('the delivery log conformance suite', () => {
     expect(await failures(broken({ ask: without(key) }))).toContain(expected)
   })
 
-  it('fails a log that ignores the event of a query and answers two other events', async () => {
-    // Scenario: a log that drops the event filter and caps a page at two lists two events that
-    // are not the one asked for, so a count of two is not enough.
+  it('fails a log that ignores the event of a query and caps a page at two', async () => {
+    // Scenario: a log that drops the event filter and caps a page at two answers two deliveries,
+    // one of an event it was not asked for, so a count of two is not enough.
     const failed = await failures(
       broken({ ask: (query) => ({ ...without('eventId')(query), limit: 2 }) })
     )
