@@ -18,7 +18,14 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Added
+
+- A webhook delivery log. Set `deliveryLog` to a `WebhookDeliveryLog` and the receiver records one delivery per request: the time, the source, the event, the outcome, a keyed hash of each account named, the changes stored and the duration, and never the body, a header or a raw account identifier. New options `deliveryLog`, `deliveryRetentionMs` (7 days), `recordRefusedDeliveries` (`true`) and `accountHashSalt`; `createBoundedDeliveryLog` is a per-process log; reconciliation deletes deliveries older than the retention. `SubscriptionAdminService.listDeliveries` reads the log with filters and a cursor, `describeConfig().deliveryLog` reports it, and `./testing` gains `webhookDeliveryLogConformanceCases`. New log codes `SUBSCRIPTION_DELIVERY_RECORD_FAILED` and `SUBSCRIPTION_DELIVERY_PURGE_FAILED`. Nothing changes for a host that sets no log.
+
 ### Changed
+
+- A page size above the largest page is refused with `SUBSCRIPTION_INVALID_INPUT` whose `details` name the `field` and the ceiling `max`; `SubscriptionErrorDetails.field` is now a `string` and gains `max`. `SUBSCRIPTION_STORE_UNAVAILABLE` now reads "The subscription store or the delivery log could not be read."
+- **Apply to a derived backend:** an identifier that holds a lone surrogate is now refused where it was accepted. If your backend can receive one, handle `SUBSCRIPTION_INVALID_INPUT` there; nothing else moves.
 
 - An identifier that holds a lone surrogate (a half of a surrogate pair, which has no UTF-8 form) is refused at every boundary where it would feed a hash or a store or cache key, so two identifiers can no longer share a key by differing only in that half. `SUBSCRIPTION_INVALID_INPUT` is thrown for such an account or tenant by every call that takes an account reference, by the admin `accountId` and `tenantId` filters, by the webhook context's tenant and by the RevenueCat adapter's request paths. A webhook whose event id or account ids hold one is answered like any refused webhook, and a RevenueCat subscription or purchase whose id holds one reads as absent. No new error code. A key already stored for such an identifier reads as absent and is never migrated.
 

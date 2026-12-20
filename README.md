@@ -259,6 +259,10 @@ An account with nothing stored is "no subscription" until a webhook arrives or t
 | `tracer`                                                     | `SubscriptionTracer`                   | none             | Wraps webhook requests, refreshes and reconciliation runs in spans (see [Observability](#-observability))                                               |
 | `logger`                                                     | `SubscriptionLogger`                   | NestJS `Logger`  | Where warnings go: one entry with a stable code, a fixed sentence and, where there is one, an error code (see [Log events](#log-events))                |
 | `eventRetentionMs`                                           | number                                 | 7 days           | How long processed event identifiers are kept for de-duplication                                                                                        |
+| `deliveryLog`                                                | `WebhookDeliveryLog`                   | none             | Where one record per webhook request goes (see [Delivery log](#delivery-log)). Without it nothing is recorded                                           |
+| `deliveryRetentionMs`                                        | number                                 | 7 days           | How long recorded deliveries are kept; reconciliation deletes older ones                                                                                |
+| `recordRefusedDeliveries`                                    | boolean                                | `true`           | Whether a refused request is recorded                                                                                                                   |
+| `accountHashSalt`                                            | `string` or `{ current, previous }`    | none             | Keys the hashes of account identifiers in the delivery log. Without it the hashes change on every restart                                               |
 | `webhookDeadlineMs`                                          | number                                 | 30 seconds       | How long the receiver works on one notification before it answers with a temporary failure (at most 60 seconds)                                         |
 | `webhookController`                                          | boolean                                | `false`          | Mounts the webhook controller. Needs `webhookPath` and cannot be combined with `multiTenant`                                                            |
 | `webhookPath`                                                | string                                 | none             | The route of the controller, chosen by the host                                                                                                         |
@@ -582,6 +586,36 @@ What RevenueCat allows a server to do, by origin (version 2 of the API unless it
 
 `apiKeyV1` (D50) is needed for Google Play stop renewal and Google Play one-time-purchase refund. A version 2 key is refused by version 1. **Without it, those two operations answer "not possible from a server"** with the management reference. The table is as RevenueCat documents it, read on 2026-11-25 ([`docs/revenuecat-facts.md`](docs/revenuecat-facts.md)).
 
+### Delivery log
+
+A host that sets `deliveryLog` gets one record for each webhook request, so an operator can answer "did the notification arrive, and what did it do?". The record holds the time received, the source, the event identifier, its kind and environment, the event time, the outcome (`processed`, `duplicate`, `ignored`, `refused` or `failed`), the tenant, a short keyed hash of each account the event names, how many accounts were read, the kinds of the changes stored, whether a snapshot was written, the duration and whether the event identifier was retained.
+
+**It never holds** the raw body, the signature, any header, or a raw account identifier. Accounts appear only as hashes; set `accountHashSalt` to keep a hash the same across restarts and instances, because `describeConfig().deliveryLog.isHashStable` is `false` without one. The salt is never shown by `describeConfig`, a log line or an error.
+
+- **A refused request carries no tenant.** The log keeps it, and `listDeliveries({ includeRefused: true })` shows the refusals of every tenant to a tenant that asks, so leave it off for an operator who must see one tenant only. `recordRefusedDeliveries: false` stops them being recorded; the refusal metric still counts them.
+- **Recording never delays or changes the answer.** A write that fails, or does not finish before the request's deadline, is logged as `SUBSCRIPTION_DELIVERY_RECORD_FAILED` and the answer goes out unchanged. When a log backs up, further deliveries are dropped and that is logged once for the backed-up stretch; there is no counter of drops.
+- **A failed delivery is recorded when the removal of its event identifier settles.** A removal that never settles records nothing.
+- **`createBoundedDeliveryLog({ capacity })` is the shipped log.** It lives in one process, keeps at most `capacity` deliveries (1,000 by default) and loses them on restart; with several instances each lists its own. Use it to try the feature, and implement `WebhookDeliveryLog` over a table for anything you rely on.
+
+A reference table, with the retention delete that `deleteOlderThan` runs:
+
+```sql
+CREATE TABLE webhook_delivery (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  received_at TIMESTAMPTZ NOT NULL,
+  tenant_id TEXT,
+  outcome TEXT NOT NULL,
+  event_id TEXT,
+  account_hashes TEXT[] NOT NULL,
+  body JSONB NOT NULL
+);
+CREATE INDEX webhook_delivery_received ON webhook_delivery (received_at DESC, id DESC);
+-- deleteOlderThan(instant)
+DELETE FROM webhook_delivery WHERE received_at < $1;
+```
+
+List newest first by `(received_at, id)` and build the cursor from both columns, so deliveries of one instant are neither skipped nor repeated. Run `webhookDeliveryLogConformanceCases()` from `./testing` against your log.
+
 ---
 
 ## 🔎 Admin reads
@@ -627,13 +661,14 @@ export class AdminSubscriptionsController {
 export class AdminSubscriptionsModule {}
 ```
 
-| Method                                                                                        | Returns                                                                         |
-| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })` | One page of rows and `nextCursor`, `null` on the last page                      |
-| `countByStatus({ tenantId? })`                                                                | A count for every status, the total, and `asOf`                                 |
-| `getAccount({ tenantId?, accountId })`                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust` |
-| `describeConfig()`                                                                            | The configuration, as a `SubscriptionAdminConfig`                               |
-| `getLastReconciliation()`                                                                     | The last run that ended in this process, or `null`                              |
+| Method                                                                                                        | Returns                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listAccounts({ tenantId?, statuses?, origins?, environment?, accountId?, limit?, cursor? })`                 | One page of rows and `nextCursor`, `null` on the last page                                                                                           |
+| `countByStatus({ tenantId? })`                                                                                | A count for every status, the total, and `asOf`                                                                                                      |
+| `getAccount({ tenantId?, accountId })`                                                                        | The summary now, the stored snapshot and its age, each entitlement, and `trust`                                                                      |
+| `listDeliveries({ tenantId?, results?, eventId?, accountId?, includeRefused?, from?, to?, limit?, cursor? })` | One page of webhook deliveries, newest first (see [Delivery log](#delivery-log)); `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` when no `deliveryLog` is set |
+| `describeConfig()`                                                                                            | The configuration, as a `SubscriptionAdminConfig`                                                                                                    |
+| `getLastReconciliation()`                                                                                     | The last run that ended in this process, or `null`                                                                                                   |
 
 The reads that reach the store also take a `signal`.
 

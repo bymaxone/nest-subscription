@@ -15,7 +15,8 @@ import {
   type INestApplication,
   type RawBodyRequest
 } from '@nestjs/common'
-import { Test, type TestingModule } from '@nestjs/testing'
+import type { ModuleMetadata } from '@nestjs/common'
+import { Test, type TestingModule, type TestingModuleBuilder } from '@nestjs/testing'
 import request from 'supertest'
 import {
   SubscriptionModule,
@@ -136,11 +137,20 @@ export function subscribed(accountId: string, sourceUpdatedAt: string): Subscrip
   }
 }
 
+/** The builder with the deadline's wait replaced, unless the real timer is wanted. */
+function withWait(
+  builder: TestingModuleBuilder,
+  wait: DeadlineWait | 'timer'
+): TestingModuleBuilder {
+  return wait === 'timer' ? builder : builder.overrideProvider(WEBHOOK_WAIT).useValue(wait)
+}
+
 /** Builds the application. `raw` turns the raw body on; the options override the defaults. */
 export async function buildWebhookApp(
   options: {
     raw?: boolean
     module?: Partial<SubscriptionModuleOptions>
+    extraImports?: ModuleMetadata['imports']
     source?: FakeSubscriptionSource
     wrapStore?: (store: InMemorySubscriptionStore) => SubscriptionStore
     wait?: DeadlineWait | 'timer'
@@ -162,6 +172,7 @@ export async function buildWebhookApp(
     })
   const builder = Test.createTestingModule({
     imports: [
+      ...(options.extraImports ?? []),
       SubscriptionModule.forRoot({
         source,
         store: options.wrapStore?.(store) ?? store,
@@ -178,10 +189,7 @@ export async function buildWebhookApp(
     ],
     controllers: [DirectProcessorController]
   })
-  const wait = options.wait ?? manual
-  const moduleRef = await (
-    wait === 'timer' ? builder : builder.overrideProvider(WEBHOOK_WAIT).useValue(wait)
-  ).compile()
+  const moduleRef = await withWait(builder, options.wait ?? manual).compile()
   const app = moduleRef.createNestApplication({ rawBody: options.raw ?? true })
   await app.init()
   return { app, source, store, moduleRef, clock, capture, hook, expire: () => expire() }

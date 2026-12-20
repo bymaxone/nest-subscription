@@ -132,9 +132,10 @@ describe('entry points', () => {
       'buildRevenueCatWebhookRequest',
       'createCapture',
       'createFailingStore',
-      'storeConformanceCases'
+      'storeConformanceCases',
+      'webhookDeliveryLogConformanceCases'
     ])
-    expect(Object.values(testing)).toHaveLength(9)
+    expect(Object.values(testing)).toHaveLength(10)
   })
 
   it('exposes exactly the names of the observability subpath', () => {
