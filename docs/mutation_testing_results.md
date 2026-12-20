@@ -33,7 +33,7 @@ commit `5aec8f3` by the `Mutation (full)` workflow (run `49538133661`). The work
 
 The mutants that did not compile are the ones the TypeScript checker rejects (a mutation that breaks a type is not a behaviour change a test could see); they are not counted in the score, as Stryker does not count them. No mutant is ignored as static. The split between killed and timed out moves between runs with machine timing; the score does not.
 
-The 30 timeouts are in eight files: `src/core/reconciliation/reconciler.ts` 9, `src/revenuecat/revenuecat-http.ts` 9, `src/core/reconciliation/rate-limiter.ts` 4, `src/core/refresh/snapshot-refresher.ts` 3, `src/core/webhook/unreleased-events.ts` 2, and one each in `src/internal/deadline.ts`, `src/revenuecat/read/list-all.ts` and `src/testing/manual.clock.ts`.
+The timeouts are listed one by one under [Timeouts](#timeouts).
 
 ## No mutant is ignored by a comment
 
@@ -67,6 +67,49 @@ The same numbers by directory, from the run's JSON report. A directory is 100.00
 | `src/revenuecat/webhook`            | 100.00% |    193 |       0 |        0 |           0 |
 | `src/shared`                        | 100.00% |    197 |       0 |        0 |           0 |
 | `src/testing`                       | 100.00% |   1041 |       1 |        0 |           0 |
+
+## Timeouts
+
+Each of the 30 timeouts is a mutant the run stopped, and a stopped mutant counts as detected. The run's report names why it stopped 27 of them: Stryker's own guard for a loop that does not end, "Hit limit reached", which fires when the mutant makes the code count more iterations than the limit the run measured for it. The other 3 carry no reason in the report; each was run by hand (below) and each is caught by a test.
+
+| Mutant                                       | Mutator               | Kind       | Evidence                                                          |
+| -------------------------------------------- | --------------------- | ---------- | ----------------------------------------------------------------- |
+| `src/core/reconciliation/rate-limiter.ts:55` | ConditionalExpression | wall clock | proof 1                                                           |
+| `src/core/reconciliation/rate-limiter.ts:55` | EqualityOperator      | wall clock | proof 2                                                           |
+| `src/core/reconciliation/rate-limiter.ts:72` | BlockStatement        | hit limit  | the run stopped the mutant at 1706 iterations of a 1700 limit     |
+| `src/core/reconciliation/rate-limiter.ts:72` | EqualityOperator      | hit limit  | the run stopped the mutant at 41731 iterations of a 41700 limit   |
+| `src/core/reconciliation/reconciler.ts:224`  | BlockStatement        | hit limit  | the run stopped the mutant at 12179 iterations of a 12100 limit   |
+| `src/core/reconciliation/reconciler.ts:237`  | ConditionalExpression | hit limit  | the run stopped the mutant at 8462 iterations of a 8400 limit     |
+| `src/core/reconciliation/reconciler.ts:237`  | EqualityOperator      | hit limit  | the run stopped the mutant at 8462 iterations of a 8400 limit     |
+| `src/core/reconciliation/reconciler.ts:268`  | BlockStatement        | hit limit  | the run stopped the mutant at 4733 iterations of a 4700 limit     |
+| `src/core/reconciliation/reconciler.ts:278`  | ConditionalExpression | hit limit  | the run stopped the mutant at 4329 iterations of a 4300 limit     |
+| `src/core/reconciliation/reconciler.ts:278`  | EqualityOperator      | hit limit  | the run stopped the mutant at 4330 iterations of a 4300 limit     |
+| `src/core/reconciliation/reconciler.ts:347`  | BlockStatement        | hit limit  | the run stopped the mutant at 51148 iterations of a 51100 limit   |
+| `src/core/reconciliation/reconciler.ts:350`  | BlockStatement        | hit limit  | the run stopped the mutant at 51607 iterations of a 51100 limit   |
+| `src/core/reconciliation/reconciler.ts:357`  | BlockStatement        | hit limit  | the run stopped the mutant at 2401 iterations of a 2400 limit     |
+| `src/core/refresh/snapshot-refresher.ts:240` | AssignmentOperator    | hit limit  | the run stopped the mutant at 7902 iterations of a 7900 limit     |
+| `src/core/refresh/snapshot-refresher.ts:240` | BlockStatement        | hit limit  | the run stopped the mutant at 103564 iterations of a 102800 limit |
+| `src/core/refresh/snapshot-refresher.ts:257` | ConditionalExpression | hit limit  | the run stopped the mutant at 8207 iterations of a 8200 limit     |
+| `src/core/webhook/unreleased-events.ts:46`   | BlockStatement        | hit limit  | the run stopped the mutant at 606242 iterations of a 606200 limit |
+| `src/core/webhook/unreleased-events.ts:48`   | CallExpression        | hit limit  | the run stopped the mutant at 505 iterations of a 500 limit       |
+| `src/internal/deadline.ts:52`                | ArrayDeclaration      | wall clock | proof 3                                                           |
+| `src/revenuecat/read/list-all.ts:57`         | AssignmentOperator    | hit limit  | the run stopped the mutant at 14118 iterations of a 14100 limit   |
+| `src/revenuecat/revenuecat-http.ts:180`      | BlockStatement        | hit limit  | the run stopped the mutant at 56386 iterations of a 56200 limit   |
+| `src/revenuecat/revenuecat-http.ts:214`      | BlockStatement        | hit limit  | the run stopped the mutant at 4619 iterations of a 4600 limit     |
+| `src/revenuecat/revenuecat-http.ts:218`      | ConditionalExpression | hit limit  | the run stopped the mutant at 4413 iterations of a 4400 limit     |
+| `src/revenuecat/revenuecat-http.ts:218`      | ConditionalExpression | hit limit  | the run stopped the mutant at 4617 iterations of a 4600 limit     |
+| `src/revenuecat/revenuecat-http.ts:218`      | ConditionalExpression | hit limit  | the run stopped the mutant at 4617 iterations of a 4600 limit     |
+| `src/revenuecat/revenuecat-http.ts:218`      | EqualityOperator      | hit limit  | the run stopped the mutant at 4415 iterations of a 4400 limit     |
+| `src/revenuecat/revenuecat-http.ts:218`      | LogicalOperator       | hit limit  | the run stopped the mutant at 4617 iterations of a 4600 limit     |
+| `src/revenuecat/revenuecat-http.ts:218`      | LogicalOperator       | hit limit  | the run stopped the mutant at 4619 iterations of a 4600 limit     |
+| `src/revenuecat/revenuecat-http.ts:231`      | CallExpression        | hit limit  | the run stopped the mutant at 1110 iterations of a 1100 limit     |
+| `src/testing/manual.clock.ts:23`             | BlockStatement        | hit limit  | the run stopped the mutant at 19743 iterations of a 19700 limit   |
+
+Hand proofs of the 3 mutants the report gives no reason for, each applied by hand to the source and run against the spec of its file with `nice -n 19`, Node 26.15.0, `--maxWorkers=2` (unmutated, `rate-limiter.spec.ts` passes its 18 tests in 1.5 seconds and `deadline.spec.ts` passes):
+
+1. `src/core/reconciliation/rate-limiter.ts:55`, the fast-path test `this.#taken.length < this.limit` replaced by `false`: `rate-limiter.spec.ts` did not finish within 240 seconds (exit 124). Every call now scans the taken slots; the test that takes 200,000 slots in one window is the one that does not end, and it is the time of that test that detects the mutant.
+2. `src/core/reconciliation/rate-limiter.ts:55`, `<` replaced by `<=`: exit 1, four tests fail ("hands out as many slots as the limit in one window and then says how long to wait", "says how long until the oldest slot leaves the window", "frees a slot exactly one window after it was taken, and not a millisecond earlier", "does not take a slot when it answers with a wait").
+3. `src/internal/deadline.ts:52`, `Promise.race([finished, timeout])` replaced by `Promise.race([])`: exit 1, `deadline.spec.ts` fails four tests, among them "returns the value of work that finishes before the wait". A race over no promise never settles.
 
 ## Test runner restarts
 
