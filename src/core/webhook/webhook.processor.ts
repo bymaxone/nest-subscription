@@ -29,6 +29,13 @@ import { ObserverBridge } from '../observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { WEBHOOK_WAIT, withDeadline, type DeadlineWait } from './deadline'
+import {
+  DeliveryRecorder,
+  environmentOf,
+  shortText,
+  type DeliveryTrace,
+  type EventFacts
+} from './delivery-recorder'
 import { UnreleasedEvents } from './unreleased-events'
 import type { WebhookOutcome } from './webhook-outcome'
 
@@ -56,12 +63,17 @@ function isIdentifier(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && isWellFormed(value)
 }
 
-/** What the receiver uses of a verified notification: nothing of its payload but these two. */
+/**
+ * What the receiver uses of a verified notification. The payload is used for nothing else: the
+ * kind, the environment and the time are kept only as the delivery log's own fields.
+ */
 interface Trigger {
   /** The identifier of the event, which the retries of one delivery share. */
   readonly eventId: string
   /** The accounts to read, as the host names them. */
   readonly accountIds: readonly string[]
+  /** What the notification says about itself, for the delivery log. */
+  readonly event: EventFacts
 }
 
 /**
@@ -76,7 +88,14 @@ function acceptedTrigger(result: unknown): Trigger | null {
   const { eventId, accountIds } = notification
   if (!isIdentifier(eventId) || !Array.isArray(accountIds)) return null
   const names: unknown[] = accountIds
-  return names.every(isIdentifier) ? { eventId, accountIds: names } : null
+  if (!names.every(isIdentifier)) return null
+  const event: EventFacts = {
+    eventId,
+    kind: shortText(notification['kind']),
+    environment: environmentOf(notification['environment']),
+    eventTime: shortText(notification['eventTime'])
+  }
+  return { eventId, accountIds: names, event }
 }
 
 /**
@@ -111,6 +130,9 @@ export class WebhookProcessor {
   /** The failed events whose removal is in flight or failed. */
   readonly #unreleased = new UnreleasedEvents()
 
+  /** Writes what became of each request to the host's delivery log, when it has one. */
+  readonly #deliveries: DeliveryRecorder
+
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
     @Inject(SUBSCRIPTION_STORE) private readonly store: SubscriptionStore,
@@ -119,7 +141,18 @@ export class WebhookProcessor {
     @Inject(SnapshotRefresher) private readonly refresher: SnapshotRefresher,
     @Inject(ObserverBridge) private readonly observer: ObserverBridge,
     @Inject(WEBHOOK_WAIT) private readonly wait: DeadlineWait
-  ) {}
+  ) {
+    this.#deliveries = new DeliveryRecorder(options, clock, wait, source.name)
+  }
+
+  /**
+   * Records a request the controller could not hand over because the application kept no raw
+   * body: a failed delivery that names no event.
+   */
+  recordUnreadableRequest(): void {
+    const trace = this.#deliveries.begin(undefined)
+    this.#deliveries.write(this.#deliveries.prepare(trace, 'failed'))
+  }
 
   /**
    * Handles one request. The adapter verifies it over the bytes exactly as received, so a request
@@ -139,26 +172,38 @@ export class WebhookProcessor {
    */
   async process(request: WebhookRequest, context: WebhookContext = {}): Promise<WebhookOutcome> {
     const tenantId = this.#tenantOf(context)
+    const trace = this.#deliveries.begin(tenantId)
     const started = this.observer.mark()
     const settled = await this.observer.trace(
       'subscription.webhook',
-      () => this.#settle(request, tenantId),
+      () => this.#settle(request, tenantId, trace),
       ({ outcome }) => outcome.kind
     )
     const answered = this.observer.mark()
     const { outcome, removal } = settled
+    const delivery = this.#deliveries.prepare(trace, outcome.kind)
     if (removal === undefined) {
       this.observer.webhook(outcome.kind, started, answered, false)
+      this.#deliveries.write(delivery)
     } else {
-      void removal.then((removed) => this.observer.webhook('failed', started, answered, !removed))
+      void removal.then((removed) => {
+        this.observer.webhook('failed', started, answered, !removed)
+        this.#deliveries.write(delivery, !removed)
+      })
     }
     return outcome
   }
 
   /** Verifies the request and handles what it names. */
-  async #settle(request: WebhookRequest, tenantId: string | undefined): Promise<Settled> {
+  async #settle(
+    request: WebhookRequest,
+    tenantId: string | undefined,
+    trace: DeliveryTrace
+  ): Promise<Settled> {
     const trigger = await this.#verify(request)
-    return trigger === null ? { outcome: { kind: 'refused' } } : this.#handle(trigger, tenantId)
+    if (trigger === null) return { outcome: { kind: 'refused' } }
+    trace.verified(trigger.event)
+    return this.#handle(trigger, tenantId, trace)
   }
 
   /** The tenant to read under, or `undefined` when the host is not multi-tenant and gave none. */
@@ -186,22 +231,27 @@ export class WebhookProcessor {
   }
 
   /** Records the event, reads the accounts it names and settles the outcome. */
-  async #handle(trigger: Trigger, tenantId: string | undefined): Promise<Settled> {
+  async #handle(
+    trigger: Trigger,
+    tenantId: string | undefined,
+    trace: DeliveryTrace
+  ): Promise<Settled> {
     const accountIds = [...new Set(trigger.accountIds)]
     if (accountIds.length === 0) return { outcome: { kind: 'ignored' } }
     const key = JSON.stringify([this.source.name, trigger.eventId])
     // An event whose removal is unsettled is never processed: its identifier is still recorded,
     // or a removal in flight may erase it. A failed removal is started again.
+    const references = accountIds.map((accountId): AccountReference => ({
+      ...(tenantId === undefined ? {} : { tenantId }),
+      accountId
+    }))
+    trace.named(references)
     const memory = this.#unreleased.memoryOf(key)
     if (memory === 'removing') return { outcome: { kind: 'failed' } }
     if (memory === 'failed') {
       return { outcome: { kind: 'failed' }, removal: this.#release(key, trigger.eventId) }
     }
-    const references = accountIds.map((accountId): AccountReference => ({
-      ...(tenantId === undefined ? {} : { tenantId }),
-      accountId
-    }))
-    return this.#attempt(key, trigger.eventId, references)
+    return this.#attempt(key, trigger.eventId, references, trace)
   }
 
   /**
@@ -212,7 +262,8 @@ export class WebhookProcessor {
   async #attempt(
     key: string,
     eventId: string,
-    references: readonly AccountReference[]
+    references: readonly AccountReference[],
+    trace: DeliveryTrace
   ): Promise<Settled> {
     const record = this.#record(eventId)
     let isRemovalDue = false
@@ -221,7 +272,7 @@ export class WebhookProcessor {
       isRemovalDue = recorded !== 'seen'
       if (recorded === 'seen') return { kind: 'duplicate' }
       if (recorded === 'unavailable' || isAbandoned) return { kind: 'failed' }
-      return (await this.#refreshAll(references))
+      return (await this.#refreshAll(references, trace))
         ? { kind: 'processed', accounts: references.length }
         : { kind: 'failed' }
     })
@@ -267,9 +318,16 @@ export class WebhookProcessor {
    * its snapshot. A read still running at the deadline is left to finish; the host's hook for what
    * it stores is never awaited here.
    */
-  async #refreshAll(references: readonly AccountReference[]): Promise<boolean> {
+  async #refreshAll(
+    references: readonly AccountReference[],
+    trace: DeliveryTrace
+  ): Promise<boolean> {
     const reads = await Promise.allSettled(
-      references.map((reference) => this.refresher.refreshAfter(reference, 'webhook'))
+      references.map(async (reference, index) => {
+        const result = await this.refresher.refreshAfter(reference, 'webhook')
+        trace.read(index, result)
+        return result
+      })
     )
     return reads.every((read) => read.status === 'fulfilled')
   }

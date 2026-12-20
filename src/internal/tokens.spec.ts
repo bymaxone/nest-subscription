@@ -7,13 +7,12 @@ import * as tokens from './tokens'
 describe('injection tokens', () => {
   const entries = Object.entries(tokens)
 
-  it('holds exactly the eight tokens of the module', () => {
+  it('holds exactly the seven tokens of the module', () => {
     // Scenario: a token added or renamed without its own test would show here.
     expect(entries.map(([name]) => name).sort()).toEqual([
       'SUBSCRIPTION_ACTIONS',
       'SUBSCRIPTION_CACHE',
       'SUBSCRIPTION_CLOCK',
-      'SUBSCRIPTION_DELIVERY_LOG',
       'SUBSCRIPTION_OBSERVER',
       'SUBSCRIPTION_OPTIONS',
       'SUBSCRIPTION_SOURCE',

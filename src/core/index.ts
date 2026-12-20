@@ -13,6 +13,7 @@ export {
   Secret,
   SubscriptionError,
   decodeAccountKey,
+  createBoundedDeliveryLog,
   encodeAccountKey,
   hashAccountKey
 } from '@bymax-one/nest-subscription/internal'
@@ -123,6 +124,14 @@ export type {
   SubscriptionCapabilities,
   Unconfirmed
 } from './management/management.types'
-export type { AgedSnapshot } from '@bymax-one/nest-subscription/internal'
+export type {
+  AgedSnapshot,
+  BoundedDeliveryLogOptions,
+  WebhookDelivery,
+  WebhookDeliveryLog,
+  WebhookDeliveryOutcome,
+  WebhookDeliveryPage,
+  WebhookDeliveryQuery
+} from '@bymax-one/nest-subscription/internal'
 export type { ReconcileOptions, ReconcileResult } from './reconciliation/reconciler'
 export type { Wait } from './reconciliation/rate-limiter'

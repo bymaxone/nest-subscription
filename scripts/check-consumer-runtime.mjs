@@ -133,6 +133,7 @@ const ROOT_EXPORTS = [
   'SubscriptionService',
   'SubscriptionWebhookController',
   'WebhookProcessor',
+  'createBoundedDeliveryLog',
   'decodeAccountKey',
   'diffSnapshots',
   'encodeAccountKey',

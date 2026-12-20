@@ -37,6 +37,8 @@ export type LogEvent =
   | 'change_read_failed'
   | 'webhook_forget_failed'
   | 'event_purge_failed'
+  | 'delivery_record_failed'
+  | 'delivery_purge_failed'
   | 'webhook_raw_body_missing'
 
 /** The code and the fixed sentence of an event. */
@@ -67,6 +69,13 @@ function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
       ]
     case 'event_purge_failed':
       return [codes.EVENT_PURGE_FAILED, 'Processed webhook event identifiers could not be purged']
+    case 'delivery_record_failed':
+      return [
+        codes.DELIVERY_RECORD_FAILED,
+        'A webhook delivery could not be recorded; the request was answered as usual'
+      ]
+    case 'delivery_purge_failed':
+      return [codes.DELIVERY_PURGE_FAILED, 'Old webhook deliveries could not be purged']
     case 'webhook_raw_body_missing':
       return [
         codes.WEBHOOK_RAW_BODY_MISSING,

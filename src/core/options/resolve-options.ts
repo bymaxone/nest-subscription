@@ -6,10 +6,13 @@
  */
 import { Logger } from '@nestjs/common'
 
+import { Secret } from '@bymax-one/nest-subscription/internal'
+
 import { systemClock } from '../system-clock'
 import {
   DEFAULT_ALLOW_SANDBOX,
   DEFAULT_CACHE_TTL_MS,
+  DEFAULT_DELIVERY_RETENTION_MS,
   DEFAULT_EVENT_RETENTION_MS,
   DEFAULT_FAIL_POLICY,
   DEFAULT_LAST_KNOWN_STATE_TOLERANCE_MS,
@@ -63,6 +66,11 @@ function build(input: SubscriptionOptionsInput): ResolvedSubscriptionOptions {
     tracer: input.tracer ?? null,
     logger: input.logger ?? new Logger(LOGGER_CONTEXT),
     eventRetentionMs: input.eventRetentionMs ?? DEFAULT_EVENT_RETENTION_MS,
+    deliveryLog: input.deliveryLog ?? null,
+    deliveryRetentionMs: input.deliveryRetentionMs ?? DEFAULT_DELIVERY_RETENTION_MS,
+    accountHashSalt:
+      input.accountHashSalt === undefined ? null : Secret.from(input.accountHashSalt),
+    recordRefusedDeliveries: input.recordRefusedDeliveries ?? true,
     webhookDeadlineMs: input.webhookDeadlineMs ?? DEFAULT_WEBHOOK_DEADLINE_MS,
     webhookController: input.webhookController ?? DEFAULT_WEBHOOK_CONTROLLER,
     webhookPath: input.webhookPath ?? null,

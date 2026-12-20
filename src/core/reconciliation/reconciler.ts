@@ -217,6 +217,7 @@ export class Reconciler {
     progress: RunControl
   ): Promise<ReconcileResult> {
     await this.#purgeEvents()
+    await this.#purgeDeliveries()
     const pendingCursor = await this.#deliverPending(config.batchSize, progress)
     const { limiter, olderThan } = config
     let budget = config.batchSize
@@ -243,13 +244,34 @@ export class Reconciler {
    * instant is not representable leaves nothing older, so there is nothing to purge.
    */
   async #purgeEvents(): Promise<void> {
-    const before = new Date(this.clock.now().getTime() - this.options.eventRetentionMs)
-    if (Number.isNaN(before.getTime())) return
+    const before = this.#instantBefore(this.options.eventRetentionMs)
+    if (before === null) return
     try {
-      await this.store.deleteEventsOlderThan(before.toISOString())
+      await this.store.deleteEventsOlderThan(before)
     } catch (error) {
       logEvent(this.options.logger, 'event_purge_failed', errorCodeOf(error), null)
     }
+  }
+
+  /**
+   * Forgets the webhook deliveries received before the delivery retention, when the host keeps a
+   * delivery log. A failure is logged and the run goes on.
+   */
+  async #purgeDeliveries(): Promise<void> {
+    const log = this.options.deliveryLog
+    const before = this.#instantBefore(this.options.deliveryRetentionMs)
+    if (log === null || before === null) return
+    try {
+      await log.deleteOlderThan(before)
+    } catch (error) {
+      logEvent(this.options.logger, 'delivery_purge_failed', errorCodeOf(error), null)
+    }
+  }
+
+  /** The instant a retention ago as ISO 8601, or `null` when it is not representable. */
+  #instantBefore(retentionMs: number): string | null {
+    const before = new Date(this.clock.now().getTime() - retentionMs)
+    return Number.isNaN(before.getTime()) ? null : before.toISOString()
   }
 
   /**

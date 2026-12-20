@@ -10,7 +10,7 @@ describe('SUBSCRIPTION_LOG_CODES', () => {
   const codes: readonly string[] = Object.values(SUBSCRIPTION_LOG_CODES)
 
   it('names one code for each warning the library writes, and no other', () => {
-    // Scenario: seven warnings of the core, three of the RevenueCat adapter and one of the admin actions.
+    // Scenario: nine warnings of the core, three of the RevenueCat adapter and one of the admin actions.
     expect(SUBSCRIPTION_LOG_CODES).toStrictEqual({
       BACKGROUND_REFRESH_FAILED: 'SUBSCRIPTION_BACKGROUND_REFRESH_FAILED',
       CHANGE_HOOK_FAILED: 'SUBSCRIPTION_CHANGE_HOOK_FAILED',
@@ -18,6 +18,8 @@ describe('SUBSCRIPTION_LOG_CODES', () => {
       CHANGE_READ_FAILED: 'SUBSCRIPTION_CHANGE_READ_FAILED',
       WEBHOOK_FORGET_FAILED: 'SUBSCRIPTION_WEBHOOK_FORGET_FAILED',
       EVENT_PURGE_FAILED: 'SUBSCRIPTION_EVENT_PURGE_FAILED',
+      DELIVERY_RECORD_FAILED: 'SUBSCRIPTION_DELIVERY_RECORD_FAILED',
+      DELIVERY_PURGE_FAILED: 'SUBSCRIPTION_DELIVERY_PURGE_FAILED',
       WEBHOOK_RAW_BODY_MISSING: 'SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING',
       WEBHOOK_HEADER_ONLY: 'SUBSCRIPTION_WEBHOOK_HEADER_ONLY',
       EVENT_UNIDENTIFIED: 'SUBSCRIPTION_EVENT_UNIDENTIFIED',
