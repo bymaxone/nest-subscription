@@ -253,15 +253,12 @@ describe('encodeSegment', () => {
 })
 
 describe('encodeSegment of an ill-formed identifier', () => {
-  it('is needed because the platform throws a bare URIError on a lone surrogate', () => {
-    // Scenario: the premise of the refusal below, asserted: left alone the platform fails untyped.
-    expect(() => encodeURIComponent('x\ud800')).toThrow(URIError)
-  })
-
   it.each(['x\ud800', '\udfff', 'a\udc00b'])(
     'refuses %j with a typed invalid-input failure and no URIError',
     (given) => {
-      // Scenario: an identifier with a lone surrogate has no UTF-8 form, so no request is built.
+      // Scenario: an identifier with a lone surrogate has no UTF-8 form, so no request is built;
+      // the platform alone would fail with a bare URIError, which is why the typed refusal exists.
+      expect(() => encodeURIComponent(given)).toThrow(URIError)
       expect(() => encodeSegment(given)).toThrow(SubscriptionError)
       expect(() => encodeSegment(given)).toThrow(
         expect.objectContaining({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
