@@ -199,7 +199,7 @@ describe('DeliveryRecorder.write', () => {
   }
 
   it('does nothing for no delivery, and does not throw without a log', () => {
-    // Scenario: a null delivery reaches a log; a delivery is written with no log.
+    // Scenario: a null delivery is written to a recorder that has a log; a delivery to one with none.
     const record = jest.fn(() => Promise.resolve())
     setup(stubLog(record)).recorder.write(null)
     setup(null).recorder.write(delivery())
