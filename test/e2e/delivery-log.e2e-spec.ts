@@ -91,6 +91,10 @@ describe('delivery log', () => {
     const text = JSON.stringify(shown) + JSON.stringify(await admin.describeConfig())
     expect(text).not.toContain(SECRET_ID)
     expect(text).not.toContain(good.headers?.['x-fake-signature'] ?? 'missing')
+    const body = good.bytes.toString('utf8')
+    expect(body.length).toBeGreaterThan(0)
+    expect(text).not.toContain(body)
+    expect(text).not.toContain(JSON.stringify(body).slice(1, -1))
     await app.app.close()
   })
 

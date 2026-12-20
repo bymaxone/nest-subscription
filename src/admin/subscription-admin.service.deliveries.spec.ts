@@ -116,6 +116,11 @@ async function codeOf(call: Promise<unknown>): Promise<unknown> {
   )
 }
 
+/** Calls `listDeliveries` with parameters its type would not accept. */
+function callWith(service: SubscriptionAdminService, params: unknown): Promise<unknown> {
+  return Promise.resolve(Reflect.apply(service.listDeliveries, service, [params]))
+}
+
 describe('SubscriptionAdminService.listDeliveries', () => {
   it('shows each delivery with its result and nothing the log did not give', async () => {
     // Scenario: processed and ignored are both shown as accepted.
@@ -281,9 +286,10 @@ describe('SubscriptionAdminService.listDeliveries', () => {
   it('refuses a parameter object that is not an object', async () => {
     // Scenario: null where the parameters go.
     const { list } = answering({ deliveries: [], nextCursor: null })
-    await expect(
-      codeOf(setup(list).listDeliveries(null as unknown as Record<string, never>))
-    ).resolves.toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+    const service = setup(list)
+    await expect(codeOf(callWith(service, null))).resolves.toBe(
+      SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
+    )
   })
 
   it('requires a tenant on a multi-tenant host', async () => {
