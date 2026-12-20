@@ -252,6 +252,26 @@ describe('encodeSegment', () => {
   })
 })
 
+describe('encodeSegment of an ill-formed identifier', () => {
+  it.each(['x\ud800', '\udfff', 'a\udc00b'])(
+    'refuses %j with a typed invalid-input failure and no URIError',
+    (given) => {
+      // Scenario: an identifier with a lone surrogate has no UTF-8 form, so no request is built;
+      // the platform alone would fail with a bare URIError, which is why the typed refusal exists.
+      expect(() => encodeURIComponent(given)).toThrow(URIError)
+      expect(() => encodeSegment(given)).toThrow(SubscriptionError)
+      expect(() => encodeSegment(given)).toThrow(
+        expect.objectContaining({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
+      )
+    }
+  )
+
+  it('encodes a valid pair as its UTF-8 percent form', () => {
+    // Scenario: a well-formed astral character is an ordinary identifier.
+    expect(encodeSegment('😀')).toBe('%F0%9F%98%80')
+  })
+})
+
 describe('encodeSegment of a dot segment', () => {
   it('is needed because the runtime resolves a dot segment even when it is percent-encoded', () => {
     // Scenario: the premise of the refusal below, asserted: encoding cannot make `..` safe.

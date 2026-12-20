@@ -7,6 +7,14 @@
 import { parseActiveEntitlements, parsePurchase } from './parse-purchases'
 
 describe('parsePurchase', () => {
+  it.each([{ id: 'p\ud800' }, { id: '\udfff' }])(
+    'refuses %j, whose id has a lone surrogate',
+    (value) => {
+      // Scenario: an id that has no UTF-8 form would make two purchases equal in a hash or a path.
+      expect(parsePurchase(value)).toBeNull()
+    }
+  )
+
   it('reads every field of a complete item', () => {
     // Scenario: the fields the adapter uses, with the nested entitlements by identifier and name.
     expect(

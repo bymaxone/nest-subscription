@@ -8,7 +8,7 @@
  * also bounds what all its requests pause in all.
  * @layer revenuecat
  */
-import { SubscriptionError, type Secret } from '@bymax-one/nest-subscription/internal'
+import { SubscriptionError, isWellFormed, type Secret } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
   SUBSCRIPTION_LOG_CODES,
@@ -65,8 +65,11 @@ const RESOURCE_MISSING = 'resource_missing'
  *
  * @throws SubscriptionError with the account-unknown code for `.` and `..`: a URL resolves those
  *   as steps of the path even when they are percent-encoded, so no such identifier can be sent.
+ * @throws SubscriptionError with the invalid-input code for an identifier that holds a lone
+ *   surrogate, which has no UTF-8 form; `encodeURIComponent` would throw a bare `URIError`.
  */
 export function encodeSegment(value: string): string {
+  if (!isWellFormed(value)) throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
   if (value === '.' || value === '..') {
     throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.ACCOUNT_UNKNOWN)
   }

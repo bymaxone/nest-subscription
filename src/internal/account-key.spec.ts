@@ -10,7 +10,7 @@ import { decodeAccountKey, encodeAccountKey } from './account-key'
 
 /** Every string of up to two characters over an alphabet chosen to hurt a naive join. */
 function strings(): string[] {
-  const alphabet = [':', 't', 'a', '1', 'é', '😀', '\ud800']
+  const alphabet = [':', 't', 'a', '1', 'é', '😀']
   const out = ['']
   for (const first of alphabet) {
     out.push(first)
@@ -68,7 +68,7 @@ describe('encodeAccountKey', () => {
 
   it('gives every pair of a generated set a key no other pair has', () => {
     // Scenario: every pair over strings that hold the delimiter, the markers, digits, accents,
-    // an astral character and a lone surrogate; a key shared by two pairs fails the case.
+    // an astral character; a key shared by two pairs fails the case.
     const seen = new Map<string, string>()
     for (const pair of pairs()) {
       const key = encodeAccountKey(pair)
@@ -102,6 +102,38 @@ describe('encodeAccountKey', () => {
     }
   )
 
+  it.each([
+    ['a lone high surrogate account', { accountId: 'x\ud800' }],
+    ['a lone low surrogate account', { accountId: '\udfff' }],
+    ['a lone surrogate account under a tenant', { tenantId: 't', accountId: 'a\ud800b' }],
+    ['a lone high surrogate tenant', { tenantId: 'x\ud800', accountId: 'a' }],
+    ['a lone low surrogate tenant', { tenantId: '\udc00', accountId: 'a' }]
+  ])('refuses %s with SUBSCRIPTION_INVALID_INPUT', (_name, account) => {
+    // Scenario: an identifier that has no UTF-8 form would hash and store as the replacement
+    // character, so two such identifiers would share a key; none is encoded.
+    expect(() => encodeAccountKey(account)).toThrow(SubscriptionError)
+    expect(() => encodeAccountKey(account)).toThrow(
+      expect.objectContaining({ code: 'SUBSCRIPTION_INVALID_INPUT' })
+    )
+  })
+
+  it('keeps two identifiers that differ only by a lone surrogate from sharing a key', () => {
+    // Scenario: both would encode to the same UTF-8, so neither may produce a key at all.
+    const keys = ['x\ud800', 'x\udfff'].map((accountId) => {
+      try {
+        return encodeAccountKey({ accountId })
+      } catch {
+        return null
+      }
+    })
+    expect(keys).toEqual([null, null])
+  })
+
+  it('accepts a valid surrogate pair and a tenant that is a valid pair', () => {
+    // Scenario: well-formed astral characters are ordinary identifiers.
+    expect(encodeAccountKey({ tenantId: '😀', accountId: '😀' })).toBe('t2:😀:a2:😀')
+  })
+
   it('names neither identifier in the refusal', () => {
     // Scenario: the message is the fixed text of the code, so it holds no identifier.
     const failure = (() => {
@@ -119,7 +151,7 @@ describe('encodeAccountKey', () => {
 describe('decodeAccountKey', () => {
   it('gives back the pair of every key the encoder makes, whatever characters it holds', () => {
     // Scenario: every pair of the generated set survives a round trip, delimiters, markers,
-    // digits, accents, an astral character and a lone surrogate included.
+    // digits, accents and an astral character included.
     for (const pair of pairs()) {
       const decoded = decodeAccountKey(encodeAccountKey(pair))
       expect(decoded).toEqual(pair.tenantId === undefined ? { accountId: pair.accountId } : pair)
@@ -127,6 +159,12 @@ describe('decodeAccountKey', () => {
         pair.tenantId === undefined ? ['accountId'] : ['tenantId', 'accountId']
       )
     }
+  })
+
+  it('returns null for a key that holds a lone surrogate', () => {
+    // Scenario: a stored key holding a lone surrogate decodes as absent, never as an account.
+    expect(decodeAccountKey('a2:x\ud800')).toBeNull()
+    expect(decodeAccountKey('t1:\udc00:a1:x')).toBeNull()
   })
 
   it('reads the two shapes the encoder writes', () => {

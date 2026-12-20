@@ -3,7 +3,7 @@
  * untrusted values and returns only what it checked.
  * @layer admin
  */
-import { hasTenant, type ReconcileCall } from '@bymax-one/nest-subscription/internal'
+import { hasTenant, isWellFormed, type ReconcileCall } from '@bymax-one/nest-subscription/internal'
 import {
   ACCOUNT_STATUSES,
   SUBSCRIPTION_ENVIRONMENTS,
@@ -45,11 +45,14 @@ export function parametersOf(params: unknown): object {
   return params
 }
 
-/** A non-blank identifier of bounded length, or `undefined` when none is given. */
+/**
+ * A non-blank identifier of bounded length that holds no lone surrogate, or `undefined` when none
+ * is given.
+ */
 function identifierOf(value: unknown): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string' || value.trim() === '') throw invalidInput()
-  if (value.length > MAX_IDENTIFIER_LENGTH) throw invalidInput()
+  if (value.length > MAX_IDENTIFIER_LENGTH || !isWellFormed(value)) throw invalidInput()
   return value
 }
 

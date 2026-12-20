@@ -55,15 +55,17 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // what the root and the `admin` subpath both use (tenant resolution, the snapshot view, its age and
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
 // actions.
+// The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
+// root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 22028 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 22073 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3734 },
-  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 3157 },
-  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 10564 },
+  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 3260 },
+  { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 10598 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 10063 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
-  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 7941 }
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 7972 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`

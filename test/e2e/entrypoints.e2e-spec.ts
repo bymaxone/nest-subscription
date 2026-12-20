@@ -96,6 +96,7 @@ describe('entry points', () => {
         'hasTenant',
         'isSnapshotFor',
         'isStale',
+        'isWellFormed',
         'isWithinTolerance',
         'storeCapabilities',
         'timerWait',
@@ -103,7 +104,7 @@ describe('entry points', () => {
         'withDeadline'
       ].sort()
     )
-    expect(Object.values(internal)).toHaveLength(27)
+    expect(Object.values(internal)).toHaveLength(28)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })

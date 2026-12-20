@@ -83,6 +83,7 @@ const INTERNAL = new Set([
   'hasTenant',
   'isSnapshotFor',
   'isStale',
+  'isWellFormed',
   'isWithinTolerance',
   'timerWait',
   'toSnapshotView',

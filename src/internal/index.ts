@@ -24,6 +24,7 @@ export { isSnapshotFor } from './snapshot-fit'
 export { toSnapshotView } from './snapshot-view'
 export type { AgedSnapshot } from './snapshot-view'
 export { hasTenant } from './tenant'
+export { isWellFormed } from './well-formed'
 export {
   SUBSCRIPTION_ACTIONS,
   SUBSCRIPTION_CACHE,
