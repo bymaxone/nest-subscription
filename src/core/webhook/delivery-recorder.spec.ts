@@ -16,6 +16,8 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
+  createEmptySnapshot,
+  type ChangeKind,
   type SubscriptionLogEntry
 } from '@bymax-one/nest-subscription/shared'
 import {
@@ -34,6 +36,7 @@ import {
   shortText
 } from './delivery-recorder'
 import type { DeadlineWait } from './deadline'
+import type { RefreshResult } from '../refresh/snapshot-refresher'
 
 const T0 = '2026-12-20T10:00:00.000Z'
 const RAW_ACCOUNT = 'raw-account-id-7c1e'
@@ -58,16 +61,16 @@ function setup(
     ...(deliveryLog === null ? {} : { deliveryLog }),
     ...extra
   })
-  let expire = (): void => undefined
+  const expiries: (() => void)[] = []
   const wait: DeadlineWait = () =>
     new Promise<void>((resolve) => {
-      expire = resolve
+      expiries.push(resolve)
     })
   return {
     recorder: new DeliveryRecorder(options, clock, wait, 'fake'),
     clock,
     lines,
-    expire: () => expire()
+    expire: () => expiries.forEach((resolve) => resolve())
   }
 }
 
@@ -79,6 +82,19 @@ function stubLog(record: WebhookDeliveryLog['record']): WebhookDeliveryLog {
 /** Lets every promise that can settle without outside help settle. */
 async function flush(): Promise<void> {
   for (let turn = 0; turn < 30; turn += 1) await Promise.resolve()
+}
+
+/** A finished read that stored the given kinds of change, and a snapshot when `written`. */
+function readOf(written: boolean, kinds: readonly ChangeKind[]): RefreshResult {
+  const snapshot = createEmptySnapshot({ accountId: 'a', source: 'fake', fetchedAt: T0 })
+  return {
+    previous: null,
+    current: snapshot,
+    read: snapshot,
+    written,
+    changes: kinds.map((kind, index) => ({ kind, key: `k${index}` })),
+    delivery: Promise.resolve()
+  }
 }
 
 /** A trace of a verified notification that named one account. */
@@ -244,5 +260,51 @@ describe('DeliveryRecorder.write', () => {
     recorder.write(one)
     await flush()
     expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND + 1)
+  })
+
+  it('keeps a write that outlasted the deadline counted until the log settles', async () => {
+    // Scenario: the bound of writes is unsettled and every deadline passes; the log still holds
+    // them, so the next write is dropped until one of them settles.
+    const settlers: (() => void)[] = []
+    const record = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          settlers.push(resolve)
+        })
+    )
+    const { recorder, expire } = setup(stubLog(record))
+    const one = delivery()
+    for (let index = 0; index < DELIVERY_IN_FLIGHT_BOUND; index += 1) recorder.write(one)
+    await flush()
+    expire()
+    await flush()
+    recorder.write(one)
+    await flush()
+    expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND)
+    settlers[0]?.()
+    await flush()
+    recorder.write(one)
+    await flush()
+    expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND + 1)
+  })
+})
+
+describe('DeliveryTrace', () => {
+  it('counts the finished reads, collects their change kinds in order and notes a write', () => {
+    // Scenario: the read of the second account finished first; the first is still a hole.
+    const trace = new DeliveryTrace(new Date(T0), 'tenant-1')
+    expect(trace.event).toBeNull()
+    expect(trace.references).toEqual([])
+    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([0, [], false])
+    trace.read(1, readOf(false, ['refunded']))
+    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([
+      1,
+      ['refunded'],
+      false
+    ])
+    trace.read(0, readOf(true, ['renewed', 'refunded']))
+    expect(trace.accountsRead).toBe(2)
+    expect(trace.changeKinds).toEqual(['renewed', 'refunded', 'refunded'])
+    expect(trace.isSnapshotWritten).toBe(true)
   })
 })

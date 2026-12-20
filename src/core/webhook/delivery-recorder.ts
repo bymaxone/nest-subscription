@@ -157,14 +157,16 @@ export class DeliveryRecorder {
     }
     this.#inFlight += 1
     const work = Promise.resolve().then(() => log.record({ ...delivery, retained }))
-    void withDeadline(work, this.options.webhookDeadlineMs, this.wait)
-      .then((result) => {
-        if (result.timedOut) this.#fail(null)
-      }, this.#fail)
-      .finally(() => {
-        this.#inFlight -= 1
-        this.#isBackedUp = false
-      })
+    // The slot is held until the log settles, not until the deadline: a write past the deadline
+    // goes on running in the log, so it still counts against the bound.
+    const release = (): void => {
+      this.#inFlight -= 1
+      this.#isBackedUp = false
+    }
+    void work.then(release, release)
+    void withDeadline(work, this.options.webhookDeadlineMs, this.wait).then((result) => {
+      if (result.timedOut) this.#fail(null)
+    }, this.#fail)
   }
 
   /** What `write` calls when a delivery was not recorded; logs the code of the cause. */
