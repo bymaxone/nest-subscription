@@ -13,13 +13,20 @@ import type { AccountFilter } from './admin-input'
 /** The longest cursor issued or accepted. */
 export const MAX_CURSOR_LENGTH = 4096
 
-/** The digest of a store cursor under a filter. */
-function digestOf(filter: AccountFilter, storeCursor: string): string {
-  const { tenantId, statuses, origins, environment, accountId } = filter
-  const parts = [tenantId, statuses, origins, environment, accountId].map((part) => part ?? null)
+/** The parts of a filter a digest covers: each part, or `null` when the filter does not hold it. */
+type FilterParts = readonly unknown[]
+
+/** The digest of a store cursor under the parts of a filter. */
+function digestOf(parts: FilterParts, storeCursor: string): string {
   return createHash('sha256')
     .update(JSON.stringify([parts, storeCursor]))
     .digest('hex')
+}
+
+/** The parts of an account filter, in a fixed order. */
+function accountParts(filter: AccountFilter): FilterParts {
+  const { tenantId, statuses, origins, environment, accountId } = filter
+  return [tenantId, statuses, origins, environment, accountId].map((part) => part ?? null)
 }
 
 /** The store cursor as the first part of an issued cursor. */
@@ -34,7 +41,17 @@ function encode(storeCursor: string): string {
  * long to fit in one.
  */
 export function issueCursor(filter: AccountFilter, storeCursor: string): string {
-  const cursor = `${encode(storeCursor)}.${digestOf(filter, storeCursor)}`
+  return issue(accountParts(filter), storeCursor)
+}
+
+/** Makes the cursor of a listing of deliveries; a digest of the filter's parts binds it. */
+export function issueDeliveryCursor(parts: FilterParts, storeCursor: string): string {
+  return issue(['deliveries', ...parts], storeCursor)
+}
+
+/** Joins the store's cursor and the digest, refusing a cursor too long to be accepted back. */
+function issue(parts: FilterParts, storeCursor: string): string {
+  const cursor = `${encode(storeCursor)}.${digestOf(parts, storeCursor)}`
   if (cursor.length > MAX_CURSOR_LENGTH) throw storeUnavailable()
   return cursor
 }
@@ -56,11 +73,21 @@ function decode(body: string): string | undefined {
  * this service issued for this filter.
  */
 export function readCursor(filter: AccountFilter, cursor: unknown): string | null {
+  return read(accountParts(filter), cursor)
+}
+
+/** Reads back the store's cursor of a listing of deliveries, as {@link readCursor} does. */
+export function readDeliveryCursor(parts: FilterParts, cursor: unknown): string | null {
+  return read(['deliveries', ...parts], cursor)
+}
+
+/** The store's cursor of an issued one, for the parts it was issued for. */
+function read(filterParts: FilterParts, cursor: unknown): string | null {
   if (cursor === undefined) return null
   if (typeof cursor !== 'string' || cursor.length > MAX_CURSOR_LENGTH) throw invalidInput()
   const parts = cursor.split('.')
   const storeCursor = decode(String(parts[0]))
   if (storeCursor === undefined || parts.length !== 2) throw invalidInput()
-  if (parts[1] !== digestOf(filter, storeCursor)) throw invalidInput()
+  if (parts[1] !== digestOf(filterParts, storeCursor)) throw invalidInput()
   return storeCursor
 }

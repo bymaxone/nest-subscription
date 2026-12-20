@@ -60,7 +60,7 @@ export const SUBSCRIPTION_ERROR_MESSAGES: Readonly<Record<SubscriptionErrorCode,
     SUBSCRIPTION_CONFIG_MISSING: 'A required option is missing.',
     SUBSCRIPTION_CONFIG_INVALID: 'An option is invalid.',
     SUBSCRIPTION_INVALID_INPUT: 'An argument is invalid.',
-    SUBSCRIPTION_STORE_UNAVAILABLE: 'The subscription store could not be read.',
+    SUBSCRIPTION_STORE_UNAVAILABLE: 'The subscription store or the delivery log could not be read.',
     SUBSCRIPTION_RECONCILIATION_IN_PROGRESS: 'A reconciliation run is already in progress.',
     SUBSCRIPTION_AUDIT_UNAVAILABLE: 'The action is refused: no audit sink is configured.',
     SUBSCRIPTION_AUDIT_FAILED: 'The action is refused: the audit sink did not record it.'

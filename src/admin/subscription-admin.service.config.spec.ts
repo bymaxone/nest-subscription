@@ -36,6 +36,10 @@ const HOST: AdminHostOptions = {
   webhookPath: null,
   webhookDeadlineMs: 5000,
   eventRetentionMs: 7000,
+  deliveryLog: null,
+  deliveryRetentionMs: 8000,
+  recordRefusedDeliveries: true,
+  accountHashSalt: null,
   logger: { warn: () => undefined }
 }
 
@@ -97,6 +101,12 @@ describe('SubscriptionAdminService.describeConfig', () => {
         path: null,
         deadlineMs: 5000,
         eventRetentionMs: 7000
+      },
+      deliveryLog: {
+        isConfigured: false,
+        retentionMs: 8000,
+        isRefusedRecorded: true,
+        isHashStable: false
       },
       failPolicy: 'refuse',
       lastKnownStateToleranceMs: 10_000,

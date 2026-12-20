@@ -25,14 +25,18 @@ export type {
   AccountRowView,
   AdminReconcileResult,
   CountByStatusParams,
+  DeliveryListView,
+  DeliveryResult,
   GetAccountParams,
   LastReconciliationView,
   ListAccountsParams,
+  ListDeliveriesParams,
   RefreshAccountParams,
   RunReconciliationParams,
   SnapshotTrust,
   StatusCountsView,
-  SubscriptionAdminConfig
+  SubscriptionAdminConfig,
+  WebhookDeliveryView
 } from './admin.types'
 export { SubscriptionAdminActionsService } from './subscription-admin-actions.service'
 export { SubscriptionAdminService } from './subscription-admin.service'

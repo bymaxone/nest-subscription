@@ -64,6 +64,12 @@ export function describeConfiguration(
   return {
     source: sourceOf(reads.describeSource()),
     webhook: webhookOf(options),
+    deliveryLog: {
+      isConfigured: options.deliveryLog !== null,
+      retentionMs: options.deliveryRetentionMs,
+      isRefusedRecorded: options.recordRefusedDeliveries,
+      isHashStable: options.accountHashSalt !== null
+    },
     failPolicy: options.failPolicy,
     lastKnownStateToleranceMs: options.lastKnownStateToleranceMs,
     maxSnapshotAgeMs: options.maxSnapshotAgeMs,

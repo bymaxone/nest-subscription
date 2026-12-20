@@ -23,6 +23,7 @@ import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { accountDetail } from './account-detail'
 import { issueCursor, readCursor } from './admin-cursor'
+import { deliveryAskOf, deliveryPageView, deliveryQueryOf } from './admin-deliveries'
 import { storeUnavailable } from './admin-errors'
 import type { AdminHostOptions } from './admin-host'
 import {
@@ -45,9 +46,11 @@ import type {
   AccountDetailView,
   AccountListView,
   CountByStatusParams,
+  DeliveryListView,
   GetAccountParams,
   LastReconciliationView,
   ListAccountsParams,
+  ListDeliveriesParams,
   StatusCountsView,
   SubscriptionAdminConfig
 } from './admin.types'
@@ -109,6 +112,30 @@ export class SubscriptionAdminService {
     const page = await this.#read(() => list(query), signal)
     try {
       return pageView(page, filter, limit)
+    } catch (error) {
+      throw error instanceof SubscriptionError ? error : storeUnavailable(error)
+    }
+  }
+
+  /**
+   * One page of webhook deliveries, newest first. A refused delivery names no tenant, so it is
+   * listed only with `includeRefused`, and then for every tenant.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a parameter or cursor that
+   * is not valid, `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` when the host keeps no delivery log, and
+   * `SUBSCRIPTION_STORE_UNAVAILABLE` when the log fails.
+   */
+  async listDeliveries(params: ListDeliveriesParams = {}): Promise<DeliveryListView> {
+    const given = parametersOf(params)
+    const { defaultPageSize, maxPageSize } = this.bounds
+    const limit = limitOf(given, defaultPageSize, maxPageSize)
+    const { multiTenant, accountHashSalt, deliveryLog } = this.options
+    const ask = deliveryAskOf(given, limit, multiTenant, accountHashSalt)
+    const query = deliveryQueryOf(ask)
+    if (deliveryLog === null) throw notSupported()
+    const page = await this.#read(() => deliveryLog.list(query), ask.signal)
+    try {
+      return deliveryPageView(page, ask)
     } catch (error) {
       throw error instanceof SubscriptionError ? error : storeUnavailable(error)
     }

@@ -56,6 +56,10 @@ const HOST: AdminHostOptions = {
   webhookPath: null,
   webhookDeadlineMs: 5000,
   eventRetentionMs: 7000,
+  deliveryLog: null,
+  deliveryRetentionMs: 8000,
+  recordRefusedDeliveries: true,
+  accountHashSalt: null,
   logger: { warn: () => undefined }
 }
 

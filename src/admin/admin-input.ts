@@ -15,7 +15,7 @@ import {
 
 import type { AdminActor } from './admin-audit'
 import { MAX_CURSOR_LENGTH } from './admin-cursor'
-import { invalidActor, invalidInput } from './admin-errors'
+import { invalidActor, invalidCeiling, invalidInput } from './admin-errors'
 import type { GetAccountParams } from './admin.types'
 
 /** The longest account or tenant identifier a read accepts. */
@@ -49,7 +49,7 @@ export function parametersOf(params: unknown): object {
  * A non-blank identifier of bounded length that holds no lone surrogate, or `undefined` when none
  * is given.
  */
-function identifierOf(value: unknown): string | undefined {
+export function identifierOf(value: unknown): string | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'string' || value.trim() === '') throw invalidInput()
   if (value.length > MAX_IDENTIFIER_LENGTH || !isWellFormed(value)) throw invalidInput()
@@ -121,7 +121,8 @@ export function limitOf(params: object, fallback: number, largest: number): numb
   const value: unknown = Reflect.get(params, 'limit')
   if (value === undefined) return fallback
   if (typeof value !== 'number' || !Number.isInteger(value)) throw invalidInput()
-  if (value < 1 || value > largest) throw invalidInput()
+  if (value < 1) throw invalidInput()
+  if (value > largest) throw invalidCeiling('limit', largest)
   return value
 }
 
