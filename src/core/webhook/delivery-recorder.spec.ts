@@ -348,6 +348,17 @@ describe('DeliveryRecorder.prepare of a verified request', () => {
 })
 
 describe('DeliveryTrace', () => {
+  it('counts an account once its source read is noted, stored or not, and once only', () => {
+    // Scenario: the source answered the read of the second account whose result was never stored;
+    // noting it again, or the result arriving later, does not count it twice.
+    const trace = new DeliveryTrace(new Date(T0), undefined)
+    trace.sourceRead(1)
+    expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([1, [], false])
+    trace.sourceRead(1)
+    trace.read(1, readOf(true, []))
+    expect(trace.accountsRead).toBe(1)
+  })
+
   it('counts the finished reads, collects their change kinds in order and notes a write', () => {
     // Scenario: the read of the second account finished first; the first is still a hole.
     const trace = new DeliveryTrace(new Date(T0), 'tenant-1')

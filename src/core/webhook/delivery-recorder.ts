@@ -58,6 +58,7 @@ export class DeliveryTrace {
   readonly #reads: RefreshResult[] = []
   #event: EventFacts | null = null
   #references: readonly AccountReference[] = []
+  readonly #sourceReads = new Set<number>()
 
   constructor(
     /** When the request was received, on the injected clock. */
@@ -76,9 +77,15 @@ export class DeliveryTrace {
     this.#references = references
   }
 
-  /** Notes that the read of the account at `index` finished. */
+  /** Notes that the source answered the read of the account at `index`. */
+  sourceRead(index: number): void {
+    this.#sourceReads.add(index)
+  }
+
+  /** Notes that the read of the account at `index` finished and what it stored. */
   read(index: number, result: RefreshResult): void {
     this.#reads[index] = result
+    this.#sourceReads.add(index)
   }
 
   /** What is known so far of the event. */
@@ -91,10 +98,9 @@ export class DeliveryTrace {
     return this.#references
   }
 
-  /** How many reads finished. */
+  /** How many accounts the source answered a read of, whether or not the result was stored. */
   get accountsRead(): number {
-    // An array method skips a hole, so only the finished reads are counted.
-    return this.#reads.filter(() => true).length
+    return this.#sourceReads.size
   }
 
   /** The kinds of the changes the finished reads stored, in the order the accounts were named. */

@@ -114,6 +114,7 @@ function succeeding(
 @Injectable()
 export class SnapshotRefresher {
   readonly #flights = new SingleFlight<Flight>()
+  readonly #waitingForRead = new Map<string, Array<() => void>>()
 
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
@@ -161,11 +162,21 @@ export class SnapshotRefresher {
    * that began after this call is joined. It is for a read that must show a state after an event,
    * such as a write the library just made or a webhook it just verified.
    *
+   * `onSourceRead` is called once the read this call gets has succeeded, before its result is
+   * stored, so a caller can tell a read that was made from one that failed or never finished.
+   *
    * @throws {SubscriptionError} as {@link SnapshotRefresher.refresh} does; an older refresh that
    * failed does not fail this one.
    */
-  async refreshAfter(account: AccountReference, trigger: SnapshotTrigger): Promise<RefreshResult> {
+  async refreshAfter(
+    account: AccountReference,
+    trigger: SnapshotTrigger,
+    onSourceRead?: () => void
+  ): Promise<RefreshResult> {
     const key = encodeAccountKey(account)
+    if (onSourceRead !== undefined) {
+      this.#waitingForRead.set(key, [...(this.#waitingForRead.get(key) ?? []), onSourceRead])
+    }
     const flight = await this.#flights.runAfter(key, () => this.#traced(key, account, trigger))
     return flight.finish()
   }
@@ -173,11 +184,16 @@ export class SnapshotRefresher {
   /** The work of one flight inside its span, so one read of the source has one span. */
   #traced(key: string, account: AccountReference, trigger: SnapshotTrigger): Promise<Flight> {
     let failure: 'source_error' | 'store_error' = 'source_error'
+    // The callers waiting for a read of this account are given this flight, the first to start
+    // after they asked, so they are told when its source read succeeds.
+    const listeners = this.#waitingForRead.get(key) ?? []
+    this.#waitingForRead.delete(key)
     return this.observer.trace(
       'subscription.refresh',
       () =>
         this.#refreshOnce(key, account, trigger, () => {
           failure = 'store_error'
+          for (const listener of listeners) listener()
         }),
       (flight) => (flight.written ? 'written' : 'superseded'),
       () => failure

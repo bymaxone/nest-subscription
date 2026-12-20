@@ -365,6 +365,7 @@ describe('webhook receiver deadline with the real wait', () => {
     expect(jest.getTimerCount()).toBe(1)
     jest.advanceTimersByTime(DEADLINE_MS)
     expect(await answer).toStrictEqual({ kind: 'failed' })
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve()
     expect(jest.getTimerCount()).toBe(0)
     release()
     await app.app.close()

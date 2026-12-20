@@ -20,11 +20,11 @@ export type EventMemory = 'none' | 'removing' | 'failed'
 
 /**
  * Remembers the failed events whose identifier is not known to be removed, keyed by an encoding
- * of source and event identifier. A symbol marks the removal in flight; `null` marks an event
- * whose last removal failed.
+ * of source and event identifier. The promise of the removal in flight marks it; `null` marks an
+ * event whose last removal failed.
  */
 export class UnreleasedEvents {
-  readonly #events = new Map<string, symbol | null>()
+  readonly #events = new Map<string, Promise<boolean> | null>()
 
   /** What the ledger knows of the event. */
   memoryOf(key: string): EventMemory {
@@ -34,20 +34,28 @@ export class UnreleasedEvents {
   }
 
   /**
+   * Whether the identifier of the event may still be held once the removal in flight settles, or
+   * `undefined` when no removal is in flight.
+   */
+  retentionOf(key: string): Promise<boolean> | undefined {
+    return this.#events.get(key) ?? undefined
+  }
+
+  /**
    * A removal of the event's identifier is started. The event becomes the newest entry, and the
    * oldest is forgotten past the bound.
    *
-   * @returns A token for this removal, to hand back to {@link UnreleasedEvents.settled}.
+   * @param key The event.
+   * @param removal Settles to whether the identifier may still be held; it identifies this
+   * removal to {@link UnreleasedEvents.settled}.
    */
-  begin(key: string): symbol {
-    const removal = Symbol('removal')
+  begin(key: string, removal: Promise<boolean>): void {
     this.#events.delete(key)
     this.#events.set(key, removal)
     for (const oldest of this.#events.keys()) {
       if (this.#events.size <= UNRELEASED_EVENTS_BOUND) break
       this.#events.delete(oldest)
     }
-    return removal
   }
 
   /**
@@ -56,10 +64,10 @@ export class UnreleasedEvents {
    * removal of an event that was forgotten or has a newer removal changes nothing.
    *
    * @param key The event.
-   * @param removal The token {@link UnreleasedEvents.begin} returned for this removal.
+   * @param removal The promise {@link UnreleasedEvents.begin} was given for this removal.
    * @param removed Whether the store removed the identifier.
    */
-  settled(key: string, removal: symbol, removed: boolean): void {
+  settled(key: string, removal: Promise<boolean>, removed: boolean): void {
     if (this.#events.get(key) !== removal) return
     if (removed) this.#events.delete(key)
     else this.#events.set(key, null)
