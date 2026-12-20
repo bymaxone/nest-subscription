@@ -29,7 +29,7 @@ import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { ObserverBridge } from '../observer/observer-bridge'
 import { resolveOptions } from '../options/resolve-options'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
-import { timerWait } from './deadline'
+import type { DeadlineWait } from './deadline'
 import { WebhookProcessor } from './webhook.processor'
 
 const T0 = '2026-01-01T00:00:00.000Z'
@@ -46,17 +46,24 @@ async function flush(): Promise<void> {
   for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
 }
 
-/** One processor whose log keeps every delivery it is given, with the deadline the test names. */
-function build(webhookDeadlineMs?: number): {
+/** One processor whose log keeps every delivery it is given and whose deadlines a test expires. */
+function build(): {
   source: FakeSubscriptionSource
   store: InMemorySubscriptionStore
   processor: WebhookProcessor
   written: WebhookDelivery[]
+  expire: () => Promise<void>
 } {
   const source = new FakeSubscriptionSource()
   const store = new InMemorySubscriptionStore({ logger: () => undefined })
   const clock = new ManualClock(T0)
   const written: WebhookDelivery[] = []
+  const deadlines: Array<() => void> = []
+  const wait: DeadlineWait = () => new Promise<void>((resolve) => deadlines.push(resolve))
+  const expire = async (): Promise<void> => {
+    deadlines.shift()?.()
+    await flush()
+  }
   const deliveryLog = {
     ...createBoundedDeliveryLog(),
     record: (delivery: WebhookDelivery): Promise<void> => {
@@ -71,22 +78,13 @@ function build(webhookDeadlineMs?: number): {
     accountResolver: () => null,
     logger: { warn: () => undefined },
     deliveryLog,
-    ...(webhookDeadlineMs === undefined ? {} : { webhookDeadlineMs }),
     accountHashSalt: 'delivery-salt'
   })
   const bridge = new ObserverBridge(options.observer, clock)
   const dispatcher = new ChangeDispatcher(() => undefined, store, options.logger, bridge)
   const refresher = new SnapshotRefresher(source, store, clock, null, dispatcher, bridge)
-  const processor = new WebhookProcessor(
-    source,
-    store,
-    clock,
-    options,
-    refresher,
-    bridge,
-    timerWait
-  )
-  return { source, store, processor, written }
+  const processor = new WebhookProcessor(source, store, clock, options, refresher, bridge, wait)
+  return { source, store, processor, written, expire }
 }
 
 /** Holds the removal of a forgotten event and settles it as the test says. */
@@ -206,14 +204,6 @@ describe('WebhookProcessor.recordUnreadableRequest', () => {
   })
 })
 
-/** Waits until the log holds a delivery, or fails after two seconds. */
-async function untilWritten(written: readonly WebhookDelivery[]): Promise<void> {
-  const limit = Date.now() + 2000
-  while (written.length === 0 && Date.now() < limit) {
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
-}
-
 describe('WebhookProcessor delivery of an event whose record is still unsettled at the deadline', () => {
   it.each([
     ['is new and its removal succeeds', 'new', true, false],
@@ -226,7 +216,7 @@ describe('WebhookProcessor delivery of an event whose record is still unsettled 
     async (_name, settled, removalSucceeds, retained) => {
       // Scenario: the mark outlasts the deadline, so the request is answered failed at once; the
       // delivery waits for the record and the removal behind it and carries what they left.
-      const { source, store, processor, written } = build(60)
+      const { source, store, processor, written, expire } = build()
       let settleMark: () => void = () => undefined
       jest.spyOn(store, 'markEventProcessed').mockImplementation(
         () =>
@@ -240,11 +230,13 @@ describe('WebhookProcessor delivery of an event whose record is still unsettled 
         .mockImplementation(() =>
           removalSucceeds ? Promise.resolve() : Promise.reject(new Error('store down'))
         )
-      const outcome = await processor.process(source.buildRequest(NOTIFICATION))
-      expect(outcome.kind).toBe('failed')
+      const answer = processor.process(source.buildRequest(NOTIFICATION))
+      await flush()
+      await expire()
+      expect((await answer).kind).toBe('failed')
       expect(written).toHaveLength(0)
       settleMark()
-      await untilWritten(written)
+      await flush()
       expect(written.map((delivery) => [delivery.outcome, delivery.retained])).toEqual([
         ['failed', retained]
       ])
@@ -254,12 +246,16 @@ describe('WebhookProcessor delivery of an event whose record is still unsettled 
   it('writes the delivery within one more deadline, retained, when the record never settles', async () => {
     // Scenario: the store never answers the mark; the delivery is still written, as retained,
     // because the identifier may be held.
-    const { source, store, processor, written } = build(5)
+    const { source, store, processor, written, expire } = build()
     jest
       .spyOn(store, 'markEventProcessed')
       .mockImplementation(() => new Promise<boolean>(() => undefined))
-    await processor.process(source.buildRequest(NOTIFICATION))
-    await untilWritten(written)
+    const answer = processor.process(source.buildRequest(NOTIFICATION))
+    await flush()
+    await expire()
+    await answer
+    expect(written).toHaveLength(0)
+    await expire()
     expect(written.map((delivery) => [delivery.outcome, delivery.retained])).toEqual([
       ['failed', true]
     ])
