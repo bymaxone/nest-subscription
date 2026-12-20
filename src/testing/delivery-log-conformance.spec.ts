@@ -220,6 +220,11 @@ const CASE_BREAKS: readonly (readonly [string, DeliveryLogFactory, string])[] = 
     'gives no cursor after a last page of exactly the limit'
   ],
   [
+    'a log that shortens a page asked for exactly two deliveries',
+    broken({ ask: (query) => (query.limit === 2 ? { ...query, limit: 1 } : query) }),
+    'gives no cursor after a last page of exactly the limit'
+  ],
+  [
     'a log that ignores the tenant of a refused-deliveries query',
     broken({ ask: (query) => without('tenantId')(query) }),
     'lists refused deliveries to a tenant that asks for them, whichever tenant it is'
