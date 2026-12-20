@@ -133,8 +133,9 @@ export class WebhookProcessor {
    * @param request The raw body and headers, untouched.
    * @param context Where the request came from; its tenant is required in a multi-tenant host.
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the host is multi-tenant and
-   * the context names no tenant, or when the tenant holds a lone surrogate. It is thrown before the adapter, the store or the source is
-   * called, because it is a mistake of the host's routing and not a property of the request.
+   * the context names no tenant, or when the tenant holds a lone surrogate. It is thrown before the
+   * adapter, the store or the source is called, because it is a mistake of the host's routing and
+   * not a property of the request.
    */
   async process(request: WebhookRequest, context: WebhookContext = {}): Promise<WebhookOutcome> {
     const tenantId = this.#tenantOf(context)

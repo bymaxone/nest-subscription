@@ -128,8 +128,8 @@ export interface ParsedSubscription {
 
 /**
  * Reads one item of a subscriptions list. It returns `null` for an item that is not an object or
- * has no `id` (an `id` with a lone surrogate counts as none), because a subscription that cannot be named cannot be referred to by an
- * entitlement; the caller treats that as a source it cannot read.
+ * has no `id` (an `id` with a lone surrogate counts as none), because a subscription that cannot be
+ * named cannot be referred to by an entitlement; the caller treats that as a source it cannot read.
  */
 export function parseSubscription(value: unknown): ParsedSubscription | null {
   if (!isRecord(value)) return null
