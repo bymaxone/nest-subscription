@@ -66,13 +66,15 @@ interface Place {
   readonly position: number
 }
 
-/** What a cursor this log issued looks like: an instant, the separator and a position. */
-const CURSOR = /^([^#]+)#(\d{1,15})$/
+/** What the position of a cursor this log issued looks like. */
+const POSITION = /^\d{1,15}$/
 
 /** The place a cursor names, or `null` when this log did not issue it. */
 function placeOf(cursor: string): Place | null {
-  const found = CURSOR.exec(cursor)
-  return found === null ? null : { instant: found[1] ?? '', position: Number(found[2]) }
+  const separator = cursor.lastIndexOf('#')
+  const position = cursor.slice(separator + 1)
+  if (separator < 1 || !POSITION.test(position)) return null
+  return { instant: cursor.slice(0, separator), position: Number(position) }
 }
 
 /** Whether an entry comes after a place, in the newest-first order. */

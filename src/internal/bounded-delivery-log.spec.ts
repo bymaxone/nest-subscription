@@ -164,4 +164,18 @@ describe('createBoundedDeliveryLog', () => {
       DEFAULT_DELIVERY_LOG_CAPACITY
     )
   })
+
+  it('pages across instants whatever the order the deliveries were recorded in', async () => {
+    // Scenario: an older delivery is recorded after a newer one; one page at a time lists both
+    // newest first, the cursor passing from one instant to the next.
+    const log = createBoundedDeliveryLog()
+    await log.record(delivery({ eventId: 'new', receivedAt: '2026-12-20T11:00:00.000Z' }))
+    await log.record(delivery({ eventId: 'old', receivedAt: '2026-12-20T09:00:00.000Z' }))
+    const first = await log.list(query({ limit: 1 }))
+    const second = await log.list(query({ limit: 1, cursor: first.nextCursor }))
+    expect([first, second].map((page) => page.deliveries.map((one) => one.eventId))).toEqual([
+      ['new'],
+      ['old']
+    ])
+  })
 })

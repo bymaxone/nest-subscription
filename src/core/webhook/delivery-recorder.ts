@@ -54,7 +54,8 @@ export function environmentOf(value: unknown): SubscriptionEnvironment | null {
 
 /** The facts of one request, collected as it is handled. */
 export class DeliveryTrace {
-  readonly #reads: (RefreshResult | undefined)[] = []
+  /** Indexed by the position of the account; an account whose read has not finished is a hole. */
+  readonly #reads: RefreshResult[] = []
   #event: EventFacts | null = null
   #references: readonly AccountReference[] = []
 
@@ -92,17 +93,18 @@ export class DeliveryTrace {
 
   /** How many reads finished. */
   get accountsRead(): number {
-    return this.#reads.filter((one) => one !== undefined).length
+    // An array method skips a hole, so only the finished reads are counted.
+    return this.#reads.filter(() => true).length
   }
 
   /** The kinds of the changes the finished reads stored, in the order the accounts were named. */
   get changeKinds(): readonly ChangeKind[] {
-    return this.#reads.flatMap((one) => one?.changes.map((change) => change.kind) ?? [])
+    return this.#reads.flatMap((one) => one.changes.map((change) => change.kind))
   }
 
   /** Whether any finished read stored a snapshot. */
   get isSnapshotWritten(): boolean {
-    return this.#reads.some((one) => one?.written === true)
+    return this.#reads.some((one) => one.written)
   }
 }
 

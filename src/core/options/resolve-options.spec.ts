@@ -7,7 +7,7 @@ import { Logger } from '@nestjs/common'
 
 import { inspect } from 'node:util'
 
-import { Secret } from '@bymax-one/nest-subscription/internal'
+import { Secret, createBoundedDeliveryLog } from '@bymax-one/nest-subscription/internal'
 import {
   FakeSubscriptionSource,
   InMemorySubscriptionStore
@@ -121,6 +121,30 @@ describe('resolveOptions', () => {
       webhookController: true,
       webhookPath: 'hooks/billing',
       clock: input.clock
+    })
+  })
+
+  it('carries the delivery log options and holds the salt as a secret', () => {
+    // Scenario: every delivery option is set; the salt is held by a Secret, never as a string.
+    const deliveryLog = createBoundedDeliveryLog()
+    const resolved = resolveOptions({
+      ...minimal(),
+      deliveryLog,
+      deliveryRetentionMs: 1000,
+      accountHashSalt: 'a-salt',
+      recordRefusedDeliveries: false
+    })
+    expect(resolved).toMatchObject({
+      deliveryLog,
+      deliveryRetentionMs: 1000,
+      recordRefusedDeliveries: false
+    })
+    expect(resolved.accountHashSalt?.reveal()).toBe('a-salt')
+    expect(resolveOptions(minimal())).toMatchObject({
+      deliveryLog: null,
+      accountHashSalt: null,
+      recordRefusedDeliveries: true,
+      deliveryRetentionMs: 604_800_000
     })
   })
 
