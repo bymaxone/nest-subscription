@@ -58,6 +58,16 @@ describe('type-resolution gate', () => {
   })
 })
 
+describe('test-comment baseline', () => {
+  /*
+   * Without the base, a change can add an uncommented test and raise the baseline to match.
+   */
+  it('a pull request compares the baseline with the one on its base branch', () => {
+    const ci = read('.github/workflows/ci.yml')
+    assert.match(ci, /pnpm check:test-comments --base "origin\/\$BASE_REF"/)
+  })
+})
+
 describe('Node.js version of the reusable workflows', () => {
   const major = manifest.engines.node.match(/^>=(\d+)\./)[1]
 

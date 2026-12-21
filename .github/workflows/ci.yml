@@ -147,9 +147,17 @@ jobs:
             pnpm check:file-length
           fi
       - name: Every test carries a comment
-        # Not yet run with `--base`: a base revision without the baseline file counts as an empty one, so
-        # the change that adds the file cannot pass with it. The next change adds the flag.
-        run: pnpm check:test-comments
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A pull request is also compared with the baseline on its base branch, so the baseline it
+          # carries cannot admit a test it adds. A base revision without the file counts as an empty
+          # baseline, which the change that adds the file cannot pass, so it runs without the flag.
+          if [ -n "$BASE_REF" ] && git cat-file -e "origin/$BASE_REF:scripts/test-comment-baseline.json"; then
+            pnpm check:test-comments --base "origin/$BASE_REF"
+          else
+            pnpm check:test-comments
+          fi
       - name: Functions and test bodies stay within the length limit
         env:
           BASE_REF: ${{ github.base_ref }}
