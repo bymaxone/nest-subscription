@@ -76,14 +76,10 @@ function hasMethods(value: unknown, methods: readonly string[]): boolean {
   )
 }
 
-function isSourceNameValue(name: unknown): boolean {
-  return typeof name === 'string' && isSourceName(name)
-}
-
 function isSource(value: unknown): boolean {
   return (
     isObject(value) &&
-    isSourceNameValue(Reflect.get(value, 'name')) &&
+    typeof Reflect.get(value, 'name') === 'string' &&
     hasMethods(value, SOURCE_METHODS)
   )
 }
@@ -189,6 +185,17 @@ const purchaseSourceRule: Rule = (options) => {
     : undefined
 }
 
+/** A purchase store keys deliveries by the source name, so a name that could split a key is refused. */
+const purchaseSourceNameRule: Rule = (options) => {
+  const source = read(options, 'source')
+  const name = isObject(source) ? Reflect.get(source, 'name') : undefined
+  return read(options, 'purchaseStore') !== undefined &&
+    typeof name === 'string' &&
+    !isSourceName(name)
+    ? 'source'
+    : undefined
+}
+
 /** Every rule, in the order the offending options are reported. */
 const RULES: readonly Rule[] = [
   required('source', isSource),
@@ -204,6 +211,7 @@ const RULES: readonly Rule[] = [
   optional('onPurchase', (value) => typeof value === 'function'),
   purchaseHookRule,
   purchaseSourceRule,
+  purchaseSourceNameRule,
   optional('deliveryLog', (value) => hasMethods(value, DELIVERY_LOG_METHODS)),
   optional('deliveryRetentionMs', isPositiveSafeInteger),
   optional('accountHashSalt', isSecretInput),

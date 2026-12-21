@@ -533,8 +533,22 @@ describe('validateOptions', () => {
     ])('refuses a source name with %s and names source', (_label, name) => {
       // Scenario: the delivery key joins the name and the identifier with `:`, so a name that
       // holds one could make two purchases of two sources share a key.
-      const error = problems({ ...valid(), source: new FakeSubscriptionSource({ name }) })
+      const error = problems({
+        ...valid(),
+        source: new FakeSubscriptionSource({ name }),
+        purchaseStore: new InMemoryPurchaseStore()
+      })
       expect(error.optionPaths).toEqual(['source'])
+    })
+
+    it('keeps a source name with a colon bootable for a host with no purchase store', () => {
+      // Scenario: a host on 1.3.0 never keyed a delivery by the name, so upgrading changes nothing.
+      expect(() =>
+        validateOptions({
+          ...valid(),
+          source: new FakeSubscriptionSource({ name: 'rc:sandbox' })
+        })
+      ).not.toThrow()
     })
 
     it('accepts a source name made of letters, digits, dashes and dots', () => {
