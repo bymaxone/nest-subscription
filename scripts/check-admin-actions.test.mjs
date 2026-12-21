@@ -148,6 +148,19 @@ describe('the admin actions gate', () => {
       line("export const f = (a) => a['refreshReported']()")
     ],
     ['the class named elsewhere', OTHER, line('export const c = AdminActions')],
+    ['a purge outside the trail', SERVICE, inService('return this.actions.deliveriesPurge(x)')],
+    [
+      'a purge in a plain function',
+      SERVICE,
+      inService('return () => this.actions.deliveriesPurge(x)')
+    ],
+    ['a purge taken and not called', SITE, inSite('return this.subscriptions[PURGE_DELIVERIES]')],
+    [
+      'a purge called outside its method',
+      SITE,
+      inSite('return this.subscriptions[PURGE_DELIVERIES](x)')
+    ],
+    ['a purge reached elsewhere', OTHER, line('export const f = (a) => a.deliveriesPurge()')],
     ['a reconcile reached elsewhere', OTHER, line('export const f = (a) => a.reconcile()')],
     ['a refresh destructured elsewhere', SERVICE, line('export const f = ({ refresh }) => refresh')]
   ]) {
@@ -160,6 +173,7 @@ describe('the admin actions gate', () => {
   }
 
   for (const name of [
+    'PURGE_DELIVERIES',
     'REFRESH_REPORTING',
     'RUN_CONTROL',
     'SUBSCRIPTION_ACTIONS',

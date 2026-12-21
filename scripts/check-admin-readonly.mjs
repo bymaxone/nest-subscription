@@ -42,6 +42,7 @@ const SITE = 'src/admin/admin-reads.ts'
 /** The one file that may import what changes something; `check:admin-actions` holds its use. */
 const ACTIONS_SITE = 'src/admin/admin-actions.ts'
 const ACTION_NAMES = new Set([
+  'PURGE_DELIVERIES',
   'REFRESH_REPORTING',
   'RUN_CONTROL',
   'SUBSCRIPTION_ACTIONS',

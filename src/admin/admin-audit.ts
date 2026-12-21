@@ -10,7 +10,8 @@ import type { SubscriptionErrorCode } from '@bymax-one/nest-subscription/shared'
 /** Every audited action. */
 export const ADMIN_ACTIONS = Object.freeze([
   'subscription.account.refresh',
-  'subscription.reconciliation.run'
+  'subscription.reconciliation.run',
+  'subscription.deliveries.purge'
 ] as const)
 
 /** One of the values of {@link ADMIN_ACTIONS}. */
@@ -53,6 +54,11 @@ export interface SubscriptionAdminAuditEvent {
   readonly actor: AdminActor
   /** The account acted on; `null` for an action on no single account. */
   readonly target: AccountReference | null
+  /**
+   * What the action was asked with, when it takes more than a target: of a purge of the delivery
+   * log, the cutoff. It holds no secret and is on every entry of the call.
+   */
+  readonly parameters?: { readonly before: string }
   /** `requested` is written before the action; the other two after it. */
   readonly outcome: 'requested' | 'succeeded' | 'failed'
   /** When this entry was made, ISO 8601, by the injected clock. */

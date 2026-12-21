@@ -593,10 +593,11 @@ A host that sets `deliveryLog` gets one record for each webhook request, so an o
 **It never holds** the raw body, the signature, any header, or a raw account identifier. Accounts appear only as hashes; set `accountHashSalt` to keep a hash the same across restarts and instances, because `describeConfig().deliveryLog.isHashStable` is `false` without one. The salt is never shown by `describeConfig`, a log line or an error.
 
 - **A refused request carries no tenant, and is not recorded unless `recordRefusedDeliveries` is `true`.** Anyone who can reach the endpoint can send a request that fails verification, so turned on, an anonymous sender fills the log with refusals at its own pace and pushes real deliveries out of a bounded log. Turn it on only behind a rate limit. A recorded refusal is shown by `listDeliveries({ includeRefused: true })` to every tenant that asks, so keep it off for an operator who must see one tenant only. The refusal metric counts them either way.
+- **Refused requests have a ring of their own in `createBoundedDeliveryLog`.** It keeps the newest 100 of them, or `capacity` when that is smaller, so a flood of refusals cannot push an accepted delivery out. The size is fixed and is not an option.
 - **An event identifier longer than 256 characters is recorded as `null`.** `listDeliveries({ eventId })` accepts no longer one, so a record that kept it could never be found by it.
 - **Recording never delays or changes the answer.** A write that fails, or does not finish before the request's deadline, is logged as `SUBSCRIPTION_DELIVERY_RECORD_FAILED` and the answer goes out unchanged. When a log backs up, further deliveries are dropped and that is logged once for the backed-up stretch.
 - **A failed delivery is recorded within one webhook deadline of the answer.** When its event identifier must be removed, or another delivery's removal of it is still in flight, it is recorded when that removal settles, and `retained` says whether the identifier may still be held: it is `true` when the store could not remove it, when an earlier delivery had recorded it and it stays, or when the removal has not settled one deadline after the answer. A failure that needs no removal is recorded at once. When the store has not answered the record of the identifier by the webhook deadline, the delivery is recorded when the record and the removal behind it settle, or one deadline after the answer with `retained` true if they have not. `accountsRead` counts the accounts the source answered a read of by the time of the answer, whether or not their snapshot was stored.
-- **`createBoundedDeliveryLog({ capacity })` is the shipped log.** It lives in one process, keeps at most `capacity` deliveries (1,000 by default) and loses them on restart; with several instances each lists its own. Use it to try the feature, and implement `WebhookDeliveryLog` over a table for anything you rely on.
+- **`createBoundedDeliveryLog({ capacity })` is the shipped log.** It lives in one process, keeps at most `capacity` accepted deliveries (1,000 by default), plus the refused ones of their own ring, and loses them on restart; with several instances each lists its own. Use it to try the feature, and implement `WebhookDeliveryLog` over a table for anything you rely on.
 
 A reference table, with the retention delete that `deleteOlderThan` runs:
 
@@ -705,7 +706,7 @@ What to know before showing these numbers:
 
 ### Admin actions
 
-`SubscriptionAdminActionsService`, exported by the same module, refreshes one account and runs one reconciliation. Every action that runs is recorded in an audit sink you provide, and without one every action is refused.
+`SubscriptionAdminActionsService`, exported by the same module, refreshes one account, runs one reconciliation and purges old webhook deliveries. Every action that runs is recorded in an audit sink you provide, and without one every action is refused.
 
 > **It authorizes no one.** A route over these methods changes stored state and spends requests of your billing provider. Put your operator guard and a rate limit on it, and take the actor from your authentication, never from the request body.
 
@@ -748,6 +749,7 @@ export class AdminActionsController {
 | ----------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------- |
 | `refreshAccount({ tenantId?, accountId, actor })`                                                     | `subscription.account.refresh`    | What `getAccount` returns, after it |
 | `runReconciliation({ actor, olderThanMs?, batchSize?, maxCallsPerSecond?, cursor?, pendingCursor? })` | `subscription.reconciliation.run` | The counts and cursors of the run   |
+| `purgeDeliveries({ before, actor })`                                                                  | `subscription.deliveries.purge`   | Nothing                             |
 
 The actor is `{ id, plane?, tenantId? }`; `id` has 1 to 200 printable characters. A missing or invalid actor is `SUBSCRIPTION_INVALID_INPUT` with `details.field` set to `actor`, and nothing is recorded or run.
 
@@ -756,6 +758,7 @@ Each action that runs writes two entries, `requested` and then `succeeded` or `f
 - `requested` is written first. If the sink throws or does not answer in `timeoutMs`, the action is refused with `SUBSCRIPTION_AUDIT_FAILED` and nothing runs. With no sink it is `SUBSCRIPTION_AUDIT_UNAVAILABLE`.
 - A failure to write the outcome never changes the result of an action that ran. It is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`.
 - An entry is a `SubscriptionAdminAuditEvent`. It holds no payload, secret or address.
+- `purgeDeliveries` deletes the recorded webhook deliveries received before `before`, an ISO 8601 instant that is not in the future; any other value is `SUBSCRIPTION_INVALID_INPUT` with `details.field` set to `before`, and nothing is recorded or deleted. With no `deliveryLog` it is `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`. Each of its entries carries the cutoff as `parameters.before`, normalized to UTC. A log that fails the delete gives a `failed` entry and `SUBSCRIPTION_STORE_UNAVAILABLE`; a failure to write the closing entry after the delete succeeded is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`, and the call answers as done. A purge covers the whole delivery log, every account and tenant the host's log holds, so the host authorizes the caller.
 - A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run. Each may be left out. `olderThanMs` is a number from 0 to 8,640,000,000,000,000; `batchSize` and `maxCallsPerSecond` are whole numbers of at least 1; `cursor` and `pendingCursor` are `null` or a string of at most 4096 characters.
 - A refresh refuses, the same way, an `accountId` or `tenantId` with an unprintable character.
 - A process that stops between the two writes, or a `requested` write the sink completes after `timeoutMs` (the action is then refused), leaves a `requested` entry with no outcome.

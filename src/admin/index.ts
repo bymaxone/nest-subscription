@@ -31,6 +31,7 @@ export type {
   LastReconciliationView,
   ListAccountsParams,
   ListDeliveriesParams,
+  PurgeDeliveriesParams,
   RefreshAccountParams,
   RunReconciliationParams,
   SnapshotTrust,

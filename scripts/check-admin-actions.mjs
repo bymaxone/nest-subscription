@@ -7,8 +7,8 @@
  * {@link SITE}. The rules here, over every `.ts` file under `src/admin/` that is not a spec:
  *
  * 1. In the site, the operations are held as `this.subscriptions`, injected by their token, and
- *    are used only to call `reconcile`, to take the reporting refresh, to call it on the same
- *    object and to claim the one run. `this` is used only to access a member by name.
+ *    are used only to call `reconcile`, to take the reporting refresh and the purge, to call
+ *    each on the same object and to claim the one run. `this` is used only to access a member by name.
  * 2. The class of the site is named only by the site, the module and {@link SERVICE}.
  * 3. A member named `reconcile` or `refresh` is reached in the site only.
  * 4. In the service, the class is held as `this.actions` and only its {@link METHODS} are
@@ -37,9 +37,13 @@ const SITE = 'src/admin/admin-actions.ts'
 const SERVICE = 'src/admin/subscription-admin-actions.service.ts'
 const MODULE = 'src/admin/admin.module.ts'
 const CLASS = 'AdminActions'
-const ACTING = new Set(['refreshReported', 'reconciliationRun'])
+const ACTING = new Set(['refreshReported', 'reconciliationRun', 'deliveriesPurge'])
 const METHODS = new Set([...ACTING, 'claimReconciliation'])
 const DELEGATED = new Set(['reconcile', 'refresh'])
+const REPORTING_PATTERNS = new Set([
+  '{ [REFRESH_REPORTING]: report }',
+  '{ [PURGE_DELIVERIES]: purge }'
+])
 const TOKEN = 'SUBSCRIPTION_ACTIONS'
 const PORT_TYPE = 'SubscriptionActions'
 const RUN_KEY = 'RUN_CONTROL'
@@ -73,10 +77,10 @@ function isAllowedUse(node) {
     return parent.name.text === 'reconcile' && isCalled
   }
   if (ts.isVariableDeclaration(parent)) {
-    return parent.name.getText() === '{ [REFRESH_REPORTING]: report }'
+    return REPORTING_PATTERNS.has(parent.name.getText())
   }
   if (!ts.isCallExpression(parent) || parent.arguments[0] !== node) return false
-  return ['report.call', 'claimRun'].includes(parent.expression.getText())
+  return ['report.call', 'purge.call', 'claimRun'].includes(parent.expression.getText())
 }
 
 /** Whether a constructor parameter is the injection of the operations. */

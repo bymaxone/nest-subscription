@@ -23,11 +23,12 @@ describe('admin entry point', () => {
     })
   })
 
-  it('lists exactly the two audited actions, frozen', () => {
+  it('lists exactly the three audited actions, frozen', () => {
     // Scenario: the list is what the audit, the services and the gate agree on.
     expect(entry.ADMIN_ACTIONS).toStrictEqual([
       'subscription.account.refresh',
-      'subscription.reconciliation.run'
+      'subscription.reconciliation.run',
+      'subscription.deliveries.purge'
     ])
     expect(Object.isFrozen(entry.ADMIN_ACTIONS)).toBe(true)
   })

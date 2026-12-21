@@ -5,6 +5,7 @@
  * @layer admin
  */
 import {
+  PURGE_DELIVERIES,
   REFRESH_REPORTING,
   RUN_CONTROL,
   ReconciliationLog,
@@ -120,7 +121,12 @@ function setup(
     Promise.resolve({ isSnapshotWritten: true })
   )
   const reconcile = jest.fn<Promise<ReconcileTally>, [PortCall]>(() => Promise.resolve(TALLY))
-  const port = overrides.port ?? { [REFRESH_REPORTING]: refresh, reconcile }
+  const purge = jest.fn<Promise<void>, [string]>(() => Promise.resolve())
+  const port = overrides.port ?? {
+    [REFRESH_REPORTING]: refresh,
+    [PURGE_DELIVERIES]: purge,
+    reconcile
+  }
   const host: AdminHostOptions = {
     ...HOST,
     logger: { warn: (entry) => void warnings.push(entry) },

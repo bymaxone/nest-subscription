@@ -1,11 +1,13 @@
 /**
  * @fileoverview The only place of the admin subpath that reaches the operations that change
- * something: the refresh of one account and the reconciliation run of the subscription service.
+ * something: the refresh of one account, the purge of the delivery log and the reconciliation run of the
+ * subscription service.
  * @layer admin
  */
 import { Inject, Injectable } from '@nestjs/common'
 
 import {
+  PURGE_DELIVERIES,
   REFRESH_REPORTING,
   RUN_CONTROL,
   SUBSCRIPTION_ACTIONS,
@@ -27,6 +29,12 @@ export class AdminActions {
   refreshReported(account: AccountReference): Promise<{ readonly isSnapshotWritten: boolean }> {
     const { [REFRESH_REPORTING]: report } = this.subscriptions
     return report.call(this.subscriptions, account)
+  }
+
+  /** Deletes the deliveries of the delivery log received before an instant. */
+  deliveriesPurge(before: string): Promise<void> {
+    const { [PURGE_DELIVERIES]: purge } = this.subscriptions
+    return purge.call(this.subscriptions, before)
   }
 
   /** One reconciliation run. */

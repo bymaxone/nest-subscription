@@ -216,6 +216,81 @@ describe('createBoundedDeliveryLog', () => {
     )
   })
 
+  describe('refused deliveries', () => {
+    /** The event identifiers of a page, newest first. */
+    const idsOf = (page: { deliveries: readonly WebhookDelivery[] }): (string | null)[] =>
+      page.deliveries.map((one) => one.eventId)
+
+    it('keeps an accepted delivery readable after more refusals than the log holds', async () => {
+      // Scenario: one accepted delivery, then 150 refusals; the refusals fill their own small ring.
+      const log = createBoundedDeliveryLog()
+      await log.record(delivery({ eventId: 'accepted' }))
+      for (let index = 1; index <= 150; index += 1) {
+        await log.record(delivery({ eventId: `r${index}`, outcome: 'refused' }))
+      }
+      const everything = await log.list(query({ includeRefused: true, limit: 500 }))
+      expect(idsOf(everything)).toHaveLength(101)
+      expect(idsOf(everything)).toContain('accepted')
+      expect(idsOf(everything)).toContain('r150')
+      expect(idsOf(everything)).toContain('r51')
+      expect(idsOf(everything)).not.toContain('r50')
+      expect(idsOf(await log.list(query()))).toEqual(['accepted'])
+    })
+
+    it('holds as many refusals as the capacity when that is below 100', async () => {
+      // Scenario: a capacity of 2 keeps the two newest refusals and the two newest accepted.
+      const log = createBoundedDeliveryLog({ capacity: 2 })
+      for (const id of ['r1', 'r2', 'r3']) {
+        await log.record(delivery({ eventId: id, outcome: 'refused' }))
+      }
+      for (const id of ['a1', 'a2', 'a3']) await log.record(delivery({ eventId: id }))
+      const page = await log.list(query({ includeRefused: true }))
+      expect(idsOf(page)).toEqual(['a3', 'a2', 'r3', 'r2'])
+    })
+
+    it('orders an accepted and a refused delivery of one instant by when they were recorded', async () => {
+      // Scenario: alternating records at one instant, read one at a time; none is skipped or repeated.
+      const log = createBoundedDeliveryLog()
+      const kinds = ['accepted-1', 'refused-1', 'accepted-2', 'refused-2', 'accepted-3']
+      for (const id of kinds) {
+        const outcome = id.startsWith('refused') ? 'refused' : 'processed'
+        await log.record(delivery({ eventId: id, outcome }))
+      }
+      const seen: (string | null)[] = []
+      let cursor: string | null = null
+      do {
+        const page = await log.list(query({ includeRefused: true, limit: 1, cursor }))
+        seen.push(...idsOf(page))
+        cursor = page.nextCursor
+      } while (cursor !== null)
+      expect(seen).toEqual([...kinds].reverse())
+    })
+
+    it('forgets old refusals and old accepted deliveries alike', async () => {
+      // Scenario: both rings hold a delivery before the instant and one after it.
+      const log = createBoundedDeliveryLog()
+      const old = '2026-12-20T08:00:00.000Z'
+      await log.record(delivery({ eventId: 'old-a', receivedAt: old }))
+      await log.record(delivery({ eventId: 'old-r', receivedAt: old, outcome: 'refused' }))
+      await log.record(delivery({ eventId: 'new-a' }))
+      await log.record(delivery({ eventId: 'new-r', outcome: 'refused' }))
+      await log.deleteOlderThan('2026-12-20T09:00:00.000Z')
+      const page = await log.list(query({ includeRefused: true }))
+      expect(idsOf(page)).toEqual(['new-r', 'new-a'])
+    })
+
+    it('keeps a delivery received exactly at the instant in both rings', async () => {
+      // Scenario: the cutoff is exclusive of what it names, for accepted and refused rows alike.
+      const log = createBoundedDeliveryLog()
+      const at = '2026-12-20T09:00:00.000Z'
+      await log.record(delivery({ eventId: 'at-a', receivedAt: at }))
+      await log.record(delivery({ eventId: 'at-r', receivedAt: at, outcome: 'refused' }))
+      await log.deleteOlderThan(at)
+      const page = await log.list(query({ includeRefused: true }))
+      expect(idsOf(page).sort()).toEqual(['at-a', 'at-r'])
+    })
+  })
+
   describe('newestFirst', () => {
     const entry = (receivedAt: string, position: number): Entry => ({
       position,

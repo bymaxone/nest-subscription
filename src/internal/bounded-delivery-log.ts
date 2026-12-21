@@ -1,7 +1,8 @@
 /**
  * @fileoverview The delivery log the library ships: a ring buffer in the memory of one process. It
- * never grows past its capacity, drops the oldest delivery when it is full and keeps nothing
- * across a restart. With several instances of the host each holds its own log.
+ * never grows past its capacity of accepted deliveries, drops the oldest one when it is full and
+ * keeps nothing across a restart. Refused deliveries have a ring of their own, so a flood of them
+ * cannot push an accepted delivery out. With several instances of the host each holds its own log.
  * @layer internal
  */
 import { SUBSCRIPTION_ERROR_CODES, SubscriptionError } from '@bymax-one/nest-subscription/shared'
@@ -16,12 +17,15 @@ import type {
 /** The capacity of a log made with none. */
 export const DEFAULT_DELIVERY_LOG_CAPACITY = 1000
 
+/** The most refused deliveries a log holds, or its capacity when that is smaller. */
+const MAX_REFUSED_DELIVERIES = 100
+
 /** The largest capacity a log accepts. */
 export const MAX_DELIVERY_LOG_CAPACITY = 10_000
 
 /** What a bounded log is made with. */
 export interface BoundedDeliveryLogOptions {
-  /** How many deliveries it keeps, a whole number from 1 to 10 000. Defaults to 1 000. */
+  /** How many accepted deliveries it keeps, a whole number from 1 to 10 000. Defaults to 1 000. */
   readonly capacity?: number
 }
 
@@ -100,7 +104,8 @@ function frozenCopy(delivery: WebhookDelivery): WebhookDelivery {
  * Makes a delivery log in memory.
  *
  * @param options The capacity.
- * @returns A log that holds at most `capacity` deliveries.
+ * @returns A log that holds at most `capacity` accepted deliveries, and besides them the refused
+ *   ones of their own ring.
  * @throws {SubscriptionError} with `SUBSCRIPTION_CONFIG_INVALID` naming `capacity` when it is not
  * a whole number from 1 to 10 000.
  */
@@ -113,13 +118,18 @@ export function createBoundedDeliveryLog(
       optionPaths: ['capacity']
     })
   }
+  const refusedCapacity = Math.min(capacity, MAX_REFUSED_DELIVERIES)
   let entries: Entry[] = []
+  let refused: Entry[] = []
   let next = 0
   return {
     record(delivery: WebhookDelivery): Promise<void> {
-      entries.push({ position: next, delivery: frozenCopy(delivery) })
+      const entry = { position: next, delivery: frozenCopy(delivery) }
       next += 1
-      if (entries.length > capacity) entries.shift()
+      const isRefused = delivery.outcome === 'refused'
+      const ring = isRefused ? refused : entries
+      ring.push(entry)
+      if (ring.length > (isRefused ? refusedCapacity : capacity)) ring.shift()
       return Promise.resolve()
     },
     list(query: WebhookDeliveryQuery): Promise<WebhookDeliveryPage> {
@@ -127,7 +137,7 @@ export function createBoundedDeliveryLog(
       if (query.cursor !== null && place === null) {
         return Promise.reject(new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT))
       }
-      const wanted = entries
+      const wanted = [...entries, ...refused]
         .filter((entry) => isWanted(entry.delivery, query))
         .sort(newestFirst)
         .filter((entry) => place === null || isAfter(entry, place))
@@ -141,6 +151,7 @@ export function createBoundedDeliveryLog(
     },
     deleteOlderThan(instant: string): Promise<void> {
       entries = entries.filter((entry) => entry.delivery.receivedAt >= instant)
+      refused = refused.filter((entry) => entry.delivery.receivedAt >= instant)
       return Promise.resolve()
     }
   }

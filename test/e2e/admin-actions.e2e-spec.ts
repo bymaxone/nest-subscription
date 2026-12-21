@@ -348,7 +348,8 @@ describe('the admin actions', () => {
     ])
     expect(ADMIN_ACTIONS).toStrictEqual([
       'subscription.account.refresh',
-      'subscription.reconciliation.run'
+      'subscription.reconciliation.run',
+      'subscription.deliveries.purge'
     ])
     expect(app.get(SUBSCRIPTION_ADMIN_AUDIT, { strict: false })).toHaveProperty('record')
     await app.close()

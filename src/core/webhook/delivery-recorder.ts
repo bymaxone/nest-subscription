@@ -103,14 +103,14 @@ export class DeliveryTrace {
     return this.#sourceReads.size
   }
 
-  /** The kinds of the changes the finished reads stored, in the order the accounts were named. */
+  /** The kinds of the changes the store took from the reads, in the order the accounts were named. */
   get changeKinds(): readonly ChangeKind[] {
     return Array.from(this.#stored)
       .sort(([one], [other]) => one - other)
       .flatMap(([, changes]) => changes.map((change) => change.kind))
   }
 
-  /** Whether any finished read stored a snapshot. */
+  /** Whether the store took a snapshot from any read. */
   get isSnapshotWritten(): boolean {
     return this.#stored.size > 0
   }

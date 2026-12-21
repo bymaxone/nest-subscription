@@ -8,6 +8,7 @@ import {
   ACCOUNT_STATUSES,
   SUBSCRIPTION_ENVIRONMENTS,
   SUBSCRIPTION_ORIGINS,
+  parseInstant,
   type AccountStatus,
   type SubscriptionEnvironment,
   type SubscriptionOrigin
@@ -15,7 +16,7 @@ import {
 
 import type { AdminActor } from './admin-audit'
 import { MAX_CURSOR_LENGTH } from './admin-cursor'
-import { invalidActor, invalidCeiling, invalidInput } from './admin-errors'
+import { invalidActor, invalidCeiling, invalidField, invalidInput } from './admin-errors'
 import type { GetAccountParams } from './admin.types'
 
 /** The longest account or tenant identifier a read accepts. */
@@ -192,4 +193,24 @@ export function reconcileCallOf(params: object): ReconcileCall {
     call[name] = value
   }
   return call
+}
+
+/**
+ * The cutoff of a purge of the delivery log: an instant that is not after `now`, in the one form
+ * the log compares. A purge reaches back from a moment that has passed, never ahead of it.
+ *
+ * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` naming `before` for a value that is
+ * not a text instant, or that is after `now`.
+ */
+export function purgeCutoffOf(params: object, now: Date): string {
+  const given: unknown = Reflect.get(params, 'before')
+  if (typeof given !== 'string') throw invalidField('before')
+  let instant: number
+  try {
+    instant = parseInstant(given)
+  } catch {
+    throw invalidField('before')
+  }
+  if (instant > now.getTime()) throw invalidField('before')
+  return new Date(instant).toISOString()
 }

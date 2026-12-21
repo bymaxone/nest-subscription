@@ -11,6 +11,7 @@ import {
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_SOURCE,
   SUBSCRIPTION_STORE,
+  PURGE_DELIVERIES,
   REFRESH_REPORTING,
   SubscriptionError,
   encodeAccountKey,
@@ -139,6 +140,19 @@ export class SubscriptionService implements SubscriptionActions {
    */
   [REFRESH_REPORTING](account: AccountReference): Promise<Reported> {
     return this.#refreshReporting(account)
+  }
+
+  /**
+   * Deletes the deliveries of the delivery log received before an instant.
+   *
+   * @internal For the admin actions; not part of the public API.
+   */
+  async [PURGE_DELIVERIES](before: string): Promise<void> {
+    const { deliveryLog } = this.options
+    if (deliveryLog === null) {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.OPERATION_NOT_POSSIBLE)
+    }
+    await deliveryLog.deleteOlderThan(before)
   }
 
   /** One refresh asked for by a caller: the account as stored, and whether the read was taken. */
