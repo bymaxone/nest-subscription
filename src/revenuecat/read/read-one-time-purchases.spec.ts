@@ -175,6 +175,27 @@ describe('readOneTimePurchases', () => {
     )
   })
 
+  it('asks for the next page with the id of the last purchase when next_page carries no cursor', async () => {
+    // Scenario: next_page names no starting_after, so the cursor is the id of the last purchase.
+    const calls: FetchCall[] = []
+    const records = await readOneTimePurchases(
+      contextFor(
+        pagesFetch(
+          [
+            page([item({ id: 'p1' })], 'https://api.revenuecat.com/v2/x'),
+            page([item({ id: 'p2' })])
+          ],
+          calls
+        )
+      ),
+      ACCOUNT
+    )
+    expect(records.map((record) => record.purchaseId)).toStrictEqual(['p1', 'p2'])
+    expect(calls.map((call) => new URL(call.url).searchParams.get('starting_after'))).toStrictEqual(
+      [null, 'p1']
+    )
+  })
+
   it('reads only the purchases list, and never the entitlements or the active list', async () => {
     // Scenario: the purchase records need nothing the snapshot read looks up.
     const calls: FetchCall[] = []

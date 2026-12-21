@@ -31,6 +31,12 @@ describe('startWebPurchase', () => {
     expect(start).toMatchObject({ url: `${BASE}/customer_a?package_id=package_1` })
   })
 
+  it('keeps several trailing slashes of the link from doubling', () => {
+    // Scenario: the link was configured with more than one slash at its end.
+    const start = startWebPurchase(`${BASE}//`, { accountId: 'customer_a' }, 'package_1')
+    expect(start).toMatchObject({ url: `${BASE}/customer_a?package_id=package_1` })
+  })
+
   it.each([
     ['a slash', 'a/b', 'a%2Fb'],
     ['a question mark', 'a?b', 'a%3Fb'],
