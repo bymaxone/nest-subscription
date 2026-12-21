@@ -191,6 +191,7 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it('stores a sandbox purchase when the host admits them', async () => {
+    // Scenario: a sandbox purchase is reported and the host admits sandbox purchases; the store holds it.
     const { source, purchases, refresher } = harness({ allowSandbox: true })
     source.setPurchases(ACCOUNT, [purchase({ environment: 'sandbox' })])
     await refresher.refresh(ACCOUNT)
@@ -200,6 +201,7 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it('delivers no change for a purchase', async () => {
+    // Scenario: a purchase is read and stored; the change observer is not called, since a purchase is not a change.
     const { source, capture, refresher } = harness()
     source.setPurchases(ACCOUNT, [purchase()])
     const result = await refresher.refresh(ACCOUNT)
@@ -210,6 +212,7 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it('reads nothing and says so when the host has no purchase store', async () => {
+    // Scenario: the host has no purchase store; the read does nothing and the source is not asked.
     const { source, capture, refresher } = harness({ purchaseStore: null })
     const spy = jest.spyOn(source, 'readPurchases')
     const result = await refresher.refresh(ACCOUNT)
@@ -217,6 +220,7 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it('reports the read as a span of its own, named by how the read ended', async () => {
+    // Scenario: a read with tracing on; the span ends with the outcome of the read.
     const { source, refresher, spans } = harness({ traced: true })
     source.setPurchases(ACCOUNT, [purchase()])
     await refresher.refresh(ACCOUNT)
@@ -226,6 +230,7 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it('reads the list of purchases once per read of the account', async () => {
+    // Scenario: one refresh of the account; the source is asked for its purchases once.
     const { source, refresher } = harness()
     const spy = jest.spyOn(source, 'readPurchases')
     await Promise.all([refresher.refresh(ACCOUNT), refresher.refresh(ACCOUNT)])
@@ -266,6 +271,7 @@ describe('the purchase read stage of a refresh', () => {
   )
 
   it('logs a purchase the store refused past its limit, and still reports the read written', async () => {
+    // Scenario: the store refuses a purchase past its limit; the refusal is logged and the read still counts as written.
     const refusing = delegating({
       recordPurchases: (): Promise<RecordPurchasesResult> =>
         Promise.resolve({
@@ -333,6 +339,7 @@ describe('the purchase read stage of a refresh', () => {
   )
 
   it('answers a webhook as failed when the purchase store failed', async () => {
+    // Scenario: the purchase store throws while a webhook is processed; the webhook is answered as failed.
     const failing = delegating({ recordPurchases: () => Promise.reject(new Error('store down')) })
     const { source, processor } = harness({ purchaseStore: failing })
     source.setPurchases(ACCOUNT, [purchase()])
@@ -349,6 +356,7 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it('answers a webhook as failed when the purchase read failed, and processed when it did not', async () => {
+    // Scenario: a webhook whose purchase read fails, then one whose read does not; failed first, then processed.
     const { source, processor } = harness()
     const notification = {
       eventId: 'evt-1',

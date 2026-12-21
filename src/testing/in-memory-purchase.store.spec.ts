@@ -112,6 +112,7 @@ describe('InMemoryPurchaseStore', () => {
   })
 
   it('answers an empty page for a cursor past the last purchase, and the first page for one it did not make', async () => {
+    // Scenario: a cursor past the last purchase, and one the store did not make; the first gives an empty page and the second the first page.
     const store = new InMemoryPurchaseStore()
     await store.recordPurchases({ accountId: 'acc_1' }, [base({ purchaseId: 'a' })])
     const past = Buffer.from(['0001-01-01T00:00:00.000Z', 's', 'a'].join('\u0000')).toString(

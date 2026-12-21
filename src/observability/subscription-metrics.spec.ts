@@ -207,6 +207,7 @@ describe('SubscriptionMetrics events', () => {
   })
 
   it('counts a purchase read by its outcome and each purchase by its state', async () => {
+    // Scenario: a read that wrote and a read that failed, with purchases of each state; the counters hold each outcome and state.
     const { registry, metrics } = registered()
     await metrics.observer.onPurchaseRead?.({
       outcome: 'written',
