@@ -6,6 +6,7 @@
 import type {
   AccountStatus,
   NonRenewingPurchaseRecord,
+  OneTimePurchaseRecord,
   SubscriptionChange,
   SubscriptionEnvironment,
   SubscriptionRecord,
@@ -20,6 +21,8 @@ import type {
   ManagedRecord,
   ManagementOperation,
   OperationResult,
+  PurchaseStart,
+  PurchaseStartRequest,
   SourceCapabilities,
   SourceDescription,
   SourceNotification,
@@ -196,6 +199,12 @@ export type SourceShape = Expect<
         extension: ExtendRequest
       ): Promise<OperationResult>
       refund?(account: AccountReference, target: ManagedRecord): Promise<OperationResult>
+      readPurchases?(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]>
+      startPurchase?(
+        account: AccountReference,
+        productReference: string,
+        request: PurchaseStartRequest
+      ): Promise<PurchaseStart>
     }
   >
 >

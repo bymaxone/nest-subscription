@@ -28,3 +28,6 @@ export const SUBSCRIPTION_CACHE = Symbol('SUBSCRIPTION_CACHE')
 
 /** Token of the host's optional observer. */
 export const SUBSCRIPTION_OBSERVER = Symbol('SUBSCRIPTION_OBSERVER')
+
+/** Token of the optional purchase store (a `PurchaseStore`). */
+export const SUBSCRIPTION_PURCHASE_STORE = Symbol('SUBSCRIPTION_PURCHASE_STORE')

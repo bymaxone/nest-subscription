@@ -9,47 +9,57 @@ import { decodeAccountKey, encodeAccountKey } from './account-key'
 import * as entry from './index'
 import * as tokens from './tokens'
 
+/** Every name the internal entry point exports. */
+const NAMES = [
+  'DEFAULT_DELIVERY_LOG_CAPACITY',
+  'DEFAULT_RECONCILE_BATCH_SIZE',
+  'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+  'MAX_DELIVERY_LOG_CAPACITY',
+  'MAX_EVENT_ID_LENGTH',
+  'MAX_PURCHASE_KEY_LENGTH',
+  'MAX_PURCHASE_OCCURRENCES',
+  'PURGE_DELIVERIES',
+  'REFRESH_REPORTING',
+  'RUN_CONTROL',
+  'ReconciliationLog',
+  'SECRET_PLACEHOLDER',
+  'SUBSCRIPTION_ACTIONS',
+  'SUBSCRIPTION_CACHE',
+  'SUBSCRIPTION_CLOCK',
+  'SUBSCRIPTION_OBSERVER',
+  'SUBSCRIPTION_OPTIONS',
+  'SUBSCRIPTION_PURCHASE_STORE',
+  'SUBSCRIPTION_SOURCE',
+  'SUBSCRIPTION_STORE',
+  'Secret',
+  'SubscriptionError',
+  'WEBHOOK_DELIVERY_OUTCOMES',
+  'ageOf',
+  'createBoundedDeliveryLog',
+  'decodeAccountKey',
+  'deliveryHashOf',
+  'encodeAccountKey',
+  'hasTenant',
+  'hashAccountKey',
+  'isPurchaseIdWithinKey',
+  'isSnapshotFor',
+  'isStale',
+  'isWellFormed',
+  'isWithinTolerance',
+  'maxPurchaseIdLength',
+  'planPurchaseEvents',
+  'purchaseIdempotencyKey',
+  'storeCapabilities',
+  'timerWait',
+  'toSnapshotView',
+  'withDeadline'
+]
+
 describe('internal entry point', () => {
   it('exports exactly the names it promises', () => {
     // Scenario: the entry point is loaded by its relative path; a name exported without its own
     // test would appear here and fail the case, and a re-export must be the module's own value.
-    expect(Object.keys(entry).sort()).toEqual([
-      'DEFAULT_DELIVERY_LOG_CAPACITY',
-      'DEFAULT_RECONCILE_BATCH_SIZE',
-      'DEFAULT_RECONCILE_CALLS_PER_SECOND',
-      'MAX_DELIVERY_LOG_CAPACITY',
-      'MAX_EVENT_ID_LENGTH',
-      'PURGE_DELIVERIES',
-      'REFRESH_REPORTING',
-      'RUN_CONTROL',
-      'ReconciliationLog',
-      'SECRET_PLACEHOLDER',
-      'SUBSCRIPTION_ACTIONS',
-      'SUBSCRIPTION_CACHE',
-      'SUBSCRIPTION_CLOCK',
-      'SUBSCRIPTION_OBSERVER',
-      'SUBSCRIPTION_OPTIONS',
-      'SUBSCRIPTION_SOURCE',
-      'SUBSCRIPTION_STORE',
-      'Secret',
-      'SubscriptionError',
-      'WEBHOOK_DELIVERY_OUTCOMES',
-      'ageOf',
-      'createBoundedDeliveryLog',
-      'decodeAccountKey',
-      'deliveryHashOf',
-      'encodeAccountKey',
-      'hasTenant',
-      'hashAccountKey',
-      'isSnapshotFor',
-      'isStale',
-      'isWellFormed',
-      'isWithinTolerance',
-      'storeCapabilities',
-      'timerWait',
-      'toSnapshotView',
-      'withDeadline'
-    ])
+    expect(Object.keys(entry).sort()).toEqual(NAMES)
     expect(entry.SubscriptionError).toBe(SubscriptionError)
     expect(entry.encodeAccountKey).toBe(encodeAccountKey)
     expect(entry.decodeAccountKey).toBe(decodeAccountKey)

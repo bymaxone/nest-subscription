@@ -95,3 +95,39 @@ export const CHANGE_KINDS = Object.freeze([
 
 /** One of the values of {@link CHANGE_KINDS}. */
 export type ChangeKind = (typeof CHANGE_KINDS)[number]
+
+/**
+ * The states of a one-time purchase. `pending` is a delayed payment the source has not settled;
+ * credit is never granted for it.
+ */
+export const ONE_TIME_PURCHASE_STATUSES = Object.freeze([
+  'pending',
+  'completed',
+  'reversed'
+] as const)
+
+/** One of the values of {@link ONE_TIME_PURCHASE_STATUSES}. */
+export type OneTimePurchaseStatus = (typeof ONE_TIME_PURCHASE_STATUSES)[number]
+
+/** How a one-time purchase was taken back, as far as the source tells the cases apart. */
+export const PURCHASE_REVERSAL_KINDS = Object.freeze([
+  'refunded',
+  'charged_back',
+  'revoked'
+] as const)
+
+/** One of the values of {@link PURCHASE_REVERSAL_KINDS}. */
+export type PurchaseReversalKind = (typeof PURCHASE_REVERSAL_KINDS)[number]
+
+/**
+ * The deliveries a purchase can cause: a completed purchase to fulfil, a fulfilled one to take
+ * back, and a reversal the source undid, so the credit is given again.
+ */
+export const PURCHASE_DELIVERY_KINDS = Object.freeze([
+  'purchased',
+  'reversed',
+  'reinstated'
+] as const)
+
+/** One of the values of {@link PURCHASE_DELIVERY_KINDS}. */
+export type PurchaseDeliveryKind = (typeof PURCHASE_DELIVERY_KINDS)[number]

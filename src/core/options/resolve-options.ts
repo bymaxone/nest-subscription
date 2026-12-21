@@ -66,6 +66,8 @@ function build(input: SubscriptionOptionsInput): ResolvedSubscriptionOptions {
     tracer: input.tracer ?? null,
     logger: input.logger ?? new Logger(LOGGER_CONTEXT),
     eventRetentionMs: input.eventRetentionMs ?? DEFAULT_EVENT_RETENTION_MS,
+    purchaseStore: input.purchaseStore ?? null,
+    onPurchase: input.onPurchase ?? null,
     deliveryLog: input.deliveryLog ?? null,
     deliveryRetentionMs: input.deliveryRetentionMs ?? DEFAULT_DELIVERY_RETENTION_MS,
     accountHashSalt:

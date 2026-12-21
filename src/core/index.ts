@@ -3,10 +3,13 @@
  * @layer core
  */
 export {
+  MAX_PURCHASE_KEY_LENGTH,
+  MAX_PURCHASE_OCCURRENCES,
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OBSERVER,
   SUBSCRIPTION_OPTIONS,
+  SUBSCRIPTION_PURCHASE_STORE,
   SUBSCRIPTION_SOURCE,
   SECRET_PLACEHOLDER,
   SUBSCRIPTION_STORE,
@@ -15,7 +18,10 @@ export {
   decodeAccountKey,
   createBoundedDeliveryLog,
   encodeAccountKey,
-  hashAccountKey
+  hashAccountKey,
+  maxPurchaseIdLength,
+  planPurchaseEvents,
+  purchaseIdempotencyKey
 } from '@bymax-one/nest-subscription/internal'
 export type {
   AccountListQuery,
@@ -28,12 +34,23 @@ export type {
   ManagedRecord,
   ManagementOperation,
   OperationResult,
+  PendingPurchaseDelivery,
+  PurchaseEvent,
+  PurchasePage,
+  PurchaseQuery,
+  PurchaseRefusal,
+  PurchaseRefusalReason,
+  PurchaseStart,
+  PurchaseStartRequest,
+  PurchaseStore,
+  RecordPurchasesResult,
   SecretInput,
   SnapshotTrigger,
   SnapshotWriteContext,
   SourceCapabilities,
   SourceNotification,
   StoredAccountRow,
+  StoredPurchase,
   StoredSnapshot,
   SubscriptionSource,
   SubscriptionStore,
@@ -42,6 +59,9 @@ export type {
 } from '@bymax-one/nest-subscription/internal'
 export {
   ACCOUNT_STATUSES,
+  ONE_TIME_PURCHASE_STATUSES,
+  PURCHASE_DELIVERY_KINDS,
+  PURCHASE_REVERSAL_KINDS,
   SUBSCRIPTION_ERROR_CODES,
   SUBSCRIPTION_LOG_CODES,
   summarizeSnapshot
@@ -53,6 +73,12 @@ export type {
   EmptySnapshotInput,
   EntitlementResolution,
   EntitlementState,
+  OneTimePurchaseRecord,
+  OneTimePurchaseStatus,
+  PurchaseAmount,
+  PurchaseDeliveryKind,
+  PurchaseReversal,
+  PurchaseReversalKind,
   SourceCustomerReference,
   SubscriptionChange,
   SubscriptionEnvironment,
@@ -73,6 +99,8 @@ export type {
   SubscriptionCache,
   SubscriptionChangeHook,
   SubscriptionChangeNotification,
+  SubscriptionPurchaseDelivery,
+  SubscriptionPurchaseHook,
   SubscriptionFailPolicy,
   SubscriptionModuleAsyncOptions,
   SubscriptionModuleOptions,

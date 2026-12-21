@@ -107,6 +107,29 @@ describe('FakeSubscriptionSource reads', () => {
     ).toEqual([])
   })
 
+  it('returns the purchases a test set, for that account only, and none for an unknown one', async () => {
+    // Scenario: purchases are scripted per account like state, and an account nobody set has none.
+    const source = new FakeSubscriptionSource({ clock })
+    const purchases = [
+      {
+        purchaseId: 'p1',
+        accountId: 'acc_1',
+        source: 'fake',
+        productReference: 'sku',
+        quantity: 1,
+        amount: null,
+        environment: 'production' as const,
+        origin: 'web' as const,
+        purchasedAt: '2026-03-01T11:00:00.000Z',
+        status: 'completed' as const,
+        reversal: null
+      }
+    ]
+    source.setPurchases({ accountId: 'acc_1' }, purchases)
+    expect(await source.readPurchases({ accountId: 'acc_1' })).toBe(purchases)
+    expect(await source.readPurchases({ accountId: 'acc_2' })).toEqual([])
+  })
+
   it('counts reads per account and in all', async () => {
     // Scenario: later phases assert zero source calls; the counters say how many there were.
     const source = new FakeSubscriptionSource({ clock })

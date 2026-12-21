@@ -5,6 +5,9 @@
 import * as internal from '@bymax-one/nest-subscription/internal'
 import {
   ACCOUNT_STATUSES,
+  ONE_TIME_PURCHASE_STATUSES,
+  PURCHASE_DELIVERY_KINDS,
+  PURCHASE_REVERSAL_KINDS,
   resolveEntitlements,
   summarizeSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -26,6 +29,7 @@ import {
 
 /** The helpers the entry points share through the internal bundle, which the root does not offer. */
 const HELPERS: ReadonlySet<string> = new Set([
+  'isPurchaseIdWithinKey',
   'isSnapshotFor',
   'storeCapabilities',
   'DEFAULT_DELIVERY_LOG_CAPACITY',
@@ -57,6 +61,11 @@ describe('core entry point', () => {
     expect(Object.keys(entry).sort()).toEqual([
       'ACCOUNT_STATUSES',
       'EntitlementGuard',
+      'MAX_PURCHASE_KEY_LENGTH',
+      'MAX_PURCHASE_OCCURRENCES',
+      'ONE_TIME_PURCHASE_STATUSES',
+      'PURCHASE_DELIVERY_KINDS',
+      'PURCHASE_REVERSAL_KINDS',
       'RequiresEntitlement',
       'SECRET_PLACEHOLDER',
       'SUBSCRIPTION_CACHE',
@@ -65,6 +74,7 @@ describe('core entry point', () => {
       'SUBSCRIPTION_LOG_CODES',
       'SUBSCRIPTION_OBSERVER',
       'SUBSCRIPTION_OPTIONS',
+      'SUBSCRIPTION_PURCHASE_STORE',
       'SUBSCRIPTION_SOURCE',
       'SUBSCRIPTION_STORE',
       'Secret',
@@ -78,6 +88,9 @@ describe('core entry point', () => {
       'diffSnapshots',
       'encodeAccountKey',
       'hashAccountKey',
+      'maxPurchaseIdLength',
+      'planPurchaseEvents',
+      'purchaseIdempotencyKey',
       'resolveOptions',
       'summarizeSnapshot',
       'toHttpAnswer',
@@ -91,6 +104,9 @@ describe('core entry point', () => {
     expect(entry.SUBSCRIPTION_ERROR_CODES).toBe(SUBSCRIPTION_ERROR_CODES)
     expect(entry.SUBSCRIPTION_LOG_CODES).toBe(SUBSCRIPTION_LOG_CODES)
     expect(entry.ACCOUNT_STATUSES).toBe(ACCOUNT_STATUSES)
+    expect(entry.ONE_TIME_PURCHASE_STATUSES).toBe(ONE_TIME_PURCHASE_STATUSES)
+    expect(entry.PURCHASE_DELIVERY_KINDS).toBe(PURCHASE_DELIVERY_KINDS)
+    expect(entry.PURCHASE_REVERSAL_KINDS).toBe(PURCHASE_REVERSAL_KINDS)
     expect(entry.summarizeSnapshot).toBe(summarizeSnapshot)
     expect(entry.resolveOptions).toBe(resolveOptions)
     expect(entry.validateOptions).toBe(validateOptions)

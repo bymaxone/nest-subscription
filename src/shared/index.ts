@@ -6,6 +6,9 @@
 export {
   ACCOUNT_STATUSES,
   CHANGE_KINDS,
+  ONE_TIME_PURCHASE_STATUSES,
+  PURCHASE_DELIVERY_KINDS,
+  PURCHASE_REVERSAL_KINDS,
   SUBSCRIPTION_ENVIRONMENTS,
   SUBSCRIPTION_ORIGINS,
   SUBSCRIPTION_STATUSES,
@@ -14,6 +17,9 @@ export {
 export type {
   AccountStatus,
   ChangeKind,
+  OneTimePurchaseStatus,
+  PurchaseDeliveryKind,
+  PurchaseReversalKind,
   SubscriptionEnvironment,
   SubscriptionOrigin,
   SubscriptionStatus,
@@ -27,6 +33,7 @@ export type {
   SubscriptionSnapshot
 } from './snapshot.types'
 export type { SubscriptionChange } from './change.types'
+export type { OneTimePurchaseRecord, PurchaseAmount, PurchaseReversal } from './purchase.types'
 export { SUBSCRIPTION_ERROR_CODES } from './error-codes'
 export type { SubscriptionErrorCode } from './error-codes'
 export { SUBSCRIPTION_LOG_CODES } from './log-codes'

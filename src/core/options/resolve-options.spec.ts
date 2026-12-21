@@ -10,6 +10,7 @@ import { inspect } from 'node:util'
 import { Secret, createBoundedDeliveryLog } from '@bymax-one/nest-subscription/internal'
 import {
   FakeSubscriptionSource,
+  InMemoryPurchaseStore,
   InMemorySubscriptionStore
 } from '@bymax-one/nest-subscription/testing'
 import {
@@ -146,6 +147,17 @@ describe('resolveOptions', () => {
       recordRefusedDeliveries: false,
       deliveryRetentionMs: 604_800_000
     })
+  })
+
+  it('carries the purchase store and hook, and defaults both to null', () => {
+    // Scenario: both are set, then neither is.
+    const purchaseStore = new InMemoryPurchaseStore()
+    const onPurchase = (): void => undefined
+    expect(resolveOptions({ ...minimal(), purchaseStore, onPurchase })).toMatchObject({
+      purchaseStore,
+      onPurchase
+    })
+    expect(resolveOptions(minimal())).toMatchObject({ purchaseStore: null, onPurchase: null })
   })
 
   it('carries the multi-tenant switch and the webhook deadline', () => {

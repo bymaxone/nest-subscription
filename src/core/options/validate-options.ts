@@ -40,6 +40,14 @@ export const STORE_METHODS = [
 /** The methods of the optional delivery log. */
 export const DELIVERY_LOG_METHODS = ['record', 'list', 'deleteOlderThan'] as const
 
+/** The methods of the optional purchase store. */
+export const PURCHASE_STORE_METHODS = [
+  'recordPurchases',
+  'listPurchases',
+  'listUnacknowledged',
+  'acknowledge'
+] as const
+
 /** The methods of the optional cache. */
 export const CACHE_METHODS = ['get', 'set', 'delete'] as const
 
@@ -161,6 +169,22 @@ const controllerTenantRule: Rule = (options) =>
     ? 'webhookController'
     : undefined
 
+/** The purchase hook has a store to read from: without one it would never be called. */
+const purchaseHookRule: Rule = (options) =>
+  read(options, 'onPurchase') !== undefined && read(options, 'purchaseStore') === undefined
+    ? 'onPurchase'
+    : undefined
+
+/** A purchase store needs a source that can read purchases, or nothing would ever fill it. */
+const purchaseSourceRule: Rule = (options) => {
+  const source = read(options, 'source')
+  return read(options, 'purchaseStore') !== undefined &&
+    isObject(source) &&
+    typeof Reflect.get(source, 'readPurchases') !== 'function'
+    ? 'purchaseStore'
+    : undefined
+}
+
 /** Every rule, in the order the offending options are reported. */
 const RULES: readonly Rule[] = [
   required('source', isSource),
@@ -172,6 +196,10 @@ const RULES: readonly Rule[] = [
   optional('maxSnapshotAgeMs', isPositiveDuration),
   optional('cacheTtlMs', isPositiveSafeInteger),
   optional('eventRetentionMs', isPositiveSafeInteger),
+  optional('purchaseStore', (value) => hasMethods(value, PURCHASE_STORE_METHODS)),
+  optional('onPurchase', (value) => typeof value === 'function'),
+  purchaseHookRule,
+  purchaseSourceRule,
   optional('deliveryLog', (value) => hasMethods(value, DELIVERY_LOG_METHODS)),
   optional('deliveryRetentionMs', isPositiveSafeInteger),
   optional('accountHashSalt', isSecretInput),

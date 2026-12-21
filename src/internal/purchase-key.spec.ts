@@ -1,0 +1,64 @@
+/**
+ * @fileoverview Pins the idempotency key of a purchase delivery and the bounds that keep it within
+ * 200 characters: the occurrence cap, the longest identifier of a source, and the rows at the exact
+ * limit and one past it.
+ * @layer internal
+ */
+import {
+  MAX_PURCHASE_KEY_LENGTH,
+  MAX_PURCHASE_OCCURRENCES,
+  isPurchaseIdWithinKey,
+  maxPurchaseIdLength,
+  purchaseIdempotencyKey
+} from './purchase-key'
+
+describe('the purchase key bounds', () => {
+  it('fixes the key at 200 characters and the occurrences at 20', () => {
+    // Scenario: both numbers are part of the contract with a host's ledger.
+    expect(MAX_PURCHASE_KEY_LENGTH).toBe(200)
+    expect(MAX_PURCHASE_OCCURRENCES).toBe(20)
+  })
+
+  it('leaves 175 characters of identifier to a ten-character source', () => {
+    // Scenario: 200 less `reinstated:` (11), the source (10), `:` (1) and `:20` (3).
+    expect(maxPurchaseIdLength('revenuecat')).toBe(175)
+  })
+
+  it('shrinks the identifier by one for each character of the source', () => {
+    // Scenario: the source name sits inside every key.
+    expect(maxPurchaseIdLength('a')).toBe(184)
+    expect(maxPurchaseIdLength('ab')).toBe(183)
+  })
+
+  it('keeps the longest key of the longest identifier at exactly 200 characters', () => {
+    // Scenario: the row at the exact limit, for the longest kind at the largest occurrence.
+    const id = 'x'.repeat(maxPurchaseIdLength('revenuecat'))
+    expect(purchaseIdempotencyKey('reinstated', 'revenuecat', id, 20)).toHaveLength(200)
+    expect(isPurchaseIdWithinKey('revenuecat', id)).toBe(true)
+  })
+
+  it('refuses an identifier one character past the limit', () => {
+    // Scenario: the row at the limit plus one; its longest key would be 201 characters.
+    const id = 'x'.repeat(maxPurchaseIdLength('revenuecat') + 1)
+    expect(purchaseIdempotencyKey('reinstated', 'revenuecat', id, 20)).toHaveLength(201)
+    expect(isPurchaseIdWithinKey('revenuecat', id)).toBe(false)
+  })
+
+  it('refuses an empty identifier and a source with no room left', () => {
+    // Scenario: nothing fits when the identifier is empty or the source alone fills the key.
+    expect(isPurchaseIdWithinKey('revenuecat', '')).toBe(false)
+    expect(isPurchaseIdWithinKey('s'.repeat(190), 'a')).toBe(false)
+  })
+
+  it('builds the key of a purchased delivery with no occurrence suffix', () => {
+    // Scenario: a purchase is delivered once, so its key has no suffix whatever n is given.
+    expect(purchaseIdempotencyKey('purchased', 'rc', 'p1', 1)).toBe('purchased:rc:p1')
+    expect(purchaseIdempotencyKey('purchased', 'rc', 'p1', 7)).toBe('purchased:rc:p1')
+  })
+
+  it('builds the key of a reversed and a reinstated delivery with its occurrence', () => {
+    // Scenario: each reversal and each reinstatement has a key of its own.
+    expect(purchaseIdempotencyKey('reversed', 'rc', 'p1', 1)).toBe('reversed:rc:p1:1')
+    expect(purchaseIdempotencyKey('reinstated', 'rc', 'p1', 12)).toBe('reinstated:rc:p1:12')
+  })
+})

@@ -217,6 +217,38 @@ LIMIT $2
 
 The keys whose snapshot was fetched before the instant, paged like the pending listing. The library refreshes the keys of a page before it asks for the next one, and a refreshed key leaves the listing; the cursor is a key and not an offset, so no key that still qualifies is skipped.
 
+## The purchase store
+
+A host that sets `purchaseStore` provides a second port, `PurchaseStore`, for one-time purchases. The in-memory `InMemoryPurchaseStore` of the `testing` subpath is its reference behaviour, and `purchaseStoreConformanceCases()` is its suite. The fixture of this repository does not implement it over PostgreSQL, so the schema below is a shape to start from, not a statement the suite has run. Run the conformance suite against your own implementation.
+
+```sql
+CREATE TABLE subscription_purchase (
+  source       text COLLATE "C" NOT NULL,
+  purchase_id  text COLLATE "C" NOT NULL,
+  account_id   text        NOT NULL,
+  tenant_id    text,
+  purchased_at timestamptz NOT NULL,
+  record       jsonb       NOT NULL,
+  PRIMARY KEY (source, purchase_id)
+);
+
+CREATE TABLE subscription_purchase_event (
+  source          text COLLATE "C" NOT NULL,
+  purchase_id     text COLLATE "C" NOT NULL,
+  kind            text        NOT NULL,
+  n               integer     NOT NULL,
+  acknowledged_at timestamptz,
+  PRIMARY KEY (source, purchase_id, kind, n)
+);
+```
+
+- `recordPurchases` judges each purchase alone. The first read of a completed purchase owes `purchased`; a reversal owes `reversed`, a completion after it owes `reinstated`. Reading the same state again owes nothing. A first read of a reversed purchase owes `purchased` and then `reversed`.
+- `listUnacknowledged` returns only the next owed delivery of each purchase, oldest purchase first. A delivery is owed only when every earlier one of its purchase was acknowledged, so the host never sees a reversal before its purchase.
+- The idempotency key of a delivery is `purchased:<source>:<purchaseId>` for the first, and `<kind>:<source>:<purchaseId>:<n>` for the others, where `n` counts the deliveries of that kind from 1. The whole key is at most 200 characters, so a purchase identifier is at most `200 - 10 - 1 - len(source) - 1 - 3` characters (175 for `revenuecat`). A longer one is refused as `identifier_too_long` and nothing is stored for it.
+- A purchase may be reversed at most 20 times. The 21st reversal is refused as `occurrence_limit`, and the store keeps the record as it last was delivered. A `reinstated` always follows a reversal, so it cannot pass the bound first.
+- A purchase that was delivered cannot go back to `pending`; that read is refused as `status_regressed` and the stored record is kept.
+- The listing is newest first, by keyset on the purchase instant, the source and the identifier, with the same byte-order collation as the snapshot key.
+
 ## Limits of this reference
 
 - It is a reference, not a hardened product. The statements were run against PostgreSQL 17 with one driver. Run the conformance suite against the database version, the driver and the pool configuration you deploy.

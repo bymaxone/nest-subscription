@@ -10,7 +10,7 @@ describe('SUBSCRIPTION_ERROR_CODES', () => {
 
   it('covers each case the specification names, and no other', () => {
     // Scenario: refused webhook, unknown account, unauthenticated request, entitlement required, no access, source
-    // unavailable, operation not possible, the configuration errors, invalid input, an unreadable store and the three refusals of an admin action.
+    // unavailable, operation not possible, the configuration errors, invalid input, an unreadable store and the three refusals of an admin action and a purchase method without a purchase store.
     expect(SUBSCRIPTION_ERROR_CODES).toStrictEqual({
       WEBHOOK_REFUSED: 'SUBSCRIPTION_WEBHOOK_REFUSED',
       ACCOUNT_UNKNOWN: 'SUBSCRIPTION_ACCOUNT_UNKNOWN',
@@ -25,7 +25,8 @@ describe('SUBSCRIPTION_ERROR_CODES', () => {
       STORE_UNAVAILABLE: 'SUBSCRIPTION_STORE_UNAVAILABLE',
       RECONCILIATION_IN_PROGRESS: 'SUBSCRIPTION_RECONCILIATION_IN_PROGRESS',
       AUDIT_UNAVAILABLE: 'SUBSCRIPTION_AUDIT_UNAVAILABLE',
-      AUDIT_FAILED: 'SUBSCRIPTION_AUDIT_FAILED'
+      AUDIT_FAILED: 'SUBSCRIPTION_AUDIT_FAILED',
+      PURCHASES_UNAVAILABLE: 'SUBSCRIPTION_PURCHASES_UNAVAILABLE'
     })
   })
 

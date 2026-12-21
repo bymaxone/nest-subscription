@@ -5,6 +5,7 @@
  */
 import type {
   NonRenewingPurchaseRecord,
+  OneTimePurchaseRecord,
   SubscriptionEnvironment,
   SubscriptionRecord,
   SubscriptionSnapshot
@@ -118,6 +119,22 @@ export interface SourceDescription {
   readonly requestTimeoutMs: number | null
 }
 
+/** What a caller asks when it starts a purchase. */
+export interface PurchaseStartRequest {
+  /** Where the source sends the person after paying, when it can. */
+  readonly returnUrl?: string | undefined
+}
+
+/**
+ * How a purchase can be started. `web` carries a link the person opens; `device_only` says the
+ * product can only be bought on the store of the device, named by its origin; `unavailable` says
+ * the source offers no way to start it from a server.
+ */
+export type PurchaseStart =
+  | { readonly kind: 'web'; readonly url: string; readonly expiresAt: string | null }
+  | { readonly kind: 'device_only'; readonly origin: string }
+  | { readonly kind: 'unavailable' }
+
 /**
  * The one interface every adapter implements. The two adapters the library ships and an adapter a
  * host writes are registered the same way and use no private entry.
@@ -189,4 +206,22 @@ export interface SubscriptionSource {
 
   /** Asks the source to refund a subscription or a purchase. An adapter without it omits it. */
   refund?(account: AccountReference, target: ManagedRecord): Promise<OperationResult>
+
+  /**
+   * Reads every one-time purchase of one account. An account the source does not know has none.
+   * Each record's `accountId` and `tenantId` are those of the account asked for, its `source` is
+   * this adapter's `name`, and every instant is ISO 8601 with a zone. A source that cannot be
+   * reached rejects. An adapter that sells no one-time purchase omits it.
+   */
+  readPurchases?(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]>
+
+  /**
+   * Starts the purchase of a product for the account and says how it continues. It changes
+   * nothing at the source until the person pays. An adapter without it omits it.
+   */
+  startPurchase?(
+    account: AccountReference,
+    productReference: string,
+    request: PurchaseStartRequest
+  ): Promise<PurchaseStart>
 }

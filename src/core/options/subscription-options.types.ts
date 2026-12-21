@@ -7,13 +7,19 @@ import type { InjectionToken, ModuleMetadata } from '@nestjs/common'
 
 import type {
   Clock,
+  PurchaseStore,
   Secret,
   SecretInput,
   SubscriptionSource,
   SubscriptionStore,
   WebhookDeliveryLog
 } from '@bymax-one/nest-subscription/internal'
-import type { SubscriptionChange, SubscriptionSnapshot } from '@bymax-one/nest-subscription/shared'
+import type {
+  OneTimePurchaseRecord,
+  PurchaseDeliveryKind,
+  SubscriptionChange,
+  SubscriptionSnapshot
+} from '@bymax-one/nest-subscription/shared'
 
 import type { AccountResolver } from '../guard/account-resolver.types'
 import type { SubscriptionLogger } from '../logging/subscription-logger'
@@ -43,6 +49,27 @@ export interface SubscriptionChangeNotification {
 
 /** The hook the host supplies to be told about changes. */
 export type SubscriptionChangeHook = (notification: SubscriptionChangeNotification) => unknown
+
+/**
+ * What the host's purchase hook receives for one delivery. Delivery is at least once: the same
+ * `key` can arrive again until the hook returns without throwing, so the reaction must be
+ * idempotent on it. Use `key` as the idempotency key of the ledger entry.
+ */
+export interface SubscriptionPurchaseDelivery {
+  /** The idempotency key, at most 200 characters, the same on every redelivery of this delivery. */
+  readonly key: string
+  /** `purchased` to fulfil, `reversed` to take back, `reinstated` to give again. */
+  readonly kind: PurchaseDeliveryKind
+  /** The 1-based occurrence of `kind` for the purchase. */
+  readonly n: number
+  /** The purchase as last read from the source. */
+  readonly purchase: OneTimePurchaseRecord
+  /** Whether the hook was already offered this delivery. */
+  readonly redelivery: boolean
+}
+
+/** The hook the host supplies to fulfil, reverse and reinstate one-time purchases. */
+export type SubscriptionPurchaseHook = (delivery: SubscriptionPurchaseDelivery) => unknown
 
 /**
  * The cache the host may provide. It stores strings, so the library never depends on a cache
@@ -146,6 +173,18 @@ export interface SubscriptionOptionsInput {
    */
   readonly deliveryLog?: WebhookDeliveryLog
   /**
+   * Where the library keeps one-time purchases and what it owes the host for each. Defaults to
+   * none, and then a purchase method answers `SUBSCRIPTION_PURCHASES_UNAVAILABLE`. The source must
+   * implement `readPurchases`. `@bymax-one/nest-subscription/testing` ships an in-memory one.
+   */
+  readonly purchaseStore?: PurchaseStore
+  /**
+   * Called once per delivery a purchase owes: fulfil it, take it back or give it again. It must
+   * be idempotent on the delivery's `key`, since it is called again until it returns without
+   * throwing. Needs `purchaseStore`.
+   */
+  readonly onPurchase?: SubscriptionPurchaseHook
+  /**
    * How long a delivery is kept, in milliseconds, a positive safe integer. Defaults to 7 days.
    * Each reconciliation run forgets older deliveries; the library starts no timer for it.
    */
@@ -248,6 +287,10 @@ export interface ResolvedSubscriptionOptions {
   readonly logger: SubscriptionLogger
   /** How long processed event identifiers are kept, in milliseconds. */
   readonly eventRetentionMs: number
+  /** The purchase store, or `null` when the host set none. */
+  readonly purchaseStore: PurchaseStore | null
+  /** The purchase hook, or `null` when the host set none. */
+  readonly onPurchase: SubscriptionPurchaseHook | null
   /** The delivery log, or `null` when the host set none. */
   readonly deliveryLog: WebhookDeliveryLog | null
   /** How long a delivery is kept, in milliseconds. */
