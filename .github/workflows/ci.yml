@@ -70,6 +70,9 @@ jobs:
       run-format-check: true
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # The type-resolution check, the entry-point load and the size budget, run on the packed tarball.
+      # release.yml runs the same script.
+      package-gates-command: pnpm check:package
       # Type-check and unit tests again, with each peer named here installed at the lowest version
       # its range in `peerDependencies` declares.
       peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @nestjs/common @nestjs/core @opentelemetry/api @prometheus-io/client'
@@ -142,6 +145,18 @@ jobs:
             pnpm check:file-length --base "origin/$BASE_REF"
           else
             pnpm check:file-length
+          fi
+      - name: Every test carries a comment
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A pull request is also compared with the baseline on its base branch, so the baseline it
+          # carries cannot admit a test it adds. A base revision without the file counts as an empty
+          # baseline, which the change that adds the file cannot pass, so it runs without the flag.
+          if [ -n "$BASE_REF" ] && git cat-file -e "origin/$BASE_REF:scripts/test-comment-baseline.json"; then
+            pnpm check:test-comments --base "origin/$BASE_REF"
+          else
+            pnpm check:test-comments
           fi
       - name: Functions and test bodies stay within the length limit
         env:
