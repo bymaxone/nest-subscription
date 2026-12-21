@@ -64,8 +64,8 @@ function complete(events: readonly PurchaseEvent[]): readonly PurchaseEvent[] {
  *   then `reversed`, so a ledger that credits and debits by key ends at zero.
  * - A reversal after a completion owes the next `reversed`; a completion after a reversal owes the
  *   next `reinstated`. Reading the same state again owes nothing.
- * - An identifier that would push a key past 200 characters or holds a control character, and a
- *   21st `reversed`, are refused,
+ * - An identifier that would push a key past 200 characters or holds a control character or a lone
+ *   surrogate, and a 21st `reversed`, are refused,
  *   and the store keeps what it held. No `reinstated` can be the 21st: each follows a reversal.
  *
  * @param held The events the store already holds for the purchase; empty for a new one.

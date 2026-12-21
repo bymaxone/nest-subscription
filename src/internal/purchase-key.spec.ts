@@ -82,4 +82,11 @@ describe('the purchase key bounds', () => {
     expect(isSourceName('a\u007fb')).toBe(false)
     expect(isSourceName('a\u0080b')).toBe(false)
   })
+
+  it('refuses a lone surrogate in a name and keeps a pair', () => {
+    // Scenario: a lone surrogate encodes as the replacement character, so two names could share a key.
+    expect(isSourceName('a\ud800b')).toBe(false)
+    expect(isSourceName('a\udc00')).toBe(false)
+    expect(isSourceName('a\ud83d\ude00b')).toBe(true)
+  })
 })

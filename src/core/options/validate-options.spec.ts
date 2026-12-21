@@ -529,7 +529,8 @@ describe('validateOptions', () => {
       ['a colon', 'a:b'],
       ['a NUL', 'a\u0000b'],
       ['a newline', 'a\nb'],
-      ['a DEL', 'a\u007fb']
+      ['a DEL', 'a\u007fb'],
+      ['a lone surrogate', 'a\ud800b']
     ])('refuses a source name with %s and names source', (_label, name) => {
       // Scenario: the delivery key joins the name and the identifier with `:`, so a name that
       // holds one could make two purchases of two sources share a key.

@@ -7,6 +7,8 @@
  */
 import type { PurchaseDeliveryKind } from '@bymax-one/nest-subscription/shared'
 
+import { isWellFormed } from './well-formed'
+
 /** The longest idempotency key the library hands to a host. */
 export const MAX_PURCHASE_KEY_LENGTH = 200
 
@@ -39,17 +41,18 @@ const CONTROL_CHARACTER = /\p{Cc}/u
 /**
  * Whether a source name can be joined into a key. The key reads `<kind>:<source>:<purchaseId>`,
  * so a name with `:` would let two purchases of two sources share one key; a control character
- * breaks a key stored as text. A name that fails is refused when the options are validated.
+ * breaks a key stored as text, and a lone surrogate encodes as the replacement character. A name
+ * that fails is refused when the options are validated.
  *
  * @param name The `name` of the source.
  */
 export function isSourceName(name: string): boolean {
-  return !name.includes(':') && !CONTROL_CHARACTER.test(name)
+  return !name.includes(':') && !CONTROL_CHARACTER.test(name) && isWellFormed(name)
 }
 
-/** Whether a purchase identifier holds no control character; a colon is allowed. */
+/** Whether a purchase identifier holds no control character and no lone surrogate; a colon is allowed. */
 export function isPurchaseIdPrintable(purchaseId: string): boolean {
-  return !CONTROL_CHARACTER.test(purchaseId)
+  return !CONTROL_CHARACTER.test(purchaseId) && isWellFormed(purchaseId)
 }
 
 /**

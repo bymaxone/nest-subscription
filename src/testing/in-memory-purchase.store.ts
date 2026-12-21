@@ -30,6 +30,15 @@ function keyOf(source: string, purchaseId: string): string {
   return `${source}${SEPARATOR}${purchaseId}`
 }
 
+/** A copy of a record, so the store and its callers never share an object. */
+function copyOf(record: OneTimePurchaseRecord): OneTimePurchaseRecord {
+  return {
+    ...record,
+    amount: record.amount && { ...record.amount },
+    reversal: record.reversal && { ...record.reversal }
+  }
+}
+
 /** Whether a record belongs to the account. */
 function belongsTo(record: OneTimePurchaseRecord, account: AccountReference): boolean {
   return record.accountId === account.accountId && record.tenantId === account.tenantId
@@ -70,7 +79,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
       const key = keyOf(record.source, record.purchaseId)
       const plan = planPurchaseEvents(this.#purchases.get(key)?.events ?? [], record)
       if (plan.accepted) {
-        this.#purchases.set(key, { record, events: plan.events })
+        this.#purchases.set(key, { record: copyOf(record), events: plan.events })
         accepted += 1
       } else {
         refused.push({ purchaseId: record.purchaseId, reason: plan.reason })
@@ -89,7 +98,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     const last = purchases.at(-1)
     const hasMore = start + query.limit < own.length
     return Promise.resolve({
-      purchases,
+      purchases: purchases.map(copyOf),
       nextCursor: hasMore && last !== undefined ? cursorOf(last) : null
     })
   }
@@ -105,7 +114,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
           key: purchaseIdempotencyKey(event.kind, record.source, record.purchaseId, event.n),
           kind: event.kind,
           n: event.n,
-          purchase: record
+          purchase: copyOf(record)
         })
       }
     }

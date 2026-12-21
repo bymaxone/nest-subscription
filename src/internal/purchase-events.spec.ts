@@ -142,8 +142,8 @@ describe('planPurchaseEvents', () => {
     })
   })
 
-  it.each(['a\u0000b', 'a\nb', 'a\u007fb'])(
-    'refuses the identifier %j that holds a control character',
+  it.each(['a\u0000b', 'a\nb', 'a\u007fb', 'a\ud800b', '\udc00'])(
+    'refuses the identifier %j that holds a control character or a lone surrogate',
     (id) => {
       // Scenario: a control character in an identifier is never stored, whatever the status.
       expect(planPurchaseEvents([], record({ purchaseId: id }))).toEqual({

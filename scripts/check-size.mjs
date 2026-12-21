@@ -64,7 +64,7 @@ const BUDGETS = [
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 4864 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 10598 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 14116 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 14169 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
   { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9512 }
 ]
