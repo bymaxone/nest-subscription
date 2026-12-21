@@ -79,7 +79,8 @@ export class SubscriptionAdminActionsService {
 
   /**
    * Deletes the webhook deliveries received before a cutoff from the delivery log, and the others
-   * stay. The cutoff is on every audit entry of the call. When the purge ran and the closing entry
+   * stay. A purge covers the whole delivery log, every account and tenant the host's log holds, so the
+   * host authorizes the caller. The cutoff is on every audit entry of the call. When the purge ran and the closing entry
    * could not be written, the call still answers as done, as {@link SubscriptionAdminActionsService.refreshAccount} does.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a cutoff or actor that is not
