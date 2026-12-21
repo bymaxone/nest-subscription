@@ -6,6 +6,7 @@
  */
 import {
   isRecord,
+  type JsonRecord,
   parseEntitlements,
   parseList,
   readIdentifier,
@@ -28,6 +29,11 @@ export interface ParsedPurchase {
   readonly productId: string | null
   /** The `purchased_at` instant in milliseconds. */
   readonly purchasedAt: number | null
+  /**
+   * The `quantity` bought in one transaction, when it is a positive safe integer; `null` when it is
+   * absent or anything else.
+   */
+  readonly quantity: number | null
   /** The entitlements of the nested list that came with the purchase. */
   readonly entitlements: readonly ParsedEntitlement[]
   /**
@@ -35,6 +41,12 @@ export interface ParsedPurchase {
    * with the purchase at all.
    */
   readonly entitlementsIncomplete: boolean
+}
+
+/** The `quantity` of a purchase when it is a positive safe integer, and `null` otherwise. */
+function readQuantity(record: JsonRecord): number | null {
+  const value: unknown = Reflect.get(record, 'quantity')
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null
 }
 
 /**
@@ -53,6 +65,7 @@ export function parsePurchase(value: unknown): ParsedPurchase | null {
     environment: readString(value, 'environment'),
     productId: readString(value, 'product_id'),
     purchasedAt: readMillis(value, 'purchased_at'),
+    quantity: readQuantity(value),
     entitlements: nested === null ? [] : parseEntitlements(nested.items),
     entitlementsIncomplete: nested === null || nested.hasMore
   }

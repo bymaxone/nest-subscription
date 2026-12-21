@@ -28,7 +28,11 @@ interface GrantingPurchase {
 }
 
 /** The path of a customer's list, with the identifiers encoded. */
-function customerPath(context: RevenueCatReadContext, accountId: string, list: string): string {
+export function customerPath(
+  context: RevenueCatReadContext,
+  accountId: string,
+  list: string
+): string {
   return `/projects/${encodeSegment(context.projectId)}/customers/${encodeSegment(accountId)}/${list}`
 }
 

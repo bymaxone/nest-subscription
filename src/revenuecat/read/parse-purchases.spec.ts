@@ -25,6 +25,7 @@ describe('parsePurchase', () => {
         environment: 'production',
         product_id: 'prod',
         purchased_at: 5,
+        quantity: 3,
         entitlements: {
           items: [{ id: 'e1', lookup_key: 'premium' }, { lookup_key: 'no-id' }, { id: 'e3' }],
           next_page: null
@@ -37,6 +38,7 @@ describe('parsePurchase', () => {
       environment: 'production',
       productId: 'prod',
       purchasedAt: 5,
+      quantity: 3,
       entitlements: [
         { id: 'e1', name: 'premium' },
         { id: null, name: 'no-id' }
@@ -53,6 +55,21 @@ describe('parsePurchase', () => {
     ).toBe(true)
     const absent = parsePurchase({ id: 'p1' })
     expect([absent?.entitlementsIncomplete, absent?.entitlements]).toStrictEqual([true, []])
+  })
+
+  it.each([
+    ['a positive integer', 3, 3],
+    ['absent', undefined, null],
+    ['zero', 0, null],
+    ['negative', -1, null],
+    ['fractional', 1.5, null],
+    ['beyond the safe integers', Number.MAX_SAFE_INTEGER + 1, null],
+    ['text', '3', null],
+    ['null', null, null]
+  ])('reads a quantity that is %s as %j', (_label, quantity, expected) => {
+    // Scenario: only a positive whole number is a quantity; anything else reads as none, and the
+    // one-time purchase read refuses it instead of inventing a value.
+    expect(parsePurchase({ id: 'p1', quantity })?.quantity).toBe(expected)
   })
 
   it.each([null, 'x', [], {}, { id: '' }, { id: 1 }])(

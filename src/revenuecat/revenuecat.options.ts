@@ -115,6 +115,13 @@ export interface RevenueCatSourceOptions {
    * with no credentials, query or fragment. Defaults to the address of version 2.
    */
   readonly baseUrl?: string
+  /**
+   * The address of a Web Purchase Link made in the RevenueCat dashboard, without the App User ID:
+   * absolute, over HTTPS, with no credentials, query or fragment. `startPurchase` appends the
+   * account and the product to it. Without it a web purchase cannot be started. The address is a
+   * credential of the customer-facing page, so it is never logged or reported.
+   */
+  readonly webPurchaseLinkBase?: string
   /** Whether sandbox purchases grant access. Defaults to `false`. */
   readonly allowSandbox?: boolean
   /** Confirms that sandbox access is meant in a production environment. Defaults to `false`. */
@@ -157,6 +164,8 @@ export interface ResolvedRevenueCatOptions {
   readonly wait: RevenueCatWait
   /** The `fetch` to call. */
   readonly fetch: RevenueCatFetch
+  /** The Web Purchase Link address, or `null` when the host set none. */
+  readonly webPurchaseLinkBase: string | null
   /** Whether sandbox purchases grant access. */
   readonly allowSandbox: boolean
   /** The time source. */
@@ -230,6 +239,11 @@ function parseBaseUrl(value: unknown): URL | undefined {
   return secure && plain ? url : undefined
 }
 
+/** Whether `value` is an acceptable Web Purchase Link address: the base address rules, over HTTPS. */
+function isWebPurchaseLinkBase(value: unknown): boolean {
+  return parseBaseUrl(value)?.protocol === 'https:'
+}
+
 function required(path: string, accepts: (value: unknown) => boolean): Rule {
   return (options) => (accepts(read(options, path)) ? undefined : path)
 }
@@ -262,6 +276,7 @@ const RULES: readonly Rule[] = [
   optional('wait', isFunction),
   optional('fetch', isFunction),
   optional('baseUrl', (value) => parseBaseUrl(value) !== undefined),
+  optional('webPurchaseLinkBase', isWebPurchaseLinkBase),
   optional('allowSandbox', isBoolean),
   optional('confirmSandboxInProduction', isBoolean),
   optional('isProduction', isBoolean),
@@ -339,6 +354,7 @@ export function resolveRevenueCatOptions(input: unknown): ResolvedRevenueCatOpti
     rateLimitMaxWaitMs: input.rateLimitMaxWaitMs ?? DEFAULT_RATE_LIMIT_MAX_WAIT_MS,
     wait: input.wait ?? timerWait,
     fetch: input.fetch ?? runtimeFetch,
+    webPurchaseLinkBase: input.webPurchaseLinkBase ?? null,
     allowSandbox: input.allowSandbox ?? false,
     clock: input.clock ?? SYSTEM_CLOCK,
     logger: input.logger ?? null,
