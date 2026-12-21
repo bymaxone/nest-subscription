@@ -233,6 +233,16 @@ describe('SubscriptionService.startPurchase', () => {
     expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
+  it('keeps the failure of the source as the cause of the error', async () => {
+    const source = new StartingSource()
+    const failure = new Error('down')
+    source.answer = failure
+    const error: unknown = await setup(new InMemoryPurchaseStore(), source)
+      .startPurchase(ACCOUNT, 'pack')
+      .catch((caught: unknown) => caught)
+    expect(error instanceof SubscriptionError ? error.cause : undefined).toBe(failure)
+  })
+
   it('names the purchase as the refused parameter', async () => {
     const service = setup(new InMemoryPurchaseStore())
     expect(await fieldOf(service.startPurchase(ACCOUNT, '  '))).toBe('purchase')
