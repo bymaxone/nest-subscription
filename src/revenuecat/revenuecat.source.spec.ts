@@ -265,6 +265,79 @@ describe('revenueCatSource purchases', () => {
   })
 })
 
+describe('revenueCatSource one-time purchases', () => {
+  it('lists the purchases of the account it is asked for, as records of the source', async () => {
+    // Scenario: a consumable is listed through the version 2 purchases path of the customer.
+    const calls: FetchCall[] = []
+    const source = sourceWith({ fetch: fixtureFetch('consumable-purchase', calls) })
+    const records = await source.readPurchases?.({ accountId: 'customer_PLACEHOLDER_a' })
+    expect(records).toMatchObject([
+      { purchaseId: 'purchase_PLACEHOLDER_1', source: REVENUECAT_SOURCE_NAME, status: 'completed' }
+    ])
+    expect(calls.map((call) => new URL(call.url).pathname)).toStrictEqual([
+      '/v2/projects/proj_PLACEHOLDER/customers/customer_PLACEHOLDER_a/purchases'
+    ])
+  })
+
+  it('makes no record from a webhook that names a purchase the source does not list', async () => {
+    // Scenario: SEC01: the event is only a reason to read; the list is the only record. The event
+    // names a purchase, the source lists none, and the read delivers nothing.
+    const payload = encode(loadFixture('webhook-non-renewing-purchase'))
+    const source = sourceWith({
+      webhookAuthorization: AUTHORIZATION,
+      fetch: fixtureFetch('empty-customer')
+    })
+    const verified = await source.verifyWebhook({
+      rawBody: payload,
+      headers: { authorization: AUTHORIZATION }
+    })
+    expect(verified).toMatchObject({
+      accepted: true,
+      notification: { kind: 'non_renewing_purchase' }
+    })
+    expect(await source.readPurchases?.({ accountId: 'user_PLACEHOLDER_a' })).toStrictEqual([])
+  })
+
+  it('starts no purchase without a link, and builds the address of the link it was given', async () => {
+    // Scenario: the web origin needs the host's link; the account is the path and the product the
+    // package.
+    const account = { accountId: 'customer_a' }
+    expect(await sourceWith().startPurchase?.(account, 'package_1', {})).toStrictEqual({
+      kind: 'unavailable'
+    })
+    const linked = sourceWith({ webPurchaseLinkBase: 'https://pay.rev.cat/token_PLACEHOLDER' })
+    expect(await linked.startPurchase?.(account, 'package_1', {})).toStrictEqual({
+      kind: 'web',
+      url: 'https://pay.rev.cat/token_PLACEHOLDER/customer_a?package_id=package_1',
+      expiresAt: null
+    })
+  })
+
+  it('answers the same for any return address, because RevenueCat takes none per request', async () => {
+    // Scenario: returnUrl changes nothing in the address.
+    const linked = sourceWith({ webPurchaseLinkBase: 'https://pay.rev.cat/token_PLACEHOLDER' })
+    const account = { accountId: 'customer_a' }
+    const without = await linked.startPurchase?.(account, 'package_1', {})
+    const given = await linked.startPurchase?.(account, 'package_1', {
+      returnUrl: 'https://app.example.com/back'
+    })
+    expect(given).toStrictEqual(without)
+  })
+
+  it('never reports the link or the address it builds, and makes no request', async () => {
+    // Scenario: the link is customer-facing but stays out of every log and request.
+    const warnings: SubscriptionLogEntry[] = []
+    const calls: FetchCall[] = []
+    const linked = sourceWith({
+      webPurchaseLinkBase: 'https://pay.rev.cat/token_PLACEHOLDER',
+      logger: { warn: (entry) => void warnings.push(entry) },
+      fetch: fixtureFetch('empty-customer', calls)
+    })
+    await linked.startPurchase?.({ accountId: 'customer_a' }, 'package_1', {})
+    expect([warnings, calls]).toStrictEqual([[], []])
+  })
+})
+
 describe('revenueCatSource options', () => {
   it.each([
     ['an empty project', { projectId: '', apiKey: API_KEY }, ['projectId']],

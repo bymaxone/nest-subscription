@@ -1,7 +1,7 @@
 # RevenueCat facts
 
 Every fact the RevenueCat adapter relies on, with the page it came from. All pages were read on
-2026-11-25 unless a row says otherwise. A row marked **observed** was seen in a response from a
+2026-11-25 unless a row says otherwise (section 12 was read on 2026-12-21). A row marked **observed** was seen in a response from a
 RevenueCat sandbox project the same day; a row marked **not stated** is a question the page leaves
 open, and the adapter does not answer it by inference unless the row says so under "Adapter".
 
@@ -424,3 +424,44 @@ and a change hook, behind a temporary public tunnel. The host:
 
 Not exercised there: a store purchase, which the sandbox cannot make through the API, and the
 operations that only a store purchase allows.
+
+## 12. One-time purchases as records (issue 81)
+
+Read on 2026-12-21: the Purchase page, Customer resources, Event types and fields, Web Purchase
+Links and the Web Billing overview (all under https://www.revenuecat.com/docs). The webhook page is
+long and was read in part; a row marked **summary** rests on a summary of the part not read
+verbatim. The 2026-12-18 research (consumables are read only through version 2) stands.
+
+| Question                                                        | Answer                                                                                                                                                                                                                                          | Adapter                                                                                                |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Does the purchases list include consumables that grant nothing? | **Not stated.** The list is "a list of purchases associated with a customer", with no filter on entitlements. A consumable's `entitlements` list is not described                                                                               | Reads the list as unfiltered (as section 4 already does) and maps every item it can name               |
+| Does a purchase carry a quantity?                               | Yes: `quantity`, required integer, "the quantity of the product purchased in one transaction". Whether a real multi-quantity store purchase reports more than 1 was **not observed**                                                            | `quantity` is the field; absent or unusable fails the read, no value is invented                       |
+| Does it carry the price paid and its currency?                  | **No.** It has `revenue_in_usd` (`currency`, `gross`, `commission`, `tax`, `proceeds`), which is revenue to the project in US dollars, not what the person paid. The webhook has `price`, `price_in_purchased_currency` and `currency`          | `amount` is `null`. No amount is ever taken from a webhook payload                                     |
+| Which status marks a delayed payment as pending?                | **None.** `status` is `owned` or `refunded`. `INVOICE_ISSUANCE` (invoice not yet paid) is listed for RevenueCat Billing only, and no event is stated for its completion                                                                         | No `pending` record; a purchase appears when the source lists it as `owned`                            |
+| Can a chargeback or a revocation be told apart from a refund?   | **Not stated.** A purchase has no reason field. `CANCELLATION` has a `cancel_reason` (summary: `UNSUBSCRIBE`, `COMMITMENT_UNSUBSCRIBE`, `BILLING_ERROR`, `DEVELOPER_INITIATED`, `PRICE_INCREASE`, `CUSTOMER_SUPPORT`, `UNKNOWN`), no chargeback | Every reversal is `refunded`                                                                           |
+| Does the source state the instant of a reversal?                | **Not stated** on a purchase. The webhook's `event_timestamp_ms` "doesn't necessarily coincide with when the action that triggered the event occurred"                                                                                          | `reversal.at` is `null`. The substitution of the purchase instant (section 4) is not copied            |
+| Is there a server call that returns a purchase address?         | **No.** The 24 version 2 resources include none for links or checkout. `reissue_redemption_link` only re-issues the link of a completed web purchase. A Web Purchase Link is made in the dashboard                                              | `startPurchase` builds the link from the host's `webPurchaseLinkBase`, and is `unavailable` without it |
+
+A Web Purchase Link, as documented: `https://pay.rev.cat/<token>`, with "the URL-encoded App User
+ID of the customer" appended as a path segment (without it the page is a 404), and `package_id`
+pre-selecting a package. The page documents `email`, `currency`, `discount_code`, `metadata[key]`,
+`hide_back_button`, `skip_purchase_success` and `use_top_target_when_redirecting` as query
+parameters, and **no** per-request parameter for where the person goes after paying: that is set in
+the link's own configuration. The sandbox link is not to be shared. The page says consumable
+products "can be purchased multiple times"; it does not say credits are sold through a link.
+
+Events that concern a one-time purchase: `NON_RENEWING_PURCHASE` ("a purchase that won't
+auto-renew"; `quantity` is "only included ... for some projects", summary), `CANCELLATION` ("a
+subscription or non-renewing purchase was canceled or refunded") and `REFUND_REVERSED`. These
+already trigger a read of the account, which now includes its purchases. `VIRTUAL_CURRENCY_TRANSACTION`
+stays a no-change event: it carries no purchase. An event kind the adapter does not know keeps
+triggering a read, as before.
+
+What this adapter does where the page is silent (design decisions of this library):
+
+- A purchase whose `status` is neither `owned` nor `refunded`, whose `purchased_at` is missing, or
+  whose `quantity` is absent or not a positive integer fails the read as source-unavailable. A
+  value is never invented, because the identifier of a delivery must be the same on every read.
+- The adapter does not know whether a product is sold only in an app store (it reads version 2
+  purchases only), so it never answers `device_only`; the host decides which products to offer.
+- The link's `returnUrl` is not sent, for the reason above.

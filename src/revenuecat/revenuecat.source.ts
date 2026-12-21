@@ -11,6 +11,7 @@ import type {
   ManagedRecord,
   ExtendRequest,
   OperationResult,
+  PurchaseStart,
   SourceCapabilities,
   SourceDescription,
   SubscriptionSource,
@@ -20,6 +21,7 @@ import type {
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_LOG_CODES,
+  type OneTimePurchaseRecord,
   type SubscriptionEnvironment,
   type SubscriptionRecord,
   type SubscriptionSnapshot
@@ -32,12 +34,14 @@ import { refundAt } from './management/refund'
 import { stopRenewalAt } from './management/stop-renewal'
 import { readRevenueCatAccount } from './read/read-account'
 import type { RevenueCatReadContext } from './read/read-context'
+import { readOneTimePurchases } from './read/read-one-time-purchases'
 import { RevenueCatHttp } from './revenuecat-http'
 import {
   resolveRevenueCatOptions,
   type ResolvedRevenueCatOptions,
   type RevenueCatSourceOptions
 } from './revenuecat.options'
+import { startWebPurchase } from './start/start-purchase'
 import { parseEvent } from './webhook/parse-event'
 import { REFUSED, isAuthentic, reportWeakMethod } from './webhook/verify-webhook'
 import { writeWarning } from './write-warning'
@@ -99,6 +103,21 @@ class RevenueCatSource implements SubscriptionSource {
 
   readAccount(account: AccountReference): Promise<SubscriptionSnapshot> {
     return readRevenueCatAccount(this.#context, account)
+  }
+
+  readPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
+    return readOneTimePurchases(this.#context, account)
+  }
+
+  /**
+   * The start of a web purchase from the host's Web Purchase Link. The request's `returnUrl` is not
+   * used: RevenueCat takes no per-request return address, the page it sends the person to after
+   * paying is set in the link's own configuration.
+   */
+  startPurchase(account: AccountReference, productReference: string): Promise<PurchaseStart> {
+    return Promise.resolve(
+      startWebPurchase(this.#options.webPurchaseLinkBase, account, productReference)
+    )
   }
 
   verifyWebhook(request: WebhookRequest): Promise<WebhookVerification> {

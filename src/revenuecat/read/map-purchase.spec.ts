@@ -26,6 +26,7 @@ function parsed(overrides: Partial<ParsedPurchase> = {}): ParsedPurchase {
     environment: 'production',
     productId: 'product_1',
     purchasedAt: NOW_MS - DAY,
+    quantity: 1,
     entitlements: [],
     entitlementsIncomplete: false,
     ...overrides

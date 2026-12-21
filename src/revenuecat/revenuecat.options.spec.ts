@@ -58,6 +58,7 @@ describe('resolveRevenueCatOptions', () => {
     expect(resolved.signatureToleranceMs).toBe(DEFAULT_SIGNATURE_TOLERANCE_MS)
     expect(resolved.requestTimeoutMs).toBe(DEFAULT_REQUEST_TIMEOUT_MS)
     expect(resolved.allowSandbox).toBe(false)
+    expect(resolved.webPurchaseLinkBase).toBeNull()
     expect(resolved.webhookAuthorization).toBeNull()
     expect(resolved.webhookSigningSecret).toBeNull()
     expect(resolved.logger).toBeNull()
@@ -328,6 +329,36 @@ describe('resolveRevenueCatOptions', () => {
     ])('refuses %s', (_label, baseUrl) => {
       // Scenario: each refused shape names baseUrl and nothing else.
       expect(refusedPaths({ ...minimal, baseUrl })).toStrictEqual(['baseUrl'])
+    })
+  })
+
+  describe('webPurchaseLinkBase', () => {
+    it('accepts an HTTPS link and keeps it as given', () => {
+      // Scenario: the address of a Web Purchase Link, without the App User ID.
+      const webPurchaseLinkBase = 'https://pay.rev.cat/token_PLACEHOLDER'
+      expect(
+        resolveRevenueCatOptions({ ...minimal, webPurchaseLinkBase }).webPurchaseLinkBase
+      ).toBe(webPurchaseLinkBase)
+    })
+
+    it.each([
+      ['plain HTTP to a public host', 'http://pay.rev.cat/token'],
+      [
+        'plain HTTP to loopback, which a purchase page is never served from',
+        'http://127.0.0.1:9/t'
+      ],
+      ['a relative address', '/token'],
+      ['an address with credentials', withUserInfo('user:pass')],
+      ['an address with a query', 'https://pay.rev.cat/token?x=1'],
+      ['an address with a fragment', 'https://pay.rev.cat/token#x'],
+      ['an empty address', ''],
+      ['an address that is not a string', 42]
+    ])('refuses %s', (_label, webPurchaseLinkBase) => {
+      // Scenario: only an HTTPS address that carries nothing else is a link base; the paths named
+      // are the option's alone, and the refused value is not repeated.
+      expect(refusedPaths({ ...minimal, webPurchaseLinkBase })).toStrictEqual([
+        'webPurchaseLinkBase'
+      ])
     })
   })
 
