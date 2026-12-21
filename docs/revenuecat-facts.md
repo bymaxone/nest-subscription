@@ -453,7 +453,7 @@ products "can be purchased multiple times"; it does not say credits are sold thr
 Events that concern a one-time purchase: `NON_RENEWING_PURCHASE` ("a purchase that won't
 auto-renew"; `quantity` is "only included ... for some projects", summary), `CANCELLATION` ("a
 subscription or non-renewing purchase was canceled or refunded") and `REFUND_REVERSED`. These
-already trigger a read of the account, which now includes its purchases. `VIRTUAL_CURRENCY_TRANSACTION`
+already trigger a read of the account. `VIRTUAL_CURRENCY_TRANSACTION`
 stays a no-change event: it carries no purchase. An event kind the adapter does not know keeps
 triggering a read, as before.
 
