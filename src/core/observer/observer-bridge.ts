@@ -17,6 +17,7 @@ import type {
   RefreshOutcome,
   SubscriptionObserver,
   SubscriptionSpanName,
+  PurchaseReadEvent,
   SubscriptionSpanOutcome,
   SubscriptionSpanResult,
   SubscriptionTracer,
@@ -41,7 +42,8 @@ const PICK: ObserverPickers = {
   onWebhook: (observer: SubscriptionObserver) => observer.onWebhook,
   onBackgroundRefreshFailure: (observer: SubscriptionObserver) =>
     observer.onBackgroundRefreshFailure,
-  onReconcile: (observer: SubscriptionObserver) => observer.onReconcile
+  onReconcile: (observer: SubscriptionObserver) => observer.onReconcile,
+  onPurchaseRead: (observer: SubscriptionObserver) => observer.onPurchaseRead
 }
 
 /** How a rejected operation ends when the call site names nothing more precise. */
@@ -183,6 +185,12 @@ export class ObserverBridge {
     if (hook !== undefined) {
       this.#run(hook, { outcome, refreshed, failed, durationMs: this.#since(startedAt) })
     }
+  }
+
+  /** Reports a read of an account's one-time purchases. */
+  purchaseRead(event: Omit<PurchaseReadEvent, 'durationMs'>, startedAt: number): void {
+    const hook = this.#hook(PICK.onPurchaseRead)
+    if (hook !== undefined) this.#run(hook, { ...event, durationMs: this.#since(startedAt) })
   }
 
   /**

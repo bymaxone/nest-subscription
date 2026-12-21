@@ -40,6 +40,7 @@ export type LogEvent =
   | 'delivery_record_failed'
   | 'delivery_purge_failed'
   | 'webhook_raw_body_missing'
+  | 'purchase_read_failed'
 
 /** The code and the fixed sentence of an event. */
 function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
@@ -80,6 +81,11 @@ function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
       return [
         codes.WEBHOOK_RAW_BODY_MISSING,
         'A webhook request arrived without its raw body; create the application with rawBody: true'
+      ]
+    case 'purchase_read_failed':
+      return [
+        codes.PURCHASE_READ_FAILED,
+        'The one-time purchases of an account could not be read or stored, or one was refused'
       ]
   }
 }

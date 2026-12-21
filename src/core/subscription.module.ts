@@ -33,6 +33,7 @@ import type {
   SubscriptionModuleOptions
 } from './options/subscription-options.types'
 import { isWebhookRoute } from './options/validate-options'
+import { PurchaseReader } from './purchases/purchase-reader'
 import { Reconciler } from './reconciliation/reconciler'
 import { SnapshotRefresher } from './refresh/snapshot-refresher'
 import { SubscriptionService } from './subscription.service'
@@ -138,6 +139,7 @@ function requireStaticRoute(options: ResolvedSubscriptionOptions): ResolvedSubsc
  */
 const OWN_CLASSES: readonly Type[] = [
   ReconciliationLog,
+  PurchaseReader,
   SnapshotRefresher,
   Reconciler,
   SubscriptionService,

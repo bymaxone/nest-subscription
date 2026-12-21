@@ -1,0 +1,366 @@
+/**
+ * @fileoverview Pins the purchase read stage inside a refresh: what is stored and for whom, how a
+ * failure is reported without failing the snapshot read, and how the webhook answers.
+ * Mocks: the fake source and the in-memory stores; a source and a store that fail on demand.
+ * @layer core
+ */
+import {
+  encodeAccountKey,
+  type AccountReference,
+  type PurchaseStore,
+  type RecordPurchasesResult
+} from '@bymax-one/nest-subscription/internal'
+import {
+  SUBSCRIPTION_LOG_CODES,
+  type OneTimePurchaseRecord
+} from '@bymax-one/nest-subscription/shared'
+import {
+  FakeSubscriptionSource,
+  InMemoryPurchaseStore,
+  InMemorySubscriptionStore,
+  ManualClock,
+  createCapture
+} from '@bymax-one/nest-subscription/testing'
+
+import { ObserverBridge } from '../observer/observer-bridge'
+import type { SubscriptionSpanResult, SubscriptionTracer } from '../observer/observer.types'
+import { resolveOptions } from '../options/resolve-options'
+import { SnapshotRefresher } from '../refresh/snapshot-refresher'
+import type { DeadlineWait } from '../webhook/deadline'
+import { WebhookProcessor } from '../webhook/webhook.processor'
+import { PurchaseReader } from './purchase-reader'
+
+const T0 = '2026-01-01T00:00:00.000Z'
+const ACCOUNT: AccountReference = { accountId: 'acc-1' }
+const TENANT_ACCOUNT: AccountReference = { accountId: 'acc-1', tenantId: 'ten-1' }
+
+/** A purchase as a source reports it; the account it names is a stranger's on purpose. */
+function purchase(overrides: Partial<OneTimePurchaseRecord> = {}): OneTimePurchaseRecord {
+  return {
+    purchaseId: 'p1',
+    accountId: 'a-stranger',
+    tenantId: 't-stranger',
+    source: 'fake',
+    productReference: 'pack',
+    quantity: 1,
+    amount: null,
+    environment: 'production',
+    origin: 'web',
+    purchasedAt: T0,
+    status: 'completed',
+    reversal: null,
+    ...overrides
+  }
+}
+
+/** A source whose purchase list fails on demand. */
+class PurchaseSource extends FakeSubscriptionSource {
+  failure: unknown = undefined
+
+  override readPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
+    return this.failure === undefined
+      ? super.readPurchases(account)
+      : Promise.reject(this.failure instanceof Error ? this.failure : new Error('down'))
+  }
+}
+
+/** The pieces of one refresher with a purchase stage. */
+function harness(
+  options: {
+    purchaseStore?: PurchaseStore | null
+    allowSandbox?: boolean
+    multiTenant?: boolean
+    traced?: boolean
+  } = {}
+) {
+  const source = new PurchaseSource()
+  const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const purchases = new InMemoryPurchaseStore()
+  const clock = new ManualClock(T0)
+  const capture = createCapture()
+  const resolved = resolveOptions({
+    source,
+    store,
+    clock,
+    accountResolver: () => null,
+    logger: capture.logger,
+    observer: capture.observer,
+    allowSandbox: options.allowSandbox ?? false,
+    multiTenant: options.multiTenant ?? false,
+    ...(options.purchaseStore === null ? {} : { purchaseStore: options.purchaseStore ?? purchases })
+  })
+  const spans: Array<{ name: string } & SubscriptionSpanResult> = []
+  const tracer: SubscriptionTracer | null =
+    options.traced === true
+      ? {
+          trace: async (name, run) => {
+            spans.push({ name, ...(await run()) })
+          }
+        }
+      : null
+  const bridge = new ObserverBridge(resolved.observer, clock, tracer)
+  const reader = new PurchaseReader(source, clock, resolved, bridge)
+  const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge, reader)
+  const wait: DeadlineWait = () => new Promise<void>(() => undefined)
+  const processor = new WebhookProcessor(source, store, clock, resolved, refresher, bridge, wait)
+  return { source, store, purchases, capture, refresher, processor, spans }
+}
+
+/** The store with some methods replaced; the others reach the in-memory one unchanged. */
+function delegating(overrides: Partial<PurchaseStore>): PurchaseStore {
+  const base = new InMemoryPurchaseStore()
+  return {
+    recordPurchases: (account, purchases) => base.recordPurchases(account, purchases),
+    listPurchases: (account, query) => base.listPurchases(account, query),
+    listUnacknowledged: (limit) => base.listUnacknowledged(limit),
+    acknowledge: (source, purchaseId, kind, n, at) =>
+      base.acknowledge(source, purchaseId, kind, n, at),
+    ...overrides
+  }
+}
+
+/** The events the observer got for the purchase read; the manual clock never moves, so no time. */
+function reads(capture: { payloads: readonly { method: string; payload: unknown }[] }): unknown[] {
+  return capture.payloads.filter((one) => one.method === 'onPurchaseRead').map((one) => one.payload)
+}
+
+describe('the purchase read stage of a refresh', () => {
+  it('stores each purchase for the account asked for, whoever the source names', async () => {
+    // Scenario: the source reports a purchase naming a stranger's account and tenant.
+    const { source, purchases, refresher } = harness({ multiTenant: true })
+    source.setPurchases(TENANT_ACCOUNT, [purchase()])
+    const result = await refresher.refresh(TENANT_ACCOUNT)
+    const page = await purchases.listPurchases(TENANT_ACCOUNT, { limit: 10, cursor: null })
+    expect([result.purchases, page.purchases]).toEqual([
+      'written',
+      [expect.objectContaining({ accountId: 'acc-1', tenantId: 'ten-1', purchaseId: 'p1' })]
+    ])
+  })
+
+  it('stores every instant in UTC', async () => {
+    // Scenario: the source states its instants with an offset.
+    const { source, purchases, refresher } = harness()
+    source.setPurchases(ACCOUNT, [
+      purchase({
+        purchasedAt: '2026-01-01T02:00:00+02:00',
+        status: 'reversed',
+        reversal: { kind: 'refunded', at: '2026-01-02T01:30:00-01:00' }
+      })
+    ])
+    await refresher.refresh(ACCOUNT)
+    const page = await purchases.listPurchases(ACCOUNT, { limit: 10, cursor: null })
+    expect(page.purchases.map(({ purchasedAt, reversal }) => [purchasedAt, reversal])).toEqual([
+      [T0, { kind: 'refunded', at: '2026-01-02T02:30:00.000Z' }]
+    ])
+  })
+
+  it('leaves a sandbox purchase out unless the host admits it, and counts each state', async () => {
+    // Scenario: five purchases, a sandbox one and states in unequal numbers, with sandbox not admitted.
+    const { source, purchases, capture, refresher } = harness()
+    source.setPurchases(ACCOUNT, [
+      purchase({ purchaseId: 'done' }),
+      purchase({ purchaseId: 'wait', status: 'pending' }),
+      purchase({
+        purchaseId: 'back',
+        status: 'reversed',
+        reversal: { kind: 'refunded', at: null }
+      }),
+      purchase({
+        purchaseId: 'gone',
+        status: 'reversed',
+        reversal: { kind: 'refunded', at: null }
+      }),
+      purchase({ purchaseId: 'test', environment: 'sandbox' })
+    ])
+    await refresher.refresh(ACCOUNT)
+    const page = await purchases.listPurchases(ACCOUNT, { limit: 10, cursor: null })
+    expect([page.purchases.map((one) => one.purchaseId).sort(), reads(capture)]).toEqual([
+      ['back', 'done', 'gone', 'wait'],
+      [
+        {
+          outcome: 'written',
+          source: 'fake',
+          durationMs: 0,
+          recorded: 1,
+          pending: 1,
+          reversed: 2,
+          sandboxSkipped: 1
+        }
+      ]
+    ])
+  })
+
+  it('stores a sandbox purchase when the host admits them', async () => {
+    const { source, purchases, refresher } = harness({ allowSandbox: true })
+    source.setPurchases(ACCOUNT, [purchase({ environment: 'sandbox' })])
+    await refresher.refresh(ACCOUNT)
+    expect(
+      (await purchases.listPurchases(ACCOUNT, { limit: 10, cursor: null })).purchases
+    ).toHaveLength(1)
+  })
+
+  it('delivers no change for a purchase', async () => {
+    const { source, capture, refresher } = harness()
+    source.setPurchases(ACCOUNT, [purchase()])
+    const result = await refresher.refresh(ACCOUNT)
+    expect([
+      result.changes,
+      capture.payloads.some((one) => one.method === 'onChangeDelivery')
+    ]).toEqual([[], false])
+  })
+
+  it('reads nothing and says so when the host has no purchase store', async () => {
+    const { source, capture, refresher } = harness({ purchaseStore: null })
+    const spy = jest.spyOn(source, 'readPurchases')
+    const result = await refresher.refresh(ACCOUNT)
+    expect([result.purchases, spy.mock.calls.length, reads(capture)]).toEqual(['skipped', 0, []])
+  })
+
+  it('reports the read as a span of its own, named by how the read ended', async () => {
+    const { source, refresher, spans } = harness({ traced: true })
+    source.setPurchases(ACCOUNT, [purchase()])
+    await refresher.refresh(ACCOUNT)
+    expect(spans.filter((span) => span.name === 'subscription.purchases')).toEqual([
+      { name: 'subscription.purchases', outcome: 'written', code: null }
+    ])
+  })
+
+  it('reads the list of purchases once per read of the account', async () => {
+    const { source, refresher } = harness()
+    const spy = jest.spyOn(source, 'readPurchases')
+    await Promise.all([refresher.refresh(ACCOUNT), refresher.refresh(ACCOUNT)])
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['the source fails', 'source_error'],
+    ['the source reports an instant it cannot read', 'source_error'],
+    ['the store fails', 'store_error']
+  ])(
+    'reports a failed read when %s, and the snapshot is stored all the same',
+    async (name, outcome) => {
+      // Scenario: only the purchase read fails; the snapshot read beside it succeeds.
+      const failing = delegating({ recordPurchases: () => Promise.reject(new Error('store down')) })
+      const { source, store, capture, refresher } = harness(
+        name === 'the store fails' ? { purchaseStore: failing } : {}
+      )
+      if (name === 'the source fails') source.failure = new Error('down')
+      if (name.includes('instant'))
+        source.setPurchases(ACCOUNT, [purchase({ purchasedAt: 'soon' })])
+      if (name === 'the store fails') source.setPurchases(ACCOUNT, [purchase()])
+      const result = await refresher.refresh(ACCOUNT)
+      expect([
+        result.purchases,
+        result.written,
+        (await store.getSnapshot(encodeAccountKey(ACCOUNT))) !== undefined,
+        reads(capture),
+        capture.entries.map((entry) => entry.event)
+      ]).toEqual([
+        outcome,
+        true,
+        true,
+        [expect.objectContaining({ outcome })],
+        [SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED]
+      ])
+    }
+  )
+
+  it('logs a purchase the store refused past its limit, and still reports the read written', async () => {
+    const refusing = delegating({
+      recordPurchases: (): Promise<RecordPurchasesResult> =>
+        Promise.resolve({
+          accepted: 0,
+          refused: [{ purchaseId: 'p1', reason: 'occurrence_limit' }]
+        })
+    })
+    const { source, capture, refresher } = harness({ purchaseStore: refusing })
+    source.setPurchases(ACCOUNT, [purchase()])
+    const result = await refresher.refresh(ACCOUNT)
+    expect([result.purchases, capture.entries.map((entry) => entry.event)]).toEqual([
+      'written',
+      [SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED]
+    ])
+  })
+
+  it('hands the store a record without a tenant when the account has none', async () => {
+    // Scenario: the source names a tenant for an account that has none.
+    const seen: OneTimePurchaseRecord[][] = []
+    const recording = delegating({
+      recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> => {
+        seen.push([...purchases])
+        return Promise.resolve({ accepted: purchases.length, refused: [] })
+      }
+    })
+    const { source, refresher } = harness({ purchaseStore: recording })
+    source.setPurchases(ACCOUNT, [purchase()])
+    await refresher.refresh(ACCOUNT)
+    expect(seen.map((batch) => batch.map((one) => Object.keys(one).includes('tenantId')))).toEqual([
+      [false]
+    ])
+  })
+
+  it.each([
+    ['nothing refused', [], 2, false],
+    ['a purchase that went back to pending', ['status_regressed'], 1, false],
+    [
+      'a regression and a purchase past the limit',
+      ['status_regressed', 'occurrence_limit'],
+      0,
+      true
+    ]
+  ] as const)(
+    'counts only what the store took and logs only a refusal that is no regression: %s',
+    async (_name, reasons, recorded, logged) => {
+      // Scenario: two purchases, the first `reasons.length` of them refused for the reasons given.
+      const refusing = delegating({
+        recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
+          Promise.resolve({
+            accepted: purchases.length - reasons.length,
+            refused: reasons.map((reason, index) => ({
+              purchaseId: purchases[index]?.purchaseId ?? '',
+              reason
+            }))
+          })
+      })
+      const { source, capture, refresher } = harness({ purchaseStore: refusing })
+      source.setPurchases(ACCOUNT, [purchase({ purchaseId: 'p1' }), purchase({ purchaseId: 'p2' })])
+      await refresher.refresh(ACCOUNT)
+      expect([reads(capture), capture.entries.map((entry) => entry.event)]).toEqual([
+        [expect.objectContaining({ outcome: 'written', recorded })],
+        logged ? [SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED] : []
+      ])
+    }
+  )
+
+  it('answers a webhook as failed when the purchase store failed', async () => {
+    const failing = delegating({ recordPurchases: () => Promise.reject(new Error('store down')) })
+    const { source, processor } = harness({ purchaseStore: failing })
+    source.setPurchases(ACCOUNT, [purchase()])
+    const answer = await processor.process(
+      source.buildRequest({
+        eventId: 'evt-2',
+        accountIds: ['acc-1'],
+        kind: 'RENEWAL',
+        eventTime: T0,
+        environment: 'production'
+      })
+    )
+    expect(answer).toEqual({ kind: 'failed' })
+  })
+
+  it('answers a webhook as failed when the purchase read failed, and processed when it did not', async () => {
+    const { source, processor } = harness()
+    const notification = {
+      eventId: 'evt-1',
+      accountIds: ['acc-1'],
+      kind: 'RENEWAL',
+      eventTime: T0,
+      environment: 'production'
+    } as const
+    source.failure = new Error('down')
+    const failed = await processor.process(source.buildRequest(notification))
+    source.failure = undefined
+    const retried = await processor.process(source.buildRequest(notification))
+    expect([failed, retried]).toEqual([{ kind: 'failed' }, { kind: 'processed', accounts: 1 }])
+  })
+})

@@ -150,6 +150,11 @@ describe('logEvent', () => {
       'webhook_raw_body_missing',
       'SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING',
       'A webhook request arrived without its raw body; create the application with rawBody: true'
+    ],
+    [
+      'purchase_read_failed',
+      'SUBSCRIPTION_PURCHASE_READ_FAILED',
+      'The one-time purchases of an account could not be read or stored, or one was refused'
     ]
   ])('writes %s as one entry with its code, sentence and error code', (event, code, sentence) => {
     // Scenario: the entry holds these three properties and no other.

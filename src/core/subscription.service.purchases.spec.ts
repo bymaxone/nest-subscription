@@ -1,0 +1,281 @@
+/**
+ * @fileoverview Pins the two purchase methods of the service: a page of purchases for one account
+ * and the start of a purchase, with what each refuses and how a failing source is answered.
+ * Mocks: the fake source with a start method that fails or answers on demand.
+ * @layer core
+ */
+import {
+  type AccountReference,
+  type PurchaseStart,
+  type PurchaseStartRequest,
+  type PurchaseStore,
+  ReconciliationLog
+} from '@bymax-one/nest-subscription/internal'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SubscriptionError,
+  type OneTimePurchaseRecord
+} from '@bymax-one/nest-subscription/shared'
+import {
+  FakeSubscriptionSource,
+  InMemoryPurchaseStore,
+  InMemorySubscriptionStore,
+  ManualClock
+} from '@bymax-one/nest-subscription/testing'
+
+import { ObserverBridge } from './observer/observer-bridge'
+import { resolveOptions } from './options/resolve-options'
+import { Reconciler } from './reconciliation/reconciler'
+import { SnapshotRefresher } from './refresh/snapshot-refresher'
+import { SubscriptionService } from './subscription.service'
+
+const T0 = '2026-01-01T00:00:00.000Z'
+const ACCOUNT: AccountReference = { accountId: 'acc-1' }
+
+/** A source whose start answers or fails as the test sets it. */
+class StartingSource extends FakeSubscriptionSource {
+  answer: PurchaseStart | Error = { kind: 'web', url: 'https://pay.example/x', expiresAt: null }
+  calls: Array<readonly [AccountReference, string, PurchaseStartRequest]> = []
+
+  startPurchase(
+    account: AccountReference,
+    productReference: string,
+    request: PurchaseStartRequest
+  ): Promise<PurchaseStart> {
+    this.calls.push([account, productReference, request])
+    return this.answer instanceof Error ? Promise.reject(this.answer) : Promise.resolve(this.answer)
+  }
+}
+
+function record(purchaseId: string, accountId: string): OneTimePurchaseRecord {
+  return {
+    purchaseId,
+    accountId,
+    tenantId: undefined,
+    source: 'fake',
+    productReference: 'pack',
+    quantity: 1,
+    amount: null,
+    environment: 'production',
+    origin: 'web',
+    purchasedAt: T0,
+    status: 'completed',
+    reversal: null
+  }
+}
+
+/** The service over a source that can start a purchase, with the given purchase store or none. */
+function setup(
+  purchaseStore: PurchaseStore | null,
+  source: FakeSubscriptionSource = new StartingSource()
+): SubscriptionService {
+  const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const clock = new ManualClock(T0)
+  const options = resolveOptions({
+    source,
+    store,
+    clock,
+    accountResolver: () => null,
+    ...(purchaseStore === null ? {} : { purchaseStore })
+  })
+  const bridge = new ObserverBridge(null, clock)
+  const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge)
+  return new SubscriptionService(
+    source,
+    store,
+    clock,
+    options,
+    refresher,
+    null,
+    new Reconciler(store, clock, refresher, options, null, bridge, new ReconciliationLog()),
+    new ObserverBridge(options.observer, clock)
+  )
+}
+
+/** The refused parameter a rejected call names, or `undefined` when it names none. */
+async function fieldOf(call: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await call
+    return undefined
+  } catch (error) {
+    return error instanceof SubscriptionError ? error.details?.field : 'other'
+  }
+}
+
+/** The code a rejected call carries, or `undefined` when it resolved. */
+async function codeOf(call: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await call
+    return undefined
+  } catch (error) {
+    return error instanceof SubscriptionError ? error.code : 'other'
+  }
+}
+
+describe('SubscriptionService.listPurchases', () => {
+  it('lists the purchases of the account asked for and of no other', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    await purchases.recordPurchases(ACCOUNT, [record('p1', 'acc-1')])
+    const service = setup(purchases)
+    const own = await service.listPurchases(ACCOUNT)
+    const other = await service.listPurchases({ accountId: 'acc-2' })
+    expect([own.purchases.map((one) => one.purchaseId), other.purchases]).toEqual([['p1'], []])
+  })
+
+  it('pages with the limit asked for, and a cursor resumes after the last of a page', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    await purchases.recordPurchases(
+      ACCOUNT,
+      ['a', 'b', 'c'].map((id) => record(id, 'acc-1'))
+    )
+    const service = setup(purchases)
+    const first = await service.listPurchases(ACCOUNT, { limit: 2 })
+    const second = await service.listPurchases(ACCOUNT, { limit: 2, cursor: first.nextCursor })
+    expect([first.purchases.length, second.purchases.length, second.nextCursor]).toEqual([
+      2,
+      1,
+      null
+    ])
+  })
+
+  it('answers a page of twenty-five when no limit is given', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    await setup(purchases).listPurchases(ACCOUNT)
+    expect(spy).toHaveBeenCalledWith(ACCOUNT, { limit: 25, cursor: null })
+  })
+
+  it.each([
+    ['a zero limit', { limit: 0 }],
+    ['a limit over a hundred', { limit: 101 }],
+    ['a fractional limit', { limit: 1.5 }],
+    ['an empty cursor', { cursor: '' }],
+    ['a cursor with a control character', { cursor: 'a\u0000b' }],
+    ['a cursor over 2048 characters', { cursor: 'x'.repeat(2049) }]
+  ])('refuses %s as invalid input before the store is asked', async (_name, page) => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    const code = await codeOf(setup(purchases).listPurchases(ACCOUNT, page))
+    expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('names the page as the refused parameter', async () => {
+    expect(
+      await fieldOf(setup(new InMemoryPurchaseStore()).listPurchases(ACCOUNT, { limit: 0 }))
+    ).toBe('page')
+  })
+
+  it('refuses a blank account before the store is asked', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    const code = await codeOf(setup(purchases).listPurchases({ accountId: '  ' }))
+    expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('accepts the limit of a hundred and a cursor of 2048 characters', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    await setup(purchases).listPurchases(ACCOUNT, { limit: 100, cursor: 'x'.repeat(2048) })
+    expect(spy).toHaveBeenCalledWith(ACCOUNT, { limit: 100, cursor: 'x'.repeat(2048) })
+  })
+
+  it('answers that purchases are unavailable where the host has no purchase store', async () => {
+    expect(await codeOf(setup(null).listPurchases(ACCOUNT))).toBe(
+      SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
+    )
+  })
+})
+
+describe('SubscriptionService.startPurchase', () => {
+  it('answers that purchases are unavailable where the host has no purchase store', async () => {
+    const source = new StartingSource()
+    const code = await codeOf(setup(null, source).startPurchase(ACCOUNT, 'pack'))
+    expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE, 0])
+  })
+
+  it('hands the source the account, the product and the return link, and returns its answer', async () => {
+    const source = new StartingSource()
+    const start = await setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, 'pack', {
+      returnUrl: 'https://app.example/back'
+    })
+    expect([start, source.calls]).toEqual([
+      source.answer,
+      [[ACCOUNT, 'pack', { returnUrl: 'https://app.example/back' }]]
+    ])
+  })
+
+  it('says unavailable when the source cannot start a purchase', async () => {
+    const start = await setup(
+      new InMemoryPurchaseStore(),
+      new FakeSubscriptionSource()
+    ).startPurchase(ACCOUNT, 'pack')
+    expect(start).toEqual({ kind: 'unavailable' })
+  })
+
+  it.each([
+    ['a blank product', '  ', undefined],
+    ['a product over 255 characters', 'p'.repeat(256), undefined],
+    ['a product with a control character', 'a\nb', undefined],
+    ['an http return link', 'pack', { returnUrl: 'http://app.example/back' }],
+    [
+      'a return link with credentials',
+      'pack',
+      { returnUrl: ['https://', 'u:p', '@app.example/back'].join('') }
+    ],
+    ['a return link with a space', 'pack', { returnUrl: 'https://app.example/a b' }],
+    ['a return link that is no link', 'pack', { returnUrl: 'not a link' }],
+    [
+      'a return link over 2048 characters',
+      'pack',
+      { returnUrl: `https://a.example/${'x'.repeat(2048)}` }
+    ]
+  ])('refuses %s as invalid input before the source is asked', async (_name, product, request) => {
+    const source = new StartingSource()
+    const code = await codeOf(
+      setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, product, request)
+    )
+    expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('keeps the failure of the source as the cause of the error', async () => {
+    const source = new StartingSource()
+    const failure = new Error('down')
+    source.answer = failure
+    const error: unknown = await setup(new InMemoryPurchaseStore(), source)
+      .startPurchase(ACCOUNT, 'pack')
+      .catch((caught: unknown) => caught)
+    expect(error instanceof SubscriptionError ? error.cause : undefined).toBe(failure)
+  })
+
+  it('names the purchase as the refused parameter', async () => {
+    const service = setup(new InMemoryPurchaseStore())
+    expect(await fieldOf(service.startPurchase(ACCOUNT, '  '))).toBe('purchase')
+  })
+
+  it('refuses a blank account before the source is asked', async () => {
+    const source = new StartingSource()
+    const code = await codeOf(
+      setup(new InMemoryPurchaseStore(), source).startPurchase({ accountId: '  ' }, 'pack')
+    )
+    expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('hands the source an empty request when none was given', async () => {
+    const source = new StartingSource()
+    await setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, 'pack')
+    expect(source.calls).toEqual([[ACCOUNT, 'pack', {}]])
+  })
+
+  it('answers a failing source as source unavailable, and passes a library error on as it is', async () => {
+    const source = new StartingSource()
+    const service = setup(new InMemoryPurchaseStore(), source)
+    source.answer = new Error('down')
+    const plain = await codeOf(service.startPurchase(ACCOUNT, 'pack'))
+    source.answer = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.ACCOUNT_UNKNOWN)
+    const own = await codeOf(service.startPurchase(ACCOUNT, 'pack'))
+    expect([plain, own]).toEqual([
+      SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE,
+      SUBSCRIPTION_ERROR_CODES.ACCOUNT_UNKNOWN
+    ])
+  })
+})

@@ -47,12 +47,14 @@ const CONTROL_CHARACTER = /\p{Cc}/u
  * @param name The `name` of the source.
  */
 export function isSourceName(name: string): boolean {
-  return !name.includes(':') && !CONTROL_CHARACTER.test(name) && isWellFormed(name)
+  return (
+    name.length > 0 && !name.includes(':') && !CONTROL_CHARACTER.test(name) && isWellFormed(name)
+  )
 }
 
-/** Whether a purchase identifier holds no control character and no lone surrogate; a colon is allowed. */
+/** Whether a purchase identifier is not empty and holds no control character or lone surrogate; a colon is allowed. */
 export function isPurchaseIdPrintable(purchaseId: string): boolean {
-  return !CONTROL_CHARACTER.test(purchaseId) && isWellFormed(purchaseId)
+  return purchaseId.length > 0 && !CONTROL_CHARACTER.test(purchaseId) && isWellFormed(purchaseId)
 }
 
 /**

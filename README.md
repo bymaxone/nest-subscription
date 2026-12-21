@@ -445,7 +445,7 @@ Changes are `started`, `renewed`, `trial_converted`, `will_not_renew`, `will_ren
 - **A change hook must not await `reconcile()`.** Reconciliation delivers pending changes, including the ones this hook is being called for, so a hook that waits for a run waits on its own pending changes and they are delivered again.
 - The hook is never awaited inside the webhook's response deadline.
 
-An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, `onCacheLookup`, `onGuardDecision`, `onChangeDelivery`, `onWebhook`, `onBackgroundRefreshFailure` and `onReconcile`. Its payloads hold counts, outcomes, durations, error codes and, for a source read, the source's name, and no account identifier and no payload.
+An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, `onCacheLookup`, `onGuardDecision`, `onChangeDelivery`, `onWebhook`, `onBackgroundRefreshFailure`, `onReconcile` and `onPurchaseRead`. Its payloads hold counts, outcomes, durations, error codes and, for a source read, the source's name, and no account identifier and no payload.
 
 ---
 
@@ -486,19 +486,21 @@ With the webhook controller, pass `webhookPath` beside the factory (see [Configu
 
 No label holds an account, a tenant, an event identifier or a source name. Every counter is published at zero from the start, with one series per outcome, except the guard's, whose series appear with the first decision of each kind.
 
-| Metric                                                 | Type      | Labels            | Counts                                                                            |
-| ------------------------------------------------------ | --------- | ----------------- | --------------------------------------------------------------------------------- |
-| `bymax_subscription_webhook_events_total`              | counter   | `outcome`         | Webhook requests: `processed`, `duplicate`, `ignored`, `refused`, `failed`        |
-| `bymax_subscription_webhook_duration_seconds`          | histogram | none              | Time from the receipt of a webhook request to its answer                          |
-| `bymax_subscription_refreshes_total`                   | counter   | `outcome`         | Refreshes: `written`, `superseded`, `source_error`, `store_error`                 |
-| `bymax_subscription_refresh_duration_seconds`          | histogram | none              | Time a refresh took, whatever the outcome                                         |
-| `bymax_subscription_changes_total`                     | counter   | none              | Changes stored by refreshes                                                       |
-| `bymax_subscription_change_deliveries_total`           | counter   | `outcome`         | Calls of the change hook: `delivered`, `failed`                                   |
-| `bymax_subscription_guard_decisions_total`             | counter   | `outcome`, `code` | Guard decisions: `allowed` or `refused`, with the catalogue code or `none`        |
-| `bymax_subscription_cache_lookups_total`               | counter   | `outcome`         | Lookups in the snapshot cache: `hit`, `miss`                                      |
-| `bymax_subscription_background_refresh_failures_total` | counter   | none              | Background refreshes of stale snapshots that failed                               |
-| `bymax_subscription_reconcile_runs_total`              | counter   | `outcome`         | Reconciliation runs: `completed`, `failed`; stays at zero until the host runs one |
-| `bymax_subscription_reconcile_accounts_total`          | counter   | `outcome`         | Accounts of those runs: `refreshed`, `failed`                                     |
+| Metric                                                 | Type      | Labels            | Counts                                                                                                                  |
+| ------------------------------------------------------ | --------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `bymax_subscription_webhook_events_total`              | counter   | `outcome`         | Webhook requests: `processed`, `duplicate`, `ignored`, `refused`, `failed`                                              |
+| `bymax_subscription_webhook_duration_seconds`          | histogram | none              | Time from the receipt of a webhook request to its answer                                                                |
+| `bymax_subscription_refreshes_total`                   | counter   | `outcome`         | Refreshes: `written`, `superseded`, `source_error`, `store_error`                                                       |
+| `bymax_subscription_refresh_duration_seconds`          | histogram | none              | Time a refresh took, whatever the outcome                                                                               |
+| `bymax_subscription_changes_total`                     | counter   | none              | Changes stored by refreshes                                                                                             |
+| `bymax_subscription_change_deliveries_total`           | counter   | `outcome`         | Calls of the change hook: `delivered`, `failed`                                                                         |
+| `bymax_subscription_guard_decisions_total`             | counter   | `outcome`, `code` | Guard decisions: `allowed` or `refused`, with the catalogue code or `none`                                              |
+| `bymax_subscription_cache_lookups_total`               | counter   | `outcome`         | Lookups in the snapshot cache: `hit`, `miss`                                                                            |
+| `bymax_subscription_background_refresh_failures_total` | counter   | none              | Background refreshes of stale snapshots that failed                                                                     |
+| `bymax_subscription_reconcile_runs_total`              | counter   | `outcome`         | Reconciliation runs: `completed`, `failed`; stays at zero until the host runs one                                       |
+| `bymax_subscription_reconcile_accounts_total`          | counter   | `outcome`         | Accounts of those runs: `refreshed`, `failed`                                                                           |
+| `bymax_subscription_purchase_reads_total`              | counter   | `outcome`         | Reads of an account's purchases: `written`, `source_error`, `store_error`                                               |
+| `bymax_subscription_purchases_total`                   | counter   | `outcome`         | Purchases of those reads: `recorded`, `pending`, `reversed`, `sandbox_skipped` (left out because `allowSandbox` is off) |
 
 ### Spans
 
@@ -507,6 +509,7 @@ No label holds an account, a tenant, an event identifier or a source name. Every
 | `subscription.webhook`   | `processed`, `duplicate`, `ignored`, `refused`, `failed` |
 | `subscription.refresh`   | `written`, `superseded`, `source_error`, `store_error`   |
 | `subscription.reconcile` | `completed`, `failed`                                    |
+| `subscription.purchases` | `written`, `source_error`, `store_error`                 |
 
 The status is `ERROR` for `failed`, `source_error` and `store_error`; its message is the library's error code when the operation threw one, and the outcome otherwise. No span carries an identifier, a payload or the text of an error. There is one `subscription.refresh` span per read of the source, shared by the callers that joined it, and it is a child of the webhook or reconciliation span that started the read, when one did. With no OpenTelemetry SDK registered, the API's spans are no-ops. A host without OpenTelemetry can pass its own `SubscriptionTracer` as `tracer` and import nothing from the subpath.
 
@@ -525,6 +528,7 @@ Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ 
 | `SUBSCRIPTION_DELIVERY_RECORD_FAILED`    | A webhook delivery was not recorded                              | yes                  |
 | `SUBSCRIPTION_DELIVERY_PURGE_FAILED`     | Old webhook deliveries could not be purged                       | yes                  |
 | `SUBSCRIPTION_ADMIN_AUDIT_FAILED`        | The outcome of an admin action was not recorded                  | no                   |
+| `SUBSCRIPTION_PURCHASE_READ_FAILED`      | Purchases could not be read or stored, or the store refused one  | yes                  |
 | `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once     | no                   |
 | `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
 | `SUBSCRIPTION_SOURCE_RATE_LIMITED`       | A request RevenueCat limited was given up                        | yes                  |

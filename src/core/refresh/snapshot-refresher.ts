@@ -33,6 +33,7 @@ import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { diffSnapshots } from '../notifications/diff-snapshots'
 import { ObserverBridge } from '../observer/observer-bridge'
+import { PurchaseReader, type PurchaseStage } from '../purchases/purchase-reader'
 import { FlightStages, type FlightProgress } from './flight-stages'
 import { SingleFlight } from './single-flight'
 
@@ -69,6 +70,11 @@ export interface RefreshResult {
    * that does not want to wait for the host's reaction, such as a webhook answer, ignores it.
    */
   readonly delivery: Promise<void>
+  /**
+   * How the read of the account's one-time purchases ended, which is apart from the snapshot's:
+   * a failed purchase read never fails the refresh. `skipped` when the host reads none.
+   */
+  readonly purchases: PurchaseStage
 }
 
 /**
@@ -122,7 +128,8 @@ export class SnapshotRefresher {
     @Inject(SUBSCRIPTION_CLOCK) private readonly clock: Clock,
     @Inject(SnapshotCache) private readonly cache: SnapshotCache | null,
     @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
-    @Inject(ObserverBridge) private readonly observer: ObserverBridge
+    @Inject(ObserverBridge) private readonly observer: ObserverBridge,
+    @Inject(PurchaseReader) private readonly purchaseReader: PurchaseReader | null = null
   ) {}
 
   /** The number of accounts being refreshed now. */
@@ -247,7 +254,13 @@ export class SnapshotRefresher {
       started,
       result.changes.length
     )
-    return result
+    return this.#withPurchases(result, await (this.purchaseReader?.read(account) ?? 'skipped'))
+  }
+
+  /** The flight with the outcome of its purchase read added to the result it builds. */
+  #withPurchases(flight: Flight, purchases: PurchaseStage): Flight {
+    let result: RefreshResult | undefined
+    return { ...flight, finish: () => (result ??= { ...flight.finish(), purchases }) }
   }
 
   /**
@@ -319,7 +332,8 @@ export class SnapshotRefresher {
         read: current,
         written: true,
         changes,
-        delivery: this.dispatcher?.deliver(key, previous, current, changes) ?? Promise.resolve()
+        delivery: this.dispatcher?.deliver(key, previous, current, changes) ?? Promise.resolve(),
+        purchases: 'skipped'
       })
     return { written: true, changes, finish }
   }
@@ -336,7 +350,8 @@ export class SnapshotRefresher {
       read,
       written: false,
       changes: NO_CHANGES,
-      delivery: Promise.resolve()
+      delivery: Promise.resolve(),
+      purchases: 'skipped'
     }
     return { written: false, changes: NO_CHANGES, finish: () => result }
   }

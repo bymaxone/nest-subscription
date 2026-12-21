@@ -45,6 +45,13 @@ function observing(collectors: SubscriptionCollectors): SubscriptionObserver {
       collectors.runs.inc({ outcome })
       collectors.accounts.inc({ outcome: 'refreshed' }, refreshed)
       collectors.accounts.inc({ outcome: 'failed' }, failed)
+    },
+    onPurchaseRead: ({ outcome, recorded, pending, reversed, sandboxSkipped }): void => {
+      collectors.purchaseReads.inc({ outcome })
+      collectors.purchases.inc({ outcome: 'recorded' }, recorded)
+      collectors.purchases.inc({ outcome: 'pending' }, pending)
+      collectors.purchases.inc({ outcome: 'reversed' }, reversed)
+      collectors.purchases.inc({ outcome: 'sandbox_skipped' }, sandboxSkipped)
     }
   }
 }

@@ -38,6 +38,7 @@ export function combineSubscriptionObservers(
     onWebhook: (event) => tell(observers, (observer) => observer.onWebhook?.(event)),
     onBackgroundRefreshFailure: (failure) =>
       tell(observers, (observer) => observer.onBackgroundRefreshFailure?.(failure)),
-    onReconcile: (event) => tell(observers, (observer) => observer.onReconcile?.(event))
+    onReconcile: (event) => tell(observers, (observer) => observer.onReconcile?.(event)),
+    onPurchaseRead: (event) => tell(observers, (observer) => observer.onPurchaseRead?.(event))
   }
 }

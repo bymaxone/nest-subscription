@@ -36,7 +36,9 @@ export const SUBSCRIPTION_LOG_CODES = Object.freeze({
   /** RevenueCat limited the request rate and the request was given up. */
   SOURCE_RATE_LIMITED: 'SUBSCRIPTION_SOURCE_RATE_LIMITED',
   /** The outcome of an admin action could not be recorded by the audit sink. */
-  ADMIN_AUDIT_FAILED: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED'
+  ADMIN_AUDIT_FAILED: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED',
+  /** The one-time purchases of an account could not be read or stored, or one was refused. */
+  PURCHASE_READ_FAILED: 'SUBSCRIPTION_PURCHASE_READ_FAILED'
 } as const)
 
 /** One of the values of {@link SUBSCRIPTION_LOG_CODES}. */
