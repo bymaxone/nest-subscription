@@ -129,6 +129,16 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
       }
     }
   ],
+  [
+    'a store that accepts a control character in an identifier',
+    {
+      record: (real) => async (account, purchases) => {
+        const clean = purchases.filter((one) => !/\p{Cc}/u.test(one.purchaseId))
+        const answer = await real.recordPurchases(account, clean)
+        return { ...answer, accepted: answer.accepted + purchases.length - clean.length }
+      }
+    }
+  ],
   ['a store that accepts nothing', { record: () => async () => ACCEPT_ALL }]
 ]
 
@@ -199,6 +209,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.restOfBatch
   ],
   'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
+  'a store that accepts a control character in an identifier': [CASE.restOfBatch],
   'a store that hardcodes the identifier limit of one source': [
     CASE.regress,
     CASE.atBound,

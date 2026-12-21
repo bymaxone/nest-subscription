@@ -65,7 +65,8 @@ function cursorOf(record: Position): string {
 
 /** The position a cursor names, or `undefined` for none or one this store did not make. */
 function positionOf(cursor: string | null): Position | undefined {
-  const [purchasedAt, source, purchaseId] = Buffer.from(cursor ?? '', 'base64url')
+  if (cursor === null) return undefined
+  const [purchasedAt, source, purchaseId] = Buffer.from(cursor, 'base64url')
     .toString()
     .split(SEPARATOR)
   return purchasedAt === undefined || source === undefined || purchaseId === undefined

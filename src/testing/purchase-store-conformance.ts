@@ -11,6 +11,7 @@ import {
   MAX_PURCHASE_OCCURRENCES,
   maxPurchaseIdLength,
   purchaseIdempotencyKey,
+  type AccountReference,
   type PurchasePage,
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
@@ -108,11 +109,15 @@ async function flip(
 }
 
 /** The ids of an account's purchases, newest first, read through pages of the given size. */
-async function idsOf(store: PurchaseStore, limit: number): Promise<string[]> {
+async function idsOf(
+  store: PurchaseStore,
+  limit: number,
+  account: AccountReference = ACCOUNT
+): Promise<string[]> {
   const ids: string[] = []
   let cursor: string | null = null
   for (const _page of Array.from({ length: PAGE_BUDGET })) {
-    const answer = await store.listPurchases(ACCOUNT, { limit, cursor })
+    const answer = await store.listPurchases(account, { limit, cursor })
     assert.ok(answer.purchases.length <= limit)
     ids.push(...answer.purchases.map((one) => one.purchaseId))
     cursor = answer.nextCursor
@@ -189,6 +194,8 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
           ['p2', 'p1']
         ]
       )
+      assert.deepEqual(await idsOf(store, 10), ['p4', 'p2', 'p1'])
+      assert.deepEqual(await idsOf(store, 10, other), ['p3'])
     }
   },
   {

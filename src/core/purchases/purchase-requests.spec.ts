@@ -62,6 +62,7 @@ describe('checkStart', () => {
     'javascript:alert(1)',
     'https://user:pass@example.com/back',
     'https://user@example.com/back',
+    'https://:pass@example.com/back',
     'https://example.com/ba ck',
     'https://example.com/a\u0000b',
     '/relative',

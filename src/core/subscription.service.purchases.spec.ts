@@ -92,6 +92,16 @@ function setup(
   )
 }
 
+/** The refused parameter a rejected call names, or `undefined` when it names none. */
+async function fieldOf(call: Promise<unknown>): Promise<string | undefined> {
+  try {
+    await call
+    return undefined
+  } catch (error) {
+    return error instanceof SubscriptionError ? error.details?.field : 'other'
+  }
+}
+
 /** The code a rejected call carries, or `undefined` when it resolved. */
 async function codeOf(call: Promise<unknown>): Promise<string | undefined> {
   try {
@@ -146,6 +156,19 @@ describe('SubscriptionService.listPurchases', () => {
     const purchases = new InMemoryPurchaseStore()
     const spy = jest.spyOn(purchases, 'listPurchases')
     const code = await codeOf(setup(purchases).listPurchases(ACCOUNT, page))
+    expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('names the page as the refused parameter', async () => {
+    expect(
+      await fieldOf(setup(new InMemoryPurchaseStore()).listPurchases(ACCOUNT, { limit: 0 }))
+    ).toBe('page')
+  })
+
+  it('refuses a blank account before the store is asked', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    const code = await codeOf(setup(purchases).listPurchases({ accountId: '  ' }))
     expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
@@ -208,6 +231,25 @@ describe('SubscriptionService.startPurchase', () => {
       setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, product, request)
     )
     expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('names the purchase as the refused parameter', async () => {
+    const service = setup(new InMemoryPurchaseStore())
+    expect(await fieldOf(service.startPurchase(ACCOUNT, '  '))).toBe('purchase')
+  })
+
+  it('refuses a blank account before the source is asked', async () => {
+    const source = new StartingSource()
+    const code = await codeOf(
+      setup(new InMemoryPurchaseStore(), source).startPurchase({ accountId: '  ' }, 'pack')
+    )
+    expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+
+  it('hands the source an empty request when none was given', async () => {
+    const source = new StartingSource()
+    await setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, 'pack')
+    expect(source.calls).toEqual([[ACCOUNT, 'pack', {}]])
   })
 
   it('answers a failing source as source unavailable, and passes a library error on as it is', async () => {
