@@ -22,7 +22,7 @@ import type {
   PurchaseDeliveryKind
 } from '@bymax-one/nest-subscription/shared'
 
-/** The separator of the parts of a store key and of a cursor; no identifier can hold it. */
+/** The separator that keeps the parts of a store key and of a cursor apart. */
 const SEPARATOR = '\u0000'
 
 /** The key of one purchase: a source never reuses an identifier, and two sources may. */
@@ -84,8 +84,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
       .map((stored) => stored.record)
       .filter((record) => belongsTo(record, account))
       .sort(newestFirst)
-    const start =
-      query.cursor === null ? 0 : own.findIndex((record) => cursorOf(record) === query.cursor) + 1
+    const start = own.findIndex((record) => cursorOf(record) === query.cursor) + 1
     const purchases = own.slice(start, start + query.limit)
     const last = purchases.at(-1)
     const hasMore = start + query.limit < own.length
@@ -122,8 +121,9 @@ export class InMemoryPurchaseStore implements PurchaseStore {
   ): Promise<boolean> {
     const key = keyOf(source, purchaseId)
     const stored = this.#purchases.get(key)
-    const event = stored === undefined ? undefined : nextOwed(stored.events)
-    if (stored === undefined || event === undefined || event.kind !== kind || event.n !== n) {
+    if (stored === undefined) return Promise.resolve(false)
+    const event = nextOwed(stored.events)
+    if (event === undefined || event.kind !== kind || event.n !== n) {
       return Promise.resolve(false)
     }
     const events = stored.events.map((one) =>
