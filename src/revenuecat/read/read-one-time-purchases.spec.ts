@@ -1,5 +1,5 @@
 /**
- * @fileoverview Pins the read of one-time purchases as records (issue 81): every purchase the
+ * @fileoverview Pins the read of one-time purchases as records: every purchase the
  * source lists is a record, a consumable included; the list is read to its end; a value the source
  * did not send is never invented, and a list that cannot be used fails the whole read.
  * @layer revenuecat

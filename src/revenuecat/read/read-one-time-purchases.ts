@@ -1,6 +1,6 @@
 /**
  * @fileoverview Reads the one-time purchases of a customer as records of their own, every one the
- * source lists, a consumable included (issue 81). It reads the version 2 purchases list to its end
+ * source lists, a consumable included. It reads the version 2 purchases list to its end
  * and nothing else: the entitlements a purchase grants belong to the snapshot read. A value the
  * source did not send is never invented, because the identifier of a delivery built from the
  * record must be the same on every read.

@@ -10,6 +10,13 @@ import type { AccountReference, PurchaseStart } from '@bymax-one/nest-subscripti
 /** The path segments that a URL would read as a move up or a stay, whatever their encoding. */
 const DOT_SEGMENTS: ReadonlySet<string> = new Set(['.', '..'])
 
+/** A path with the slashes at its end removed; a loop, because a pattern for it backtracks on a long run of slashes. */
+function withoutTrailingSlashes(path: string): string {
+  let trimmed = path
+  while (trimmed.endsWith('/')) trimmed = trimmed.slice(0, -1)
+  return trimmed
+}
+
 /**
  * The start of a web purchase: the link's own address, the App User ID as the next path segment and
  * the product as `package_id`, both encoded. It is `unavailable` when the host set no link, and
@@ -27,7 +34,7 @@ export function startWebPurchase(
 ): PurchaseStart {
   if (linkBase === null || DOT_SEGMENTS.has(account.accountId)) return { kind: 'unavailable' }
   const url = new URL(linkBase)
-  url.pathname = `${url.pathname.replace(/\/+$/, '')}/${encodeURIComponent(account.accountId)}`
+  url.pathname = `${withoutTrailingSlashes(url.pathname)}/${encodeURIComponent(account.accountId)}`
   url.searchParams.set('package_id', productReference)
   return { kind: 'web', url: url.toString(), expiresAt: null }
 }
