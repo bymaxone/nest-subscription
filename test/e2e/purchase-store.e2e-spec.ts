@@ -118,6 +118,19 @@ describe('the purchase options through the module', () => {
     await expect(refused).rejects.toMatchObject({ optionPaths: ['source'] })
   })
 
+  it('refuses a source name that could split a purchase key', async () => {
+    // Scenario: with a purchase store a name holding a colon is named at the source option.
+    const split = Object.assign(new FakeSubscriptionSource(), { name: 'rc:sandbox' })
+    const refused = Test.createTestingModule({
+      imports: [
+        SubscriptionModule.forRoot(
+          options({ source: split, purchaseStore: new InMemoryPurchaseStore() })
+        )
+      ]
+    }).compile()
+    await expect(refused).rejects.toMatchObject({ optionPaths: ['source'] })
+  })
+
   it('refuses a purchase store with a source that cannot read purchases', async () => {
     // Scenario: nothing would ever fill the store, so purchaseStore is named.
     const bare = {
