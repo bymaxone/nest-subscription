@@ -278,6 +278,17 @@ describe('createBoundedDeliveryLog', () => {
       const page = await log.list(query({ includeRefused: true }))
       expect(idsOf(page)).toEqual(['new-r', 'new-a'])
     })
+
+    it('keeps a delivery received exactly at the instant in both rings', async () => {
+      // Scenario: the cutoff is exclusive of what it names, for accepted and refused rows alike.
+      const log = createBoundedDeliveryLog()
+      const at = '2026-12-20T09:00:00.000Z'
+      await log.record(delivery({ eventId: 'at-a', receivedAt: at }))
+      await log.record(delivery({ eventId: 'at-r', receivedAt: at, outcome: 'refused' }))
+      await log.deleteOlderThan(at)
+      const page = await log.list(query({ includeRefused: true }))
+      expect(idsOf(page).sort()).toEqual(['at-a', 'at-r'])
+    })
   })
 
   describe('newestFirst', () => {
