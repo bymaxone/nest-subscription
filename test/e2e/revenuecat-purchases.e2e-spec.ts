@@ -62,8 +62,8 @@ describe('the RevenueCat adapter with one-time purchases, through the service', 
   })
 
   it('starts a web purchase from the link, ignoring the return address, with no request', async () => {
-    // Scenario: a start names a return address; the address is built from the link alone.
-    const service = await boot(LINK)
+    // Scenario: a start names a return address; the address is built from the link alone, whose trailing slash does not double.
+    const service = await boot(`${LINK}/`)
     const start = await service.startPurchase(ACCOUNT, 'pack & co', {
       returnUrl: 'https://host.example/back'
     })
