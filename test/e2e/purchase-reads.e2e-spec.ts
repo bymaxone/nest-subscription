@@ -12,7 +12,7 @@ import {
   SubscriptionService
 } from '@bymax-one/nest-subscription'
 import type { AccountReference } from '@bymax-one/nest-subscription'
-import { createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
+import { SUBSCRIPTION_ERROR_CODES, createEmptySnapshot } from '@bymax-one/nest-subscription/shared'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 import {
   FakeSubscriptionSource,
@@ -130,9 +130,9 @@ describe('purchase reads in a running application', () => {
       startPurchase: () => Promise.reject(new Error('down'))
     })
     const { app } = await boot(source)
-    await expect(
-      app.get(SubscriptionService).startPurchase(ACCOUNT, 'pack')
-    ).rejects.toBeInstanceOf(SubscriptionError)
+    await expect(app.get(SubscriptionService).startPurchase(ACCOUNT, 'pack')).rejects.toMatchObject(
+      { code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE }
+    )
   })
 
   it('counts the read in the metrics and keeps the snapshot when the source read fails', async () => {
