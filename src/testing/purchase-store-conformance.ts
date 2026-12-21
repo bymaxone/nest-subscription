@@ -247,7 +247,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
         [owed.key, owed.n],
         [purchaseIdempotencyKey('purchased', SOURCE, 'p1', 1), 1]
       )
-      const unknown = `${owed.purchase.purchaseId}-unknown`
+      const unknown = owed.purchase.purchaseId.repeat(2)
       assert.equal(
         await store.acknowledge(owed.purchase.source, unknown, owed.kind, owed.n, at(901)),
         false
