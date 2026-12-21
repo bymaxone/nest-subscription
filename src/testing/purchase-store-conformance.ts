@@ -11,6 +11,7 @@ import {
   MAX_PURCHASE_OCCURRENCES,
   maxPurchaseIdLength,
   purchaseIdempotencyKey,
+  type PurchasePage,
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
@@ -139,9 +140,19 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       const given = purchase('p1', at(1), { amount: { value: '9.99', currency: 'USD' } })
       assert.deepEqual(await store.recordPurchases(ACCOUNT, [given]), { accepted: 1, refused: [] })
       const [read] = (await store.listPurchases(ACCOUNT, { limit: 10, cursor: null })).purchases
-      assert.deepEqual(read, given)
-      assert.equal(read?.productReference, 'pack-100')
-      assert.deepEqual(read?.amount, { value: '9.99', currency: 'USD' })
+      assert.deepEqual(read, {
+        purchaseId: 'p1',
+        accountId: 'acct-1',
+        source: SOURCE,
+        productReference: 'pack-100',
+        quantity: 1,
+        amount: { value: '9.99', currency: 'USD' },
+        environment: 'production',
+        origin: 'web',
+        purchasedAt: at(1),
+        status: 'completed',
+        reversal: null
+      })
     }
   },
   {
@@ -189,7 +200,14 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
         purchase('bc', at(1), { source: 'a' }),
         purchase('c', at(2), { source: 'ab' })
       ])
-      assert.deepEqual(await idsOf(store, 10), ['c', 'bc'])
+      const { purchases } = await store.listPurchases(ACCOUNT, { limit: 10, cursor: null })
+      assert.deepEqual(
+        purchases.map((one) => [one.source, one.purchaseId]),
+        [
+          ['ab', 'c'],
+          ['a', 'bc']
+        ]
+      )
     }
   },
   {
@@ -197,18 +215,25 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
     async run(createStore): Promise<void> {
       const store = await createStore()
       await store.recordPurchases(ACCOUNT, [purchase('p1', at(1)), purchase('p2', at(2))])
-      const whole = await store.listPurchases(ACCOUNT, { limit: 2, cursor: null })
-      assert.equal(whole.nextCursor, null)
+      const look = async (limit: number, cursor: string | null): Promise<PurchasePage> =>
+        store.listPurchases(ACCOUNT, { limit, cursor })
+      const seen = (page: PurchasePage): [string[], boolean] => [
+        page.purchases.map((one) => one.purchaseId),
+        page.nextCursor !== null
+      ]
+      const whole = seen(await look(2, null))
       await store.recordPurchases(ACCOUNT, [purchase('p3', at(3))])
-      const first = await store.listPurchases(ACCOUNT, { limit: 2, cursor: null })
-      assert.equal(first.purchases.length, 2)
-      assert.notEqual(first.nextCursor, null)
-      const second = await store.listPurchases(ACCOUNT, { limit: 2, cursor: first.nextCursor })
+      const first = await look(2, null)
+      const single = seen(await look(1, null))
       assert.deepEqual(
-        second.purchases.map((one) => one.purchaseId),
-        ['p1']
+        [whole, seen(first), seen(await look(2, first.nextCursor)), single],
+        [
+          [['p2', 'p1'], false],
+          [['p3', 'p2'], true],
+          [['p1'], false],
+          [['p3'], true]
+        ]
       )
-      assert.equal(second.nextCursor, null)
     }
   },
   {
@@ -217,9 +242,16 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       const store = await createStore()
       await record(store, purchase('p1', at(1)))
       const [owed] = await store.listUnacknowledged(10)
-      assert.equal(owed?.key, purchaseIdempotencyKey('purchased', SOURCE, 'p1', 1))
-      assert.equal(owed.n, 1)
-      assert.equal(await store.acknowledge(SOURCE, 'missing', 'purchased', 1, at(901)), false)
+      assert.ok(owed !== undefined)
+      assert.deepEqual(
+        [owed.key, owed.n],
+        [purchaseIdempotencyKey('purchased', SOURCE, 'p1', 1), 1]
+      )
+      const unknown = `${owed.purchase.purchaseId}-unknown`
+      assert.equal(
+        await store.acknowledge(owed.purchase.source, unknown, owed.kind, owed.n, at(901)),
+        false
+      )
       assert.equal(await acknowledgeNext(store), true)
       assert.deepEqual(await owedOf(store), [])
       assert.equal(
@@ -291,10 +323,10 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       await record(store, given)
       await record(store, reversed(given))
       assert.deepEqual(await owedOf(store), ['purchased:p1:1'])
-      assert.equal(await store.acknowledge(SOURCE, 'p1', 'reversed', 1, at(900)), false)
+      assert.equal(await store.acknowledge(SOURCE, given.purchaseId, 'reversed', 1, at(900)), false)
       assert.deepEqual(await owedOf(store), ['purchased:p1:1'])
       await acknowledgeNext(store)
-      assert.equal(await store.acknowledge(SOURCE, 'p1', 'reversed', 1, at(901)), true)
+      assert.equal(await store.acknowledge(SOURCE, given.purchaseId, 'reversed', 1, at(901)), true)
     }
   },
   {
@@ -395,8 +427,10 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
         purchase(tooLong, at(1)),
         purchase('fine', at(2))
       ])
-      assert.equal(result.accepted, 1)
-      assert.deepEqual(result.refused, [{ purchaseId: tooLong, reason: 'identifier_too_long' }])
+      assert.deepEqual(result, {
+        accepted: 1,
+        refused: [{ purchaseId: tooLong, reason: 'identifier_too_long' }]
+      })
       assert.deepEqual(await idsOf(store, 10), ['fine'])
     }
   },

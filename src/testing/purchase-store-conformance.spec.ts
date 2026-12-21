@@ -158,12 +158,11 @@ const CASE = {
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
 const EXPECTED: Readonly<Record<string, readonly string[]>> = {
-  'a store that lists oldest first': [CASE.paging, CASE.joined],
+  'a store that lists oldest first': [CASE.paging, CASE.joined, CASE.lastPage],
   'a store that never ends a listing': [
     CASE.empty,
     CASE.paging,
     CASE.accounts,
-    CASE.joined,
     CASE.lastPage,
     CASE.longest,
     CASE.restOfBatch
