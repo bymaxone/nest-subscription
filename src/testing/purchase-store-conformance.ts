@@ -171,6 +171,27 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
     }
   },
   {
+    name: 'resumes a listing after a purchase that left the account, without repeating one',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const other = { accountId: 'acct-2' }
+      await store.recordPurchases(
+        ACCOUNT,
+        [1, 2, 3, 4].map((n) => purchase(`p${String(n)}`, at(n)))
+      )
+      const first = await store.listPurchases(ACCOUNT, { limit: 2, cursor: null })
+      await store.recordPurchases(other, [purchase('p3', at(3), { accountId: 'acct-2' })])
+      const second = await store.listPurchases(ACCOUNT, { limit: 2, cursor: first.nextCursor })
+      assert.deepEqual(
+        [first, second].map((page) => page.purchases.map((one) => one.purchaseId)),
+        [
+          ['p4', 'p3'],
+          ['p2', 'p1']
+        ]
+      )
+    }
+  },
+  {
     name: 'keeps the purchases of two accounts and two tenants apart',
     async run(createStore): Promise<void> {
       const store = await createStore()

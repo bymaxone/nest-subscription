@@ -44,8 +44,11 @@ function belongsTo(record: OneTimePurchaseRecord, account: AccountReference): bo
   return record.accountId === account.accountId && record.tenantId === account.tenantId
 }
 
+/** The fields a listing is ordered by. */
+type Position = Pick<OneTimePurchaseRecord, 'purchasedAt' | 'source' | 'purchaseId'>
+
 /** Newest first: the later purchase, then the greater source, then the greater identifier. */
-function newestFirst(left: OneTimePurchaseRecord, right: OneTimePurchaseRecord): number {
+function newestFirst(left: Position, right: Position): number {
   return (
     right.purchasedAt.localeCompare(left.purchasedAt) ||
     right.source.localeCompare(left.source) ||
@@ -54,10 +57,31 @@ function newestFirst(left: OneTimePurchaseRecord, right: OneTimePurchaseRecord):
 }
 
 /** The position a record has in the newest-first order, as an opaque cursor. */
-function cursorOf(record: OneTimePurchaseRecord): string {
+function cursorOf(record: Position): string {
   return Buffer.from(
     [record.purchasedAt, record.source, record.purchaseId].join(SEPARATOR)
   ).toString('base64url')
+}
+
+/** The position a cursor names, or `undefined` for none or one this store did not make. */
+function positionOf(cursor: string | null): Position | undefined {
+  const [purchasedAt, source, purchaseId] = Buffer.from(cursor ?? '', 'base64url')
+    .toString()
+    .split(SEPARATOR)
+  return purchasedAt === undefined || source === undefined || purchaseId === undefined
+    ? undefined
+    : { purchasedAt, source, purchaseId }
+}
+
+/**
+ * The index of the first record after the cursor in a newest-first list: a comparison of the
+ * ordering fields, so a cursor whose purchase has since left the list still resumes after its place.
+ */
+function firstAfter(records: readonly OneTimePurchaseRecord[], cursor: string | null): number {
+  const position = positionOf(cursor)
+  if (position === undefined) return 0
+  const index = records.findIndex((one) => newestFirst(one, position) > 0)
+  return index === -1 ? records.length : index
 }
 
 /** The first event of a purchase that is still owed, when every one before it is acknowledged. */
@@ -93,7 +117,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
       .map((stored) => stored.record)
       .filter((record) => belongsTo(record, account))
       .sort(newestFirst)
-    const start = own.findIndex((record) => cursorOf(record) === query.cursor) + 1
+    const start = firstAfter(own, query.cursor)
     const purchases = own.slice(start, start + query.limit)
     const last = purchases.at(-1)
     const hasMore = start + query.limit < own.length

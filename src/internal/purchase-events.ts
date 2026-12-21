@@ -8,7 +8,8 @@ import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 import {
   MAX_PURCHASE_OCCURRENCES,
   isPurchaseIdPrintable,
-  isPurchaseIdWithinKey
+  isPurchaseIdWithinKey,
+  isSourceName
 } from './purchase-key'
 import type { PurchaseEvent, PurchaseRefusalReason } from './purchase.port'
 
@@ -64,8 +65,9 @@ function complete(events: readonly PurchaseEvent[]): readonly PurchaseEvent[] {
  *   then `reversed`, so a ledger that credits and debits by key ends at zero.
  * - A reversal after a completion owes the next `reversed`; a completion after a reversal owes the
  *   next `reinstated`. Reading the same state again owes nothing.
- * - An identifier that would push a key past 200 characters or holds a control character or a lone
- *   surrogate, and a 21st `reversed`, are refused,
+ * - A source name or an identifier that is empty, holds `:` (a name), a control character or a lone
+ *   surrogate, an identifier that would push a key past 200 characters, and a 21st `reversed`, are
+ *   refused,
  *   and the store keeps what it held. No `reinstated` can be the 21st: each follows a reversal.
  *
  * @param held The events the store already holds for the purchase; empty for a new one.
@@ -75,11 +77,11 @@ export function planPurchaseEvents(
   held: readonly PurchaseEvent[],
   incoming: OneTimePurchaseRecord
 ): PurchasePlan {
+  if (!isSourceName(incoming.source) || !isPurchaseIdPrintable(incoming.purchaseId)) {
+    return { accepted: false, reason: 'identifier_invalid' }
+  }
   if (!isPurchaseIdWithinKey(incoming.source, incoming.purchaseId)) {
     return { accepted: false, reason: 'identifier_too_long' }
-  }
-  if (!isPurchaseIdPrintable(incoming.purchaseId)) {
-    return { accepted: false, reason: 'identifier_invalid' }
   }
   if (incoming.status === 'pending') {
     return held.length === 0

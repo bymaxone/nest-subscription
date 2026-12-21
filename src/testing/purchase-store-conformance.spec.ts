@@ -137,6 +137,7 @@ const CASE = {
   empty: 'lists nothing from a store that holds nothing',
   readBack: 'reads back a recorded purchase as it was given',
   paging: 'lists purchases newest first and pages without skipping or repeating one',
+  moved: 'resumes a listing after a purchase that left the account, without repeating one',
   accounts: 'keeps the purchases of two accounts and two tenants apart',
   joined: 'keeps apart two purchases whose source and identifier read the same once joined',
   lastPage: 'ends a listing at the page that holds the last purchase, and not before',
@@ -158,16 +159,17 @@ const CASE = {
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
 const EXPECTED: Readonly<Record<string, readonly string[]>> = {
-  'a store that lists oldest first': [CASE.paging, CASE.joined, CASE.lastPage],
+  'a store that lists oldest first': [CASE.paging, CASE.moved, CASE.joined, CASE.lastPage],
   'a store that never ends a listing': [
     CASE.empty,
     CASE.paging,
+    CASE.moved,
     CASE.accounts,
     CASE.lastPage,
     CASE.longest,
     CASE.restOfBatch
   ],
-  'a store that ignores the limit of a page': [CASE.paging, CASE.lastPage],
+  'a store that ignores the limit of a page': [CASE.paging, CASE.moved, CASE.lastPage],
   'a store that owes nothing': [
     CASE.owesOne,
     CASE.again,
@@ -208,6 +210,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'a store that accepts nothing': [
     CASE.readBack,
     CASE.paging,
+    CASE.moved,
     CASE.accounts,
     CASE.joined,
     CASE.lastPage,
