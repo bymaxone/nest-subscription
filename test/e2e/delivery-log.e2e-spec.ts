@@ -93,7 +93,9 @@ describe('delivery log', () => {
     expect(shown.items.map((one) => one.result)).toEqual(['refused', 'duplicate', 'accepted'])
     const text = JSON.stringify(shown) + JSON.stringify(await admin.describeConfig())
     expect(text).not.toContain(SECRET_ID)
-    expect(text).not.toContain(good.headers?.['x-fake-signature'] ?? 'missing')
+    const signature = good.headers?.['x-fake-signature'] ?? ''
+    expect(signature.length).toBeGreaterThan(0)
+    expect(text).not.toContain(signature)
     const body = good.bytes.toString('utf8')
     expect(body.length).toBeGreaterThan(0)
     expect(text).not.toContain(body)

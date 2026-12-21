@@ -230,6 +230,17 @@ export type RunReconciliationParams = ReconcileCall & {
   readonly actor: AdminActor
 }
 
+/** The parameters of {@link SubscriptionAdminActionsService.purgeDeliveries}. */
+export interface PurgeDeliveriesParams {
+  /**
+   * The cutoff: every delivery received before this instant is deleted, and no other. An ISO 8601
+   * instant that is not after now.
+   */
+  readonly before: string
+  /** Who asks, from the application's verified authentication. */
+  readonly actor: AdminActor
+}
+
 /** What one reconciliation run did and where the next one goes on from. */
 export type AdminReconcileResult = ReconcileTally & {
   /**

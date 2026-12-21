@@ -82,6 +82,7 @@ describe('entry points', () => {
         'SUBSCRIPTION_SOURCE',
         'SUBSCRIPTION_STORE',
         'SUBSCRIPTION_ACTIONS',
+        'PURGE_DELIVERIES',
         'REFRESH_REPORTING',
         'RUN_CONTROL',
         'SECRET_PLACEHOLDER',
@@ -111,7 +112,7 @@ describe('entry points', () => {
         'withDeadline'
       ].sort()
     )
-    expect(Object.values(internal)).toHaveLength(34)
+    expect(Object.values(internal)).toHaveLength(35)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })

@@ -19,7 +19,7 @@ export type {
   WebhookDeliveryPage,
   WebhookDeliveryQuery
 } from './delivery-log.port'
-export { REFRESH_REPORTING, RUN_CONTROL } from './actions'
+export { PURGE_DELIVERIES, REFRESH_REPORTING, RUN_CONTROL } from './actions'
 export type { ReconcileCall, ReconcileTally, RunControl, SubscriptionActions } from './actions'
 export { decodeAccountKey, encodeAccountKey } from './account-key'
 export { timerWait, withDeadline } from './deadline'

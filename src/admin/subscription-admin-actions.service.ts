@@ -19,7 +19,13 @@ import { AdminActions } from './admin-actions'
 import { SUBSCRIPTION_ADMIN_AUDIT, type SubscriptionAdminAudit } from './admin-audit'
 import { AuditTrail } from './admin-audit-trail'
 import type { AdminHostOptions } from './admin-host'
-import { actionAccountOf, actorOf, parametersOf, reconcileCallOf } from './admin-input'
+import {
+  actionAccountOf,
+  actorOf,
+  parametersOf,
+  purgeCutoffOf,
+  reconcileCallOf
+} from './admin-input'
 import { withinRunDeadline } from './admin-run-deadline'
 import {
   ADMIN_WAIT,
@@ -29,6 +35,7 @@ import {
 import type {
   AccountDetailView,
   AdminReconcileResult,
+  PurgeDeliveriesParams,
   RefreshAccountParams,
   RunReconciliationParams
 } from './admin.types'
@@ -68,6 +75,37 @@ export class SubscriptionAdminActionsService {
       return { value: undefined, details: { isSnapshotWritten } }
     })
     return this.accounts.getAccount(account)
+  }
+
+  /**
+   * Deletes the webhook deliveries received before a cutoff from the delivery log, and the others
+   * stay. The cutoff is on every audit entry of the call. When the purge ran and the closing entry
+   * could not be written, the call still answers as done, as {@link SubscriptionAdminActionsService.refreshAccount} does.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a cutoff or actor that is not
+   * valid, `SUBSCRIPTION_AUDIT_UNAVAILABLE` without an audit sink,
+   * `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` when the host keeps no delivery log,
+   * `SUBSCRIPTION_AUDIT_FAILED` when the sink did not record the request, and
+   * `SUBSCRIPTION_STORE_UNAVAILABLE` when the log fails.
+   */
+  async purgeDeliveries(params: PurgeDeliveriesParams): Promise<void> {
+    const given = parametersOf(params)
+    const actor = actorOf(given)
+    const before = purgeCutoffOf(given, this.clock.now())
+    const trail = this.#trail()
+    if (this.options.deliveryLog === null) {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.OPERATION_NOT_POSSIBLE)
+    }
+    const call = {
+      action: 'subscription.deliveries.purge',
+      actor,
+      target: null,
+      parameters: Object.freeze({ before })
+    } as const
+    await trail.run(call, async () => {
+      await this.actions.deliveriesPurge(before)
+      return { value: undefined, details: {} }
+    })
   }
 
   /**

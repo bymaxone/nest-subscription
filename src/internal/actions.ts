@@ -15,6 +15,14 @@ import type { AccountReference } from './source.port'
 export const REFRESH_REPORTING = Symbol('SUBSCRIPTION_REFRESH_REPORTING')
 
 /**
+ * The key of the purge of the delivery log. A module-local symbol, so only code that imports it
+ * can reach the method.
+ *
+ * @internal Unstable: the admin actions are its only caller.
+ */
+export const PURGE_DELIVERIES = Symbol('SUBSCRIPTION_PURGE_DELIVERIES')
+
+/**
  * The key of the control a caller puts on the options of a run it may abandon. A module-local
  * symbol, so no value from a request can name it.
  *
@@ -56,13 +64,20 @@ export interface ReconcileTally {
 }
 
 /**
- * The two operations the admin actions delegate to.
+ * The operations the admin actions delegate to.
  *
  * @internal Unstable: not part of the public API.
  */
 export interface SubscriptionActions {
   /** As `refresh`, plus whether the store took the snapshot just read. */
   [REFRESH_REPORTING](account: AccountReference): Promise<{ readonly isSnapshotWritten: boolean }>
+  /**
+   * Deletes the deliveries of the delivery log received before an instant.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_OPERATION_NOT_POSSIBLE` when the host keeps no
+   * delivery log, and with the failure of the log otherwise.
+   */
+  [PURGE_DELIVERIES](before: string): Promise<void>
   /** As `SubscriptionService.reconcile`. */
   reconcile(
     options: ReconcileCall & { readonly [RUN_CONTROL]?: RunControl }
