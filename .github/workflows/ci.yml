@@ -70,6 +70,9 @@ jobs:
       run-format-check: true
       run-build: false # build + integrity + size verified in the `verify` job below
       unit-command: pnpm test:cov:all
+      # The type-resolution check, the entry-point load and the size budget, run on the packed tarball.
+      # release.yml runs the same script.
+      package-gates-command: pnpm check:package
       # Type-check and unit tests again, with each peer named here installed at the lowest version
       # its range in `peerDependencies` declares.
       peer-floor: '@bymax-one/nest-cache @bymax-one/nest-core @nestjs/common @nestjs/core @opentelemetry/api @prometheus-io/client'
@@ -143,6 +146,10 @@ jobs:
           else
             pnpm check:file-length
           fi
+      - name: Every test carries a comment
+        # Not yet run with `--base`: a base revision without the baseline file counts as an empty one, so
+        # the change that adds the file cannot pass with it. The next change adds the flag.
+        run: pnpm check:test-comments
       - name: Functions and test bodies stay within the length limit
         env:
           BASE_REF: ${{ github.base_ref }}

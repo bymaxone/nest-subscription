@@ -12,6 +12,7 @@ import base from './jest.config.ts'
 const config: Config = {
   ...base,
   testMatch: [
+    '<rootDir>/check-api-surface.spec.ts',
     '<rootDir>/check-file-length.spec.ts',
     '<rootDir>/check-function-length{,.baseline,.key}.spec.ts',
     '<rootDir>/socket-gate.spec.ts'

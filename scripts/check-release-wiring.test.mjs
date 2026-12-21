@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
@@ -25,10 +26,35 @@ describe('type-resolution gate', () => {
 
   /*
    * The release runs the gate on its own tarball, after the tag, where no pull request check sees it.
+   * It calls the script that the CI job calls, so the two cannot drift.
    */
-  it('the release checks the tarball with the same flags', () => {
-    const calls = read('.github/workflows/release.yml').match(/pnpm exec attw .*/g)
-    assert.deepEqual(calls, [`pnpm exec attw "$PACKAGE_TARBALL" ${ATTW_FLAGS}`])
+  it('the release and the CI job run one script that checks the tarball with the same flags', () => {
+    const release = read('.github/workflows/release.yml')
+    assert.equal(release.match(/pnpm exec attw .*/g), null)
+    assert.equal(release.match(/^ +pnpm check:package$/gm)?.length, 1)
+    assert.match(
+      read('.github/workflows/ci.yml'),
+      /^ {6}package-gates-command: pnpm check:package$/m
+    )
+    assert.ok(manifest.scripts['check:package'].includes(`attw "$PACKAGE_TARBALL" ${ATTW_FLAGS}`))
+  })
+
+  /*
+   * Without a tarball the later steps would check `dist/` or nothing, and the script would pass.
+   */
+  it('check:package fails when PACKAGE_TARBALL is unset or empty', () => {
+    for (const env of [
+      { PATH: process.env.PATH },
+      { PATH: process.env.PATH, PACKAGE_TARBALL: '' }
+    ]) {
+      const result = spawnSync('sh', ['-c', manifest.scripts['check:package']], {
+        env,
+        timeout: 30_000,
+        killSignal: 'SIGKILL'
+      })
+      assert.equal(result.error, undefined)
+      assert.equal(result.status, 1)
+    }
   })
 })
 
