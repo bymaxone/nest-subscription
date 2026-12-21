@@ -8,6 +8,9 @@ import type { SubscriptionRecord } from './snapshot.types'
 import {
   ACCOUNT_STATUSES,
   CHANGE_KINDS,
+  ONE_TIME_PURCHASE_STATUSES,
+  PURCHASE_DELIVERY_KINDS,
+  PURCHASE_REVERSAL_KINDS,
   SUBSCRIPTION_ENVIRONMENTS,
   SUBSCRIPTION_ORIGINS,
   SUBSCRIPTION_STATUSES,
@@ -52,6 +55,13 @@ describe('value sets', () => {
       ['app_store', 'play_store', 'web', 'promotional', 'other']
     ],
     ['SUBSCRIPTION_ENVIRONMENTS', SUBSCRIPTION_ENVIRONMENTS, ['production', 'sandbox']],
+    [
+      'ONE_TIME_PURCHASE_STATUSES',
+      ONE_TIME_PURCHASE_STATUSES,
+      ['pending', 'completed', 'reversed']
+    ],
+    ['PURCHASE_REVERSAL_KINDS', PURCHASE_REVERSAL_KINDS, ['refunded', 'charged_back', 'revoked']],
+    ['PURCHASE_DELIVERY_KINDS', PURCHASE_DELIVERY_KINDS, ['purchased', 'reversed', 'reinstated']],
     [
       'CHANGE_KINDS',
       CHANGE_KINDS,

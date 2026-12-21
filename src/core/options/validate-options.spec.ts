@@ -9,9 +9,16 @@ import { inspect } from 'node:util'
 import { SubscriptionError } from '@bymax-one/nest-subscription/internal'
 import {
   FakeSubscriptionSource,
+  InMemoryPurchaseStore,
   InMemorySubscriptionStore
 } from '@bymax-one/nest-subscription/testing'
-import { CACHE_METHODS, SOURCE_METHODS, STORE_METHODS, validateOptions } from './validate-options'
+import {
+  CACHE_METHODS,
+  PURCHASE_STORE_METHODS,
+  SOURCE_METHODS,
+  STORE_METHODS,
+  validateOptions
+} from './validate-options'
 
 const SENTINEL = 'sentinel-value-7f3a91c2'
 
@@ -176,6 +183,16 @@ const ROWS: readonly Row[] = [
       }
     },
     bad: [SENTINEL, null, {}, { record: () => undefined }]
+  },
+  {
+    path: 'purchaseStore',
+    good: { purchaseStore: new InMemoryPurchaseStore() },
+    bad: [SENTINEL, null, {}, { recordPurchases: () => undefined, listPurchases: () => undefined }]
+  },
+  {
+    path: 'onPurchase',
+    good: { onPurchase: () => undefined, purchaseStore: new InMemoryPurchaseStore() },
+    bad: [SENTINEL, null, {}]
   },
   {
     path: 'accountHashSalt',
@@ -478,6 +495,83 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['webhookPath'])
     })
 
+    it('refuses a purchase hook with no purchase store and names onPurchase', () => {
+      // Scenario: the hook is fed from the store, so alone it would never be called.
+      const error = problems({ ...valid(), onPurchase: () => undefined })
+      expect(error.optionPaths).toEqual(['onPurchase'])
+    })
+
+    it('refuses a purchase store with a source that cannot read purchases and names purchaseStore', () => {
+      // Scenario: nothing would ever fill the store.
+      const source = {
+        name: 'bare',
+        readAccount: () => undefined,
+        verifyWebhook: () => undefined,
+        capabilities: () => undefined,
+        stopRenewal: () => undefined
+      }
+      const error = problems({
+        ...valid(),
+        source,
+        purchaseStore: new InMemoryPurchaseStore()
+      })
+      expect(error.optionPaths).toEqual(['purchaseStore'])
+    })
+
+    it('accepts a purchase store with a source that reads purchases', () => {
+      // Scenario: both halves are present.
+      expect(() =>
+        validateOptions({ ...valid(), purchaseStore: new InMemoryPurchaseStore() })
+      ).not.toThrow()
+    })
+
+    it.each([
+      ['a colon', 'a:b'],
+      ['a NUL', 'a\u0000b'],
+      ['a newline', 'a\nb'],
+      ['a DEL', 'a\u007fb'],
+      ['a lone surrogate', 'a\ud800b']
+    ])('refuses a source name with %s and names source', (_label, name) => {
+      // Scenario: the delivery key joins the name and the identifier with `:`, so a name that
+      // holds one could make two purchases of two sources share a key.
+      const error = problems({
+        ...valid(),
+        source: new FakeSubscriptionSource({ name }),
+        purchaseStore: new InMemoryPurchaseStore()
+      })
+      expect(error.optionPaths).toEqual(['source'])
+    })
+
+    it('names source once for a non-object source set with a purchase store', () => {
+      // Scenario: a source that is not an object has no name to check, and is reported once.
+      const error = problems({
+        ...valid(),
+        source: 'bare',
+        purchaseStore: new InMemoryPurchaseStore()
+      })
+      expect(error.optionPaths).toEqual(['source'])
+    })
+
+    it('keeps a source name with a colon bootable for a host with no purchase store', () => {
+      // Scenario: a host on 1.3.0 never keyed a delivery by the name, so upgrading changes nothing.
+      expect(() =>
+        validateOptions({
+          ...valid(),
+          source: new FakeSubscriptionSource({ name: 'rc:sandbox' })
+        })
+      ).not.toThrow()
+    })
+
+    it('accepts a source name made of letters, digits, dashes and dots', () => {
+      // Scenario: the names a host really uses keep booting.
+      expect(() =>
+        validateOptions({
+          ...valid(),
+          source: new FakeSubscriptionSource({ name: 'rc-sandbox.v2' })
+        })
+      ).not.toThrow()
+    })
+
     it('refuses the controller in a multi-tenant host and names webhookController', () => {
       // Scenario: the controller has no authenticated tenant to give (SEC08).
       const error = problems({
@@ -563,6 +657,16 @@ describe('validateOptions', () => {
 })
 
 describe('the method tables a port is recognised by', () => {
+  it('lists each method of the purchase store, in order', () => {
+    // Scenario: a purchase store is recognised by these four names.
+    expect(PURCHASE_STORE_METHODS).toStrictEqual([
+      'recordPurchases',
+      'listPurchases',
+      'listUnacknowledged',
+      'acknowledge'
+    ])
+  })
+
   it('lists each method of the source port, in order', () => {
     // Scenario: a source is recognised by these names, so one that is dropped, added, renamed or
     // moved changes which objects pass for a source.

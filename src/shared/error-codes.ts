@@ -37,7 +37,9 @@ export const SUBSCRIPTION_ERROR_CODES = Object.freeze({
   /** An audited action is refused because no audit sink is configured. */
   AUDIT_UNAVAILABLE: 'SUBSCRIPTION_AUDIT_UNAVAILABLE',
   /** An audited action is refused because the audit sink did not record the request. */
-  AUDIT_FAILED: 'SUBSCRIPTION_AUDIT_FAILED'
+  AUDIT_FAILED: 'SUBSCRIPTION_AUDIT_FAILED',
+  /** A purchase method is called on a host that configured no purchase store. */
+  PURCHASES_UNAVAILABLE: 'SUBSCRIPTION_PURCHASES_UNAVAILABLE'
 } as const)
 
 /** One of the values of {@link SUBSCRIPTION_ERROR_CODES}. */
@@ -63,5 +65,6 @@ export const SUBSCRIPTION_ERROR_MESSAGES: Readonly<Record<SubscriptionErrorCode,
     SUBSCRIPTION_STORE_UNAVAILABLE: 'The subscription store or the delivery log could not be read.',
     SUBSCRIPTION_RECONCILIATION_IN_PROGRESS: 'A reconciliation run is already in progress.',
     SUBSCRIPTION_AUDIT_UNAVAILABLE: 'The action is refused: no audit sink is configured.',
-    SUBSCRIPTION_AUDIT_FAILED: 'The action is refused: the audit sink did not record it.'
+    SUBSCRIPTION_AUDIT_FAILED: 'The action is refused: the audit sink did not record it.',
+    SUBSCRIPTION_PURCHASES_UNAVAILABLE: 'No purchase store is configured.'
   })

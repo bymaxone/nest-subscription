@@ -1191,6 +1191,7 @@ Every error the library raises is a `SubscriptionError` with one of these codes.
 | `SUBSCRIPTION_RECONCILIATION_IN_PROGRESS` | A reconciliation run is already in progress.                  | `runReconciliation` of `./admin`; a route should answer `409`                                                                                                     |
 | `SUBSCRIPTION_AUDIT_UNAVAILABLE`          | The action is refused: no audit sink is configured.           | The actions of `./admin`, with no `audit` option; a route should answer `503`                                                                                     |
 | `SUBSCRIPTION_AUDIT_FAILED`               | The action is refused: the audit sink did not record it.      | The actions of `./admin`, when the `requested` entry fails; a route should answer `503`                                                                           |
+| `SUBSCRIPTION_PURCHASES_UNAVAILABLE`      | No purchase store is configured.                              | A purchase method, on a host with no `purchaseStore`                                                                                                              |
 
 ---
 

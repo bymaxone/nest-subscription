@@ -10,6 +10,8 @@ import { createFailingStore } from './failing.store'
 import { ManualClock } from './manual.clock'
 import { REVENUECAT_REQUEST_FLAWS, buildRevenueCatWebhookRequest } from './revenuecat-requests'
 import { webhookDeliveryLogConformanceCases } from './delivery-log-conformance'
+import { InMemoryPurchaseStore } from './in-memory-purchase.store'
+import { purchaseStoreConformanceCases } from './purchase-store-conformance'
 import { storeConformanceCases } from './store-conformance'
 
 describe('testing entry point', () => {
@@ -18,6 +20,7 @@ describe('testing entry point', () => {
     // test would appear here and fail the case, and a re-export must be the module's own value.
     expect(Object.keys(entry).sort()).toEqual([
       'FakeSubscriptionSource',
+      'InMemoryPurchaseStore',
       'InMemorySubscriptionStore',
       'ManualClock',
       'REVENUECAT_REQUEST_FLAWS',
@@ -25,10 +28,13 @@ describe('testing entry point', () => {
       'buildRevenueCatWebhookRequest',
       'createCapture',
       'createFailingStore',
+      'purchaseStoreConformanceCases',
       'storeConformanceCases',
       'webhookDeliveryLogConformanceCases'
     ])
     expect(entry.FakeSubscriptionSource).toBe(FakeSubscriptionSource)
+    expect(entry.InMemoryPurchaseStore).toBe(InMemoryPurchaseStore)
+    expect(entry.purchaseStoreConformanceCases).toBe(purchaseStoreConformanceCases)
     expect(entry.InMemorySubscriptionStore).toBe(InMemorySubscriptionStore)
     expect(entry.ManualClock).toBe(ManualClock)
     expect(entry.REVENUECAT_REQUEST_FLAWS).toBe(REVENUECAT_REQUEST_FLAWS)

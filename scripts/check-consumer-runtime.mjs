@@ -84,6 +84,7 @@ const REVENUECAT_EXPORTS = ['revenueCatSource', 'signRevenueCatWebhook']
 /** Every runtime name of the `testing` subpath. */
 const TESTING_EXPORTS = [
   'FakeSubscriptionSource',
+  'InMemoryPurchaseStore',
   'InMemorySubscriptionStore',
   'ManualClock',
   'REVENUECAT_REQUEST_FLAWS',
@@ -91,6 +92,7 @@ const TESTING_EXPORTS = [
   'buildRevenueCatWebhookRequest',
   'createCapture',
   'createFailingStore',
+  'purchaseStoreConformanceCases',
   'storeConformanceCases',
   'webhookDeliveryLogConformanceCases'
 ]
@@ -118,6 +120,11 @@ const ADMIN_EXPORTS = [
 const ROOT_EXPORTS = [
   'ACCOUNT_STATUSES',
   'EntitlementGuard',
+  'MAX_PURCHASE_KEY_LENGTH',
+  'MAX_PURCHASE_OCCURRENCES',
+  'ONE_TIME_PURCHASE_STATUSES',
+  'PURCHASE_DELIVERY_KINDS',
+  'PURCHASE_REVERSAL_KINDS',
   'RequiresEntitlement',
   'SECRET_PLACEHOLDER',
   'SUBSCRIPTION_CACHE',
@@ -126,6 +133,7 @@ const ROOT_EXPORTS = [
   'SUBSCRIPTION_LOG_CODES',
   'SUBSCRIPTION_OBSERVER',
   'SUBSCRIPTION_OPTIONS',
+  'SUBSCRIPTION_PURCHASE_STORE',
   'SUBSCRIPTION_SOURCE',
   'SUBSCRIPTION_STORE',
   'Secret',
@@ -139,6 +147,9 @@ const ROOT_EXPORTS = [
   'diffSnapshots',
   'encodeAccountKey',
   'hashAccountKey',
+  'maxPurchaseIdLength',
+  'planPurchaseEvents',
+  'purchaseIdempotencyKey',
   'resolveOptions',
   'summarizeSnapshot',
   'toHttpAnswer',
@@ -150,6 +161,9 @@ const ROOT_EXPORTS = [
 const SHARED_EXPORTS = [
   'ACCOUNT_STATUSES',
   'CHANGE_KINDS',
+  'ONE_TIME_PURCHASE_STATUSES',
+  'PURCHASE_DELIVERY_KINDS',
+  'PURCHASE_REVERSAL_KINDS',
   'SUBSCRIPTION_ENVIRONMENTS',
   'SUBSCRIPTION_ERROR_CODES',
   'SUBSCRIPTION_LOG_CODES',

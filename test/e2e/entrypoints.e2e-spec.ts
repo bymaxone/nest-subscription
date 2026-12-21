@@ -15,6 +15,15 @@ import * as testing from '@bymax-one/nest-subscription/testing'
 /** Every name the root exports: the library's own and those it takes from the internal bundle. */
 const ROOT_NAMES = [
   'ACCOUNT_STATUSES',
+  'MAX_PURCHASE_KEY_LENGTH',
+  'MAX_PURCHASE_OCCURRENCES',
+  'ONE_TIME_PURCHASE_STATUSES',
+  'PURCHASE_DELIVERY_KINDS',
+  'PURCHASE_REVERSAL_KINDS',
+  'SUBSCRIPTION_PURCHASE_STORE',
+  'maxPurchaseIdLength',
+  'planPurchaseEvents',
+  'purchaseIdempotencyKey',
   'summarizeSnapshot',
   'SUBSCRIPTION_CACHE',
   'SUBSCRIPTION_CLOCK',
@@ -43,6 +52,53 @@ const ROOT_NAMES = [
   'validateOptions'
 ]
 
+/** Every name the internal bundle exports. */
+const INTERNAL_NAMES = [
+  'SUBSCRIPTION_CACHE',
+  'SUBSCRIPTION_CLOCK',
+  'SUBSCRIPTION_OBSERVER',
+  'SUBSCRIPTION_OPTIONS',
+  'SUBSCRIPTION_SOURCE',
+  'SUBSCRIPTION_STORE',
+  'SUBSCRIPTION_PURCHASE_STORE',
+  'MAX_PURCHASE_KEY_LENGTH',
+  'MAX_PURCHASE_OCCURRENCES',
+  'isPurchaseIdWithinKey',
+  'isSourceName',
+  'maxPurchaseIdLength',
+  'planPurchaseEvents',
+  'purchaseIdempotencyKey',
+  'SUBSCRIPTION_ACTIONS',
+  'PURGE_DELIVERIES',
+  'REFRESH_REPORTING',
+  'RUN_CONTROL',
+  'SECRET_PLACEHOLDER',
+  'Secret',
+  'SubscriptionError',
+  'decodeAccountKey',
+  'encodeAccountKey',
+  'hashAccountKey',
+  'DEFAULT_DELIVERY_LOG_CAPACITY',
+  'MAX_DELIVERY_LOG_CAPACITY',
+  'MAX_EVENT_ID_LENGTH',
+  'WEBHOOK_DELIVERY_OUTCOMES',
+  'createBoundedDeliveryLog',
+  'deliveryHashOf',
+  'DEFAULT_RECONCILE_BATCH_SIZE',
+  'DEFAULT_RECONCILE_CALLS_PER_SECOND',
+  'ReconciliationLog',
+  'ageOf',
+  'hasTenant',
+  'isSnapshotFor',
+  'isStale',
+  'isWellFormed',
+  'isWithinTolerance',
+  'storeCapabilities',
+  'timerWait',
+  'toSnapshotView',
+  'withDeadline'
+]
+
 describe('entry points', () => {
   it('exposes exactly the names of the shared subpath', () => {
     // Scenario: a consumer imports the shared subpath; a name exported without its owning code
@@ -50,6 +106,9 @@ describe('entry points', () => {
     expect(Object.keys(shared).sort()).toEqual([
       'ACCOUNT_STATUSES',
       'CHANGE_KINDS',
+      'ONE_TIME_PURCHASE_STATUSES',
+      'PURCHASE_DELIVERY_KINDS',
+      'PURCHASE_REVERSAL_KINDS',
       'SUBSCRIPTION_ENVIRONMENTS',
       'SUBSCRIPTION_ERROR_CODES',
       'SUBSCRIPTION_LOG_CODES',
@@ -64,7 +123,7 @@ describe('entry points', () => {
       'resolveEntitlements',
       'summarizeSnapshot'
     ])
-    expect(Object.values(shared)).toHaveLength(15)
+    expect(Object.values(shared)).toHaveLength(18)
     expect([...shared.SUBSCRIPTION_ENVIRONMENTS]).toEqual(['production', 'sandbox'])
   })
 
@@ -72,47 +131,9 @@ describe('entry points', () => {
     // Scenario: the root and the internal bundle re-export the error class that the shared subpath
     // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
-    expect(Object.values(core)).toHaveLength(27)
-    expect(Object.keys(internal).sort()).toEqual(
-      [
-        'SUBSCRIPTION_CACHE',
-        'SUBSCRIPTION_CLOCK',
-        'SUBSCRIPTION_OBSERVER',
-        'SUBSCRIPTION_OPTIONS',
-        'SUBSCRIPTION_SOURCE',
-        'SUBSCRIPTION_STORE',
-        'SUBSCRIPTION_ACTIONS',
-        'PURGE_DELIVERIES',
-        'REFRESH_REPORTING',
-        'RUN_CONTROL',
-        'SECRET_PLACEHOLDER',
-        'Secret',
-        'SubscriptionError',
-        'decodeAccountKey',
-        'encodeAccountKey',
-        'hashAccountKey',
-        'DEFAULT_DELIVERY_LOG_CAPACITY',
-        'MAX_DELIVERY_LOG_CAPACITY',
-        'MAX_EVENT_ID_LENGTH',
-        'WEBHOOK_DELIVERY_OUTCOMES',
-        'createBoundedDeliveryLog',
-        'deliveryHashOf',
-        'DEFAULT_RECONCILE_BATCH_SIZE',
-        'DEFAULT_RECONCILE_CALLS_PER_SECOND',
-        'ReconciliationLog',
-        'ageOf',
-        'hasTenant',
-        'isSnapshotFor',
-        'isStale',
-        'isWellFormed',
-        'isWithinTolerance',
-        'storeCapabilities',
-        'timerWait',
-        'toSnapshotView',
-        'withDeadline'
-      ].sort()
-    )
-    expect(Object.values(internal)).toHaveLength(35)
+    expect(Object.values(core)).toHaveLength(36)
+    expect(Object.keys(internal).sort()).toEqual([...INTERNAL_NAMES].sort())
+    expect(Object.values(internal)).toHaveLength(43)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })
@@ -127,6 +148,7 @@ describe('entry points', () => {
     // Scenario: the store, the fake source, the manual clock, the failing store, the conformance cases and the RevenueCat request builder.
     expect(Object.keys(testing).sort()).toEqual([
       'FakeSubscriptionSource',
+      'InMemoryPurchaseStore',
       'InMemorySubscriptionStore',
       'ManualClock',
       'REVENUECAT_REQUEST_FLAWS',
@@ -134,10 +156,11 @@ describe('entry points', () => {
       'buildRevenueCatWebhookRequest',
       'createCapture',
       'createFailingStore',
+      'purchaseStoreConformanceCases',
       'storeConformanceCases',
       'webhookDeliveryLogConformanceCases'
     ])
-    expect(Object.values(testing)).toHaveLength(10)
+    expect(Object.values(testing)).toHaveLength(12)
   })
 
   it('exposes exactly the names of the observability subpath', () => {

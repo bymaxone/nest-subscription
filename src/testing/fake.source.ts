@@ -23,6 +23,7 @@ import type {
 import {
   SUBSCRIPTION_ENVIRONMENTS,
   createEmptySnapshot,
+  type OneTimePurchaseRecord,
   type SubscriptionOrigin,
   type SubscriptionRecord,
   type SubscriptionSnapshot
@@ -99,6 +100,7 @@ export class FakeSubscriptionSource implements SubscriptionSource {
   readonly #clock: Clock
   readonly #states = new PerAccount<SubscriptionSnapshot>()
   readonly #reads = new PerAccount<number>()
+  readonly #purchases = new PerAccount<readonly OneTimePurchaseRecord[]>()
   readonly #capabilities = new Map<SubscriptionOrigin, SourceCapabilities>()
   readonly #results = new Map<string, OperationResult>()
   readonly #effects = new Map<string, () => void>()
@@ -117,6 +119,16 @@ export class FakeSubscriptionSource implements SubscriptionSource {
   /** Sets the snapshot the source returns for an account until it is set again. */
   setAccount(account: AccountReference, snapshot: SubscriptionSnapshot): void {
     this.#states.set(account, snapshot)
+  }
+
+  /** Sets the one-time purchases the source returns for an account until they are set again. */
+  setPurchases(account: AccountReference, purchases: readonly OneTimePurchaseRecord[]): void {
+    this.#purchases.set(account, purchases)
+  }
+
+  /** Returns the purchases set for the account, or none for an account no test has set. */
+  readPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
+    return Promise.resolve(this.#purchases.get(account) ?? [])
   }
 
   /**

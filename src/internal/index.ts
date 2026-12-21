@@ -19,6 +19,27 @@ export type {
   WebhookDeliveryPage,
   WebhookDeliveryQuery
 } from './delivery-log.port'
+export {
+  MAX_PURCHASE_KEY_LENGTH,
+  MAX_PURCHASE_OCCURRENCES,
+  isPurchaseIdWithinKey,
+  isSourceName,
+  maxPurchaseIdLength,
+  purchaseIdempotencyKey
+} from './purchase-key'
+export { planPurchaseEvents } from './purchase-events'
+export type { PurchasePlan } from './purchase-events'
+export type {
+  PendingPurchaseDelivery,
+  PurchaseEvent,
+  PurchasePage,
+  PurchaseQuery,
+  PurchaseRefusal,
+  PurchaseRefusalReason,
+  PurchaseStore,
+  RecordPurchasesResult,
+  StoredPurchase
+} from './purchase.port'
 export { PURGE_DELIVERIES, REFRESH_REPORTING, RUN_CONTROL } from './actions'
 export type { ReconcileCall, ReconcileTally, RunControl, SubscriptionActions } from './actions'
 export { decodeAccountKey, encodeAccountKey } from './account-key'
@@ -45,6 +66,7 @@ export {
   SUBSCRIPTION_CACHE,
   SUBSCRIPTION_CLOCK,
   SUBSCRIPTION_OBSERVER,
+  SUBSCRIPTION_PURCHASE_STORE,
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_SOURCE,
   SUBSCRIPTION_STORE
@@ -57,6 +79,8 @@ export type {
   ManagedRecord,
   ManagementOperation,
   OperationResult,
+  PurchaseStart,
+  PurchaseStartRequest,
   SourceCapabilities,
   SourceNotification,
   SourceDescription,

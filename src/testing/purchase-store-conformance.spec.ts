@@ -1,0 +1,259 @@
+/**
+ * @fileoverview Proves the purchase store conformance suite both ways: the in-memory store passes
+ * every case, and each deliberately broken store fails the case that states the guarantee it breaks.
+ * @layer testing
+ */
+import {
+  maxPurchaseIdLength,
+  type PendingPurchaseDelivery,
+  type PurchasePage,
+  type PurchaseQuery,
+  type PurchaseStore,
+  type RecordPurchasesResult
+} from '@bymax-one/nest-subscription/internal'
+
+import { InMemoryPurchaseStore } from './in-memory-purchase.store'
+import {
+  purchaseStoreConformanceCases,
+  type PurchaseStoreFactory
+} from './purchase-store-conformance'
+
+interface Breakage {
+  readonly record?: (real: PurchaseStore) => PurchaseStore['recordPurchases']
+  readonly query?: (query: PurchaseQuery) => PurchaseQuery
+  readonly list?: (page: PurchasePage) => PurchasePage
+  readonly owed?: (owed: readonly PendingPurchaseDelivery[]) => readonly PendingPurchaseDelivery[]
+  readonly acknowledge?: (done: boolean, kind: string) => boolean
+}
+
+/** A store over the in-memory one that rewrites what it answers. */
+function broken(breakage: Breakage): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    const store: PurchaseStore = {
+      recordPurchases:
+        breakage.record?.(real) ??
+        ((account, purchases) => real.recordPurchases(account, purchases)),
+      listPurchases: async (account, query) => {
+        const page = await real.listPurchases(
+          account,
+          breakage.query === undefined ? query : breakage.query(query)
+        )
+        return breakage.list === undefined ? page : breakage.list(page)
+      },
+      listUnacknowledged: async (limit) => {
+        const owed = await real.listUnacknowledged(limit)
+        return breakage.owed === undefined ? owed : breakage.owed(owed)
+      },
+      acknowledge: async (source, purchaseId, kind, n, at) => {
+        const done = await real.acknowledge(source, purchaseId, kind, n, at)
+        return breakage.acknowledge === undefined ? done : breakage.acknowledge(done, kind)
+      }
+    }
+    return store
+  }
+}
+
+/** The names of the cases a store factory fails. */
+async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
+  const failed: string[] = []
+  for (const one of purchaseStoreConformanceCases()) {
+    try {
+      await one.run(factory)
+    } catch {
+      failed.push(one.name)
+    }
+  }
+  return failed
+}
+
+const ACCEPT_ALL: RecordPurchasesResult = { accepted: 0, refused: [] }
+
+const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
+  [
+    'a store that lists oldest first',
+    { list: (page) => ({ ...page, purchases: [...page.purchases].reverse() }) }
+  ],
+  ['a store that never ends a listing', { list: (page) => ({ ...page, nextCursor: 'again' }) }],
+  ['a store that ignores the limit of a page', { query: (query) => ({ ...query, limit: 1000 }) }],
+  ['a store that owes nothing', { owed: () => [] }],
+  [
+    'a store that numbers a delivery wrongly',
+    { owed: (owed) => owed.map((one) => ({ ...one, n: one.n + 1 })) }
+  ],
+  ['a store that answers true to every acknowledgement', { acknowledge: () => true }],
+  [
+    'a store that takes a reversal before the delivery that precedes it',
+    { acknowledge: (done, kind) => kind === 'reversed' || done }
+  ],
+  ['a store that owes the newest delivery first', { owed: (owed) => [...owed].reverse() }],
+  [
+    'a store that refuses nothing',
+    {
+      record: (real) => async (account, purchases) => {
+        const answer = await real.recordPurchases(account, purchases)
+        return { ...answer, refused: [] }
+      }
+    }
+  ],
+  [
+    'a store that refuses a whole batch for one long identifier',
+    {
+      record: (real) => async (account, purchases) => {
+        const long = purchases.filter(
+          (one) => one.purchaseId.length > maxPurchaseIdLength(one.source)
+        )
+        if (long.length === 0) return real.recordPurchases(account, purchases)
+        return {
+          accepted: 0,
+          refused: long.map((one) => ({
+            purchaseId: one.purchaseId,
+            reason: 'identifier_too_long' as const
+          }))
+        }
+      }
+    }
+  ],
+  [
+    'a store that hardcodes the identifier limit of one source',
+    {
+      record: (real) => async (account, purchases) => {
+        const kept = purchases.filter((one) => one.purchaseId.length <= 175)
+        const answer = await real.recordPurchases(account, kept)
+        return {
+          ...answer,
+          refused: purchases
+            .filter((one) => one.purchaseId.length > 175)
+            .map((one) => ({ purchaseId: one.purchaseId, reason: 'identifier_too_long' as const }))
+        }
+      }
+    }
+  ],
+  ['a store that accepts nothing', { record: () => async () => ACCEPT_ALL }]
+]
+
+/** The names of the cases, spelled once, so a renamed case shows in every set that holds it. */
+const CASE = {
+  empty: 'lists nothing from a store that holds nothing',
+  readBack: 'reads back a recorded purchase as it was given',
+  paging: 'lists purchases newest first and pages without skipping or repeating one',
+  accounts: 'keeps the purchases of two accounts and two tenants apart',
+  joined: 'keeps apart two purchases whose source and identifier read the same once joined',
+  lastPage: 'ends a listing at the page that holds the last purchase, and not before',
+  owesOne: 'owes one purchased delivery for a completed purchase, acknowledged once',
+  again: 'owes nothing new when the same purchase is recorded again',
+  pending: 'owes nothing for a pending purchase until it completes',
+  regress: 'refuses a purchase that goes back to pending after it was delivered, and keeps it',
+  firstReversed: 'owes purchased and then reversed for a purchase first read as reversed',
+  inOrder: 'gives each delivery of a purchase only after the one before it was acknowledged',
+  numbering: 'numbers reversals and reinstatements per kind, each with a key of its own',
+  owedOrder: 'lists the owed deliveries of several purchases oldest first, at most the limit',
+  atBound: 'accepts exactly the most reversals a purchase may cause and refuses the next',
+  pastBound: 'refuses the reversal past the bound, keeps the last state and says why',
+  longest: 'accepts an identifier of exactly the longest length and refuses one character more',
+  perSource: 'computes the longest identifier from the name of the source of each purchase',
+  restOfBatch: 'stores the rest of a batch when it refuses one purchase',
+  updates: 'updates the record of a purchase whose state did not change'
+} as const
+
+/** The cases each broken store fails: exactly these, no more and no fewer. */
+const EXPECTED: Readonly<Record<string, readonly string[]>> = {
+  'a store that lists oldest first': [CASE.paging, CASE.joined, CASE.lastPage],
+  'a store that never ends a listing': [
+    CASE.empty,
+    CASE.paging,
+    CASE.accounts,
+    CASE.lastPage,
+    CASE.longest,
+    CASE.restOfBatch
+  ],
+  'a store that ignores the limit of a page': [CASE.paging, CASE.lastPage],
+  'a store that owes nothing': [
+    CASE.owesOne,
+    CASE.again,
+    CASE.pending,
+    CASE.firstReversed,
+    CASE.inOrder,
+    CASE.numbering,
+    CASE.owedOrder
+  ],
+  'a store that numbers a delivery wrongly': [
+    CASE.owesOne,
+    CASE.again,
+    CASE.pending,
+    CASE.firstReversed,
+    CASE.inOrder,
+    CASE.numbering,
+    CASE.owedOrder
+  ],
+  'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder],
+  'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
+  'a store that owes the newest delivery first': [CASE.owedOrder],
+  'a store that refuses nothing': [
+    CASE.regress,
+    CASE.atBound,
+    CASE.pastBound,
+    CASE.longest,
+    CASE.restOfBatch
+  ],
+  'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
+  'a store that hardcodes the identifier limit of one source': [
+    CASE.regress,
+    CASE.atBound,
+    CASE.pastBound,
+    CASE.longest,
+    CASE.perSource,
+    CASE.restOfBatch
+  ],
+  'a store that accepts nothing': [
+    CASE.readBack,
+    CASE.paging,
+    CASE.accounts,
+    CASE.joined,
+    CASE.lastPage,
+    CASE.owesOne,
+    CASE.again,
+    CASE.pending,
+    CASE.regress,
+    CASE.firstReversed,
+    CASE.inOrder,
+    CASE.numbering,
+    CASE.owedOrder,
+    CASE.atBound,
+    CASE.pastBound,
+    CASE.longest,
+    CASE.perSource,
+    CASE.restOfBatch,
+    CASE.updates
+  ]
+}
+
+describe('the purchase store conformance cases', () => {
+  it('are all passed by the in-memory store', async () => {
+    // Scenario: the reference store keeps every guarantee.
+    expect(await failures(() => new InMemoryPurchaseStore())).toEqual([])
+  })
+
+  it('each build a store to run against', async () => {
+    // Scenario: a case that never asks the factory for a store checks nothing.
+    for (const one of purchaseStoreConformanceCases()) {
+      let built = 0
+      await one.run(() => {
+        built += 1
+        return new InMemoryPurchaseStore()
+      })
+      expect({ name: one.name, built }).toEqual({ name: one.name, built: 1 })
+    }
+  })
+
+  it.each(BREAKAGES)(
+    'are failed by %s, and by exactly the cases that state what it breaks',
+    async (name, breakage) => {
+      // Scenario: a store that breaks a guarantee fails the cases that state it, and no others.
+      expect({ name, failed: await failures(broken(breakage)) }).toEqual({
+        name,
+        failed: EXPECTED[name]
+      })
+    }
+  )
+})
