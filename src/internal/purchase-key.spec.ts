@@ -8,6 +8,7 @@ import {
   MAX_PURCHASE_KEY_LENGTH,
   MAX_PURCHASE_OCCURRENCES,
   isPurchaseIdWithinKey,
+  isSourceName,
   maxPurchaseIdLength,
   purchaseIdempotencyKey
 } from './purchase-key'
@@ -60,5 +61,25 @@ describe('the purchase key bounds', () => {
     // Scenario: each reversal and each reinstatement has a key of its own.
     expect(purchaseIdempotencyKey('reversed', 'rc', 'p1', 1)).toBe('reversed:rc:p1:1')
     expect(purchaseIdempotencyKey('reinstated', 'rc', 'p1', 12)).toBe('reinstated:rc:p1:12')
+  })
+
+  it('shows why a source name may not hold the separator', () => {
+    // Scenario: a name with `:` makes two different purchases share one key.
+    expect(purchaseIdempotencyKey('purchased', 'a:b', 'c', 1)).toBe(
+      purchaseIdempotencyKey('purchased', 'a', 'b:c', 1)
+    )
+    expect(isSourceName('a:b')).toBe(false)
+  })
+
+  it('accepts a name with no colon and no control character', () => {
+    expect(isSourceName('revenuecat')).toBe(true)
+    expect(isSourceName('a b-c_d.e')).toBe(true)
+  })
+
+  it('refuses a colon and every control character in a name', () => {
+    expect(isSourceName('a\u0000b')).toBe(false)
+    expect(isSourceName('a\u001fb')).toBe(false)
+    expect(isSourceName('a\u007fb')).toBe(false)
+    expect(isSourceName('a\u0080b')).toBe(false)
   })
 })

@@ -47,7 +47,8 @@ export interface PendingPurchaseDelivery {
 }
 
 /** Why the store did not accept the read of one purchase. */
-export type PurchaseRefusalReason = 'identifier_too_long' | 'occurrence_limit' | 'status_regressed'
+export type PurchaseRefusalReason =
+  'identifier_too_long' | 'identifier_invalid' | 'occurrence_limit' | 'status_regressed'
 
 /** A purchase the store refused, with the reason; the store keeps what it held before. */
 export interface PurchaseRefusal {

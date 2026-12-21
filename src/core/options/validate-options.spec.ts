@@ -525,6 +525,28 @@ describe('validateOptions', () => {
       ).not.toThrow()
     })
 
+    it.each([
+      ['a colon', 'a:b'],
+      ['a NUL', 'a\u0000b'],
+      ['a newline', 'a\nb'],
+      ['a DEL', 'a\u007fb']
+    ])('refuses a source name with %s and names source', (_label, name) => {
+      // Scenario: the delivery key joins the name and the identifier with `:`, so a name that
+      // holds one could make two purchases of two sources share a key.
+      const error = problems({ ...valid(), source: new FakeSubscriptionSource({ name }) })
+      expect(error.optionPaths).toEqual(['source'])
+    })
+
+    it('accepts a source name made of letters, digits, dashes and dots', () => {
+      // Scenario: the names a host really uses keep booting.
+      expect(() =>
+        validateOptions({
+          ...valid(),
+          source: new FakeSubscriptionSource({ name: 'rc-sandbox.v2' })
+        })
+      ).not.toThrow()
+    })
+
     it('refuses the controller in a multi-tenant host and names webhookController', () => {
       // Scenario: the controller has no authenticated tenant to give (SEC08).
       const error = problems({

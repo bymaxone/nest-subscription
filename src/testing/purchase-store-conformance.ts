@@ -423,13 +423,18 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
     async run(createStore): Promise<void> {
       const store = await createStore()
       const tooLong = 'x'.repeat(maxPurchaseIdLength(SOURCE) + 1)
+      const control = 'bad\u0000id'
       const result = await store.recordPurchases(ACCOUNT, [
         purchase(tooLong, at(1)),
+        purchase(control, at(1)),
         purchase('fine', at(2))
       ])
       assert.deepEqual(result, {
         accepted: 1,
-        refused: [{ purchaseId: tooLong, reason: 'identifier_too_long' }]
+        refused: [
+          { purchaseId: tooLong, reason: 'identifier_too_long' },
+          { purchaseId: control, reason: 'identifier_invalid' }
+        ]
       })
       assert.deepEqual(await idsOf(store, 10), ['fine'])
     }

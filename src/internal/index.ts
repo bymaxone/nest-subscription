@@ -23,6 +23,7 @@ export {
   MAX_PURCHASE_KEY_LENGTH,
   MAX_PURCHASE_OCCURRENCES,
   isPurchaseIdWithinKey,
+  isSourceName,
   maxPurchaseIdLength,
   purchaseIdempotencyKey
 } from './purchase-key'

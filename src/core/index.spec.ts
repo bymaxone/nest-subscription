@@ -31,6 +31,7 @@ import {
 const HELPERS: ReadonlySet<string> = new Set([
   'isPurchaseIdWithinKey',
   'isSnapshotFor',
+  'isSourceName',
   'storeCapabilities',
   'DEFAULT_DELIVERY_LOG_CAPACITY',
   'DEFAULT_RECONCILE_BATCH_SIZE',

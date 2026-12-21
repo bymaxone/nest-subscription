@@ -33,6 +33,25 @@ export function maxPurchaseIdLength(source: string): number {
   )
 }
 
+/** A control character: it has no place in a name or an identifier a ledger stores as a key. */
+const CONTROL_CHARACTER = /\p{Cc}/u
+
+/**
+ * Whether a source name can be joined into a key. The key reads `<kind>:<source>:<purchaseId>`,
+ * so a name with `:` would let two purchases of two sources share one key; a control character
+ * breaks a key stored as text. A name that fails is refused when the options are validated.
+ *
+ * @param name The `name` of the source.
+ */
+export function isSourceName(name: string): boolean {
+  return !name.includes(':') && !CONTROL_CHARACTER.test(name)
+}
+
+/** Whether a purchase identifier holds no control character; a colon is allowed. */
+export function isPurchaseIdPrintable(purchaseId: string): boolean {
+  return !CONTROL_CHARACTER.test(purchaseId)
+}
+
 /**
  * Whether a purchase identifier of this source keeps every key within the bound. Length is
  * counted in UTF-16 code units, as `String.prototype.length` does.

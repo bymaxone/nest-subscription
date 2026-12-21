@@ -141,4 +141,20 @@ describe('planPurchaseEvents', () => {
       reason: 'identifier_too_long'
     })
   })
+
+  it.each(['a\u0000b', 'a\nb', 'a\u007fb'])(
+    'refuses the identifier %j that holds a control character',
+    (id) => {
+      // Scenario: a control character in an identifier is never stored, whatever the status.
+      expect(planPurchaseEvents([], record({ purchaseId: id }))).toEqual({
+        accepted: false,
+        reason: 'identifier_invalid'
+      })
+    }
+  )
+
+  it('accepts an identifier with a colon', () => {
+    // Scenario: the key parses by the first colons and the last one, so a colon is harmless.
+    expect(planPurchaseEvents([], record({ purchaseId: 'a:b:c' })).accepted).toBe(true)
+  })
 })

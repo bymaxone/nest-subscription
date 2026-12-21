@@ -61,10 +61,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const BUDGETS = [
   { name: 'root', path: 'dist/core/index.mjs', brotli: 24711 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3931 },
-  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 4784 },
+  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 4864 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 10598 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 14075 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 14116 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
   { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9512 }
 ]

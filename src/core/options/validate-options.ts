@@ -5,7 +5,7 @@
  * secret or otherwise, can reach it.
  * @layer core
  */
-import { Secret, SubscriptionError } from '@bymax-one/nest-subscription/internal'
+import { Secret, SubscriptionError, isSourceName } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { MAX_WEBHOOK_DEADLINE_MS } from './defaults'
@@ -76,10 +76,14 @@ function hasMethods(value: unknown, methods: readonly string[]): boolean {
   )
 }
 
+function isSourceNameValue(name: unknown): boolean {
+  return typeof name === 'string' && isSourceName(name)
+}
+
 function isSource(value: unknown): boolean {
   return (
     isObject(value) &&
-    typeof Reflect.get(value, 'name') === 'string' &&
+    isSourceNameValue(Reflect.get(value, 'name')) &&
     hasMethods(value, SOURCE_METHODS)
   )
 }

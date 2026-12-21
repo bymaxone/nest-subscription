@@ -43,6 +43,7 @@ const NAMES = [
   'hashAccountKey',
   'isPurchaseIdWithinKey',
   'isSnapshotFor',
+  'isSourceName',
   'isStale',
   'isWellFormed',
   'isWithinTolerance',
