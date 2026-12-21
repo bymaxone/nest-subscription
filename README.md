@@ -499,7 +499,7 @@ No label holds an account, a tenant, an event identifier or a source name. Every
 | `bymax_subscription_background_refresh_failures_total` | counter   | none              | Background refreshes of stale snapshots that failed                                                                     |
 | `bymax_subscription_reconcile_runs_total`              | counter   | `outcome`         | Reconciliation runs: `completed`, `failed`; stays at zero until the host runs one                                       |
 | `bymax_subscription_reconcile_accounts_total`          | counter   | `outcome`         | Accounts of those runs: `refreshed`, `failed`                                                                           |
-| `bymax_subscription_purchase_reads_total`              | counter   | `outcome`         | Reads of an account's purchases: `written`, `source_error`, `store_error`; zero without a purchase store                |
+| `bymax_subscription_purchase_reads_total`              | counter   | `outcome`         | Reads of an account's purchases: `written`, `source_error`, `store_error`                                               |
 | `bymax_subscription_purchases_total`                   | counter   | `outcome`         | Purchases of those reads: `recorded`, `pending`, `reversed`, `sandbox_skipped` (left out because `allowSandbox` is off) |
 
 ### Spans
