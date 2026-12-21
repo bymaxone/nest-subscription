@@ -344,7 +344,12 @@ export class WebhookProcessor {
         })
       })
     )
-    return reads.every((read) => read.status === 'fulfilled')
+    return reads.every(
+      (read) =>
+        read.status === 'fulfilled' &&
+        read.value.purchases !== 'source_error' &&
+        read.value.purchases !== 'store_error'
+    )
   }
 
   /**

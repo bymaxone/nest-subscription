@@ -94,6 +94,23 @@ describe('InMemoryPurchaseStore', () => {
     })
   })
 
+  it('answers an empty page for a cursor past the last purchase, and the first page for one it did not make', async () => {
+    const store = new InMemoryPurchaseStore()
+    await store.recordPurchases({ accountId: 'acc_1' }, [base({ purchaseId: 'a' })])
+    const past = Buffer.from(['0001-01-01T00:00:00.000Z', 's', 'a'].join('\u0000')).toString(
+      'base64url'
+    )
+    const pages = await Promise.all(
+      [past, 'not-a-cursor'].map((cursor) =>
+        store.listPurchases({ accountId: 'acc_1' }, { limit: 5, cursor })
+      )
+    )
+    expect(pages.map((page) => page.purchases.map((one) => one.purchaseId))).toStrictEqual([
+      [],
+      ['a']
+    ])
+  })
+
   it('answers false for a delivery of a purchase it does not hold', async () => {
     // Scenario: acknowledging what was never recorded changes nothing.
     const store: PurchaseStore = new InMemoryPurchaseStore()

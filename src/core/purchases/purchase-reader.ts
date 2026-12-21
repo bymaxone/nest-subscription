@@ -1,0 +1,151 @@
+/**
+ * @fileoverview The purchase read stage: one list of the account's one-time purchases from the
+ * source, stored in the purchase store. It never throws, it delivers nothing, and its failure is
+ * its own: it is reported, never mistaken for a failure of the snapshot read beside it.
+ * @layer core
+ */
+import { Inject, Injectable } from '@nestjs/common'
+
+import {
+  SUBSCRIPTION_CLOCK,
+  SUBSCRIPTION_OPTIONS,
+  SUBSCRIPTION_SOURCE,
+  encodeAccountKey,
+  type AccountReference,
+  type Clock,
+  type PurchaseStore,
+  type RecordPurchasesResult,
+  type SubscriptionSource
+} from '@bymax-one/nest-subscription/internal'
+import { parseInstant, type OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
+
+import { errorCodeOf, logEvent } from '../logging/subscription-logger'
+import { ObserverBridge } from '../observer/observer-bridge'
+import type { PurchaseReadOutcome } from '../observer/observer.types'
+import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
+
+/** How a stage ended: an outcome of the read, or `skipped` when there was nothing to read with. */
+export type PurchaseStage = PurchaseReadOutcome | 'skipped'
+
+/** The instant in UTC, so two stores order the same two purchases the same way. */
+function utc(instant: string): string {
+  return new Date(parseInstant(instant)).toISOString()
+}
+
+/**
+ * The record as the library stores it: built from the account asked for, never from what the
+ * source says about whose it is, with every instant normalised to UTC.
+ */
+function recordFor(account: AccountReference, read: OneTimePurchaseRecord): OneTimePurchaseRecord {
+  const reversal =
+    read.reversal === null
+      ? null
+      : { kind: read.reversal.kind, at: read.reversal.at === null ? null : utc(read.reversal.at) }
+  const { tenantId: _claimed, ...own } = read
+  return {
+    ...own,
+    accountId: account.accountId,
+    ...(account.tenantId === undefined ? {} : { tenantId: account.tenantId }),
+    purchasedAt: utc(read.purchasedAt),
+    reversal
+  }
+}
+
+/** What the observer is told of the purchases a read stored. */
+interface Counts {
+  recorded: number
+  pending: number
+  reversed: number
+  sandboxSkipped: number
+}
+
+/** Reads and stores the one-time purchases of an account. */
+@Injectable()
+export class PurchaseReader {
+  constructor(
+    @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
+    @Inject(SUBSCRIPTION_CLOCK) private readonly clock: Clock,
+    @Inject(SUBSCRIPTION_OPTIONS) private readonly options: ResolvedSubscriptionOptions,
+    @Inject(ObserverBridge) private readonly observer: ObserverBridge
+  ) {}
+
+  /**
+   * Reads the account's purchases and stores them, inside a span of its own.
+   *
+   * @returns How it ended; `skipped` when the host has no purchase store or the source cannot list.
+   */
+  async read(account: AccountReference): Promise<PurchaseStage> {
+    const store = this.options.purchaseStore
+    const readPurchases = this.source.readPurchases?.bind(this.source)
+    if (store === null || readPurchases === undefined) return 'skipped'
+    return this.observer.trace(
+      'subscription.purchases',
+      () => this.#readOnce(account, store, readPurchases),
+      (outcome) => outcome
+    )
+  }
+
+  async #readOnce(
+    account: AccountReference,
+    store: PurchaseStore,
+    readPurchases: (account: AccountReference) => Promise<readonly OneTimePurchaseRecord[]>
+  ): Promise<PurchaseReadOutcome> {
+    const started = this.observer.mark()
+    const counts: Counts = { recorded: 0, pending: 0, reversed: 0, sandboxSkipped: 0 }
+    const key = encodeAccountKey(account)
+    let records: readonly OneTimePurchaseRecord[]
+    try {
+      records = (await readPurchases(account)).map((read) => recordFor(account, read))
+    } catch (error) {
+      return this.#failed('source_error', error, key, counts, started)
+    }
+    const kept = records.filter((record) => this.#admits(record, counts))
+    let result: RecordPurchasesResult
+    try {
+      result = await store.recordPurchases(account, kept)
+    } catch (error) {
+      return this.#failed('store_error', error, key, counts, started)
+    }
+    countStored(kept, result, counts)
+    if (result.refused.some((refusal) => refusal.reason !== 'status_regressed')) {
+      logEvent(this.options.logger, 'purchase_read_failed', null, key)
+    }
+    this.observer.purchaseRead({ outcome: 'written', source: this.source.name, ...counts }, started)
+    return 'written'
+  }
+
+  /** Whether the host admits the purchase; a sandbox one is left out unless it admits those. */
+  #admits(record: OneTimePurchaseRecord, counts: Counts): boolean {
+    const admitted = record.environment !== 'sandbox' || this.options.allowSandbox
+    if (!admitted) counts.sandboxSkipped += 1
+    return admitted
+  }
+
+  /** Logs and reports a failed read, and names how it ended. */
+  #failed(
+    outcome: 'source_error' | 'store_error',
+    error: unknown,
+    key: string,
+    counts: Counts,
+    started: number
+  ): PurchaseReadOutcome {
+    logEvent(this.options.logger, 'purchase_read_failed', errorCodeOf(error), key)
+    this.observer.purchaseRead({ outcome, source: this.source.name, ...counts }, started)
+    return outcome
+  }
+}
+
+/** Counts the purchases the store took, by their state. */
+function countStored(
+  kept: readonly OneTimePurchaseRecord[],
+  result: RecordPurchasesResult,
+  counts: Counts
+): void {
+  const refused = new Set(result.refused.map((refusal) => refusal.purchaseId))
+  for (const record of kept) {
+    if (refused.has(record.purchaseId)) continue
+    if (record.status === 'completed') counts.recorded += 1
+    else if (record.status === 'pending') counts.pending += 1
+    else counts.reversed += 1
+  }
+}

@@ -59,13 +59,13 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 24753 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3931 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 26497 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 3964 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 4864 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 10598 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 14169 },
-  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2191 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 14390 },
+  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2366 },
   { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9512 }
 ]
 

@@ -9,6 +9,7 @@ import { Counter, Histogram } from '@prometheus-io/client'
 import type {
   CacheOutcome,
   ChangeDeliveryOutcome,
+  PurchaseReadOutcome,
   ReconcileOutcome,
   RefreshOutcome,
   WebhookOutcomeKind
@@ -45,6 +46,21 @@ const RUN_OUTCOMES = {
   completed: true,
   failed: true
 } as const satisfies Record<ReconcileOutcome, true>
+
+/** Every outcome of a read of an account's one-time purchases. */
+const PURCHASE_READ_OUTCOMES = {
+  written: true,
+  source_error: true,
+  store_error: true
+} as const satisfies Record<PurchaseReadOutcome, true>
+
+/** What became of the one-time purchases a read found. */
+const PURCHASE_OUTCOMES = {
+  recorded: true,
+  pending: true,
+  reversed: true,
+  sandbox_skipped: true
+} as const
 
 /** What became of an account in a reconciliation run. */
 const ACCOUNT_OUTCOMES = { refreshed: true, failed: true } as const
@@ -86,6 +102,8 @@ export interface SubscriptionCollectors {
   readonly backgroundFailures: OutcomeCounter
   readonly runs: OutcomeCounter
   readonly accounts: OutcomeCounter
+  readonly purchaseReads: OutcomeCounter
+  readonly purchases: OutcomeCounter
 }
 
 /** The collectors of the webhook receiver and of refreshes. */
@@ -149,6 +167,16 @@ export function createCollectors(): SubscriptionCollectors {
       'reconcile_accounts_total',
       'Accounts handled by reconciliation runs, by outcome (refreshed, failed).',
       ACCOUNT_OUTCOMES
+    ),
+    purchaseReads: counter(
+      'purchase_reads_total',
+      'Reads of one-time purchases by outcome (written, source_error, store_error).',
+      PURCHASE_READ_OUTCOMES
+    ),
+    purchases: counter(
+      'purchases_total',
+      'One-time purchases by outcome (recorded, pending, reversed, sandbox_skipped).',
+      PURCHASE_OUTCOMES
     )
   }
 }

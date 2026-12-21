@@ -33,7 +33,12 @@ export type {
   SubscriptionSnapshot
 } from './snapshot.types'
 export type { SubscriptionChange } from './change.types'
-export type { OneTimePurchaseRecord, PurchaseAmount, PurchaseReversal } from './purchase.types'
+export type {
+  OneTimePurchaseRecord,
+  PurchaseAmount,
+  PurchasePageRequest,
+  PurchaseReversal
+} from './purchase.types'
 export { SUBSCRIPTION_ERROR_CODES } from './error-codes'
 export type { SubscriptionErrorCode } from './error-codes'
 export { SUBSCRIPTION_LOG_CODES } from './log-codes'
