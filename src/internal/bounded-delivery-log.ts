@@ -1,8 +1,8 @@
 /**
  * @fileoverview The delivery log the library ships: a ring buffer in the memory of one process. It
- * never grows past its capacity, drops the oldest delivery when it is full and keeps nothing
- * across a restart. Refused deliveries have a ring of their own, so a flood of them cannot push an
- * accepted delivery out. With several instances of the host each holds its own log.
+ * never grows past its capacity of accepted deliveries, drops the oldest one when it is full and
+ * keeps nothing across a restart. Refused deliveries have a ring of their own, so a flood of them
+ * cannot push an accepted delivery out. With several instances of the host each holds its own log.
  * @layer internal
  */
 import { SUBSCRIPTION_ERROR_CODES, SubscriptionError } from '@bymax-one/nest-subscription/shared'
@@ -25,7 +25,7 @@ export const MAX_DELIVERY_LOG_CAPACITY = 10_000
 
 /** What a bounded log is made with. */
 export interface BoundedDeliveryLogOptions {
-  /** How many deliveries it keeps, a whole number from 1 to 10 000. Defaults to 1 000. */
+  /** How many accepted deliveries it keeps, a whole number from 1 to 10 000. Defaults to 1 000. */
   readonly capacity?: number
 }
 
@@ -104,7 +104,8 @@ function frozenCopy(delivery: WebhookDelivery): WebhookDelivery {
  * Makes a delivery log in memory.
  *
  * @param options The capacity.
- * @returns A log that holds at most `capacity` deliveries.
+ * @returns A log that holds at most `capacity` accepted deliveries, and besides them the refused
+ *   ones of their own ring.
  * @throws {SubscriptionError} with `SUBSCRIPTION_CONFIG_INVALID` naming `capacity` when it is not
  * a whole number from 1 to 10 000.
  */
