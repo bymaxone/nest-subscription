@@ -169,7 +169,8 @@ describe('purchase reads in a running application', () => {
 
   it('pages through the purchases and answers an empty page for a cursor past them', async () => {
     // Scenario: two purchases list one per page; a cursor taken from the first page, used on an
-    // account whose purchases are all newer, lists nothing.
+    // account whose purchases are all newer, lists nothing; a cursor this store never made
+    // starts at the newest.
     const other: AccountReference = { accountId: 'acc_2' }
     const source = startingSource()
     scripted(source)
@@ -198,6 +199,8 @@ describe('purchase reads in a running application', () => {
     expect(second.purchases.map((one) => one.purchaseId)).toEqual(['p1'])
     const past = await service.listPurchases(other, { cursor: first.nextCursor })
     expect(past.purchases).toEqual([])
+    const foreign = await service.listPurchases(ACCOUNT, { cursor: 'not-ours' })
+    expect(foreign.purchases.map((one) => one.purchaseId)).toEqual(['p2', 'p1'])
   })
 
   it('traces the purchase read as a span of its own', async () => {
