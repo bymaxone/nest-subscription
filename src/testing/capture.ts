@@ -63,7 +63,8 @@ export function createCapture(): Capture {
       onWebhook: record('onWebhook'),
       onBackgroundRefreshFailure: record('onBackgroundRefreshFailure'),
       onStoreError: record('onStoreError'),
-      onReconcile: record('onReconcile')
+      onReconcile: record('onReconcile'),
+      onPurchaseRead: record('onPurchaseRead')
     },
     lines,
     entries,

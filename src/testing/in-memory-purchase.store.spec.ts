@@ -69,6 +69,23 @@ describe('InMemoryPurchaseStore', () => {
     })
   })
 
+  it('pages past purchases whose identifiers differ only by a canonical equivalent', async () => {
+    // Scenario: "é" and "e" with a combining accent are different identifiers, so a page of one
+    // leaves the other for the next page.
+    const store = new InMemoryPurchaseStore()
+    const account = { accountId: 'acc_1' }
+    await store.recordPurchases(
+      account,
+      ['\u00e9', 'e\u0301'].map((purchaseId) => base({ purchaseId }))
+    )
+    const first = await store.listPurchases(account, { limit: 1, cursor: null })
+    const second = await store.listPurchases(account, { limit: 1, cursor: first.nextCursor })
+    expect([...first.purchases, ...second.purchases].map((one) => one.purchaseId)).toEqual([
+      '\u00e9',
+      'e\u0301'
+    ])
+  })
+
   it('keeps what it was given apart from the caller and what it lists apart from the store', async () => {
     // Scenario: changing the record after recording it, or the record listed, changes nothing stored.
     const store = new InMemoryPurchaseStore()
@@ -92,6 +109,24 @@ describe('InMemoryPurchaseStore', () => {
       purchases: [{ ...base({ purchaseId: 'p1' }), amount: { value: '1.00', currency: 'USD' } }],
       nextCursor: null
     })
+  })
+
+  it('answers an empty page for a cursor past the last purchase, and the first page for one it did not make', async () => {
+    // Scenario: a cursor past the last purchase, and one the store did not make; the first gives an empty page and the second the first page.
+    const store = new InMemoryPurchaseStore()
+    await store.recordPurchases({ accountId: 'acc_1' }, [base({ purchaseId: 'a' })])
+    const past = Buffer.from(['0001-01-01T00:00:00.000Z', 's', 'a'].join('\u0000')).toString(
+      'base64url'
+    )
+    const pages = await Promise.all(
+      [past, 'not-a-cursor'].map((cursor) =>
+        store.listPurchases({ accountId: 'acc_1' }, { limit: 5, cursor })
+      )
+    )
+    expect(pages.map((page) => page.purchases.map((one) => one.purchaseId))).toStrictEqual([
+      [],
+      ['a']
+    ])
   })
 
   it('answers false for a delivery of a purchase it does not hold', async () => {

@@ -474,10 +474,12 @@ describe('management: the public surface', () => {
       'getManagementReference',
       'getSnapshot',
       'hasEntitlement',
+      'listPurchases',
       'reconcile',
       'refresh',
       'refund',
       'resume',
+      'startPurchase',
       'stopRenewal'
     ])
   })

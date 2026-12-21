@@ -18,6 +18,10 @@ import {
   type AccountReference,
   type Clock,
   type ExtendRequest,
+  type PurchasePage,
+  type PurchaseStart,
+  type PurchaseStartRequest,
+  type PurchaseStore,
   type SubscriptionActions,
   type SubscriptionSource,
   type SubscriptionStore,
@@ -31,6 +35,7 @@ import {
 import {
   SUBSCRIPTION_ERROR_CODES,
   createEmptySnapshot,
+  type PurchasePageRequest,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
@@ -53,6 +58,7 @@ import { resume } from './management/resume'
 import { stopRenewal } from './management/stop-renewal'
 import { ObserverBridge } from './observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from './options/subscription-options.types'
+import { checkPage, checkStart } from './purchases/purchase-requests'
 import {
   Reconciler,
   type ReconcileOptions,
@@ -294,6 +300,75 @@ export class SubscriptionService implements SubscriptionActions {
   async refund(account: AccountReference, recordRef: string): Promise<RefundOutcome> {
     this.#keyOf(account)
     return refund(this.#management(), account, recordRef)
+  }
+
+  /**
+   * One page of the account's one-time purchases, newest first, as the purchase store holds them.
+   * The source is not asked: purchases reach the store when the account is refreshed.
+   *
+   * @param page The page size, 1 to 100 and 25 when left out, and the cursor of the page before.
+   * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when the host
+   * configured no purchase store, and with `SUBSCRIPTION_INVALID_INPUT` for a blank account, a
+   * missing tenant in a multi-tenant host, or a limit or cursor out of range.
+   */
+  async listPurchases(
+    account: AccountReference,
+    page?: PurchasePageRequest
+  ): Promise<PurchasePage> {
+    const store = this.#purchaseStore()
+    this.#keyOf(account)
+    const query = checkPage(page)
+    if (query === undefined) {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
+        details: { field: 'page' }
+      })
+    }
+    return store.listPurchases(account, query)
+  }
+
+  /**
+   * Asks the source how the person can buy a product: with a link to open, only on the store of
+   * the device, or not from a server at all. Nothing is stored here: the purchase is recorded
+   * when the source reports it, and the store is required so that a payment is never taken that
+   * cannot be recorded and granted.
+   *
+   * @param request The https link the person returns to after paying, where the source can.
+   * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when the host
+   * configured no purchase store, with `SUBSCRIPTION_INVALID_INPUT` for a blank account, a
+   * product reference that is empty, over 255 characters or holds a control character, or a
+   * return link that is not an https link without credentials, and with
+   * `SUBSCRIPTION_SOURCE_UNAVAILABLE` when the source fails.
+   */
+  async startPurchase(
+    account: AccountReference,
+    productReference: string,
+    request?: PurchaseStartRequest
+  ): Promise<PurchaseStart> {
+    this.#purchaseStore()
+    this.#keyOf(account)
+    if (!checkStart(productReference, request)) {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
+        details: { field: 'purchase' }
+      })
+    }
+    const start = this.source.startPurchase?.bind(this.source)
+    if (start === undefined) return { kind: 'unavailable' }
+    try {
+      return await start(account, productReference, request ?? {})
+    } catch (cause) {
+      throw cause instanceof SubscriptionError
+        ? cause
+        : new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
+    }
+  }
+
+  /** The host's purchase store, or the error a purchase method answers where it has none. */
+  #purchaseStore(): PurchaseStore {
+    const store = this.options.purchaseStore
+    if (store === null) {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE)
+    }
+    return store
   }
 
   /** What the management operations need from this service. */

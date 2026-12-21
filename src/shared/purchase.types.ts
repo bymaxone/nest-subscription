@@ -53,3 +53,11 @@ export interface OneTimePurchaseRecord {
   /** Set exactly when `status` is `reversed`. */
   readonly reversal: PurchaseReversal | null
 }
+
+/** Which page of an account's purchases to read. */
+export interface PurchasePageRequest {
+  /** At most this many purchases, from 1 to 100. Defaults to 25. */
+  readonly limit?: number | undefined
+  /** The `nextCursor` of the previous page; leave it out for the first page. */
+  readonly cursor?: string | null | undefined
+}

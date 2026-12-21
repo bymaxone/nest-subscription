@@ -44,6 +44,12 @@ const AT_REST: readonly string[] = [
   ),
   ...['refreshed', 'failed'].map(
     (outcome) => `bymax_subscription_reconcile_accounts_total{outcome="${outcome}"} 0`
+  ),
+  ...['written', 'source_error', 'store_error'].map(
+    (outcome) => `bymax_subscription_purchase_reads_total{outcome="${outcome}"} 0`
+  ),
+  ...['recorded', 'pending', 'reversed', 'sandbox_skipped'].map(
+    (outcome) => `bymax_subscription_purchases_total{outcome="${outcome}"} 0`
   )
 ]
 
@@ -78,7 +84,9 @@ describe('SubscriptionMetrics registration', () => {
       'bymax_subscription_cache_lookups_total counter',
       'bymax_subscription_background_refresh_failures_total counter',
       'bymax_subscription_reconcile_runs_total counter',
-      'bymax_subscription_reconcile_accounts_total counter'
+      'bymax_subscription_reconcile_accounts_total counter',
+      'bymax_subscription_purchase_reads_total counter',
+      'bymax_subscription_purchases_total counter'
     ])
     for (const [name] of described.map((line) => line.split(' '))) {
       expect(text).toMatch(new RegExp(`^# HELP ${name} \\S.{20,}$`, 'm'))
@@ -196,6 +204,40 @@ describe('SubscriptionMetrics events', () => {
     expect(lines).toContain('bymax_subscription_reconcile_runs_total{outcome="failed"} 1')
     expect(lines).toContain('bymax_subscription_reconcile_accounts_total{outcome="refreshed"} 7')
     expect(lines).toContain('bymax_subscription_reconcile_accounts_total{outcome="failed"} 1')
+  })
+
+  it('counts a purchase read by its outcome and each purchase by its state', async () => {
+    // Scenario: a read that wrote and a read that failed, with purchases of each state; the counters hold each outcome and state.
+    const { registry, metrics } = registered()
+    await metrics.observer.onPurchaseRead?.({
+      outcome: 'written',
+      source: 'fake',
+      durationMs: 3,
+      recorded: 4,
+      pending: 2,
+      reversed: 1,
+      sandboxSkipped: 5
+    })
+    await metrics.observer.onPurchaseRead?.({
+      outcome: 'source_error',
+      source: 'fake',
+      durationMs: 3,
+      recorded: 0,
+      pending: 0,
+      reversed: 0,
+      sandboxSkipped: 0
+    })
+    const lines = await samples(registry)
+    expect(
+      lines.filter((line) => /purchase(s|_reads)_total/.test(line) && !line.endsWith(' 0'))
+    ).toStrictEqual([
+      'bymax_subscription_purchase_reads_total{outcome="written"} 1',
+      'bymax_subscription_purchase_reads_total{outcome="source_error"} 1',
+      'bymax_subscription_purchases_total{outcome="recorded"} 4',
+      'bymax_subscription_purchases_total{outcome="pending"} 2',
+      'bymax_subscription_purchases_total{outcome="reversed"} 1',
+      'bymax_subscription_purchases_total{outcome="sandbox_skipped"} 5'
+    ])
   })
 
   it('never makes a source name a label', async () => {

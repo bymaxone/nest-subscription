@@ -153,6 +153,25 @@ describe('planPurchaseEvents', () => {
     }
   )
 
+  it('refuses an empty identifier as invalid, not as too long', () => {
+    // Scenario: an empty identifier names no purchase; its reason is the identifier's, not its length.
+    expect(planPurchaseEvents([], record({ purchaseId: '' }))).toEqual({
+      accepted: false,
+      reason: 'identifier_invalid'
+    })
+  })
+
+  it.each(['a:b', 'a\u0000b', 'a\ud800b', ''])(
+    'refuses a record whose source name %j could split a key',
+    (source) => {
+      // Scenario: a host-written source must not reopen the a:b+c key collision the boot check closes.
+      expect(planPurchaseEvents([], record({ source }))).toEqual({
+        accepted: false,
+        reason: 'identifier_invalid'
+      })
+    }
+  )
+
   it('accepts an identifier with a colon', () => {
     // Scenario: the key parses by the first colons and the last one, so a colon is harmless.
     expect(planPurchaseEvents([], record({ purchaseId: 'a:b:c' })).accepted).toBe(true)

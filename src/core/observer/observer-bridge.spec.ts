@@ -59,6 +59,30 @@ const EVENTS: ReadonlyArray<{
     payload: { outcome: 'failed', durationMs: 40, retained: true }
   },
   {
+    name: 'onPurchaseRead',
+    report: (bridge, at) =>
+      bridge.purchaseRead(
+        {
+          outcome: 'written',
+          source: 'fake',
+          recorded: 2,
+          pending: 1,
+          reversed: 0,
+          sandboxSkipped: 3
+        },
+        at
+      ),
+    payload: {
+      outcome: 'written',
+      source: 'fake',
+      durationMs: 40,
+      recorded: 2,
+      pending: 1,
+      reversed: 0,
+      sandboxSkipped: 3
+    }
+  },
+  {
     name: 'onBackgroundRefreshFailure',
     report: (bridge) => bridge.backgroundRefreshFailure('SUBSCRIPTION_SOURCE_UNAVAILABLE'),
     payload: { code: 'SUBSCRIPTION_SOURCE_UNAVAILABLE' }

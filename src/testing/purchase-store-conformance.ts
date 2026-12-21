@@ -11,6 +11,7 @@ import {
   MAX_PURCHASE_OCCURRENCES,
   maxPurchaseIdLength,
   purchaseIdempotencyKey,
+  type AccountReference,
   type PurchasePage,
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
@@ -108,11 +109,15 @@ async function flip(
 }
 
 /** The ids of an account's purchases, newest first, read through pages of the given size. */
-async function idsOf(store: PurchaseStore, limit: number): Promise<string[]> {
+async function idsOf(
+  store: PurchaseStore,
+  limit: number,
+  account: AccountReference = ACCOUNT
+): Promise<string[]> {
   const ids: string[] = []
   let cursor: string | null = null
   for (const _page of Array.from({ length: PAGE_BUDGET })) {
-    const answer = await store.listPurchases(ACCOUNT, { limit, cursor })
+    const answer = await store.listPurchases(account, { limit, cursor })
     assert.ok(answer.purchases.length <= limit)
     ids.push(...answer.purchases.map((one) => one.purchaseId))
     cursor = answer.nextCursor
@@ -168,6 +173,29 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       ])
       assert.deepEqual(await idsOf(store, 2), ['e', 'd', 'c', 'b', 'a'])
       assert.deepEqual(await idsOf(store, 5), ['e', 'd', 'c', 'b', 'a'])
+    }
+  },
+  {
+    name: 'resumes a listing after a purchase that left the account, without repeating one',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const other = { accountId: 'acct-2' }
+      await store.recordPurchases(
+        ACCOUNT,
+        [1, 2, 3, 4].map((n) => purchase(`p${String(n)}`, at(n)))
+      )
+      const first = await store.listPurchases(ACCOUNT, { limit: 2, cursor: null })
+      await store.recordPurchases(other, [purchase('p3', at(3), { accountId: 'acct-2' })])
+      const second = await store.listPurchases(ACCOUNT, { limit: 2, cursor: first.nextCursor })
+      assert.deepEqual(
+        [first, second].map((page) => page.purchases.map((one) => one.purchaseId)),
+        [
+          ['p4', 'p3'],
+          ['p2', 'p1']
+        ]
+      )
+      assert.deepEqual(await idsOf(store, 10), ['p4', 'p2', 'p1'])
+      assert.deepEqual(await idsOf(store, 10, other), ['p3'])
     }
   },
   {

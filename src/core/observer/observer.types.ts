@@ -78,6 +78,27 @@ export interface ChangeDeliveryEvent {
 /** How the receiver handled one webhook request. */
 export type WebhookOutcomeKind = 'processed' | 'duplicate' | 'ignored' | 'refused' | 'failed'
 
+/** How a read of an account's one-time purchases ended. */
+export type PurchaseReadOutcome = 'written' | 'source_error' | 'store_error'
+
+/** One read of an account's one-time purchases. */
+export interface PurchaseReadEvent {
+  /** `written` when the store took the batch, or the batch was empty. */
+  readonly outcome: PurchaseReadOutcome
+  /** The name of the source that was read. */
+  readonly source: string
+  /** Milliseconds from the start of the read to its end, by the injected clock. */
+  readonly durationMs: number
+  /** How many completed purchases the store took. */
+  readonly recorded: number
+  /** How many pending purchases the store took. */
+  readonly pending: number
+  /** How many reversed purchases the store took. */
+  readonly reversed: number
+  /** How many sandbox purchases were left out because the host does not admit them. */
+  readonly sandboxSkipped: number
+}
+
 /** One webhook request handled by the receiver. */
 export interface WebhookEvent {
   /** What became of the request. */
@@ -151,15 +172,25 @@ export interface SubscriptionObserver {
   readonly onBackgroundRefreshFailure?: (failure: BackgroundRefreshFailure) => void | Promise<void>
   /** A reconciliation run ended. */
   readonly onReconcile?: (event: ReconcileEvent) => void | Promise<void>
+  /** A read of an account's one-time purchases ended. */
+  readonly onPurchaseRead?: (event: PurchaseReadEvent) => void | Promise<void>
 }
 
 /** The names of the spans the library asks for. */
 export type SubscriptionSpanName =
-  'subscription.webhook' | 'subscription.refresh' | 'subscription.reconcile'
+  | 'subscription.webhook'
+  | 'subscription.refresh'
+  | 'subscription.reconcile'
+  | 'subscription.purchases'
 
 /** Every way a traced operation can end. */
 export type SubscriptionSpanOutcome =
-  WebhookOutcomeKind | RefreshOutcome | ReconcileOutcome | 'source_error' | 'store_error'
+  | WebhookOutcomeKind
+  | RefreshOutcome
+  | ReconcileOutcome
+  | PurchaseReadOutcome
+  | 'source_error'
+  | 'store_error'
 
 /** What a traced operation ended with. */
 export interface SubscriptionSpanResult {
