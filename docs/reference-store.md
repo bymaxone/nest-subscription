@@ -219,7 +219,7 @@ The keys whose snapshot was fetched before the instant, paged like the pending l
 
 ## The purchase store
 
-A host that sets `purchaseStore` provides a second port, `PurchaseStore`, for one-time purchases. The in-memory `InMemoryPurchaseStore` of the `testing` subpath is its reference behaviour, and `purchaseStoreConformanceCases()` is its suite. The fixture of this repository does not implement it over PostgreSQL, so the schema below is a shape to start from, not a statement the suite has run. Run the conformance suite against your own implementation.
+A host that sets `purchaseStore` provides a second port, `PurchaseStore`, for one-time purchases. The in-memory `InMemoryPurchaseStore` of the `testing` subpath is its reference behaviour, and `purchaseStoreConformanceCases()` is its suite. The schema below is a shape to start from; run the conformance suite against your own implementation.
 
 ```sql
 CREATE TABLE subscription_purchase (
@@ -244,10 +244,10 @@ CREATE TABLE subscription_purchase_event (
 
 - `recordPurchases` judges each purchase alone. The first read of a completed purchase owes `purchased`; a reversal owes `reversed`, a completion after it owes `reinstated`. Reading the same state again owes nothing. A first read of a reversed purchase owes `purchased` and then `reversed`.
 - `listUnacknowledged` returns only the next owed delivery of each purchase, oldest purchase first. A delivery is owed only when every earlier one of its purchase was acknowledged, so the host never sees a reversal before its purchase.
-- The idempotency key of a delivery is `purchased:<source>:<purchaseId>` for the first, and `<kind>:<source>:<purchaseId>:<n>` for the others, where `n` counts the deliveries of that kind from 1. The whole key is at most 200 characters, so a purchase identifier is at most `200 - 10 - 1 - len(source) - 1 - 3` characters (175 for `revenuecat`). A longer one is refused as `identifier_too_long` and nothing is stored for it.
-- A purchase may be reversed at most 20 times. The 21st reversal is refused as `occurrence_limit`, and the store keeps the record as it last was delivered. A `reinstated` always follows a reversal, so it cannot pass the bound first.
+- The idempotency key of a delivery is `purchased:<source>:<purchaseId>` for the first, and `<kind>:<source>:<purchaseId>:<n>` for the others, where `n` counts the deliveries of that kind from 1. The key length is bounded, so an identifier longer than `maxPurchaseIdLength(source)` is refused as `identifier_too_long` and nothing is stored for it.
+- A purchase may be reversed at most `MAX_PURCHASE_OCCURRENCES` times. A reversal past that is refused as `occurrence_limit`, and the store keeps the record as it last was delivered. A `reinstated` always follows a reversal, so it cannot pass the bound first.
 - A purchase that was delivered cannot go back to `pending`; that read is refused as `status_regressed` and the stored record is kept.
-- The listing is newest first, by keyset on the purchase instant, the source and the identifier, with the same byte-order collation as the snapshot key.
+- The listing is newest first, by keyset on the purchase instant, the source and the identifier.
 
 ## Limits of this reference
 
