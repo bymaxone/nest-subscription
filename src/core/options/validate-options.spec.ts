@@ -541,6 +541,16 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['source'])
     })
 
+    it('names source once for a non-object source set with a purchase store', () => {
+      // Scenario: a source that is not an object has no name to check, and is reported once.
+      const error = problems({
+        ...valid(),
+        source: 'bare',
+        purchaseStore: new InMemoryPurchaseStore()
+      })
+      expect(error.optionPaths).toEqual(['source'])
+    })
+
     it('keeps a source name with a colon bootable for a host with no purchase store', () => {
       // Scenario: a host on 1.3.0 never keyed a delivery by the name, so upgrading changes nothing.
       expect(() =>
