@@ -60,7 +60,7 @@ CREATE INDEX subscription_processed_event_received_at
 A single-tenant host whose accounts reached the library with an empty or blank `tenantId` holds those accounts under a key that names that tenant (`t0::a5:acc-1` for an empty one), next to or instead of the key of an account with no tenant (`a5:acc-1`). The library now reads and writes such an account under the key with no tenant, in every method that takes an account, as the webhook always did. A caller no longer reads a row under the old key, and its own refresh writes the key with no tenant; only reconciliation still refreshes the old row, under its own key. The snapshot that row holds carries the tenant, which the library does not accept for an account with none. Move these rows once, with the host stopped between the old version and the new:
 
 1. Drain the changes still pending: run `reconcile` until its result has `pendingCursor: null`. A change that is pending on a row about to be deleted is lost with it, and the statements below delete every blank-tenant row but one per account, so this step covers all of them.
-2. Run the statements below in one transaction. They are the ones measured on PostgreSQL 16 and 17 for this guide; they are not part of the fixture, which does not know about them.
+2. Run the statements below in one transaction. They are not part of the fixture, which does not know about them.
 
 ```sql
 BEGIN;
