@@ -32,8 +32,8 @@ function record(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord
 const ISSUE = '2026-01-20T00:00:00.000Z'
 
 describe('billingTroubleChanges', () => {
+  // Scenario: an active subscription moves into its grace period.
   it('reports entered_grace told apart by the issue instant and the period end', () => {
-    // Scenario: an active subscription moves into its grace period.
     const current = record({ status: 'in_grace', billingIssueSince: ISSUE })
     expect(billingTroubleChanges({ previous: record(), current })).toStrictEqual([
       {
@@ -44,8 +44,8 @@ describe('billingTroubleChanges', () => {
     ])
   })
 
+  // Scenario: a subscription in grace moves on hold.
   it('reports put_on_hold told apart by the issue instant and the period end', () => {
-    // Scenario: a subscription in grace moves on hold.
     const previous = record({ status: 'in_grace', billingIssueSince: ISSUE })
     const current = record({ status: 'on_hold', billingIssueSince: ISSUE })
     expect(billingTroubleChanges({ previous, current })).toStrictEqual([
@@ -57,8 +57,8 @@ describe('billingTroubleChanges', () => {
     ])
   })
 
+  // Scenario: the source puts the subscription in grace or on hold without saying since when.
   it('uses the empty string when the billing issue has no instant', () => {
-    // Scenario: the source puts the subscription in grace or on hold without saying since when.
     const grace = billingTroubleChanges({
       previous: record(),
       current: record({ status: 'in_grace' })
@@ -70,13 +70,13 @@ describe('billingTroubleChanges', () => {
     expect([grace[0]?.facts[0], hold[0]?.facts[0]]).toStrictEqual(['', ''])
   })
 
+  // Scenario: the billing issue is resolved; the change is told apart by the issue it closed.
   it.each([
     ['in_grace', 'active'],
     ['in_grace', 'trialing'],
     ['on_hold', 'active'],
     ['on_hold', 'trialing']
   ] as const)('reports recovered for a move from %s to %s', (before, after) => {
-    // Scenario: the billing issue is resolved; the change is told apart by the issue it closed.
     const previous = record({ status: before, billingIssueSince: ISSUE })
     expect(billingTroubleChanges({ previous, current: record({ status: after }) })).toStrictEqual([
       {
@@ -87,12 +87,13 @@ describe('billingTroubleChanges', () => {
     ])
   })
 
+  // Scenario: the previous record carried no issue instant.
   it('uses the empty string for a recovery from an issue with no instant', () => {
-    // Scenario: the previous record carried no issue instant.
     const previous = record({ status: 'in_grace' })
     expect(billingTroubleChanges({ previous, current: record() })[0]?.facts[0]).toBe('')
   })
 
+  // Scenario: a move that neither enters trouble nor recovers.
   it.each([
     ['in_grace to expired', 'in_grace', 'expired'],
     ['in_grace to in_grace', 'in_grace', 'in_grace'],
@@ -100,7 +101,6 @@ describe('billingTroubleChanges', () => {
     ['active to active', 'active', 'active'],
     ['active to expired', 'active', 'expired']
   ] as const)('reports nothing for a move from %s', (_name, before, after) => {
-    // Scenario: a move that neither enters trouble nor recovers.
     const previous = record({ status: before })
     expect(billingTroubleChanges({ previous, current: record({ status: after }) })).toStrictEqual(
       []

@@ -48,60 +48,60 @@ function snapshotOf(
 const REFUNDED = '2026-01-12T00:00:00.000Z'
 
 describe('refundChanges', () => {
+  // Scenario: the refund instant appears.
   it('reports refunded told apart by the refund instant', () => {
-    // Scenario: the refund instant appears.
     const current = record({ refundedAt: REFUNDED })
     expect(refundChanges({ previous: record(), current })).toStrictEqual([
       { kind: 'refunded', subscriptionReference: 'sub-1', facts: [REFUNDED] }
     ])
   })
 
+  // Scenario: a refunded subscription stays refunded.
   it('reports nothing when the refund was already recorded', () => {
-    // Scenario: a refunded subscription stays refunded.
     const refunded = record({ refundedAt: REFUNDED })
     expect(refundChanges({ previous: refunded, current: refunded })).toStrictEqual([])
   })
 
+  // Scenario: neither record has a refund instant.
   it('reports nothing when there is no refund', () => {
-    // Scenario: neither record has a refund instant.
     expect(refundChanges({ previous: record(), current: record() })).toStrictEqual([])
   })
 })
 
 describe('transferChanges', () => {
+  // Scenario: there is no previous snapshot to move away from.
   it('reports nothing on first contact', () => {
-    // Scenario: there is no previous snapshot to move away from.
     expect(transferChanges(null, snapshotOf([record()]))).toStrictEqual([])
   })
 
+  // Scenario: same customer and the same subscriptions.
   it('reports nothing for equal snapshots', () => {
-    // Scenario: same customer and the same subscriptions.
     expect(transferChanges(snapshotOf([record()]), snapshotOf([record()]))).toStrictEqual([])
   })
 
+  // Scenario: the previous snapshot had no customer and the current one has.
   it('reports nothing when the customer is first linked', () => {
-    // Scenario: the previous snapshot had no customer and the current one has.
     expect(transferChanges(snapshotOf([record()], null), snapshotOf([record()]))).toStrictEqual([])
   })
 
+  // Scenario: the subscriptions now belong to another customer of the source.
   it('reports a transfer when the source customer changes, told apart by the new customer', () => {
-    // Scenario: the subscriptions now belong to another customer of the source.
     const changes = transferChanges(snapshotOf([record()]), snapshotOf([record()], 'cust-2'))
     expect(changes).toStrictEqual([
       { kind: 'transferred', subscriptionReference: null, facts: ['cust-2'] }
     ])
   })
 
+  // Scenario: the source no longer has a record of the customer.
   it('reports a transfer when the source customer disappears', () => {
-    // Scenario: the source no longer has a record of the customer.
     const changes = transferChanges(snapshotOf([record()]), snapshotOf([record()], null))
     expect(changes).toStrictEqual([
       { kind: 'transferred', subscriptionReference: null, facts: [''] }
     ])
   })
 
+  // Scenario: two subscriptions leave in a different order than they are sorted.
   it('reports a transfer when subscriptions move away, with their references sorted', () => {
-    // Scenario: two subscriptions leave in a different order than they are sorted.
     const previous = snapshotOf([
       record({ subscriptionReference: 'z' }),
       record({ subscriptionReference: 'a' }),
@@ -113,8 +113,8 @@ describe('transferChanges', () => {
     ])
   })
 
+  // Scenario: the same move with the order of both lists reversed.
   it('gives the same change when both lists are reversed', () => {
-    // Scenario: the same move with the order of both lists reversed.
     const a = record({ subscriptionReference: 'a' })
     const b = record({ subscriptionReference: 'b' })
     const keep = record({ subscriptionReference: 'keep' })
@@ -123,8 +123,8 @@ describe('transferChanges', () => {
     expect(reversed).toStrictEqual(forward)
   })
 
+  // Scenario: the current snapshot holds more than the previous one.
   it('reports no transfer when a subscription is added', () => {
-    // Scenario: the current snapshot holds more than the previous one.
     const current = snapshotOf([record(), record({ subscriptionReference: 'sub-2' })])
     expect(transferChanges(snapshotOf([record()]), current)).toStrictEqual([])
   })

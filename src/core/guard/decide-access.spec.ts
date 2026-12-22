@@ -34,6 +34,8 @@ function entitlement(active: boolean, until: string | null, name = 'premium'): E
 }
 
 describe('decideAccess', () => {
+  // Scenario: each row is one snapshot, one entitlement name and the instant NOW; the row names
+  // the answer, so a change to any branch of the rule changes one row.
   it.each([
     ['active with no end', () => snapshotWith(entitlement(true, null)), 'premium', 'allow'],
     [
@@ -93,14 +95,12 @@ describe('decideAccess', () => {
       'no_subscription'
     ]
   ] as const)('answers %s', (_title, snapshot, name, expected) => {
-    // Scenario: each row is one snapshot, one entitlement name and the instant NOW; the row names
-    // the answer, so a change to any branch of the rule changes one row.
     expect(decideAccess(snapshot(), name, NOW)).toBe(expected)
   })
 
+  // Scenario: the decision is a pure function; the snapshot read is equal, at every depth, to
+  // an independent copy taken before the call.
   it('does not change the snapshot it reads', () => {
-    // Scenario: the decision is a pure function; the snapshot read is equal, at every depth, to
-    // an independent copy taken before the call.
     const snapshot = snapshotWith(entitlement(true, null))
     const before = structuredClone(snapshot)
     expect(decideAccess(snapshot, 'premium', NOW)).toBe('allow')

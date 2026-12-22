@@ -32,8 +32,8 @@ function snapshotOf(...entitlements: EntitlementState[]): SubscriptionSnapshot {
 }
 
 describe('overlapChanges', () => {
+  // Scenario: a second subscription starts granting pro beside the first.
   it('reports overlap_detected told apart by the entitlement and its grantors', () => {
-    // Scenario: a second subscription starts granting pro beside the first.
     const previous = snapshotOf(entitlement('pro', ['a']))
     const current = snapshotOf(entitlement('pro', ['a', 'b']))
     expect(overlapChanges(previous, current)).toStrictEqual([
@@ -41,19 +41,19 @@ describe('overlapChanges', () => {
     ])
   })
 
+  // Scenario: the account is seen for the first time with two grantors of one entitlement.
   it('reports overlap on first contact', () => {
-    // Scenario: the account is seen for the first time with two grantors of one entitlement.
     expect(overlapChanges(null, snapshotOf(entitlement('pro', ['a', 'b'])))).toHaveLength(1)
   })
 
+  // Scenario: the entitlement is new, so it had no grantor before.
   it('reports overlap for an entitlement the previous snapshot did not hold', () => {
-    // Scenario: the entitlement is new, so it had no grantor before.
     const previous = snapshotOf(entitlement('other', ['x', 'y']))
     expect(overlapChanges(previous, snapshotOf(entitlement('pro', ['a', 'b'])))).toHaveLength(1)
   })
 
+  // Scenario: two entitlements start overlapping in one comparison, and a third does not.
   it('reports each overlapping entitlement on its own, in the order of the snapshot', () => {
-    // Scenario: two entitlements start overlapping in one comparison, and a third does not.
     const current = snapshotOf(
       entitlement('zeta', ['a', 'b']),
       entitlement('solo', ['a']),
@@ -65,31 +65,31 @@ describe('overlapChanges', () => {
     ])
   })
 
+  // Scenario: the entitlement already overlapped, so a change in who grants it is not new.
   it.each([
     ['two grantors before and after', ['a', 'b'], ['a', 'b']],
     ['a third grantor added to two', ['a', 'b'], ['a', 'b', 'c']],
     ['two grantors replaced by another two', ['a', 'b'], ['c', 'd']]
   ])('reports nothing for %s', (_name, before, after) => {
-    // Scenario: the entitlement already overlapped, so a change in who grants it is not new.
     const previous = snapshotOf(entitlement('pro', before))
     expect(overlapChanges(previous, snapshotOf(entitlement('pro', after)))).toStrictEqual([])
   })
 
+  // Scenario: pro already overlapped, listed after another entitlement that had one grantor.
   it('looks up the previous grantors of the entitlement by its name', () => {
-    // Scenario: pro already overlapped, listed after another entitlement that had one grantor.
     const previous = snapshotOf(entitlement('other', ['x']), entitlement('pro', ['a', 'b']))
     const current = snapshotOf(entitlement('other', ['x']), entitlement('pro', ['a', 'b', 'c']))
     expect(overlapChanges(previous, current)).toStrictEqual([])
   })
 
+  // Scenario: an App Store subscription grants pro and a web one grants addon.
   it('reports nothing for one grantor of each of two entitlements', () => {
-    // Scenario: an App Store subscription grants pro and a web one grants addon.
     const current = snapshotOf(entitlement('pro', ['app']), entitlement('addon', ['web']))
     expect(overlapChanges(snapshotOf(entitlement('pro', ['app'])), current)).toStrictEqual([])
   })
 
+  // Scenario: an entitlement with an empty list of grantors.
   it('reports nothing for an entitlement nobody grants', () => {
-    // Scenario: an entitlement with an empty list of grantors.
     expect(overlapChanges(null, snapshotOf(entitlement('pro', [])))).toStrictEqual([])
   })
 })

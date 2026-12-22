@@ -40,15 +40,15 @@ async function settle(): Promise<void> {
 }
 
 describe('the trigger a write records', () => {
+  // Scenario: the host calls `refresh`.
   it('is request for a refresh the host asked for', async () => {
-    // Scenario: the host calls `refresh`.
     const parts = subscribed()
     await parts.service.refresh(ACCOUNT)
     expect(await recorded(parts)).toEqual(['request', 'active'])
   })
 
+  // Scenario: the stored snapshot is past the maximum age when it is read.
   it('is background for the refresh a stale read starts', async () => {
-    // Scenario: the stored snapshot is past the maximum age when it is read.
     const parts = subscribed()
     await parts.service.refresh(ACCOUNT)
     parts.clock.advance(LONG_AFTER_MS)
@@ -57,8 +57,8 @@ describe('the trigger a write records', () => {
     expect((await recorded(parts))[0]).toBe('background')
   })
 
+  // Scenario: the stored account is due and a run refreshes it.
   it('is reconciliation for a run of the reconciler', async () => {
-    // Scenario: the stored account is due and a run refreshes it.
     const parts = subscribed()
     await parts.service.refresh(ACCOUNT)
     parts.clock.advance(LONG_AFTER_MS)
@@ -66,8 +66,8 @@ describe('the trigger a write records', () => {
     expect((await recorded(parts))[0]).toBe('reconciliation')
   })
 
+  // Scenario: a verified event arrives for an account nothing was stored for.
   it('is webhook for a notification that names the account', async () => {
-    // Scenario: a verified event arrives for an account nothing was stored for.
     const { source, store, clock } = subscribed()
     const options = resolveOptions({ source, store, clock, accountResolver: () => null })
     const bridge = new ObserverBridge(null, clock)
@@ -94,8 +94,8 @@ describe('the trigger a write records', () => {
     expect(row?.trigger).toBe('webhook')
   })
 
+  // Scenario: the source takes a renewal stop and the next read shows it.
   it('is management for the read back after an operation', async () => {
-    // Scenario: the source takes a renewal stop and the next read shows it.
     const parts = subscribed()
     await parts.service.refresh(ACCOUNT)
     const after = snapshotOf(ACCOUNT, [subscriptionOf({ willRenew: 'no' })])

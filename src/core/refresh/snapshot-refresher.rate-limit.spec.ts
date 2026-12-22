@@ -14,9 +14,9 @@ import { ObserverBridge } from '../observer/observer-bridge'
 import { SnapshotRefresher } from './snapshot-refresher'
 
 describe('SnapshotRefresher under a rate limit', () => {
+  // Scenario: the read rejects with the rate limit error; the caller receives that same
+  // instance, not a wrapper.
   it('passes a rate limit of the source on unchanged', async () => {
-    // Scenario: the read rejects with the rate limit error; the caller receives that same
-    // instance, not a wrapper.
     const source = new FakeSubscriptionSource()
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const clock = new ManualClock('2026-01-01T00:00:00.000Z')

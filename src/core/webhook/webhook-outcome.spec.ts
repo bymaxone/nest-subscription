@@ -27,31 +27,31 @@ const CASES: ReadonlyArray<readonly [string, WebhookOutcome, number, object]> = 
 ]
 
 describe('toHttpAnswer', () => {
+  // Scenario: one row per outcome; the status and the body are asserted for each row.
   it.each(CASES)(
     'answers a %s outcome with its status and body',
     (_kind, outcome, status, body) => {
-      // Scenario: one row per outcome; the status and the body are asserted for each row.
       const answer = toHttpAnswer(outcome)
       expect(answer.status).toBe(status)
       expect(answer.body).toStrictEqual(body)
     }
   )
 
+  // Scenario: the only variable part of any answer is the number of accounts read.
   it('answers a processed outcome with the count it carries', () => {
-    // Scenario: the only variable part of any answer is the number of accounts read.
     expect(toHttpAnswer({ kind: 'processed', accounts: 7 }).body).toStrictEqual({
       outcome: 'processed',
       accounts: 7
     })
   })
 
+  // Scenario: two refused outcomes get the very same answer, not two equal ones.
   it('answers two refused outcomes with the very same answer object', () => {
-    // Scenario: two refused outcomes get the very same answer, not two equal ones.
     expect(toHttpAnswer({ kind: 'refused' })).toBe(toHttpAnswer({ kind: 'refused' }))
   })
 
+  // Scenario: a shared answer that could be edited would let one request change the next one's.
   it('freezes the refusal and the failure answers', () => {
-    // Scenario: a shared answer that could be edited would let one request change the next one's.
     for (const kind of ['refused', 'failed'] as const) {
       const answer = toHttpAnswer({ kind })
       expect(Object.isFrozen(answer)).toBe(true)
@@ -59,8 +59,8 @@ describe('toHttpAnswer', () => {
     }
   })
 
+  // Scenario: the body of a refusal is the catalogue's code and message and nothing else.
   it('gives the refusal body the code and the message and no other key', () => {
-    // Scenario: the body of a refusal is the catalogue's code and message and nothing else.
     expect(Object.keys(toHttpAnswer({ kind: 'refused' }).body)).toStrictEqual(['code', 'message'])
   })
 })

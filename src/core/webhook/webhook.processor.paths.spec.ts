@@ -198,9 +198,9 @@ const COMMON: ReadonlyArray<[string, Mark, Read, Removal, Expected]> = [
 ]
 
 describe('WebhookProcessor delivery on every path of one request', () => {
+  // Scenario: one request takes the path the row names; whatever the deadline cuts short is
+  // expired by hand, and a removal that never settles is cut short one deadline after the answer.
   it.each(COMMON)('writes the delivery for %s', async (_name, mark, read, removal, expected) => {
-    // Scenario: one request takes the path the row names; whatever the deadline cuts short is
-    // expired by hand, and a removal that never settles is cut short one deadline after the answer.
     const h = build()
     arrange(h, mark, read, removal)
     const answer = h.processor.process(h.source.buildRequest(ONE))
@@ -217,8 +217,8 @@ describe('WebhookProcessor delivery on every path of one request', () => {
     expect(h.written[0]).toMatchObject(expected)
   })
 
+  // Scenario: two accounts are named and the source refuses one; the other was read.
   it('counts the accounts the source answered, whatever became of the others', async () => {
-    // Scenario: two accounts are named and the source refuses one; the other was read.
     const h = build()
     arrange(h, 'new', 'source fails', 'succeeds')
     await h.processor.process(h.source.buildRequest(TWO))
@@ -226,9 +226,9 @@ describe('WebhookProcessor delivery on every path of one request', () => {
     expect(h.written[0]).toMatchObject({ outcome: 'failed', accountsRead: 1, retained: false })
   })
 
+  // Scenario: the read is held at the deadline and finishes while the removal is still held;
+  // the delivery carries the count of the moment of the answer.
   it('does not count a read that the source answers after the delivery was taken', async () => {
-    // Scenario: the read is held at the deadline and finishes while the removal is still held;
-    // the delivery carries the count of the moment of the answer.
     const h = build()
     const release = arrange(h, 'new', 'source holds', 'held')
     const answer = h.processor.process(h.source.buildRequest(ONE))
@@ -243,12 +243,12 @@ describe('WebhookProcessor delivery on every path of one request', () => {
 })
 
 describe('WebhookProcessor delivery of a retry that finds the removal in flight', () => {
+  // Scenario: the first delivery fails and its removal is in flight; the retry is answered as a
+  // failure with no read, and both deliveries say what the one removal came to.
   it.each([
     ['succeeds', false],
     ['fails', true]
   ] as const)('carries what the removal came to when it %s', async (_name, retained) => {
-    // Scenario: the first delivery fails and its removal is in flight; the retry is answered as a
-    // failure with no read, and both deliveries say what the one removal came to.
     const h = build()
     h.source.failNextRead(new Error('source down'))
     let settle: () => void = () => undefined
@@ -270,9 +270,9 @@ describe('WebhookProcessor delivery of a retry that finds the removal in flight'
     ])
   })
 
+  // Scenario: the removal the retry waits on never settles; each delivery is written, retained,
+  // one deadline after its own answer.
   it('writes the retry as retained within one deadline when the removal never settles', async () => {
-    // Scenario: the removal the retry waits on never settles; each delivery is written, retained,
-    // one deadline after its own answer.
     const h = build()
     h.source.failNextRead(new Error('source down'))
     jest.spyOn(h.store, 'forgetEvent').mockImplementation(() => new Promise<void>(() => undefined))
@@ -303,9 +303,9 @@ function holdingCache(): SnapshotCache {
 const OTHER: SourceNotification = { ...ONE, eventId: 'evt-2' }
 
 describe('WebhookProcessor delivery of what each read did, as it happened', () => {
+  // Scenario: the store wrote the snapshot and the cache never finished dropping the old one,
+  // so the refresh is still pending at the deadline; the delivery says what was written.
   it('records the snapshot the store wrote while the cache still holds the invalidation', async () => {
-    // Scenario: the store wrote the snapshot and the cache never finished dropping the old one,
-    // so the refresh is still pending at the deadline; the delivery says what was written.
     const h = build(holdingCache())
     const answer = h.processor.process(h.source.buildRequest(ONE))
     await flush()
@@ -314,9 +314,9 @@ describe('WebhookProcessor delivery of what each read did, as it happened', () =
     expect(h.written[0]).toMatchObject({ accountsRead: 1, isSnapshotWritten: true })
   })
 
+  // Scenario: two requests name one account in the same turn, so the second is given the read
+  // that begins after the first; the first read answers and the second is held at the deadline.
   it('counts a read for the request whose read answered and not for the one still waiting', async () => {
-    // Scenario: two requests name one account in the same turn, so the second is given the read
-    // that begins after the first; the first read answers and the second is held at the deadline.
     const h = build()
     const releaseFirst = h.source.delayNextRead()
     const first = h.processor.process(h.source.buildRequest(ONE))
@@ -335,8 +335,8 @@ describe('WebhookProcessor delivery of what each read did, as it happened', () =
     ])
   })
 
+  // Scenario: the same two requests, and both reads answer.
   it('counts the read of each request when both reads answer', async () => {
-    // Scenario: the same two requests, and both reads answer.
     const h = build()
     const releaseFirst = h.source.delayNextRead()
     const first = h.processor.process(h.source.buildRequest(ONE))

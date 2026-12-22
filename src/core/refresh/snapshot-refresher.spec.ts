@@ -117,8 +117,8 @@ function later<Value>(promise: Promise<Value>): Promise<Value> {
 }
 
 describe('SnapshotRefresher', () => {
+  // Scenario: a first refresh of an account with nothing stored.
   it('reads the source, stamps the fetch instant from the clock and stores the snapshot', async () => {
-    // Scenario: a first refresh of an account with nothing stored.
     const { source, store, clock, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     clock.set(T20)
@@ -129,8 +129,8 @@ describe('SnapshotRefresher', () => {
     expect(await stored(store, ACCOUNT)).toEqual(result.current)
   })
 
+  // Scenario: a second refresh with a newer source state reports both.
   it('returns the previous snapshot beside the new one', async () => {
-    // Scenario: a second refresh with a newer source state reports both.
     const { source, clock, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10, 'first'))
     const first = await refresher.refresh(ACCOUNT)
@@ -142,8 +142,8 @@ describe('SnapshotRefresher', () => {
     expect(second.written).toBe(true)
   })
 
+  // Scenario: a hundred refreshes of one account start while the first read is held.
   it('makes one source call for a hundred concurrent refreshes and gives every caller one result', async () => {
-    // Scenario: a hundred refreshes of one account start while the first read is held.
     const { source, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     const release = source.delayNextRead()
@@ -155,8 +155,8 @@ describe('SnapshotRefresher', () => {
     for (const result of results) expect(result).toBe(results[0])
   })
 
+  // Scenario: the read of account A is held; the refresh of account B completes meanwhile.
   it('does not make a refresh of one account wait for the held refresh of another', async () => {
-    // Scenario: the read of account A is held; the refresh of account B completes meanwhile.
     const { source, refresher } = setup()
     const other: AccountReference = { accountId: 'acc-2' }
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
@@ -170,8 +170,8 @@ describe('SnapshotRefresher', () => {
     await expect(held).resolves.toMatchObject({ written: true })
   })
 
+  // Scenario: acc-1 of tenant one is held; acc-1 of tenant two completes and stays apart.
   it('does not make one account identifier wait for the same identifier under another tenant', async () => {
-    // Scenario: acc-1 of tenant one is held; acc-1 of tenant two completes and stays apart.
     const { source, store, refresher } = setup()
     const one: AccountReference = { tenantId: 'one', accountId: 'acc-1' }
     const two: AccountReference = { tenantId: 'two', accountId: 'acc-1' }
@@ -189,8 +189,8 @@ describe('SnapshotRefresher', () => {
     expect((await stored(store, two))?.sourceCustomer?.id).toBe('two')
   })
 
+  // Scenario: ("a:b", "c") and ("a", "b:c") are refreshed together; each has its own read.
   it('keeps apart two accounts whose identifiers join into one string with a delimiter', async () => {
-    // Scenario: ("a:b", "c") and ("a", "b:c") are refreshed together; each has its own read.
     const { source, store, refresher } = setup()
     const first: AccountReference = { tenantId: 'a:b', accountId: 'c' }
     const second: AccountReference = { tenantId: 'a', accountId: 'b:c' }
@@ -203,9 +203,9 @@ describe('SnapshotRefresher', () => {
     expect((await stored(store, second))?.sourceCustomer?.id).toBe('second')
   })
 
+  // Scenario: the source goes back in time; the refresher answers with the stored snapshot and
+  // never calls the store's write, whatever the store would have answered.
   it('does not attempt a write for a snapshot the source reports as older than the stored one', async () => {
-    // Scenario: the source goes back in time; the refresher answers with the stored snapshot and
-    // never calls the store's write, whatever the store would have answered.
     const { source, store, clock } = setup()
     const putSnapshot = jest.fn(store.putSnapshot.bind(store))
     const counting = delegating(store, { putSnapshot })
@@ -229,8 +229,8 @@ describe('SnapshotRefresher', () => {
     expect(await stored(store, ACCOUNT)).toEqual(first.current)
   })
 
+  // Scenario: an identical source state replaces the stored snapshot and moves its fetch instant.
   it('writes a snapshot the source reports as of the same instant as the stored one', async () => {
-    // Scenario: an identical source state replaces the stored snapshot and moves its fetch instant.
     const { source, store, clock, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     await refresher.refresh(ACCOUNT)
@@ -240,8 +240,8 @@ describe('SnapshotRefresher', () => {
     expect((await stored(store, ACCOUNT))?.fetchedAt).toBe(T20)
   })
 
+  // Scenario: with no source instant, a later refresh is newer and is written.
   it('orders by the fetch instant when the source reports no update instant', async () => {
-    // Scenario: with no source instant, a later refresh is newer and is written.
     const { source, clock, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, null, 'first'))
     await refresher.refresh(ACCOUNT)
@@ -252,9 +252,9 @@ describe('SnapshotRefresher', () => {
     expect(second.current.sourceCustomer?.id).toBe('second')
   })
 
+  // Scenario: two refreshers share a store, as two processes would. The first read starts, is
+  // held and returns older data; the second starts later, finishes first with newer data.
   it('keeps the newer snapshot when two reads of one account resolve in the opposite order to their start', async () => {
-    // Scenario: two refreshers share a store, as two processes would. The first read starts, is
-    // held and returns older data; the second starts later, finishes first with newer data.
     const { source, store, clock } = setup()
     const slow = new SnapshotRefresher(
       source,
@@ -286,9 +286,9 @@ describe('SnapshotRefresher', () => {
     expect((await stored(store, ACCOUNT))?.sourceCustomer?.id).toBe('newer')
   })
 
+  // Scenario: as above for a source with no instant of its own. The first read starts, is held,
+  // and finishes last; ordered by the instant a read started, it is the older one.
   it('keeps the read that started later when the source reports no update instant', async () => {
-    // Scenario: as above for a source with no instant of its own. The first read starts, is held,
-    // and finishes last; ordered by the instant a read started, it is the older one.
     const { source, store, clock } = setup()
     const build = (): SnapshotRefresher =>
       new SnapshotRefresher(source, store, clock, null, null, new ObserverBridge(null, clock))
@@ -309,9 +309,9 @@ describe('SnapshotRefresher', () => {
     })
   })
 
+  // Scenario: the pre-write read finds nothing, but another writer wins before the write; the
+  // store refuses and the refresher answers with what the store now holds.
   it('reports the stored snapshot as current when the store refuses the write of a racing refresh', async () => {
-    // Scenario: the pre-write read finds nothing, but another writer wins before the write; the
-    // store refuses and the refresher answers with what the store now holds.
     const { source, store, clock } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10, 'older'))
     const winner = snapshotOf(ACCOUNT, T20, 'winner')
@@ -334,9 +334,9 @@ describe('SnapshotRefresher', () => {
     expect(result.current.sourceCustomer?.id).toBe('winner')
   })
 
+  // Scenario: a store that refuses every write and holds nothing; the refresher does not throw
+  // and reports that nothing was written.
   it('answers with the fetched snapshot when a refusing store holds nothing to read back', async () => {
-    // Scenario: a store that refuses every write and holds nothing; the refresher does not throw
-    // and reports that nothing was written.
     const { source, store, clock } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10, 'fetched'))
     const refusing = delegating(store, {
@@ -355,9 +355,9 @@ describe('SnapshotRefresher', () => {
     expect(result.current.sourceCustomer?.id).toBe('fetched')
   })
 
+  // Scenario: the read fails while five callers wait; the cause is kept and no identifier is
+  // in the message.
   it('rejects every waiting caller with the source-unavailable code and keeps the stored snapshot', async () => {
-    // Scenario: the read fails while five callers wait; the cause is kept and no identifier is
-    // in the message.
     const { source, store, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10, 'kept'))
     await refresher.refresh(ACCOUNT)
@@ -377,8 +377,8 @@ describe('SnapshotRefresher', () => {
     expect(await stored(store, ACCOUNT)).toEqual(before)
   })
 
+  // Scenario: the source rejects with a string.
   it('wraps a source rejection that is not an Error and keeps it as the cause', async () => {
-    // Scenario: the source rejects with a string.
     const { source, refresher } = setup()
     source.failNextRead('plain text')
     const error = await refresher.refresh(ACCOUNT).catch((e) => e)
@@ -386,8 +386,8 @@ describe('SnapshotRefresher', () => {
     expect(error.cause).toBe('plain text')
   })
 
+  // Scenario: one failure, then a success; the failed flight is not replayed.
   it('calls the source again on the next refresh after a failed one', async () => {
-    // Scenario: one failure, then a success; the failed flight is not replayed.
     const { source, refresher } = setup()
     source.failNextRead(new Error('down'))
     await expect(refresher.refresh(ACCOUNT)).rejects.toBeInstanceOf(SubscriptionError)
@@ -396,8 +396,8 @@ describe('SnapshotRefresher', () => {
     expect(source.readCount(ACCOUNT)).toBe(2)
   })
 
+  // Scenario: the in-flight count is read during a held refresh, after it, and after a failure.
   it('holds no flight after a success and none after a failure', async () => {
-    // Scenario: the in-flight count is read during a held refresh, after it, and after a failure.
     const { source, refresher } = setup()
     expect(refresher.inFlight).toBe(0)
     const release = source.delayNextRead()
@@ -412,16 +412,16 @@ describe('SnapshotRefresher', () => {
     expect(refresher.inFlight).toBe(0)
   })
 
+  // Scenario: a blank identifier is refused as invalid input before any read.
   it('does not call the source for an account identifier that is blank', async () => {
-    // Scenario: a blank identifier is refused as invalid input before any read.
     const { source, refresher } = setup()
     const error = await refresher.refresh({ accountId: '  ' }).catch((e) => e)
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     expect(source.totalReads).toBe(0)
   })
 
+  // Scenario: the store cannot be read; the refresh rejects with the store's own error.
   it('lets a store failure through as it is, not as a source failure', async () => {
-    // Scenario: the store cannot be read; the refresh rejects with the store's own error.
     const { source, store, clock } = setup()
     const failure = new Error('store down')
     const broken = delegating(store, { getSnapshot: () => Promise.reject(failure) })
@@ -453,8 +453,8 @@ function hostCache(held?: Promise<void>): SubscriptionCache & { readonly deleted
 }
 
 describe('SnapshotRefresher with a cache', () => {
+  // Scenario: the cache's delete is held; the refresh is still pending until it is released.
   it('invalidates the account after a write and before the caller is answered', async () => {
-    // Scenario: the cache's delete is held; the refresh is still pending until it is released.
     let release!: () => void
     const held = new Promise<void>((resolve) => {
       release = resolve
@@ -482,8 +482,8 @@ describe('SnapshotRefresher with a cache', () => {
     expect(cache.deleted).toEqual([`subscription:snapshot:${encodeAccountKey(ACCOUNT)}`])
   })
 
+  // Scenario: a newer state is stored; the older one is refused before the write.
   it('does not invalidate when the source reports an older state and nothing is written', async () => {
-    // Scenario: a newer state is stored; the older one is refused before the write.
     const cache = hostCache()
     const { source, store, clock } = setup()
     const refresher = new SnapshotRefresher(
@@ -502,8 +502,8 @@ describe('SnapshotRefresher with a cache', () => {
     expect(cache.deleted).toEqual([])
   })
 
+  // Scenario: the host cache rejects the delete; the write stands and the refresh succeeds.
   it('does not fail the refresh when the cache cannot delete', async () => {
-    // Scenario: the host cache rejects the delete; the write stands and the refresh succeeds.
     const cache: SubscriptionCache = {
       get: () => Promise.resolve(null),
       set: () => Promise.resolve(),
@@ -587,10 +587,10 @@ describe('SnapshotRefresher with a snapshot that does not fit the account asked 
     ]
   ]
 
+  // Scenario: a good refresh stores a snapshot; the source then returns a damaged one.
   it.each(rows)(
     'refuses %s as a source failure, stores nothing and leaves the stored snapshot',
     async (_name, account, patch) => {
-      // Scenario: a good refresh stores a snapshot; the source then returns a damaged one.
       const { source, store, clock, refresher } = setup()
       source.setAccount(account, snapshotOf(account, T10, 'good'))
       await refresher.refresh(account)
@@ -605,8 +605,8 @@ describe('SnapshotRefresher with a snapshot that does not fit the account asked 
     }
   )
 
+  // Scenario: the source returns an object whose entitlements getter throws.
   it('refuses a snapshot whose fields cannot be read as a source failure, with nothing stored', async () => {
-    // Scenario: the source returns an object whose entitlements getter throws.
     const { source, store, refresher } = setup()
     const unreadable = Object.defineProperty({ ...snapshotOf(ACCOUNT, T10) }, 'entitlements', {
       enumerable: true,
@@ -621,8 +621,8 @@ describe('SnapshotRefresher with a snapshot that does not fit the account asked 
     expect(await stored(store, ACCOUNT)).toBeNull()
   })
 
+  // Scenario: nothing stored yet; the source names another account.
   it('stores nothing at all for the first refresh when the snapshot is refused', async () => {
-    // Scenario: nothing stored yet; the source names another account.
     const { source, store, refresher } = setup()
     source.setAccount(ACCOUNT, { ...snapshotOf(ACCOUNT, T10), accountId: 'other' })
     await expect(refresher.refresh(ACCOUNT)).rejects.toMatchObject({
@@ -632,8 +632,8 @@ describe('SnapshotRefresher with a snapshot that does not fit the account asked 
     expect(await stored(store, { accountId: 'other' })).toBeNull()
   })
 
+  // Scenario: with a cache, a refused snapshot leaves no entry; the next good refresh and read fill it.
   it('serves reads from the cache again after a good refresh follows a refused one', async () => {
-    // Scenario: with a cache, a refused snapshot leaves no entry; the next good refresh and read fill it.
     const entries = new Map<string, string>()
     const cache: SubscriptionCache = {
       get: (key) => Promise.resolve(entries.get(key) ?? null),
@@ -671,8 +671,8 @@ describe('SnapshotRefresher with a snapshot that does not fit the account asked 
 })
 
 describe('SnapshotRefresher with a stored snapshot that cannot be read', () => {
+  // Scenario: the store returns a snapshot with an unreadable instant; a refresh must still work.
   it('refreshes over it, reporting no previous snapshot', async () => {
-    // Scenario: the store returns a snapshot with an unreadable instant; a refresh must still work.
     const { source, store, clock } = setup()
     const corrupt = { ...snapshotOf(ACCOUNT, T10, 'corrupt'), fetchedAt: 'invalid' }
     const reading = delegating(store, {
@@ -734,11 +734,11 @@ describe('SnapshotRefresher with a stored snapshot that cannot be read', () => {
     MEANWHILE = { ...snapshotOf(ACCOUNT, T10, 'meanwhile'), fetchedAt: T10 }
   })
 
+  // Scenario: a conditional write is refused because the stored state moved, so the refresh
+  // reports and compares with the state its write really replaced.
   it.each([['a snapshot was stored'], ['nothing was stored']])(
     'compares again with what another process wrote when %s before the read',
     async (before) => {
-      // Scenario: a conditional write is refused because the stored state moved, so the refresh
-      // reports and compares with the state its write really replaced.
       const { store, refresher, seed } = overtaken(MEANWHILE)
       if (before === 'a snapshot was stored') await seed()
       const result = await refresher.refresh(ACCOUNT)
@@ -748,8 +748,8 @@ describe('SnapshotRefresher with a stored snapshot that cannot be read', () => {
     }
   )
 
+  // Scenario: what arrived meanwhile is newer than the read, so nothing is written over it.
   it('keeps the newer snapshot another process wrote before the write', async () => {
-    // Scenario: what arrived meanwhile is newer than the read, so nothing is written over it.
     const newer = { ...snapshotOf(ACCOUNT, '2026-01-01T00:00:30.000Z', 'newer'), fetchedAt: T10 }
     const { store, refresher, seed } = overtaken(newer)
     await seed()
@@ -759,8 +759,8 @@ describe('SnapshotRefresher with a stored snapshot that cannot be read', () => {
     expect(result.current).toEqual(newer)
   })
 
+  // Scenario: the stored state keeps moving; writing without the condition could lose a change.
   it('writes nothing after every conditional attempt was refused', async () => {
-    // Scenario: the stored state keeps moving; writing without the condition could lose a change.
     const replaceSnapshot = jest.fn(() => Promise.resolve(false))
     const { store, refresher } = overtaken(MEANWHILE, { replaceSnapshot })
     const refused = await refresher.refresh(ACCOUNT).catch((error: unknown) => error)
@@ -772,8 +772,8 @@ describe('SnapshotRefresher with a stored snapshot that cannot be read', () => {
     expect(await stored(store, ACCOUNT)).toEqual(MEANWHILE)
   })
 
+  // Scenario: what is stored is treated as absent, and no condition could name it.
   it('writes without the condition over a stored snapshot that is not of the account', async () => {
-    // Scenario: what is stored is treated as absent, and no condition could name it.
     const { source, store, clock, refresher } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T20))
     clock.set(T20)

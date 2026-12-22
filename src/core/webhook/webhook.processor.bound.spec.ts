@@ -95,14 +95,14 @@ async function flush(): Promise<void> {
 }
 
 describe('WebhookProcessor bound on remembered failed events', () => {
+  // Scenario: the bound is a documented constant of the processor.
   it('fixes the bound at one thousand events', () => {
-    // Scenario: the bound is a documented constant of the processor.
     expect(UNRELEASED_EVENTS_BOUND).toBe(1000)
   })
 
+  // Scenario: at the bound nothing is dropped, so the oldest event is still answered as a
+  // failure, without a read, and its removal is started again.
   it('still remembers the oldest event when exactly the bound many failed', async () => {
-    // Scenario: at the bound nothing is dropped, so the oldest event is still answered as a
-    // failure, without a read, and its removal is started again.
     const { source, store, processor } = await afterFailures(UNRELEASED_EVENTS_BOUND)
     await flush()
     const removals = jest.spyOn(store, 'forgetEvent')
@@ -114,10 +114,10 @@ describe('WebhookProcessor bound on remembered failed events', () => {
     expect(removals).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: one event more than the bound failed and every removal failed, so the oldest was
+  // forgotten while its identifier is still recorded: its retry is a duplicate. The newest event
+  // and the second oldest are still remembered and answered as failures.
   it('drops the oldest event past the bound and answers its retry as already seen', async () => {
-    // Scenario: one event more than the bound failed and every removal failed, so the oldest was
-    // forgotten while its identifier is still recorded: its retry is a duplicate. The newest event
-    // and the second oldest are still remembered and answered as failures.
     const { source, processor } = await afterFailures(UNRELEASED_EVENTS_BOUND + 1)
     await flush()
     const reads = source.totalReads
@@ -133,10 +133,10 @@ describe('WebhookProcessor bound on remembered failed events', () => {
     expect(source.totalReads).toBe(reads)
   })
 
+  // Scenario: the oldest event is dropped past the bound with its removal still in flight; the
+  // removal then succeeds and the identifier is gone, so a later delivery of the event is
+  // recorded and processed as new.
   it('settles the removal of an event dropped while it was in flight without effect', async () => {
-    // Scenario: the oldest event is dropped past the bound with its removal still in flight; the
-    // removal then succeeds and the identifier is gone, so a later delivery of the event is
-    // recorded and processed as new.
     const { source, processor, settles } = await afterFailures(UNRELEASED_EVENTS_BOUND + 1, true)
     settles[0]?.(true)
     await flush()
@@ -145,9 +145,9 @@ describe('WebhookProcessor bound on remembered failed events', () => {
     expect(await processor.process(request)).toStrictEqual({ kind: 'duplicate' })
   })
 
+  // Scenario: the same, but the removal fails: the identifier stays recorded and the later
+  // delivery of the dropped event is a duplicate (the documented limit of the bound).
   it('answers the removal of a dropped event that failed as already seen', async () => {
-    // Scenario: the same, but the removal fails: the identifier stays recorded and the later
-    // delivery of the dropped event is a duplicate (the documented limit of the bound).
     const { source, processor, settles } = await afterFailures(UNRELEASED_EVENTS_BOUND + 1, true)
     settles[0]?.(false)
     await flush()

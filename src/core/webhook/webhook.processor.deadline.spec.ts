@@ -118,9 +118,9 @@ function build(wait?: DeadlineWait): {
 }
 
 describe('WebhookProcessor deadline', () => {
+  // Scenario: the read is held; the deadline passes by the injected clock; the answer is a
+  // failure and the observer's duration is the deadline, no more.
   it('waits for the configured deadline and answers a failure when a read is slower', async () => {
-    // Scenario: the read is held; the deadline passes by the injected clock; the answer is a
-    // failure and the observer's duration is the deadline, no more.
     const { source, processor, waits, expire, capture } = build()
     const release = source.delayNextRead()
     const answer = processor.process(source.buildRequest(NOTIFICATION))
@@ -140,8 +140,8 @@ describe('WebhookProcessor deadline', () => {
     release()
   })
 
+  // Scenario: with the read held and the deadline not reached, the call has not answered.
   it('does not answer before the deadline while the read is pending', async () => {
-    // Scenario: with the read held and the deadline not reached, the call has not answered.
     const { source, processor } = build()
     const release = source.delayNextRead()
     const settled = jest.fn()
@@ -153,9 +153,9 @@ describe('WebhookProcessor deadline', () => {
     expect(settled).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the answer is a failure, and the read it left running still completes through the
+  // ordered write and tells the host's hook.
   it('stores the snapshot of a slow read that completes after the answer', async () => {
-    // Scenario: the answer is a failure, and the read it left running still completes through the
-    // ordered write and tells the host's hook.
     const { source, store, processor, expire, hook } = build()
     source.setAccount(ACCOUNT, {
       ...createEmptySnapshot({ accountId: 'acc-1', source: 'fake', fetchedAt: T0 }),
@@ -175,10 +175,10 @@ describe('WebhookProcessor deadline', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the identifier was removed on timeout; the retry arrives while the first read is
+  // held, is processed (not a duplicate), waits for that read, which began before the retry, and
+  // reads once more, so the source is read twice.
   it('processes the retry of a timed-out event and reads again after the read still running', async () => {
-    // Scenario: the identifier was removed on timeout; the retry arrives while the first read is
-    // held, is processed (not a duplicate), waits for that read, which began before the retry, and
-    // reads once more, so the source is read twice.
     const { source, processor, expire } = build()
     const release = source.delayNextRead()
     const request = source.buildRequest(NOTIFICATION)
@@ -193,9 +193,9 @@ describe('WebhookProcessor deadline', () => {
     expect(source.readCount(ACCOUNT)).toBe(2)
   })
 
+  // Scenario: a refresh that began before the event is held; the webhook waits for it, the
+  // deadline passes, and the answer is a failure although the webhook's own read never began.
   it('counts the wait for an older read inside the deadline', async () => {
-    // Scenario: a refresh that began before the event is held; the webhook waits for it, the
-    // deadline passes, and the answer is a failure although the webhook's own read never began.
     const { source, processor, expire, waits } = build()
     const release = source.delayNextRead()
     void processor['refresher'].refresh(ACCOUNT).catch(() => undefined)
@@ -210,16 +210,16 @@ describe('WebhookProcessor deadline', () => {
     await flush()
   })
 
+  // Scenario: the wait is started and never expires; the read wins the race.
   it('does not fail a read that finishes before the deadline', async () => {
-    // Scenario: the wait is started and never expires; the read wins the race.
     const { source, processor, waits } = build()
     const outcome = await processor.process(source.buildRequest(NOTIFICATION))
     expect(outcome).toStrictEqual({ kind: 'processed', accounts: 1 })
     expect(waits).toStrictEqual([DEADLINE_MS])
   })
 
+  // Scenario: an injected wait that breaks cannot make the receiver throw or hold the event.
   it('answers a failure and forgets the event when the wait itself rejects', async () => {
-    // Scenario: an injected wait that breaks cannot make the receiver throw or hold the event.
     const broken: DeadlineWait = () => Promise.reject(new Error('wait broke'))
     const { source, processor } = build(broken)
     const request = source.buildRequest(NOTIFICATION)
@@ -247,9 +247,9 @@ function webhookPayloads(capture: ReturnType<typeof createCapture>): unknown[] {
 }
 
 describe('WebhookProcessor removal of a failed event', () => {
+  // Scenario: the read is held past the deadline and `forgetEvent` never returns. The answer
+  // does not wait for the removal, which was started before the answer.
   it('answers a failure at the deadline although the store never settles the removal', async () => {
-    // Scenario: the read is held past the deadline and `forgetEvent` never returns. The answer
-    // does not wait for the removal, which was started before the answer.
     const { source, store, processor, expire } = build()
     const forget = jest.spyOn(store, 'forgetEvent').mockReturnValue(new Promise(() => undefined))
     const release = source.delayNextRead()
@@ -262,8 +262,8 @@ describe('WebhookProcessor removal of a failed event', () => {
     release()
   })
 
+  // Scenario: the same on the path of a source that cannot be read, with no deadline involved.
   it('answers a failed read without waiting for a removal that never settles', async () => {
-    // Scenario: the same on the path of a source that cannot be read, with no deadline involved.
     const { source, store, processor } = build()
     jest.spyOn(store, 'forgetEvent').mockReturnValue(new Promise(() => undefined))
     source.failNextRead(new Error('source down'))
@@ -271,9 +271,9 @@ describe('WebhookProcessor removal of a failed event', () => {
     expect(await settledWithin(answer)).toStrictEqual({ kind: 'failed' })
   })
 
+  // Scenario: nothing is reported while the removal is pending; when it settles the observer
+  // hears one event, whose duration is the time to the answer and not to the removal.
   it('reports a failed event once, when its removal settles, with the duration of the answer', async () => {
-    // Scenario: nothing is reported while the removal is pending; when it settles the observer
-    // hears one event, whose duration is the time to the answer and not to the removal.
     const { source, store, processor, expire, clock, capture } = build()
     let settle = (): void => undefined
     jest.spyOn(store, 'forgetEvent').mockReturnValue(
@@ -297,9 +297,9 @@ describe('WebhookProcessor removal of a failed event', () => {
     release()
   })
 
+  // Scenario: the removal rejects after the answer; nothing is left unhandled, the observer
+  // and the log each hear of it once, and neither holds the event identifier or the error text.
   it('handles a removal that fails later, and reports it once without the identifier', async () => {
-    // Scenario: the removal rejects after the answer; nothing is left unhandled, the observer
-    // and the log each hear of it once, and neither holds the event identifier or the error text.
     const { source, store, processor, capture } = build()
     let fail = (_error: unknown): void => undefined
     jest.spyOn(store, 'forgetEvent').mockReturnValue(
@@ -358,9 +358,9 @@ function heldRecord(): {
 }
 
 describe('WebhookProcessor record of an event', () => {
+  // Scenario: the store commits the record and the acknowledgement is lost. The identifier is
+  // removed, so the source's retry is processed instead of being answered as already seen.
   it('removes the identifier when the store rejects after recording it', async () => {
-    // Scenario: the store commits the record and the acknowledgement is lost. The identifier is
-    // removed, so the source's retry is processed instead of being answered as already seen.
     const h = build()
     const real = h.store.markEventProcessed.bind(h.store)
     let lose = true
@@ -380,9 +380,9 @@ describe('WebhookProcessor record of an event', () => {
     })
   })
 
+  // Scenario: the store is frozen at the first call. The answer comes with the deadline, the
+  // observer hears it, nothing is read, and a retry meanwhile is a failure with no store call.
   it('answers failed at the deadline when the record of the event does not settle', async () => {
-    // Scenario: the store is frozen at the first call. The answer comes with the deadline, the
-    // observer hears it, nothing is read, and a retry meanwhile is a failure with no store call.
     const { h, calls } = heldRecord()
     const request = h.source.buildRequest(NOTIFICATION)
     const pending = h.processor.process(request)
@@ -401,11 +401,11 @@ describe('WebhookProcessor record of an event', () => {
     ])
   })
 
+  // Scenario: the record settles after the answer. No read is started for the answered
+  // delivery, and whatever the record left is removed, so the source's retry is processed.
   it.each(['recorded', 'rejected'] as const)(
     'removes the identifier when a record held past the deadline ends as %s',
     async (how) => {
-      // Scenario: the record settles after the answer. No read is started for the answered
-      // delivery, and whatever the record left is removed, so the source's retry is processed.
       const { h, settle } = heldRecord()
       const forget = jest.spyOn(h.store, 'forgetEvent')
       const request = h.source.buildRequest(NOTIFICATION)
@@ -423,8 +423,8 @@ describe('WebhookProcessor record of an event', () => {
     }
   )
 
+  // Scenario: the identifier belongs to an earlier delivery, so it stays recorded.
   it('removes nothing when a record held past the deadline says the event was seen', async () => {
-    // Scenario: the identifier belongs to an earlier delivery, so it stays recorded.
     const { h, record, settle } = heldRecord()
     await record('fake', 'evt-1', T0)
     const forget = jest.spyOn(h.store, 'forgetEvent')
@@ -438,9 +438,9 @@ describe('WebhookProcessor record of an event', () => {
     await expect(h.processor.process(request)).resolves.toStrictEqual({ kind: 'duplicate' })
   })
 
+  // Scenario: the wait is over at once and the record has already said the event was seen. The
+  // identifier belongs to an earlier delivery, so nothing is removed.
   it('keeps an identifier already seen when the wait ends first', async () => {
-    // Scenario: the wait is over at once and the record has already said the event was seen. The
-    // identifier belongs to an earlier delivery, so nothing is removed.
     const { source, store, processor } = build(() => Promise.resolve())
     const request = source.buildRequest(NOTIFICATION)
     await store.markEventProcessed('fake', 'evt-1', T0)
@@ -450,9 +450,9 @@ describe('WebhookProcessor record of an event', () => {
     expect(forget).toHaveBeenCalledTimes(0)
   })
 
+  // Scenario: the record lands after the deadline and its removal fails. The retry starts the
+  // removal again and is answered as a failure.
   it('starts the removal again when the removal of a late record fails', async () => {
-    // Scenario: the record lands after the deadline and its removal fails. The retry starts the
-    // removal again and is answered as a failure.
     let refuse = true
     const forgotten: string[] = []
     const { h, settle } = heldRecord()
@@ -482,16 +482,16 @@ describe('WebhookProcessor default wait', () => {
     jest.useRealTimers()
   })
 
+  // Scenario: the read finishes at once; the timer started for the deadline has been cleared.
   it('leaves no timer pending after an answer that beat the deadline', async () => {
-    // Scenario: the read finishes at once; the timer started for the deadline has been cleared.
     const { source, processor } = build(timerWait)
     const outcome = await processor.process(source.buildRequest(NOTIFICATION))
     expect(outcome.kind).toBe('processed')
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  // Scenario: the read is held; the timer fires at the deadline; nothing is pending afterwards.
   it('leaves no timer pending after an answer that missed the deadline', async () => {
-    // Scenario: the read is held; the timer fires at the deadline; nothing is pending afterwards.
     const { source, processor } = build(timerWait)
     const release = source.delayNextRead()
     const answer = processor.process(source.buildRequest(NOTIFICATION))

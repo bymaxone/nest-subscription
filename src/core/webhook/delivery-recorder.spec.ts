@@ -97,8 +97,8 @@ function tracedAccount(recorder: DeliveryRecorder, tenantId?: string): DeliveryT
 }
 
 describe('shortText and environmentOf', () => {
+  // Scenario: values of every shape reach the two helpers.
   it('keep a short non-empty string and an environment, and nothing else', () => {
-    // Scenario: values of every shape reach the two helpers.
     expect([shortText('x'), shortText(''), shortText('x'.repeat(201)), shortText(5)]).toEqual([
       'x',
       null,
@@ -111,21 +111,21 @@ describe('shortText and environmentOf', () => {
 })
 
 describe('DeliveryRecorder.prepare', () => {
+  // Scenario: no delivery log, so there is nothing to write.
   it('prepares nothing when no log is configured', () => {
-    // Scenario: no delivery log, so there is nothing to write.
     const { recorder } = setup(null)
     expect(recorder.prepare(recorder.begin(undefined), 'processed')).toBeNull()
   })
 
+  // Scenario: recordRefusedDeliveries left at its default; a processed delivery is still prepared.
   it('prepares nothing for a refusal unless refusals are turned on', () => {
-    // Scenario: recordRefusedDeliveries left at its default; a processed delivery is still prepared.
     const { recorder } = setup(createBoundedDeliveryLog())
     expect(recorder.prepare(recorder.begin(undefined), 'refused')).toBeNull()
     expect(recorder.prepare(recorder.begin(undefined), 'processed')).not.toBeNull()
   })
 
+  // Scenario: an identifier of 256 characters is kept, one of 257 is recorded as null.
   it('records an event identifier no longer than the filter accepts as null', () => {
-    // Scenario: an identifier of 256 characters is kept, one of 257 is recorded as null.
     const { recorder } = setup(createBoundedDeliveryLog())
     const recorded = (eventId: string): string | null | undefined => {
       const trace = recorder.begin(undefined)
@@ -136,9 +136,9 @@ describe('DeliveryRecorder.prepare', () => {
     expect(recorded('e'.repeat(257))).toBeNull()
   })
 
+  // Scenario: a notification names one account twice; the delivery holds one hash that is
+  // keyed by the salt, and neither the identifier nor the salt appears anywhere in it.
   it('holds the unique hashed account, and no raw identifier or salt', () => {
-    // Scenario: a notification names one account twice; the delivery holds one hash that is
-    // keyed by the salt, and neither the identifier nor the salt appears anywhere in it.
     const { recorder } = setup(createBoundedDeliveryLog(), { accountHashSalt: SALT })
     const delivery = recorder.prepare(tracedAccount(recorder, 'tenant-a'), 'processed')
     expect(delivery?.accountHashes).toHaveLength(1)
@@ -150,8 +150,8 @@ describe('DeliveryRecorder.prepare', () => {
     expect(JSON.stringify(delivery)).not.toContain(SALT)
   })
 
+  // Scenario: a refusal after the clock moved 7 ms, even for a trace that knew more.
   it('records a refusal with nothing but when, what source, the outcome and how long', () => {
-    // Scenario: a refusal after the clock moved 7 ms, even for a trace that knew more.
     const { recorder, clock } = setup(createBoundedDeliveryLog(), { recordRefusedDeliveries: true })
     const trace = tracedAccount(recorder, 'tenant-a')
     clock.advance(7)
@@ -172,16 +172,16 @@ describe('DeliveryRecorder.prepare', () => {
     })
   })
 
+  // Scenario: the injected clock is behind the instant the request was received.
   it('never reports a negative duration when the clock goes back', () => {
-    // Scenario: the injected clock is behind the instant the request was received.
     const { recorder, clock } = setup(createBoundedDeliveryLog())
     const trace = recorder.begin(undefined)
     clock.advance(-5)
     expect(recorder.prepare(trace, 'processed')?.durationMs).toBe(0)
   })
 
+  // Scenario: reading the trace throws; the request is not affected.
   it('logs the code of a delivery it cannot build and returns none', () => {
-    // Scenario: reading the trace throws; the request is not affected.
     class Broken extends DeliveryTrace {
       override get references(): never {
         throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
@@ -202,16 +202,16 @@ describe('DeliveryRecorder.write', () => {
     return built
   }
 
+  // Scenario: a null delivery is written to a recorder that has a log; a delivery to one with none.
   it('does nothing for no delivery, and does not throw without a log', () => {
-    // Scenario: a null delivery is written to a recorder that has a log; a delivery to one with none.
     const record = jest.fn(() => Promise.resolve())
     setup(stubLog(record)).recorder.write(null)
     setup(null).recorder.write(delivery())
     expect(record).not.toHaveBeenCalled()
   })
 
+  // Scenario: a failed event whose identifier stayed recorded.
   it('hands the log the delivery with the retained flag the caller gave', async () => {
-    // Scenario: a failed event whose identifier stayed recorded.
     const record = jest.fn(() => Promise.resolve())
     const { recorder } = setup(stubLog(record))
     recorder.write(delivery(), true)
@@ -219,8 +219,8 @@ describe('DeliveryRecorder.write', () => {
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ retained: true }))
   })
 
+  // Scenario: a write without the retained argument.
   it('records retained false when the caller gives no flag', async () => {
-    // Scenario: a write without the retained argument.
     const record = jest.fn(() => Promise.resolve())
     const { recorder } = setup(stubLog(record))
     recorder.write(delivery())
@@ -228,8 +228,8 @@ describe('DeliveryRecorder.write', () => {
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ retained: false }))
   })
 
+  // Scenario: the log settles at once and the deadline then passes; nothing is logged.
   it('logs no failure for a write that settles within the deadline', async () => {
-    // Scenario: the log settles at once and the deadline then passes; nothing is logged.
     const { recorder, lines, expire } = setup(stubLog(() => Promise.resolve()))
     recorder.write(delivery())
     await flush()
@@ -238,8 +238,8 @@ describe('DeliveryRecorder.write', () => {
     expect(lines).toHaveLength(0)
   })
 
+  // Scenario: the log rejects.
   it('logs a rejected write by its code and carries on', async () => {
-    // Scenario: the log rejects.
     const { recorder, lines } = setup(
       stubLog(() =>
         Promise.reject(new SubscriptionError(SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE))
@@ -251,8 +251,8 @@ describe('DeliveryRecorder.write', () => {
     expect(lines[0]).toContain('SUBSCRIPTION_STORE_UNAVAILABLE')
   })
 
+  // Scenario: the log never settles; no line before the deadline and one line after it.
   it('logs a write that outlasts the webhook deadline once it passes', async () => {
-    // Scenario: the log never settles; no line before the deadline and one line after it.
     const { recorder, lines, expire } = setup(stubLog(() => new Promise<void>(() => undefined)))
     recorder.write(delivery())
     await flush()
@@ -262,9 +262,9 @@ describe('DeliveryRecorder.write', () => {
     expect(lines).toHaveLength(1)
   })
 
+  // Scenario: the bound of unsettled writes is reached; two more are dropped, one line is logged,
+  // and once a write settles the next is accepted again.
   it('drops the writes beyond the bound and logs the first drop of a backed-up stretch once', async () => {
-    // Scenario: the bound of unsettled writes is reached; two more are dropped, one line is logged,
-    // and once a write settles the next is accepted again.
     const settlers: (() => void)[] = []
     const record = jest.fn(
       () =>
@@ -285,9 +285,9 @@ describe('DeliveryRecorder.write', () => {
     expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND + 1)
   })
 
+  // Scenario: the bound is reached and a drop is logged; a slot is released and refilled; the
+  // next drop starts a new stretch and is logged again.
   it('logs a second backed-up stretch once the first slot was released', async () => {
-    // Scenario: the bound is reached and a drop is logged; a slot is released and refilled; the
-    // next drop starts a new stretch and is logged again.
     const settlers: (() => void)[] = []
     const record = jest.fn(
       () =>
@@ -308,9 +308,9 @@ describe('DeliveryRecorder.write', () => {
     expect(lines).toHaveLength(2)
   })
 
+  // Scenario: the bound of writes is unsettled and every deadline passes; the log still holds
+  // them, so the next write is dropped until one of them settles.
   it('keeps a write that outlasted the deadline counted until the log settles', async () => {
-    // Scenario: the bound of writes is unsettled and every deadline passes; the log still holds
-    // them, so the next write is dropped until one of them settles.
     const settlers: (() => void)[] = []
     const record = jest.fn(
       () =>
@@ -336,8 +336,8 @@ describe('DeliveryRecorder.write', () => {
 })
 
 describe('DeliveryRecorder.prepare of a verified request', () => {
+  // Scenario: accounts named in an order that differs from their hash order.
   it('lists the account hashes sorted and records retained false', () => {
-    // Scenario: accounts named in an order that differs from their hash order.
     const { recorder } = setup(createBoundedDeliveryLog(), { accountHashSalt: SALT })
     const trace = recorder.begin(undefined)
     const ids = ['a1', 'a2', 'a3', 'a4', 'a5']
@@ -351,9 +351,9 @@ describe('DeliveryRecorder.prepare of a verified request', () => {
 })
 
 describe('DeliveryTrace', () => {
+  // Scenario: the source answered the read of the second account whose result was never stored;
+  // noting it again does not count it twice.
   it('counts an account once its source read is noted, stored or not, and once only', () => {
-    // Scenario: the source answered the read of the second account whose result was never stored;
-    // noting it again does not count it twice.
     const trace = new DeliveryTrace(new Date(T0), undefined)
     trace.sourceRead(1)
     expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([1, [], false])
@@ -361,8 +361,8 @@ describe('DeliveryTrace', () => {
     expect(trace.accountsRead).toBe(1)
   })
 
+  // Scenario: the store wrote the second account first; the first is still a hole.
   it('collects the change kinds of the stored reads in account order and notes a write', () => {
-    // Scenario: the store wrote the second account first; the first is still a hole.
     const trace = new DeliveryTrace(new Date(T0), 'tenant-1')
     expect(trace.event).toBeNull()
     expect(trace.references).toEqual([])
@@ -373,8 +373,8 @@ describe('DeliveryTrace', () => {
     expect(trace.changeKinds).toEqual(['renewed', 'refunded', 'refunded'])
   })
 
+  // Scenario: the store wrote an unchanged snapshot while the refresh was waiting on the cache.
   it('notes a write without changes as a write, apart from the source read', () => {
-    // Scenario: the store wrote an unchanged snapshot while the refresh was waiting on the cache.
     const trace = new DeliveryTrace(new Date(T0), 'tenant-1')
     trace.stored(1, [])
     expect([trace.accountsRead, trace.changeKinds, trace.isSnapshotWritten]).toEqual([0, [], true])

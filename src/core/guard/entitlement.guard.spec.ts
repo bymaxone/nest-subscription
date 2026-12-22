@@ -140,9 +140,9 @@ function expectRefusal(result: unknown, status: number, code: string): void {
 
 describe('EntitlementGuard', () => {
   describe('a route without the decorator', () => {
+    // Scenario: the handler names no entitlement; the guard returns true and calls neither the
+    // resolver nor the service, so a global guard costs an unprotected route nothing.
     it('is allowed without resolving an account or reading a snapshot', async () => {
-      // Scenario: the handler names no entitlement; the guard returns true and calls neither the
-      // resolver nor the service, so a global guard costs an unprotected route nothing.
       const { guard, resolver, getSnapshot } = rig(null)
       await expect(guard.canActivate(contextOf(Controller.prototype.openHandler))).resolves.toBe(
         true
@@ -153,6 +153,8 @@ describe('EntitlementGuard', () => {
   })
 
   describe('a request with no usable account', () => {
+    // Scenario: the resolver answers with something that is not an account; the guard answers
+    // 401 with the catalogue's account code before the service is asked anything.
     it.each([
       ['null', null],
       ['undefined', undefined],
@@ -166,22 +168,20 @@ describe('EntitlementGuard', () => {
       ['a blank tenant', { accountId: 'acc-1', tenantId: '  ' }],
       ['a null tenant', { accountId: 'acc-1', tenantId: null }]
     ])('is refused as unauthenticated for %s', async (_title, resolved) => {
-      // Scenario: the resolver answers with something that is not an account; the guard answers
-      // 401 with the catalogue's account code before the service is asked anything.
       const { guard, getSnapshot } = rig(resolved, snapshotWith(premium()))
       expectRefusal(await outcome(guard), 401, SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED)
       expect(getSnapshot).not.toHaveBeenCalled()
     })
 
+    // Scenario: the resolver is asynchronous and finds no account.
     it('is refused as unauthenticated when the resolver answers with a promise of null', async () => {
-      // Scenario: the resolver is asynchronous and finds no account.
       const { guard } = rig(Promise.resolve(null), snapshotWith(premium()))
       expectRefusal(await outcome(guard), 401, SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED)
     })
 
+    // Scenario: the host is multi-tenant and the resolver names an account without a tenant;
+    // the guard does not guess a tenant and does not let the service throw for it.
     it('is refused as unauthenticated when a multi-tenant host resolves no tenant', async () => {
-      // Scenario: the host is multi-tenant and the resolver names an account without a tenant;
-      // the guard does not guess a tenant and does not let the service throw for it.
       const { guard, getSnapshot } = rig({ accountId: 'acc-1' }, snapshotWith(premium()), {
         multiTenant: true
       })
@@ -189,9 +189,9 @@ describe('EntitlementGuard', () => {
       expect(getSnapshot).not.toHaveBeenCalled()
     })
 
+    // Scenario: a protected handler is reached through another transport; the guard resolves
+    // nothing there and refuses.
     it('is refused as unauthenticated outside an HTTP context, without calling the resolver', async () => {
-      // Scenario: a protected handler is reached through another transport; the guard resolves
-      // nothing there and refuses.
       const { guard, resolver } = rig({ accountId: 'acc-1' }, snapshotWith(premium()))
       const result = await outcome(guard, contextOf(Controller.prototype.protectedHandler, 'rpc'))
       expectRefusal(result, 401, SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED)
@@ -200,15 +200,15 @@ describe('EntitlementGuard', () => {
   })
 
   describe('a request with an account', () => {
+    // Scenario: the snapshot holds `premium` with no end.
     it('is allowed when the entitlement is held', async () => {
-      // Scenario: the snapshot holds `premium` with no end.
       const { guard } = rig({ accountId: 'acc-1' }, snapshotWith(premium()))
       expect(await outcome(guard)).toBe(true)
     })
 
+    // Scenario: the resolver result carries extra properties; only the account and the tenant
+    // reach the service, so nothing else of the result decides what is read.
     it('asks the service for exactly the account and tenant the resolver named', async () => {
-      // Scenario: the resolver result carries extra properties; only the account and the tenant
-      // reach the service, so nothing else of the result decides what is read.
       const resolved = { accountId: 'acc-1', tenantId: 't-1', role: 'admin' }
       const { guard, getSnapshot } = rig(resolved, snapshotWith(premium()), { multiTenant: true })
       expect(await outcome(guard)).toBe(true)
@@ -216,39 +216,39 @@ describe('EntitlementGuard', () => {
       expect(getSnapshot).toHaveBeenCalledWith({ accountId: 'acc-1', tenantId: 't-1' })
     })
 
+    // Scenario: a single-tenant resolver answers with an identifier only; the service gets an
+    // object with exactly that one property, not one carrying an undefined tenant.
     it('passes an account without a tenant property when the resolver named no tenant', async () => {
-      // Scenario: a single-tenant resolver answers with an identifier only; the service gets an
-      // object with exactly that one property, not one carrying an undefined tenant.
       const { guard, getSnapshot } = rig({ accountId: 'acc-1' }, snapshotWith(premium()))
       expect(await outcome(guard)).toBe(true)
       expect(getSnapshot.mock.calls).toStrictEqual([[{ accountId: 'acc-1' }]])
     })
 
+    // Scenario: the resolver is the host's way to reach the request, so it gets the context.
     it('hands the resolver the execution context of the request', async () => {
-      // Scenario: the resolver is the host's way to reach the request, so it gets the context.
       const { guard, resolver } = rig({ accountId: 'acc-1' }, snapshotWith(premium()))
       const context = contextOf(Controller.prototype.protectedHandler)
       await outcome(guard, context)
       expect(resolver).toHaveBeenCalledWith(context)
     })
 
+    // Scenario: an account with nothing stored; 403 with the "required" code, which is not the
+    // "gives no access" code.
     it('is refused as entitlement required when the account has no such entitlement', async () => {
-      // Scenario: an account with nothing stored; 403 with the "required" code, which is not the
-      // "gives no access" code.
       const { guard } = rig({ accountId: 'acc-1' }, snapshotWith())
       expectRefusal(await outcome(guard), 403, SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED)
     })
 
+    // Scenario: the entitlement is listed and inactive, for example on hold; 403 with the
+    // "gives no access" code.
     it('is refused as no access when a subscription grants it and gives no access', async () => {
-      // Scenario: the entitlement is listed and inactive, for example on hold; 403 with the
-      // "gives no access" code.
       const { guard } = rig({ accountId: 'acc-1' }, snapshotWith(premium(false)))
       expectRefusal(await outcome(guard), 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
     })
 
+    // Scenario: `until` is one minute after the clock's now; the same snapshot allows, then
+    // refuses once the manual clock reaches the end. Only the clock moves.
     it('decides by the injected clock: held before the end instant, refused from it on', async () => {
-      // Scenario: `until` is one minute after the clock's now; the same snapshot allows, then
-      // refuses once the manual clock reaches the end. Only the clock moves.
       const until = '2026-01-01T00:01:00.000Z'
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium(true, until)))
       expect(await outcome(guard)).toBe(true)
@@ -320,12 +320,12 @@ describe('EntitlementGuard', () => {
       ]
     ]
 
+    // Scenario: every kind of refusal the guard produces (401, both 403s, and the 503 of the
+    // store down, a stale snapshot under refuse and an unexpected error), each swept for the
+    // account, the tenant and the entitlement name; the body is the code and the message.
     it.each(refusals)(
       'puts no account, tenant or entitlement name in the body of a refusal for %s',
       async (_title, status, run) => {
-        // Scenario: every kind of refusal the guard produces (401, both 403s, and the 503 of the
-        // store down, a stale snapshot under refuse and an unexpected error), each swept for the
-        // account, the tenant and the entitlement name; the body is the code and the message.
         const refusal = (await run()) as HttpException
         expect(refusal.getStatus()).toBe(status)
         const body = refusal.getResponse()
@@ -340,11 +340,11 @@ describe('EntitlementGuard', () => {
     /** Options with a one-hour maximum age and a three-hour tolerance. */
     const windows = { maxSnapshotAgeMs: HOUR_MS, lastKnownStateToleranceMs: 3 * HOUR_MS }
 
+    // Scenario: the service rejects because the store threw and no cache answered; with no
+    // snapshot at all neither policy has anything to trust.
     it.each(['refuse', 'last_known_state'] as const)(
       'refuses as source unavailable under %s when the store cannot be read',
       async (failPolicy) => {
-        // Scenario: the service rejects because the store threw and no cache answered; with no
-        // snapshot at all neither policy has anything to trust.
         const { guard } = rig({ accountId: 'acc-1' }, new Error('store down'), {
           ...windows,
           failPolicy
@@ -353,38 +353,38 @@ describe('EntitlementGuard', () => {
       }
     )
 
+    // Scenario: the store is readable and holds nothing for the account; the service reads
+    // that as the empty snapshot, which is "no subscription", not a failure of the store.
     it.each(['refuse', 'last_known_state'] as const)(
       'refuses as entitlement required under %s when the store answers with no record',
       async (failPolicy) => {
-        // Scenario: the store is readable and holds nothing for the account; the service reads
-        // that as the empty snapshot, which is "no subscription", not a failure of the store.
         const { guard } = rig({ accountId: 'acc-1' }, snapshotWith(), { ...windows, failPolicy })
         expectRefusal(await outcome(guard), 403, SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED)
       }
     )
 
+    // Scenario: the snapshot is as old as the maximum age allows; staleness starts after it, so
+    // the ordinary decision applies and the policy is not consulted.
     it('trusts a snapshot aged exactly the maximum age: it is not stale', async () => {
-      // Scenario: the snapshot is as old as the maximum age allows; staleness starts after it, so
-      // the ordinary decision applies and the policy is not consulted.
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium()), windows)
       clock.advance(HOUR_MS)
       expect(await outcome(guard)).toBe(true)
     })
 
+    // Scenario: one millisecond past the maximum age the snapshot cannot be shown current; the
+    // default policy refuses although the stored state says "held".
     it('refuses a stale snapshot under refuse even though it holds the entitlement', async () => {
-      // Scenario: one millisecond past the maximum age the snapshot cannot be shown current; the
-      // default policy refuses although the stored state says "held".
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium()), windows)
       clock.advance(HOUR_MS + 1)
       expectRefusal(await outcome(guard), 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
 
+    // Scenario: past the maximum age and judged by the tolerance, strictly younger than it.
     it.each([
       ['one millisecond younger than the tolerance', 3 * HOUR_MS - 1, true],
       ['exactly the tolerance', 3 * HOUR_MS, false],
       ['one millisecond older than the tolerance', 3 * HOUR_MS + 1, false]
     ])('under last_known_state a stale snapshot %s is trusted: %s', async (_title, ageMs, ok) => {
-      // Scenario: past the maximum age and judged by the tolerance, strictly younger than it.
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium()), {
         ...windows,
         failPolicy: 'last_known_state'
@@ -395,9 +395,9 @@ describe('EntitlementGuard', () => {
       else expectRefusal(result, 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
 
+    // Scenario: the stale snapshot is within the tolerance but its entitlement is not held; the
+    // policy lets the snapshot be read, it does not turn a refusal into access.
     it('still decides on the entitlement for a trusted stale snapshot', async () => {
-      // Scenario: the stale snapshot is within the tolerance but its entitlement is not held; the
-      // policy lets the snapshot be read, it does not turn a refusal into access.
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium(false)), {
         ...windows,
         failPolicy: 'last_known_state'
@@ -406,8 +406,8 @@ describe('EntitlementGuard', () => {
       expectRefusal(await outcome(guard), 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
     })
 
+    // Scenario: within the tolerance but past the entitlement's own end; the end still counts.
     it('applies the end instant of the entitlement to a trusted stale snapshot', async () => {
-      // Scenario: within the tolerance but past the entitlement's own end; the end still counts.
       const until = '2026-01-01T01:30:00.000Z'
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium(true, until)), {
         ...windows,
@@ -417,8 +417,8 @@ describe('EntitlementGuard', () => {
       expectRefusal(await outcome(guard), 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
     })
 
+    // Scenario: a corrupted option value never trusts anything.
     it('refuses a stale snapshot for a policy value that is not one of the two', async () => {
-      // Scenario: a corrupted option value never trusts anything.
       const { guard, clock } = rig({ accountId: 'acc-1' }, snapshotWith(premium()), {
         ...windows,
         failPolicy: 'allow' as GuardOptions['failPolicy']
@@ -427,11 +427,11 @@ describe('EntitlementGuard', () => {
       expectRefusal(await outcome(guard), 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
 
+    // Scenario: the service hands back a snapshot whose age cannot be computed; the guard
+    // cannot judge it and refuses instead of letting the error escape or allowing.
     it.each(['refuse', 'last_known_state'] as const)(
       'refuses under %s a snapshot whose fetch instant cannot be read',
       async (failPolicy) => {
-        // Scenario: the service hands back a snapshot whose age cannot be computed; the guard
-        // cannot judge it and refuses instead of letting the error escape or allowing.
         const broken = { ...snapshotWith(premium()), fetchedAt: 'not-a-date' }
         const { guard } = rig({ accountId: 'acc-1' }, broken, { ...windows, failPolicy })
         expectRefusal(await outcome(guard), 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
@@ -440,10 +440,10 @@ describe('EntitlementGuard', () => {
   })
 
   describe('the decision clock', () => {
+    // Scenario: the snapshot read is held by the test; the manual clock passes the entitlement's
+    // end while it is held; once released the request is refused, not decided on the instant
+    // taken before the read.
     it('reads the clock after the snapshot, so an end passed during the read refuses', async () => {
-      // Scenario: the snapshot read is held by the test; the manual clock passes the entitlement's
-      // end while it is held; once released the request is refused, not decided on the instant
-      // taken before the read.
       const until = '2026-01-01T00:01:00.000Z'
       const { guard, clock, getSnapshot } = rig({ accountId: 'acc-1' })
       let release: () => void = () => undefined
@@ -466,13 +466,13 @@ describe('EntitlementGuard', () => {
       expectRefusal(await pending, 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
     })
 
+    // Scenario: a stale snapshot whose entitlement has no end, and a clock that cannot say what
+    // time it is; staleness and the end instant cannot be judged, so the guard refuses.
     it.each([
       ['an invalid date', (): Date => new Date(Number.NaN)],
       ['an infinite date', (): Date => new Date(Infinity)],
       ['a value that is not a date', (): Date => Object.create(null)]
     ])('refuses as source unavailable when the clock gives %s', async (_title, now) => {
-      // Scenario: a stale snapshot whose entitlement has no end, and a clock that cannot say what
-      // time it is; staleness and the end instant cannot be judged, so the guard refuses.
       const stale = { ...snapshotWith(premium()), fetchedAt: '2020-01-01T00:00:00.000Z' }
       const { guard } = rig({ accountId: 'acc-1' }, stale, {
         clock: { now },
@@ -483,6 +483,8 @@ describe('EntitlementGuard', () => {
   })
 
   describe("a resolver's own HTTP exception", () => {
+    // Scenario: the host's resolver refuses its own way; that exception, with its own body,
+    // leaves the guard, and nothing is read from the store.
     it.each([
       [
         'an unauthorized exception thrown',
@@ -511,8 +513,6 @@ describe('EntitlementGuard', () => {
         599
       ]
     ])('leaves %s unchanged', async (_title, resolver, status) => {
-      // Scenario: the host's resolver refuses its own way; that exception, with its own body,
-      // leaves the guard, and nothing is read from the store.
       const { guard, getSnapshot } = rig(null, snapshotWith(premium()), {
         accountResolver: resolver
       })
@@ -525,8 +525,8 @@ describe('EntitlementGuard', () => {
       expect(getSnapshot).not.toHaveBeenCalled()
     })
 
+    // Scenario: identity and body of the host's exception are untouched.
     it('returns the very exception the resolver threw', async () => {
-      // Scenario: identity and body of the host's exception are untouched.
       const thrown = new UnauthorizedException({ hint: 'sign in' })
       const { guard } = rig(null, snapshotWith(premium()), {
         accountResolver: (): never => {
@@ -536,11 +536,11 @@ describe('EntitlementGuard', () => {
       expect(await outcome(guard)).toBe(thrown)
     })
 
+    // Scenario: a status outside 400 to 599 is not a refusal the host can mean; it is an
+    // unexpected failure.
     it.each([199, 200, 302, 399, 600])(
       'refuses with the catalogue body for an HTTP exception of status %d',
       async (status) => {
-        // Scenario: a status outside 400 to 599 is not a refusal the host can mean; it is an
-        // unexpected failure.
         const { guard } = rig(null, snapshotWith(premium()), {
           accountResolver: (): never => {
             throw new HttpException('x', status)
@@ -550,8 +550,8 @@ describe('EntitlementGuard', () => {
       }
     )
 
+    // Scenario: only HTTP exceptions pass through.
     it('refuses with the catalogue body for a plain error of the resolver', async () => {
-      // Scenario: only HTTP exceptions pass through.
       const { guard } = rig(null, snapshotWith(premium()), {
         accountResolver: (): never => {
           throw new Error('broke')
@@ -560,15 +560,17 @@ describe('EntitlementGuard', () => {
       expectRefusal(await outcome(guard), 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
 
+    // Scenario: the snapshot read throws an UnauthorizedException; only the resolver's errors
+    // pass through, so the guard's own refusal answers.
     it('does not pass through an HTTP exception of the store or the service', async () => {
-      // Scenario: the snapshot read throws an UnauthorizedException; only the resolver's errors
-      // pass through, so the guard's own refusal answers.
       const { guard } = rig({ accountId: 'acc-1' }, new UnauthorizedException('store says no'))
       expectRefusal(await outcome(guard), 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
   })
 
   describe('an unexpected failure', () => {
+    // Scenario: whatever the resolver throws, the guard answers 503 with the catalogue body; the
+    // host's own exception and its detail never reach the response.
     it.each([
       [
         'a resolver that throws',
@@ -587,8 +589,6 @@ describe('EntitlementGuard', () => {
         }
       ]
     ])('refuses as source unavailable for %s', async (_title, resolver) => {
-      // Scenario: whatever the resolver throws, the guard answers 503 with the catalogue body; the
-      // host's own exception and its detail never reach the response.
       const { guard, getSnapshot } = rig(null, snapshotWith(premium()), {
         accountResolver: resolver
       })
@@ -598,16 +598,16 @@ describe('EntitlementGuard', () => {
       expect(getSnapshot).not.toHaveBeenCalled()
     })
 
+    // Scenario: the read of the snapshot fails; the guard does not allow and does not leak the error.
     it('refuses as source unavailable when the service throws', async () => {
-      // Scenario: the read of the snapshot fails; the guard does not allow and does not leak the error.
       const { guard } = rig({ accountId: 'acc-1' }, new Error('store exploded with acc-secret-9'))
       const result = await outcome(guard)
       expectRefusal(result, 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
 
+    // Scenario: something that is not an entitlement name sits at the decorator's key; the
+    // guard cannot know what the route needs and refuses.
     it('refuses as source unavailable when the metadata under the key is not a name', async () => {
-      // Scenario: something that is not an entitlement name sits at the decorator's key; the
-      // guard cannot know what the route needs and refuses.
       class Odd {
         handler(): void {}
       }
@@ -634,13 +634,14 @@ describe('EntitlementGuard observer', () => {
     return onGuardDecision.mock.calls.map(([event]) => [event.outcome, event.code])
   }
 
+  // Scenario: the account holds the entitlement.
   it('reports an allowed request with no code', async () => {
-    // Scenario: the account holds the entitlement.
     expect(await decisions({ accountId: 'acc-1' }, snapshotWith(premium()))).toStrictEqual([
       ['allowed', null]
     ])
   })
 
+  // Scenario: the two refusals of the decision.
   it.each([
     ['no subscription', () => snapshotWith(), SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED],
     [
@@ -649,27 +650,26 @@ describe('EntitlementGuard observer', () => {
       SUBSCRIPTION_ERROR_CODES.NO_ACCESS
     ]
   ])('reports a refusal with the catalogue code for %s', async (_title, snapshot, code) => {
-    // Scenario: the two refusals of the decision.
     expect(await decisions({ accountId: 'acc-1' }, snapshot())).toStrictEqual([['refused', code]])
   })
 
+  // Scenario: the resolver yields nothing.
   it('reports a refusal as unauthenticated when no account resolves', async () => {
-    // Scenario: the resolver yields nothing.
     expect(await decisions(null, snapshotWith(premium()))).toStrictEqual([
       ['refused', SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED]
     ])
   })
 
+  // Scenario: the snapshot read fails and the fail policy refuses.
   it('reports a refusal as unavailable when the store cannot be read under the default policy', async () => {
-    // Scenario: the snapshot read fails and the fail policy refuses.
     expect(await decisions({ accountId: 'acc-1' }, new Error('store down'))).toStrictEqual([
       ['refused', SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE]
     ])
   })
 
+  // Scenario: the resolver throws an HTTP exception; its refusal is the host's own, so there is
+  // no catalogue code to report.
   it('reports a refusal with no code when the host resolver refuses by its own exception', async () => {
-    // Scenario: the resolver throws an HTTP exception; its refusal is the host's own, so there is
-    // no catalogue code to report.
     const resolver = (): never => {
       throw new HttpException('mine', 451)
     }
@@ -684,15 +684,15 @@ describe('EntitlementGuard observer', () => {
     expect(onGuardDecision).toHaveBeenCalledWith({ outcome: 'refused', code: null })
   })
 
+  // Scenario: the guard does not decide on an unprotected route.
   it('reports nothing for a route without the decorator', async () => {
-    // Scenario: the guard does not decide on an unprotected route.
     expect(
       await decisions({ accountId: 'acc-1' }, snapshotWith(), {}, Controller.prototype.openHandler)
     ).toStrictEqual([])
   })
 
+  // Scenario: the observer throws on an allowed request; the guard still allows it.
   it('does not let an observer that throws change the decision', async () => {
-    // Scenario: the observer throws on an allowed request; the guard still allows it.
     const { guard } = rig(
       { accountId: 'acc-1' },
       snapshotWith(premium()),

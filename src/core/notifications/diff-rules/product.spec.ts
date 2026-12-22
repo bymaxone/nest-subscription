@@ -30,8 +30,8 @@ function record(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord
 }
 
 describe('productChanges', () => {
+  // Scenario: the subscription moves from monthly to yearly.
   it('reports product_changed with both products and the period start', () => {
-    // Scenario: the subscription moves from monthly to yearly.
     const current = record({ productReference: 'pro_yearly' })
     expect(productChanges({ previous: record(), current })).toStrictEqual([
       {
@@ -42,8 +42,8 @@ describe('productChanges', () => {
     ])
   })
 
+  // Scenario: only another field changed.
   it('reports nothing when the product is the same', () => {
-    // Scenario: only another field changed.
     const current = record({ billingInterval: 'P1Y' })
     expect(productChanges({ previous: record(), current })).toStrictEqual([])
   })
