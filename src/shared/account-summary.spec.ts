@@ -77,8 +77,8 @@ function summary(
 }
 
 describe('summarizeSnapshot', () => {
+  // Scenario: the source does not know the account.
   it('lists an account with no record as none', () => {
-    // Scenario: the source does not know the account.
     expect(summary([])).toEqual({
       accountId: 'acc-1',
       status: 'none',
@@ -94,14 +94,14 @@ describe('summarizeSnapshot', () => {
     })
   })
 
+  // Scenario: a multi-tenant snapshot with a source update instant.
   it('carries the tenant and the instants of the snapshot', () => {
-    // Scenario: a multi-tenant snapshot with a source update instant.
     const snapshot = { ...snapshotOf([]), tenantId: 't-1', sourceUpdatedAt: NOW }
     expect(summarizeSnapshot(snapshot, AT)).toMatchObject({ tenantId: 't-1', sourceUpdatedAt: NOW })
   })
 
+  // Scenario: one running subscription.
   it('takes the fields of the decisive subscription', () => {
-    // Scenario: one running subscription.
     expect(summary([subscription()])).toMatchObject({
       status: 'active',
       origin: 'app_store',
@@ -113,32 +113,32 @@ describe('summarizeSnapshot', () => {
     })
   })
 
+  // Scenario: two subscriptions give access; the one ending later is listed first and last.
   it('lets the subscription that ends last decide between two that overlap', () => {
-    // Scenario: two subscriptions give access; the one ending later is listed first and last.
     const short = subscription()
     const long = subscription({ subscriptionReference: 'sub-b', accessUntil: LATER, origin: 'web' })
     expect(summary([short, long])).toMatchObject({ origin: 'web', until: LATER })
     expect(summary([long, short])).toMatchObject({ origin: 'web', until: LATER })
   })
 
+  // Scenario: two subscriptions end at the same instant, given in both orders.
   it('breaks a tie by the reference that sorts first', () => {
-    // Scenario: two subscriptions end at the same instant, given in both orders.
     const first = subscription({ productReference: 'first' })
     const second = subscription({ subscriptionReference: 'sub-b', productReference: 'second' })
     expect(summary([second, first]).productReference).toBe('first')
     expect(summary([first, second]).productReference).toBe('first')
   })
 
+  // Scenario: a source that repeats a reference; the answer does not depend on the sort.
   it('lets the first listed decide between two of one reference and one end', () => {
-    // Scenario: a source that repeats a reference; the answer does not depend on the sort.
     const first = subscription({ productReference: 'first' })
     const second = subscription({ productReference: 'second' })
     expect(summary([first, second]).productReference).toBe('first')
     expect(summary([second, first]).productReference).toBe('second')
   })
 
+  // Scenario: the subscription ended and a lifetime purchase gives access.
   it('lets a lifetime purchase decide beside an expired subscription', () => {
-    // Scenario: the subscription ended and a lifetime purchase gives access.
     const ended = subscription({ givesAccess: false, status: 'expired', accessUntil: PAST })
     expect(summary([ended], [purchase()])).toMatchObject({
       status: 'active',
@@ -150,13 +150,13 @@ describe('summarizeSnapshot', () => {
     })
   })
 
+  // Scenario: a grant with no end comes from a subscription record.
   it('counts a subscription with no end as lifetime access', () => {
-    // Scenario: a grant with no end comes from a subscription record.
     expect(summary([subscription({ accessUntil: null })]).hasLifetimeAccess).toBe(true)
   })
 
+  // Scenario: the only record is a lifetime purchase the source says gives no access.
   it('does not count a lifetime purchase that was refunded', () => {
-    // Scenario: the only record is a lifetime purchase the source says gives no access.
     const refunded = purchase({ givesAccess: false, refundedAt: PAST })
     expect(summary([], [refunded])).toMatchObject({
       status: 'unknown',
@@ -165,14 +165,14 @@ describe('summarizeSnapshot', () => {
     })
   })
 
+  // Scenario: a purchase that had an end, which has passed.
   it('lists an ended purchase as expired', () => {
-    // Scenario: a purchase that had an end, which has passed.
     const ended = purchase({ givesAccess: false, accessUntil: PAST })
     expect(summary([], [ended]).status).toBe('expired')
   })
 
+  // Scenario: three purchases without access; two were bought at the same later instant.
   it('lets the latest purchase decide when none gives access, ties by reference', () => {
-    // Scenario: three purchases without access; two were bought at the same later instant.
     const old = purchase({ givesAccess: false, productReference: 'old' })
     const b = purchase({
       purchaseReference: 'buy-c',
@@ -189,15 +189,15 @@ describe('summarizeSnapshot', () => {
     expect(summary([], [old, b, a]).productReference).toBe('first')
   })
 
+  // Scenario: an ended subscription and a refunded purchase.
   it('prefers a subscription over a purchase when neither gives access', () => {
-    // Scenario: an ended subscription and a refunded purchase.
     const ended = subscription({ givesAccess: false, status: 'expired', accessUntil: PAST })
     const refunded = purchase({ givesAccess: false, purchasedAt: NOW })
     expect(summary([ended], [refunded]).productReference).toBe('monthly')
   })
 
+  // Scenario: two ended subscriptions.
   it('takes the latest current period among subscriptions without access', () => {
-    // Scenario: two ended subscriptions.
     const older = subscription({ givesAccess: false, currentPeriodEnd: PAST })
     const newer = subscription({
       subscriptionReference: 'sub-b',
@@ -208,8 +208,8 @@ describe('summarizeSnapshot', () => {
     expect(summary([older, newer]).status).toBe('paused')
   })
 
+  // Scenario: one record's period end does not parse.
   it('reads an unreadable period end as the earliest', () => {
-    // Scenario: one record's period end does not parse.
     const broken = subscription({ givesAccess: false, currentPeriodEnd: 'x', status: 'paused' })
     const readable = subscription({
       subscriptionReference: 'sub-b',
@@ -219,6 +219,7 @@ describe('summarizeSnapshot', () => {
     expect(summary([broken, readable]).status).toBe('on_hold')
   })
 
+  // Scenario: the subscription gives access; only an ending active or trial changes name.
   it.each([
     ['active', 'no', 'will_not_renew'],
     ['trialing', 'no', 'will_not_renew'],
@@ -227,10 +228,10 @@ describe('summarizeSnapshot', () => {
     ['active', 'unknown', 'active'],
     ['in_grace', 'no', 'in_grace']
   ] as const)('lists a %s subscription with willRenew %s as %s', (status, willRenew, listed) => {
-    // Scenario: the subscription gives access; only an ending active or trial changes name.
     expect(summary([subscription({ status, willRenew })]).status).toBe(listed)
   })
 
+  // Scenario: the source says the record gives no access.
   it.each([
     ['on_hold', SOON, 'on_hold'],
     ['paused', PAST, 'paused'],
@@ -241,17 +242,16 @@ describe('summarizeSnapshot', () => {
     ['in_grace', null, 'unknown'],
     ['active', 'x', 'unknown']
   ] as const)('lists a %s record without access until %s as %s', (status, accessUntil, listed) => {
-    // Scenario: the source says the record gives no access.
     expect(summary([subscription({ status, accessUntil, givesAccess: false })]).status).toBe(listed)
   })
 
+  // Scenario: the flag still says yes and the end is exactly the instant.
   it('treats a granted record whose end has come as giving no access', () => {
-    // Scenario: the flag still says yes and the end is exactly the instant.
     expect(summary([subscription({ accessUntil: NOW })]).status).toBe('expired')
   })
 
+  // Scenario: two held entitlements out of order, one ended and one inactive.
   it('lists the held entitlements sorted', () => {
-    // Scenario: two held entitlements out of order, one ended and one inactive.
     const state = (name: string, active: boolean, until: string | null) => ({
       name,
       active,

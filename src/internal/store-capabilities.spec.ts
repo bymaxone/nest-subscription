@@ -8,8 +8,8 @@ import type { SubscriptionStore } from './store.port'
 const method = (): void => undefined
 
 describe('storeCapabilities', () => {
+  // Scenario: only the required port.
   it('reports nothing for a store with no optional method', () => {
-    // Scenario: only the required port.
     expect(storeCapabilities({} as SubscriptionStore)).toStrictEqual({
       accountListing: false,
       statusCounts: false,
@@ -17,12 +17,12 @@ describe('storeCapabilities', () => {
     })
   })
 
+  // Scenario: one optional method at a time.
   it.each([
     ['listAccounts', 'accountListing'],
     ['countAccountsByStatus', 'statusCounts'],
     ['replaceSnapshot', 'conditionalWrite']
   ])('reports %s as %s and nothing else', (name, ability) => {
-    // Scenario: one optional method at a time.
     const found = storeCapabilities({ [name]: method } as unknown as SubscriptionStore)
     expect(Object.entries(found).filter(([, held]) => held)).toStrictEqual([[ability, true]])
   })

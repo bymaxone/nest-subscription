@@ -8,14 +8,15 @@ import { isAccessHeld } from './access'
 const NOW = Date.parse('2026-01-01T00:00:00.000Z')
 
 describe('isAccessHeld', () => {
+  // Scenario: a grant with no end and a clock that cannot say what time it is.
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
     'holds nothing when the instant is %d',
     (instant) => {
-      // Scenario: a grant with no end and a clock that cannot say what time it is.
       expect(isAccessHeld(true, null, instant)).toBe(false)
     }
   )
 
+  // Scenario: each row crosses the flag with the end, including the end equal to the instant.
   it.each([
     ['granted with no end', true, null, true],
     ['granted until one millisecond later', true, '2026-01-01T00:00:00.001Z', true],
@@ -25,7 +26,6 @@ describe('isAccessHeld', () => {
     ['not granted until a later instant', false, '2027-01-01T00:00:00.000Z', false],
     ['granted with an unreadable end', true, 'not-a-date', false]
   ])('decides %s', (_title, granted, until, expected) => {
-    // Scenario: each row crosses the flag with the end, including the end equal to the instant.
     expect(isAccessHeld(granted, until, NOW)).toBe(expected)
   })
 })

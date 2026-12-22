@@ -8,9 +8,9 @@ import { SUBSCRIPTION_ERROR_CODES, SUBSCRIPTION_ERROR_MESSAGES } from './error-c
 describe('SUBSCRIPTION_ERROR_CODES', () => {
   const codes = Object.values(SUBSCRIPTION_ERROR_CODES)
 
+  // Scenario: refused webhook, unknown account, unauthenticated request, entitlement required, no access, source
+  // unavailable, operation not possible, the configuration errors, invalid input, an unreadable store and the three refusals of an admin action and a purchase method without a purchase store.
   it('covers each case the specification names, and no other', () => {
-    // Scenario: refused webhook, unknown account, unauthenticated request, entitlement required, no access, source
-    // unavailable, operation not possible, the configuration errors, invalid input, an unreadable store and the three refusals of an admin action and a purchase method without a purchase store.
     expect(SUBSCRIPTION_ERROR_CODES).toStrictEqual({
       WEBHOOK_REFUSED: 'SUBSCRIPTION_WEBHOOK_REFUSED',
       ACCOUNT_UNKNOWN: 'SUBSCRIPTION_ACCOUNT_UNKNOWN',
@@ -30,25 +30,25 @@ describe('SUBSCRIPTION_ERROR_CODES', () => {
     })
   })
 
+  // Scenario: a code without the prefix could collide with a host's own codes.
   it('starts every code with the one prefix', () => {
-    // Scenario: a code without the prefix could collide with a host's own codes.
     expect(codes.every((code) => code.startsWith('SUBSCRIPTION_'))).toBe(true)
   })
 
+  // Scenario: two names sharing a value would make a host's branch on the code ambiguous.
   it('gives no two entries the same value', () => {
-    // Scenario: two names sharing a value would make a host's branch on the code ambiguous.
     expect(new Set(codes).size).toBe(codes.length)
   })
 
+  // Scenario: a host cannot add or replace a code for every other caller.
   it('is frozen', () => {
-    // Scenario: a host cannot add or replace a code for every other caller.
     expect(Object.isFrozen(SUBSCRIPTION_ERROR_CODES)).toBe(true)
   })
 })
 
 describe('SUBSCRIPTION_ERROR_MESSAGES', () => {
+  // Scenario: the message map is keyed by exactly the catalogue's values.
   it('holds one non-empty message for every code and for no other', () => {
-    // Scenario: the message map is keyed by exactly the catalogue's values.
     const codes = Object.values(SUBSCRIPTION_ERROR_CODES).sort()
     expect(Object.keys(SUBSCRIPTION_ERROR_MESSAGES).sort()).toEqual(codes)
     for (const code of codes) {
@@ -56,14 +56,14 @@ describe('SUBSCRIPTION_ERROR_MESSAGES', () => {
     }
   })
 
+  // Scenario: two codes sharing a message would hide which case a log line describes.
   it('holds a different message for every code', () => {
-    // Scenario: two codes sharing a message would hide which case a log line describes.
     const messages = Object.values(SUBSCRIPTION_ERROR_MESSAGES)
     expect(new Set(messages).size).toBe(messages.length)
   })
 
+  // Scenario: a host cannot rewrite a message for every other caller.
   it('is frozen', () => {
-    // Scenario: a host cannot rewrite a message for every other caller.
     expect(Object.isFrozen(SUBSCRIPTION_ERROR_MESSAGES)).toBe(true)
   })
 })

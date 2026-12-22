@@ -157,40 +157,41 @@ function pathOf(snapshot: unknown): string[] {
 }
 
 describe('isSnapshotFor', () => {
+  // Scenario: a field added to the model must be added to the fixture, which then must be in the
+  // table of wrong values, or this case names the path that is missing.
   it('lists in its table every field the fixture holds, at every depth', () => {
-    // Scenario: a field added to the model must be added to the fixture, which then must be in the
-    // table of wrong values, or this case names the path that is missing.
     const listed = new Set(WRONG.map(([path]) => path))
     expect(pathOf(full()).filter((path) => !listed.has(path))).toEqual([])
   })
 
+  // Scenario: one field has a value of the wrong type or outside its closed set.
   it.each(WRONG)('refuses a snapshot whose %s is %j', (path, wrong) => {
-    // Scenario: one field has a value of the wrong type or outside its closed set.
     expect(isSnapshotFor(withField(path, wrong), TENANTED)).toBe(false)
   })
 
+  // Scenario: the list is sorted, unique and holds the decisive subscription.
   it.each([
     ['two grantors, sorted, with the decisive one among them', ['sub-1', 'sub-2']],
     ['one grantor that is the decisive one', ['sub-1']]
   ])('accepts an entitlement with %s', (_name, grantors) => {
-    // Scenario: the list is sorted, unique and holds the decisive subscription.
     expect(
       isSnapshotFor(withField('entitlements.0.grantingSubscriptionReferences', grantors), TENANTED)
     ).toBe(true)
   })
 
+  // Scenario: a snapshot with no list of purchases, and one of an account with none.
   it('accepts a snapshot with no list of purchases, which reads as none, and one with an empty list', () => {
-    // Scenario: a snapshot with no list of purchases, and one of an account with none.
     const { nonRenewingPurchases: _held, ...without } = full()
     expect(isSnapshotFor(without, TENANTED)).toBe(true)
     expect(isSnapshotFor({ ...full(), nonRenewingPurchases: [] }, TENANTED)).toBe(true)
   })
 
+  // Scenario: the control for the table; the fixture itself fits.
   it('accepts the snapshot with every field present', () => {
-    // Scenario: the control for the table; the fixture itself fits.
     expect(isSnapshotFor(full(), TENANTED)).toBe(true)
   })
 
+  // Scenario: every legitimate shape of a nullable field and of a list.
   it.each([
     [
       'every nullable field null',
@@ -225,12 +226,11 @@ describe('isSnapshotFor', () => {
       () => createEmptySnapshot({ accountId: 'acc-1', tenantId: 'one', source: 's', fetchedAt: T0 })
     ]
   ])('accepts %s', (_name, build) => {
-    // Scenario: every legitimate shape of a nullable field and of a list.
     expect(isSnapshotFor(build(), TENANTED)).toBe(true)
   })
 
+  // Scenario: the optional field is absent, as the library writes it.
   it('accepts a snapshot of an account with no tenant when the tenant is absent', () => {
-    // Scenario: the optional field is absent, as the library writes it.
     const { tenantId: _tenant, ...tenantless } = full()
     expect(isSnapshotFor(tenantless, ACCOUNT)).toBe(true)
     expect(
@@ -241,26 +241,27 @@ describe('isSnapshotFor', () => {
     ).toBe(true)
   })
 
+  // Scenario: a snapshot as a cache or a database would give it back.
   it('accepts a snapshot after a JSON round trip', () => {
-    // Scenario: a snapshot as a cache or a database would give it back.
     expect(isSnapshotFor(JSON.parse(JSON.stringify(full())), TENANTED)).toBe(true)
   })
 
+  // Scenario: values that are not snapshots at all.
   it.each([null, undefined, 'text', 3, [], true])('refuses %j, which is not an object', (value) => {
-    // Scenario: values that are not snapshots at all.
     expect(isSnapshotFor(value, ACCOUNT)).toBe(false)
   })
 
+  // Scenario: the identity is not the account asked for.
   it.each([
     ['another account', { ...full(), accountId: 'other' }, TENANTED],
     ['another tenant', { ...full(), tenantId: 'two' }, TENANTED],
     ['no tenant for a tenanted account', { ...full(), tenantId: undefined }, TENANTED],
     ['a tenant for an account with none', full(), ACCOUNT]
   ])('refuses a snapshot of %s', (_name, snapshot, account) => {
-    // Scenario: the identity is not the account asked for.
     expect(isSnapshotFor(snapshot, account)).toBe(false)
   })
 
+  // Scenario: a string field that holds an instant but not a readable one.
   it.each([
     ['fetchedAt', 'invalid'],
     ['sourceUpdatedAt', 'later'],
@@ -272,7 +273,6 @@ describe('isSnapshotFor', () => {
     ['subscriptions.0.refundedAt', 'never'],
     ['subscriptions.0.currentPeriodEnd', 'end']
   ])('refuses a snapshot whose %s is the text %j', (path, text) => {
-    // Scenario: a string field that holds an instant but not a readable one.
     expect(isSnapshotFor(withField(path, text), TENANTED)).toBe(false)
   })
 
@@ -297,21 +297,21 @@ describe('isSnapshotFor', () => {
         }
       )
 
+    // Scenario: reading one top-level field throws.
     it('answers false for a snapshot whose entitlements getter throws', () => {
-      // Scenario: reading one top-level field throws.
       expect(isSnapshotFor(throwingAt({ ...full() }, 'entitlements'), TENANTED)).toBe(false)
     })
 
+    // Scenario: reading a field of an entitlement throws.
     it('answers false for a snapshot whose nested active getter throws', () => {
-      // Scenario: reading a field of an entitlement throws.
       const entitlement = throwingAt({ ...full().entitlements[0] }, 'active')
       expect(isSnapshotFor({ ...full(), entitlements: [entitlement] }, TENANTED)).toBe(false)
     })
 
+    // Scenario: the value is a proxy that throws when the validator touches it.
     it.each(['get', 'has', 'ownKeys', 'getPrototypeOf'] as const)(
       'answers false for a proxy whose %s trap throws',
       (trap) => {
-        // Scenario: the value is a proxy that throws when the validator touches it.
         expect(isSnapshotFor(proxy(trap), TENANTED)).toBe(false)
         expect(isSnapshotFor({ ...full(), entitlements: [proxy(trap)] }, TENANTED)).toBe(false)
       }

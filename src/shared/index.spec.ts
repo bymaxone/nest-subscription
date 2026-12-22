@@ -14,9 +14,9 @@ import { SubscriptionError, SubscriptionRateLimitError } from './subscription.er
 import * as values from './values'
 
 describe('shared entry point', () => {
+  // Scenario: the entry point is loaded by its relative path; a name exported without its own
+  // test would appear here and fail the case, and a re-export must be the module's own value.
   it('exports exactly the names it promises', () => {
-    // Scenario: the entry point is loaded by its relative path; a name exported without its own
-    // test would appear here and fail the case, and a re-export must be the module's own value.
     expect(Object.keys(entry).sort()).toEqual([
       'ACCOUNT_STATUSES',
       'CHANGE_KINDS',
