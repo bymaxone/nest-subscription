@@ -327,7 +327,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       const result = await store.recordPurchases(ACCOUNT, [{ ...given, status: 'pending' }])
       assert.deepEqual(result, {
         accepted: 0,
-        refused: [{ purchaseId: 'p1', reason: 'status_regressed' }]
+        refused: [{ source: SOURCE, purchaseId: 'p1', reason: 'status_regressed' }]
       })
       const page = await store.listPurchases(ACCOUNT, { limit: 10, cursor: null })
       assert.deepEqual(page.purchases, [given])
@@ -412,7 +412,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       await flip(store, given, MAX_PURCHASE_OCCURRENCES)
       assert.deepEqual(await store.recordPurchases(ACCOUNT, [reversed(given)]), {
         accepted: 0,
-        refused: [{ purchaseId: 'p1', reason: 'occurrence_limit' }]
+        refused: [{ source: SOURCE, purchaseId: 'p1', reason: 'occurrence_limit' }]
       })
     }
   },
@@ -425,7 +425,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       const result = await store.recordPurchases(ACCOUNT, [purchase(`${longest}x`, at(2))])
       assert.deepEqual(result, {
         accepted: 0,
-        refused: [{ purchaseId: `${longest}x`, reason: 'identifier_too_long' }]
+        refused: [{ source: SOURCE, purchaseId: `${longest}x`, reason: 'identifier_too_long' }]
       })
       assert.deepEqual(await idsOf(store, 10), [longest])
     }
@@ -460,11 +460,43 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       assert.deepEqual(result, {
         accepted: 1,
         refused: [
-          { purchaseId: tooLong, reason: 'identifier_too_long' },
-          { purchaseId: control, reason: 'identifier_invalid' }
+          { source: SOURCE, purchaseId: tooLong, reason: 'identifier_too_long' },
+          { source: SOURCE, purchaseId: control, reason: 'identifier_invalid' }
         ]
       })
       assert.deepEqual(await idsOf(store, 10), ['fine'])
+    }
+  },
+  {
+    name: 'names the source of a refused purchase when another source reports the same identifier',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const first = purchase('p1', at(1))
+      const second = purchase('p1', at(2), { source: 'b' })
+      await store.recordPurchases(ACCOUNT, [first, second])
+      const result = await store.recordPurchases(ACCOUNT, [{ ...first, status: 'pending' }, second])
+      assert.deepEqual(result, {
+        accepted: 1,
+        refused: [{ source: SOURCE, purchaseId: 'p1', reason: 'status_regressed' }]
+      })
+      assert.deepEqual(await idsOf(store, 10), ['p1', 'p1'])
+    }
+  },
+  {
+    name: 'keeps one record for an identifier of one source whichever account reports it',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const other = { accountId: 'acct-2' }
+      await store.recordPurchases(ACCOUNT, [purchase('p1', at(1))])
+      assert.equal(await acknowledgeNext(store), true)
+      await store.recordPurchases(other, [purchase('p1', at(1), { accountId: 'acct-2' })])
+      assert.deepEqual(await owedOf(store), [])
+      assert.deepEqual(await idsOf(store, 10), [])
+      const theirs = await store.listPurchases(other, { limit: 10, cursor: null })
+      assert.deepEqual(
+        theirs.purchases.map((one) => one.purchaseId),
+        ['p1']
+      )
     }
   },
   {
