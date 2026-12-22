@@ -23,6 +23,41 @@ describe('resolveAdminOptions', () => {
     expect(resolveAdminOptions(bottom)).toStrictEqual(bottom)
   })
 
+  // Scenario: a default the host did not set follows a lower maximum, and never exceeds the plain default.
+  it.each([
+    [10, 10],
+    [50, 50],
+    [51, 50],
+    [1, 1]
+  ])('sets the default page of a maximum of %i to %i', (maxPageSize, defaultPageSize) => {
+    expect(resolveAdminOptions({ maxPageSize })).toStrictEqual({
+      defaultPageSize,
+      maxPageSize,
+      timeoutMs: 10_000
+    })
+  })
+
+  // Scenario: a maximum that is not a whole number in range is the only option named, because a default the host did not set is never clamped to it.
+  it.each([0, -1, 1.5, '10', Number.NaN, 1001, null])(
+    'names only the maximum when it is %s',
+    (maxPageSize) => {
+      expect(() => resolveAdminOptions({ maxPageSize })).toThrow(
+        expect.objectContaining({
+          code: 'SUBSCRIPTION_CONFIG_INVALID',
+          optionPaths: ['maxPageSize']
+        })
+      )
+    }
+  )
+
+  // Scenario: the host names both pages, so the default it named is the one that applies.
+  it('keeps a default the host set, even when the maximum is lower than the plain default', () => {
+    expect(resolveAdminOptions({ defaultPageSize: 5, maxPageSize: 10 })).toMatchObject({
+      defaultPageSize: 5,
+      maxPageSize: 10
+    })
+  })
+
   it('returns a frozen copy and keeps only its own options', () => {
     // Scenario: the module options also say where the module is registered.
     const resolved = resolveAdminOptions({ global: true, timeoutMs: 5 })
@@ -38,7 +73,16 @@ describe('resolveAdminOptions', () => {
     ['a fraction', { maxPageSize: 10.5 }, ['maxPageSize']],
     ['text', { maxPageSize: '10' }, ['maxPageSize']],
     ['several at once', { maxPageSize: 0, timeoutMs: -1 }, ['maxPageSize', 'timeoutMs']],
-    ['a default above the largest page', { maxPageSize: 10 }, ['defaultPageSize']],
+    [
+      'a default above the largest page',
+      { defaultPageSize: 60, maxPageSize: 50 },
+      ['defaultPageSize']
+    ],
+    [
+      'an invalid default under a lower maximum',
+      { defaultPageSize: 1001, maxPageSize: 10 },
+      ['defaultPageSize']
+    ],
     ['only the value out of range', { maxPageSize: 10, timeoutMs: 0 }, ['timeoutMs']]
   ])('refuses %s', (_name, options, optionPaths) => {
     // Scenario: one or more options out of range.

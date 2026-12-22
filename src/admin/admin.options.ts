@@ -94,7 +94,8 @@ export function auditOf(options: unknown): SubscriptionAdminAudit | null {
 }
 
 /**
- * Resolves the options over their defaults.
+ * Resolves the options over their defaults. A `defaultPageSize` the host did not set follows a
+ * `maxPageSize` below the plain default; one the host set is kept as given.
  *
  * @throws {SubscriptionError} with `SUBSCRIPTION_CONFIG_INVALID` naming every option that is not
  * a whole number from 1 to its ceiling, `defaultPageSize` when it is above `maxPageSize`, and
@@ -114,6 +115,9 @@ export function resolveAdminOptions(options: unknown): ResolvedSubscriptionAdmin
       value <= Number(Reflect.get(CEILINGS, name))
     if (isInRange) Reflect.set(resolved, name, value)
     else offending.push(name)
+  }
+  if (Reflect.get(given, 'defaultPageSize') === undefined) {
+    resolved.defaultPageSize = Math.min(resolved.defaultPageSize, resolved.maxPageSize)
   }
   if (offending.length === 0 && resolved.defaultPageSize > resolved.maxPageSize) {
     offending.push('defaultPageSize')
