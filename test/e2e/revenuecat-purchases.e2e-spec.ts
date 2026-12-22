@@ -128,12 +128,10 @@ describe('the RevenueCat adapter with one-time purchases, through the service', 
     expect(page.purchases).toStrictEqual([])
   })
 
-  it('stores the snapshot and no purchase when the list holds one that names no product', async () => {
-    // Scenario: the source names no product for a purchase; the refresh stores the snapshot and no
-    // purchase, because the whole purchases read fails. This once listed the purchase with an empty
-    // product reference. Changed because a value the source did not send is never invented; the
-    // snapshot read keeps the empty reference, as an entitlement read must not fail over a field it
-    // does not use.
+  it('lists no purchase when the list holds one that names no product, and the refresh still resolves', async () => {
+    // Scenario: the source names no product for a purchase. A value the source did not send is never
+    // invented, so the whole purchases read fails and no purchase is stored. The snapshot read keeps
+    // the empty reference, because an entitlement read must not fail over a field it does not use.
     const service = await boot(LINK)
     const lists = fixtureLists('consumable-purchase')
     const items = (lists.purchases as { items: Record<string, unknown>[] }).items
