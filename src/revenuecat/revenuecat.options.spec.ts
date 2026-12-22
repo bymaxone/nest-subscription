@@ -50,8 +50,8 @@ function refusedPaths(input: unknown): readonly string[] | null {
 const withUserInfo = (userInfo: string): string => `https://${userInfo}@api.example.com`
 
 describe('resolveRevenueCatOptions', () => {
+  // Scenario: only the two required options are given; every other option takes its default.
   it('applies the documented defaults to the minimal options', () => {
-    // Scenario: only the two required options are given; every other option takes its default.
     const resolved = resolveRevenueCatOptions(minimal)
     expect(resolved.baseUrl).toBe(DEFAULT_BASE_URL)
     expect(resolved.baseUrlV1).toBe('https://api.revenuecat.com/v1')
@@ -65,9 +65,9 @@ describe('resolveRevenueCatOptions', () => {
     expect(resolved.onUnidentifiedEvent).toBeNull()
   })
 
+  // Scenario: the largest accepted tolerance, timeout and project length, a key given as a
+  // current value alone, and a logger and a callback, are carried into the resolved options.
   it('keeps every optional option that is valid, at its boundary where it has one', () => {
-    // Scenario: the largest accepted tolerance, timeout and project length, a key given as a
-    // current value alone, and a logger and a callback, are carried into the resolved options.
     const warn = jest.fn()
     const callback = jest.fn()
     const resolved = resolveRevenueCatOptions({
@@ -91,31 +91,31 @@ describe('resolveRevenueCatOptions', () => {
     ).toMatchObject({ signatureToleranceMs: 1, requestTimeoutMs: 1 })
   })
 
+  // Scenario: without a clock the adapter tells the real time; with one it tells the given time.
   it('reads the system time through the default clock and keeps a clock that is given', () => {
-    // Scenario: without a clock the adapter tells the real time; with one it tells the given time.
     const before = Date.now()
     expect(resolveRevenueCatOptions(minimal).clock.now().getTime()).toBeGreaterThanOrEqual(before)
     const given = { now: () => new Date(0) }
     expect(resolveRevenueCatOptions({ ...minimal, clock: given }).clock).toBe(given)
   })
 
+  // Scenario: the default is a recorded fact, so a change to it is a visible one.
   it('holds the default base address at the version 2 address of the facts file', () => {
-    // Scenario: the default is a recorded fact, so a change to it is a visible one.
     expect(DEFAULT_BASE_URL).toBe('https://api.revenuecat.com/v2')
   })
 
+  // Scenario: the documented defaults of the rate limit options.
   it('defaults to three attempts and a ten second cap on the wait when nothing is set', () => {
-    // Scenario: the documented defaults of the rate limit options.
     const resolved = resolveRevenueCatOptions(minimal)
     expect([resolved.rateLimitAttempts, resolved.rateLimitMaxWaitMs]).toStrictEqual([3, 10_000])
     expect([DEFAULT_RATE_LIMIT_ATTEMPTS, DEFAULT_RATE_LIMIT_MAX_WAIT_MS]).toStrictEqual([3, 10_000])
   })
 
+  // Scenario: both ends of each accepted range.
   it.each([
     [1, 0],
     [5, 60_000]
   ])('keeps %s attempts and a wait cap of %s', (rateLimitAttempts, rateLimitMaxWaitMs) => {
-    // Scenario: both ends of each accepted range.
     const wait = (): Promise<void> => Promise.resolve()
     const resolved = resolveRevenueCatOptions({
       ...minimal,
@@ -127,8 +127,8 @@ describe('resolveRevenueCatOptions', () => {
     expect(resolved.wait).toBe(wait)
   })
 
+  // Scenario: the default wait ends when its time has passed, and not before.
   it('waits on a timer of the runtime when no wait is given', async () => {
-    // Scenario: the default wait ends when its time has passed, and not before.
     jest.useFakeTimers()
     try {
       const done = jest.fn()
@@ -142,14 +142,14 @@ describe('resolveRevenueCatOptions', () => {
     }
   })
 
+  // Scenario: RevenueCat warns against sizing the tolerance to its retry window.
   it('keeps the largest tolerance below the retry window of about 80 minutes', () => {
-    // Scenario: RevenueCat warns against sizing the tolerance to its retry window.
     expect(MAX_SIGNATURE_TOLERANCE_MS).toBeLessThan(80 * 60_000)
     expect(DEFAULT_SIGNATURE_TOLERANCE_MS).toBeLessThan(MAX_SIGNATURE_TOLERANCE_MS)
   })
 
+  // Scenario: each secret option is given as a string, a pair and a holder; all become Secrets.
   it('holds the API key and both webhook secrets in a Secret, with the pair of a rotation', () => {
-    // Scenario: each secret option is given as a string, a pair and a holder; all become Secrets.
     const holder = new Secret(SIGNING)
     const resolved = resolveRevenueCatOptions({
       projectId: 'project-1',
@@ -163,8 +163,8 @@ describe('resolveRevenueCatOptions', () => {
     expect(resolved.webhookSigningSecret).toBe(holder)
   })
 
+  // Scenario: the four containment paths, plus the property names, over options holding secrets.
   it('shows no secret in JSON.stringify, a spread, util.inspect with showHidden or the property names of the resolved options', () => {
-    // Scenario: the four containment paths, plus the property names, over options holding secrets.
     const resolved = resolveRevenueCatOptions({
       ...minimal,
       apiKey: { current: KEY, previous: PREVIOUS_KEY },
@@ -186,6 +186,7 @@ describe('resolveRevenueCatOptions', () => {
     expect(JSON.stringify(resolved)).toContain('[Secret]')
   })
 
+  // Scenario: one case per refusal; the error names option paths and nothing a host supplied.
   it.each([
     ['a missing project', { apiKey: KEY }, ['projectId']],
     ['an empty project', { ...minimal, projectId: '' }, ['projectId']],
@@ -259,12 +260,11 @@ describe('resolveRevenueCatOptions', () => {
     ['input that is not an object', 'options', ['options']],
     ['input that is null', null, ['options']]
   ])('refuses %s and names only the option', (_label, input, paths) => {
-    // Scenario: one case per refusal; the error names option paths and nothing a host supplied.
     expect(refusedPaths(input)).toStrictEqual(paths)
   })
 
+  // Scenario: three options are wrong at once; the one error names all three.
   it('names every offending option once, in the order of the rules', () => {
-    // Scenario: three options are wrong at once; the one error names all three.
     expect(refusedPaths({ projectId: '', apiKey: '', requestTimeoutMs: -1 })).toStrictEqual([
       'projectId',
       'apiKey',
@@ -272,8 +272,8 @@ describe('resolveRevenueCatOptions', () => {
     ])
   })
 
+  // Scenario: the options hold sentinel values that are invalid; the message shows none.
   it('carries no supplied value in the refusal of a secret or an address', () => {
-    // Scenario: the options hold sentinel values that are invalid; the message shows none.
     const bad = {
       projectId: 'project-1',
       apiKey: KEY,
@@ -287,6 +287,7 @@ describe('resolveRevenueCatOptions', () => {
   })
 
   describe('baseUrl', () => {
+    // Scenario: HTTPS anywhere, plain HTTP to loopback; trailing slashes are dropped.
     it.each([
       ['https://api.example.com/v2', 'https://api.example.com/v2'],
       ['https://api.example.com/v2/', 'https://api.example.com/v2'],
@@ -298,19 +299,19 @@ describe('resolveRevenueCatOptions', () => {
       ['http://localhost:3000/v2/', 'http://localhost:3000/v2'],
       ['http://[::1]:3000', 'http://[::1]:3000']
     ])('accepts %s and resolves it to %s', (given, resolved) => {
-      // Scenario: HTTPS anywhere, plain HTTP to loopback; trailing slashes are dropped.
       expect(resolveRevenueCatOptions({ ...minimal, baseUrl: given }).baseUrl).toBe(resolved)
     })
 
+    // Scenario: a trailing /v2 becomes /v1; an address without one gets /v1 added.
     it.each([
       ['https://api.example.com/v2', 'https://api.example.com/v1'],
       ['http://127.0.0.1:8080', 'http://127.0.0.1:8080/v1'],
       ['https://proxy.example.com/revenuecat/v2/', 'https://proxy.example.com/revenuecat/v1']
     ])('derives the version 1 address of %s as %s', (given, expected) => {
-      // Scenario: a trailing /v2 becomes /v1; an address without one gets /v1 added.
       expect(resolveRevenueCatOptions({ ...minimal, baseUrl: given }).baseUrlV1).toBe(expected)
     })
 
+    // Scenario: each refused shape names baseUrl and nothing else.
     it.each([
       ['a relative address', '/v2'],
       ['a bare host', 'api.revenuecat.com'],
@@ -327,20 +328,21 @@ describe('resolveRevenueCatOptions', () => {
       ['an empty address', ''],
       ['an address that is not a string', 42]
     ])('refuses %s', (_label, baseUrl) => {
-      // Scenario: each refused shape names baseUrl and nothing else.
       expect(refusedPaths({ ...minimal, baseUrl })).toStrictEqual(['baseUrl'])
     })
   })
 
   describe('webPurchaseLinkBase', () => {
+    // Scenario: the address of a Web Purchase Link, without the App User ID.
     it('accepts an HTTPS link and keeps it as given', () => {
-      // Scenario: the address of a Web Purchase Link, without the App User ID.
       const webPurchaseLinkBase = 'https://pay.rev.cat/token_PLACEHOLDER'
       expect(
         resolveRevenueCatOptions({ ...minimal, webPurchaseLinkBase }).webPurchaseLinkBase
       ).toBe(webPurchaseLinkBase)
     })
 
+    // Scenario: only an HTTPS address that carries nothing else is a link base; the paths named
+    // are the option's alone, and the refused value is not repeated.
     it.each([
       ['plain HTTP to a public host', 'http://pay.rev.cat/token'],
       [
@@ -354,8 +356,6 @@ describe('resolveRevenueCatOptions', () => {
       ['an empty address', ''],
       ['an address that is not a string', 42]
     ])('refuses %s', (_label, webPurchaseLinkBase) => {
-      // Scenario: only an HTTPS address that carries nothing else is a link base; the paths named
-      // are the option's alone, and the refused value is not repeated.
       expect(refusedPaths({ ...minimal, webPurchaseLinkBase })).toStrictEqual([
         'webPurchaseLinkBase'
       ])
@@ -363,6 +363,7 @@ describe('resolveRevenueCatOptions', () => {
   })
 
   describe('sandbox in production', () => {
+    // Scenario: enabling sandbox access in production needs the second, separate option (SEC07).
     it.each([
       ['sandbox allowed outside production', { allowSandbox: true, isProduction: false }, null],
       [
@@ -382,13 +383,12 @@ describe('resolveRevenueCatOptions', () => {
         ['confirmSandboxInProduction']
       ]
     ])('%s', (_label, options, paths) => {
-      // Scenario: enabling sandbox access in production needs the second, separate option (SEC07).
       expect(refusedPaths({ ...minimal, ...options })).toStrictEqual(paths)
     })
   })
 
+  // Scenario: the default delegates to the runtime's fetch at call time; a given one is kept.
   it('uses the global fetch by default and the given one when set', async () => {
-    // Scenario: the default delegates to the runtime's fetch at call time; a given one is kept.
     const given = jest.fn()
     expect(resolveRevenueCatOptions({ ...minimal, fetch: given }).fetch).toBe(given)
     const spy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
@@ -397,8 +397,8 @@ describe('resolveRevenueCatOptions', () => {
     expect(spy).toHaveBeenCalledWith('http://127.0.0.1:1/x', { method: 'GET' })
   })
 
+  // Scenario: a refused set of options calls no host function.
   it('reads the options before any callback is called or any secret revealed', () => {
-    // Scenario: a refused set of options calls no host function.
     const warn = jest.fn()
     const callback = jest.fn()
     refusedPaths({ ...minimal, projectId: '', logger: { warn }, onUnidentifiedEvent: callback })
@@ -408,13 +408,13 @@ describe('resolveRevenueCatOptions', () => {
 })
 
 describe('resolveRevenueCatOptions: apiKeyV1', () => {
+  // Scenario: the option is optional and absent by default.
   it('holds no version 1 key when none is given', () => {
-    // Scenario: the option is optional and absent by default.
     expect(resolveRevenueCatOptions(minimal).apiKeyV1).toBeNull()
   })
 
+  // Scenario: the same shapes as apiKey, held in a Secret.
   it('holds a single key and a rotation pair of the version 1 key as secrets', () => {
-    // Scenario: the same shapes as apiKey, held in a Secret.
     const single = resolveRevenueCatOptions({ ...minimal, apiKeyV1: 'v1-key' })
     expect(single.apiKeyV1).toBeInstanceOf(Secret)
     expect(single.apiKeyV1?.candidates()).toStrictEqual(['v1-key'])
@@ -425,13 +425,13 @@ describe('resolveRevenueCatOptions: apiKeyV1', () => {
     expect(pair.apiKeyV1?.candidates()).toStrictEqual(['v1-key', 'v1-old'])
   })
 
+  // Scenario: the shape rules of apiKey apply to apiKeyV1.
   it.each([
     ['an empty key', ''],
     ['a pair with an empty previous', { current: 'v1-key', previous: '' }],
     ['a pair with no current', { previous: 'v1-key' }],
     ['a number', 12]
   ])('refuses %s as apiKeyV1, naming only that option', (_label, apiKeyV1) => {
-    // Scenario: the shape rules of apiKey apply to apiKeyV1.
     expect(refusedPaths({ ...minimal, apiKeyV1 })).toStrictEqual(['apiKeyV1'])
   })
 })

@@ -50,6 +50,24 @@ describe('resolveAdminOptions', () => {
     }
   )
 
+  // Scenario: an explicit undefined is the same as not setting the default, so it follows a lower maximum.
+  it('treats an explicit undefined default as not set', () => {
+    expect(resolveAdminOptions({ defaultPageSize: undefined, maxPageSize: 10 })).toMatchObject({
+      defaultPageSize: 10,
+      maxPageSize: 10
+    })
+  })
+
+  // Scenario: an explicit null is a value that is not a whole number in range, so it is refused by name.
+  it('refuses an explicit null default naming it', () => {
+    expect(() => resolveAdminOptions({ defaultPageSize: null, maxPageSize: 10 })).toThrow(
+      expect.objectContaining({
+        code: 'SUBSCRIPTION_CONFIG_INVALID',
+        optionPaths: ['defaultPageSize']
+      })
+    )
+  })
+
   // Scenario: the host names both pages, so the default it named is the one that applies.
   it('keeps a default the host set, even when the maximum is lower than the plain default', () => {
     expect(resolveAdminOptions({ defaultPageSize: 5, maxPageSize: 10 })).toMatchObject({

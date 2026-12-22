@@ -38,8 +38,8 @@ function input(): GrantedRecords {
 }
 
 describe('applySandboxFilter', () => {
+  // Scenario: the default configuration; RevenueCat reports both as giving access.
   it('removes the access and the grants of a sandbox record and keeps the production record', () => {
-    // Scenario: the default configuration; RevenueCat reports both as giving access.
     const result = applySandboxFilter(input(), false)
     expect(result.records.map((r) => [r.subscriptionReference, r.givesAccess])).toStrictEqual([
       ['prod', true],
@@ -48,22 +48,22 @@ describe('applySandboxFilter', () => {
     expect([...result.grants.entries()]).toStrictEqual([['prod', ['premium']]])
   })
 
+  // Scenario: the host turned sandbox access on; nothing is removed.
   it('returns the input as it is when sandbox access is enabled', () => {
-    // Scenario: the host turned sandbox access on; nothing is removed.
     const given = input()
     expect(applySandboxFilter(given, true)).toBe(given)
   })
 
+  // Scenario: the filter is pure; a copy taken before is equal to the input after.
   it('changes neither the records nor the grants it was given', () => {
-    // Scenario: the filter is pure; a copy taken before is equal to the input after.
     const given = input()
     const before = structuredClone({ records: given.records, grants: [...given.grants] })
     applySandboxFilter(given, false)
     expect({ records: given.records, grants: [...given.grants] }).toStrictEqual(before)
   })
 
+  // Scenario: only the access flag changes, so the host can still see the purchase.
   it('keeps the rest of a sandbox record as it was', () => {
-    // Scenario: only the access flag changes, so the host can still see the purchase.
     const result = applySandboxFilter(input(), false)
     expect(result.records[1]).toStrictEqual({ ...record('sbx', 'sandbox'), givesAccess: false })
   })

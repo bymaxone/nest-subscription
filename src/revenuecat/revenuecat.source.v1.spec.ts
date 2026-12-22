@@ -49,8 +49,8 @@ const SUBSCRIPTION: ManagedRecord = { kind: 'subscription', record: subscription
 const PURCHASE: ManagedRecord = { kind: 'purchase', record: purchaseOf() }
 
 describe('revenueCatSource with and without apiKeyV1', () => {
+  // Scenario: exactly those two pairs lose the operation; extend and the subscription refund stay.
   it('answers Google Play stop renewal and Google Play purchase refund as not possible without apiKeyV1', async () => {
-    // Scenario: exactly those two pairs lose the operation; extend and the subscription refund stay.
     const { source } = adapter()
     expect((await source.capabilities(ACCOUNT, SUBSCRIPTION)).operations).toStrictEqual([
       'extend',
@@ -59,8 +59,8 @@ describe('revenueCatSource with and without apiKeyV1', () => {
     expect((await source.capabilities(ACCOUNT, PURCHASE)).operations).toStrictEqual([])
   })
 
+  // Scenario: with a version 1 key the full Google Play column of Appendix A.4 holds.
   it('answers the same two pairs as possible with apiKeyV1', async () => {
-    // Scenario: with a version 1 key the full Google Play column of Appendix A.4 holds.
     const { source } = adapter({ apiKeyV1: V1_KEY })
     expect((await source.capabilities(ACCOUNT, SUBSCRIPTION)).operations).toStrictEqual([
       'stop_renewal',
@@ -70,8 +70,8 @@ describe('revenueCatSource with and without apiKeyV1', () => {
     expect((await source.capabilities(ACCOUNT, PURCHASE)).operations).toStrictEqual(['refund'])
   })
 
+  // Scenario: the person must act, and nothing reaches the source.
   it('makes no request and returns the management reference for the two operations without apiKeyV1', async () => {
-    // Scenario: the person must act, and nothing reaches the source.
     const { source, seen } = adapter()
     expect(await source.stopRenewal(ACCOUNT, subscriptionOf())).toStrictEqual({
       outcome: 'customer_action_required',
@@ -84,8 +84,8 @@ describe('revenueCatSource with and without apiKeyV1', () => {
     expect(seen).toHaveLength(0)
   })
 
+  // Scenario: both version 1 operations run; each request carries the key of its own version.
   it('sends the version 1 key to version 1 and the version 2 key to every version 2 request', async () => {
-    // Scenario: both version 1 operations run; each request carries the key of its own version.
     const { source, seen } = adapter({ apiKeyV1: V1_KEY })
     await source.stopRenewal(ACCOUNT, subscriptionOf())
     await source.refund?.(ACCOUNT, PURCHASE)
@@ -101,8 +101,8 @@ describe('revenueCatSource with and without apiKeyV1', () => {
     expect(seen.map((request) => request.authorization)).not.toContain(undefined)
   })
 
+  // Scenario: a rotation pair holds a current key; it is the one that is sent.
   it('sends the version 1 key, not the version 2 key, when a rotation pair is given', async () => {
-    // Scenario: a rotation pair holds a current key; it is the one that is sent.
     const { source, seen } = adapter({ apiKeyV1: { current: V1_KEY, previous: 'sentinel-old-v1' } })
     await source.stopRenewal(ACCOUNT, subscriptionOf())
     const v1 = seen.filter((request) => request.url.includes('/v1/'))

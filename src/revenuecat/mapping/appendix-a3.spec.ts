@@ -80,13 +80,13 @@ describe('Appendix A.3 and the mapping tables', () => {
   const tables = readTables()
   const text = appendixA3()
 
+  // Scenario: a row edited in one place and not the other fails here.
   it('has a status table in the specification that equals the data file', () => {
-    // Scenario: a row edited in one place and not the other fails here.
     expect(tableOf(specStatusPairs(text))).toStrictEqual(tables.status)
   })
 
+  // Scenario: the sentence lists four renewal statuses; the others map to `unknown`.
   it('has a renewal sentence in the specification that equals the data file', () => {
-    // Scenario: the sentence lists four renewal statuses; the others map to `unknown`.
     const sentence = sentenceStarting(text, 'Renewal status maps to will renew:')
     const body =
       sentence.replace('Renewal status maps to will renew:', '').split(', the others')[0] ?? ''
@@ -97,30 +97,30 @@ describe('Appendix A.3 and the mapping tables', () => {
     expect(tableOf(listed)).toStrictEqual(tables.renewal)
   })
 
+  // Scenario: the sentence lists the stores of each origin; every other value is `other`.
   it('has a store sentence in the specification that equals the data file', () => {
-    // Scenario: the sentence lists the stores of each origin; every other value is `other`.
     const sentence = sentenceStarting(text, 'Store maps to origin:')
     const body = sentence.replace('Store maps to origin:', '').split('; every other value')[0] ?? ''
     expect(tableOf(specClausePairs(body))).toStrictEqual(tables.store)
   })
 
+  // Scenario: the fallbacks of the data file are the ones the specification states.
   it('names, in the specification, what a value no row lists maps to', () => {
-    // Scenario: the fallbacks of the data file are the ones the specification states.
     expect(text).toContain('| `incomplete`, `unknown` | `unknown`')
     expect(text).toContain('the others to `unknown`')
     expect(text).toContain('every other value to `other`')
     expect(tables.unlisted).toStrictEqual({ status: 'unknown', renewal: 'unknown', store: 'other' })
   })
 
+  // Scenario: the code cannot drift from the data without this failing.
   it('has tables in code that equal the data file', () => {
-    // Scenario: the code cannot drift from the data without this failing.
     expect(Object.fromEntries(STATUS_TABLE)).toStrictEqual(tables.status)
     expect(Object.fromEntries(RENEWAL_TABLE)).toStrictEqual(tables.renewal)
     expect(Object.fromEntries(ORIGIN_TABLE)).toStrictEqual(tables.store)
   })
 
+  // Scenario: every target of every row is a member of the model's set.
   it('maps into the closed sets of the model only', () => {
-    // Scenario: every target of every row is a member of the model's set.
     expect(
       Object.values(tables.status).every((v) => SUBSCRIPTION_STATUSES.some((s) => s === v))
     ).toBe(true)
@@ -132,16 +132,17 @@ describe('Appendix A.3 and the mapping tables', () => {
     ).toBe(true)
   })
 
+  // Scenario: one case per row of the renewal table.
   it.each(Object.entries(tables.renewal))('maps the renewal status %s to %s', (from, to) => {
-    // Scenario: one case per row of the renewal table.
     expect(mapWillRenew(from)).toBe(to)
   })
 
+  // Scenario: one case per row of the store table.
   it.each(Object.entries(tables.store))('maps the store %s to %s', (from, to) => {
-    // Scenario: one case per row of the store table.
     expect(mapOrigin(from)).toBe(to)
   })
 
+  // Scenario: values the table does not list, including names an object would inherit.
   it.each([
     'requires_price_increase_consent',
     'has_already_renewed',
@@ -152,10 +153,10 @@ describe('Appendix A.3 and the mapping tables', () => {
     'constructor',
     'toString'
   ])('maps the renewal status %j, which no row lists, to the fallback', (from) => {
-    // Scenario: values the table does not list, including names an object would inherit.
     expect(mapWillRenew(from)).toBe(tables.unlisted.renewal)
   })
 
+  // Scenario: stores the table does not list, including names an object would inherit.
   it.each([
     'amazon',
     'external',
@@ -168,34 +169,33 @@ describe('Appendix A.3 and the mapping tables', () => {
     '__proto__',
     'constructor'
   ])('maps the store %j, which no row lists, to the fallback', (from) => {
-    // Scenario: stores the table does not list, including names an object would inherit.
     expect(mapOrigin(from)).toBe(tables.unlisted.store)
   })
 
+  // Scenario: a response with a field of the wrong type is read as unknown, never thrown on.
   it.each([undefined, null, 1, true, {}, []])(
     'maps the value %j that is not a string to the fallbacks',
     (value) => {
-      // Scenario: a response with a field of the wrong type is read as unknown, never thrown on.
       expect(mapWillRenew(value)).toBe(tables.unlisted.renewal)
       expect(mapOrigin(value)).toBe(tables.unlisted.store)
       expect(mapStatus(value, true)).toBe(tables.unlisted.status)
     }
   )
 
+  // Scenario: only a billing issue follows the flag; every other row is the table's.
   it.each([...Object.entries(tables.status).filter(([from]) => !from.startsWith('in_'))])(
     'maps the status %s to %s whatever the access flag says',
     (from, to) => {
-      // Scenario: only a billing issue follows the flag; every other row is the table's.
       for (const flag of [true, false, undefined, 'yes']) {
         expect(mapStatus(from, flag)).toBe(to)
       }
     }
   )
 
+  // Scenario: an unlisted status is unknown; the access flag does not rescue it into a status.
   it.each(['something_new', '', 'ACTIVE', '__proto__', 'constructor'])(
     'maps the status %j, which no row lists, to the fallback with either flag',
     (from) => {
-      // Scenario: an unlisted status is unknown; the access flag does not rescue it into a status.
       expect(mapStatus(from, true)).toBe(tables.unlisted.status)
       expect(mapStatus(from, false)).toBe(tables.unlisted.status)
     }

@@ -9,8 +9,8 @@ import { writeWarning } from './write-warning'
 const ENTRY = { event: SUBSCRIPTION_LOG_CODES.EVENT_PURGE_FAILED, message: 'A warning.' }
 
 describe('writeWarning', () => {
+  // Scenario: a class logger reads its own state inside `warn`.
   it('hands the entry to the logger, with the logger as the receiver', () => {
-    // Scenario: a class logger reads its own state inside `warn`.
     const logger = {
       seen: [] as unknown[],
       warn(entry: unknown): void {
@@ -21,19 +21,21 @@ describe('writeWarning', () => {
     expect(logger.seen).toStrictEqual([ENTRY])
   })
 
+  // Scenario: no logger was given.
   it.each([null, undefined])('does nothing without a logger (%s)', (logger) => {
-    // Scenario: no logger was given.
     expect(() => writeWarning(logger, ENTRY)).not.toThrow()
   })
 
+  // Scenario: the logger raises while it is called.
   it('contains a logger that throws', () => {
-    // Scenario: the logger raises while it is called.
     const warn = (): void => {
       throw new Error('logger broke')
     }
     expect(() => writeWarning({ warn }, ENTRY)).not.toThrow()
   })
 
+  // Scenario: an async `warn` fits the `void` signature; an unhandled rejection would end the
+  // process. The thenable records that someone listened to it.
   it.each([
     [
       'a thenable that rejects',
@@ -48,8 +50,6 @@ describe('writeWarning', () => {
       })
     ]
   ])('handles %s', async (_name, then) => {
-    // Scenario: an async `warn` fits the `void` signature; an unhandled rejection would end the
-    // process. The thenable records that someone listened to it.
     writeWarning({ warn: () => ({ then }) }, ENTRY)
     await new Promise((resolve) => setImmediate(resolve))
     expect(then).toHaveBeenCalledTimes(1)

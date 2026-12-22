@@ -57,8 +57,8 @@ function storm(pages: number): {
 const ACCOUNT = { accountId: 'acc-1' }
 
 describe('readRevenueCatAccount under a rate limit storm', () => {
+  // Scenario: every page of the longest list is limited once and asks for one second.
   it('gives a long read up once its pauses add up to the longest one wait', async () => {
-    // Scenario: every page of the longest list is limited once and asks for one second.
     const run = storm(MAX_PAGES)
     await expect(readRevenueCatAccount(run.context, ACCOUNT)).rejects.toBeInstanceOf(
       SubscriptionRateLimitError
@@ -67,8 +67,8 @@ describe('readRevenueCatAccount under a rate limit storm', () => {
     expect(run.requests()).toBe(21)
   })
 
+  // Scenario: two reads of one client, each pausing for more than half of the total.
   it('gives every read its own total', async () => {
-    // Scenario: two reads of one client, each pausing for more than half of the total.
     const run = storm(6)
     await readRevenueCatAccount(run.context, ACCOUNT)
     const first = run.waits.length
