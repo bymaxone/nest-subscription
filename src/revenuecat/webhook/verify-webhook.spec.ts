@@ -43,12 +43,12 @@ const request = (
 })
 
 describe('an empty body', () => {
+  // Scenario: no bytes arrived, with a right header and a signature made over nothing.
   it.each([
     ['the header only', { webhookAuthorization: HEADER }],
     ['the signature only', { webhookSigningSecret: SIGNING }],
     ['both', { webhookAuthorization: HEADER, webhookSigningSecret: SIGNING }]
   ])('is refused with %s, although every configured check would pass', (_name, methods) => {
-    // Scenario: no bytes arrived, with a right header and a signature made over nothing.
     const signature = `t=${String(T)},v1=${createHmac('sha256', SIGNING)
       .update(`${String(T)}.`)
       .digest('hex')}`
@@ -63,6 +63,7 @@ describe('an empty body', () => {
 describe('isAuthentic', () => {
   const both = { webhookAuthorization: HEADER, webhookSigningSecret: SIGNING }
 
+  // Scenario: every configured method must pass, and with no method configured nothing does.
   it.each([
     [
       'header only configured, header right',
@@ -123,12 +124,11 @@ describe('isAuthentic', () => {
       { authorization: HEADER, 'x-revenuecat-webhook-signature': SIGNATURE }
     ]
   ])('with %s the request is authentic: %s', (_label, expected, methods, headers) => {
-    // Scenario: every configured method must pass, and with no method configured nothing does.
     expect(isAuthentic(optionsWith(methods), request(headers))).toBe(expected)
   })
 
+  // Scenario: the same signature is fresh at one time and stale at another, by the tolerance set.
   it('uses the injected clock and the configured tolerance for the signature', () => {
-    // Scenario: the same signature is fresh at one time and stale at another, by the tolerance set.
     const at = (nowMs: number, tolerance: number): boolean =>
       isAuthentic(
         optionsWith({
@@ -143,18 +143,19 @@ describe('isAuthentic', () => {
     expect(at(T * 1000 + 60_001, 120_000)).toBe(true)
   })
 
+  // Scenario: the port promises well-formed requests; a host that breaks the promise gets a refusal.
   it.each([
     ['a body that is a string', { rawBody: 'text', headers: { authorization: HEADER } }],
     ['a body that is undefined', { rawBody: undefined, headers: { authorization: HEADER } }],
     ['headers that are null', { rawBody: BODY, headers: null }],
     ['headers that are undefined', { rawBody: BODY, headers: undefined }]
   ])('refuses a request with %s without throwing', (_label, malformed) => {
-    // Scenario: the port promises well-formed requests; a host that breaks the promise gets a refusal.
     const options = optionsWith({ webhookAuthorization: HEADER })
     expect(() => isAuthentic(options, malformed)).not.toThrow()
     expect(isAuthentic(options, malformed)).toBe(false)
   })
 
+  // Scenario: the shape is checked first, so a malformed request costs no check at all.
   it.each([
     null,
     undefined,
@@ -165,21 +166,20 @@ describe('isAuthentic', () => {
     { rawBody: BODY, headers: 'text' },
     { rawBody: BODY }
   ])('refuses the malformed request %j before it reads the clock', (value) => {
-    // Scenario: the shape is checked first, so a malformed request costs no check at all.
     const clock = jest.fn(() => new Date(T * 1000))
     const options = optionsWith({ webhookSigningSecret: SIGNING, clock: { now: clock } })
     expect(isAuthentic(options, value)).toBe(false)
     expect(clock).toHaveBeenCalledTimes(0)
   })
 
+  // Scenario: something that is not an object at all is not a request.
   it.each([null, undefined, 'text', 5])('refuses the value %j given as a request', (value) => {
-    // Scenario: something that is not an object at all is not a request.
     const options = optionsWith({ webhookAuthorization: HEADER })
     expect(isAuthentic(options, value)).toBe(false)
   })
 
+  // Scenario: the clock throws; the request is refused.
   it('refuses, and does not throw, when a check itself fails', () => {
-    // Scenario: the clock throws; the request is refused.
     const options = optionsWith({
       webhookSigningSecret: SIGNING,
       clock: {
@@ -193,8 +193,8 @@ describe('isAuthentic', () => {
     )
   })
 
+  // Scenario: a wrong header does not skip the signature check.
   it('checks both configured methods even when the first fails', () => {
-    // Scenario: a wrong header does not skip the signature check.
     const clock = jest.fn(() => new Date(T * 1000))
     const options = optionsWith({
       webhookAuthorization: HEADER,
@@ -212,14 +212,15 @@ describe('isAuthentic', () => {
 })
 
 describe('REFUSED', () => {
+  // Scenario: SEC03: every refusal returned by the adapter is this value, which holds no reason.
   it('is one frozen value that says refused and nothing else', () => {
-    // Scenario: SEC03: every refusal returned by the adapter is this value, which holds no reason.
     expect(REFUSED).toStrictEqual({ accepted: false })
     expect(Object.isFrozen(REFUSED)).toBe(true)
   })
 })
 
 describe('reportWeakMethod', () => {
+  // Scenario: FR12: the weaker method is allowed and reported, once, through the injected logger.
   it.each([
     ['only the header is configured', { webhookAuthorization: HEADER }, 1],
     [
@@ -230,27 +231,26 @@ describe('reportWeakMethod', () => {
     ['only the signature is configured', { webhookSigningSecret: SIGNING }, 0],
     ['neither is configured', {}, 0]
   ])('writes the report %s times when %s', (_label, extra, expected) => {
-    // Scenario: FR12: the weaker method is allowed and reported, once, through the injected logger.
     const warn = jest.fn()
     reportWeakMethod(optionsWith({ ...extra, logger: { warn } }))
     expect(warn).toHaveBeenCalledTimes(expected)
     if (expected > 0) expect(warn).toHaveBeenCalledWith(HEADER_ONLY_ENTRY)
   })
 
+  // Scenario: the sentence the host reads in its log, written out.
   it('words the report so that the host knows which setting adds the signature check', () => {
-    // Scenario: the sentence the host reads in its log, written out.
     expect(HEADER_ONLY_WARNING).toBe(
       'RevenueCat webhooks are verified by the static authorization header only; configure the signing secret to verify the HMAC signature as well.'
     )
   })
 
+  // Scenario: no logger was given.
   it('writes nothing, and does not fail, without a logger', () => {
-    // Scenario: no logger was given.
     expect(() => reportWeakMethod(optionsWith({ webhookAuthorization: HEADER }))).not.toThrow()
   })
 
+  // Scenario: a logger that throws must not stop the adapter from starting.
   it('does not fail when the logger does', () => {
-    // Scenario: a logger that throws must not stop the adapter from starting.
     const logger = {
       warn: () => {
         throw new Error('logger failed')
@@ -261,8 +261,8 @@ describe('reportWeakMethod', () => {
     ).not.toThrow()
   })
 
+  // Scenario: an async `warn` that rejects must not end the process at boot.
   it('handles the rejection of a logger that returns a promise', async () => {
-    // Scenario: an async `warn` that rejects must not end the process at boot.
     const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
       reject(new Error('logger rejected'))
     })
@@ -273,8 +273,8 @@ describe('reportWeakMethod', () => {
     expect(then).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the line is fixed text.
   it('writes a line that holds no secret', () => {
-    // Scenario: the line is fixed text.
     expect(HEADER_ONLY_WARNING).not.toContain(HEADER)
     expect(new Secret(HEADER).matches(HEADER_ONLY_WARNING)).toBe(false)
   })

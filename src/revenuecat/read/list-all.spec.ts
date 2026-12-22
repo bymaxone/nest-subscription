@@ -37,9 +37,9 @@ function cursorOf(url: string | undefined): string | null {
 }
 
 describe('listAll', () => {
+  // Scenario: the page names its own cursor, which differs from the item's field; it wins, and
+  // the next request is built from the base address, not from the next_page address.
   it('takes the cursor from the query of next_page, not from the last item', async () => {
-    // Scenario: the page names its own cursor, which differs from the item's field; it wins, and
-    // the next request is built from the base address, not from the next_page address.
     const { http, urls } = scripted([
       {
         items: [{ entitlement_id: 'item-field' }],
@@ -54,8 +54,8 @@ describe('listAll', () => {
     ])
   })
 
+  // Scenario: a next_page with no query still lets the list continue from the last item.
   it('falls back to the cursor field of the last item when next_page has no cursor', async () => {
-    // Scenario: a next_page with no query still lets the list continue from the last item.
     const { http, urls } = scripted([
       { items: [{ id: 'a' }, { id: 'b' }], next_page: 'https://elsewhere.invalid/v2/x' },
       { items: [], next_page: null }
@@ -64,8 +64,8 @@ describe('listAll', () => {
     expect(cursorOf(urls[1])).toBe('b')
   })
 
+  // Scenario: an empty page that still names a next page carries its cursor in the address.
   it('continues from next_page when the page has no items', async () => {
-    // Scenario: an empty page that still names a next page carries its cursor in the address.
     const { http, urls } = scripted([
       { items: [], next_page: '/v2/x?starting_after=resume' },
       { items: [{ id: 'z' }], next_page: null }
@@ -74,24 +74,24 @@ describe('listAll', () => {
     expect(cursorOf(urls[1])).toBe('resume')
   })
 
+  // Scenario: next_page has no cursor and the last item lacks the cursor field.
   it('fails as unavailable when no cursor can be found for a further page', async () => {
-    // Scenario: next_page has no cursor and the last item lacks the cursor field.
     const { http } = scripted([{ items: [{ other: 1 }], next_page: '/v2/x' }])
     await expect(listAll(http, '/path', 'id')).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
     })
   })
 
+  // Scenario: an answer that is no list envelope ends the read as a failure.
   it('fails as unavailable when a later page is not a list', async () => {
-    // Scenario: an answer that is no list envelope ends the read as a failure.
     const { http } = scripted([{ items: [{ id: 'a' }], next_page: '/v2/x?starting_after=a' }, 'no'])
     await expect(listAll(http, '/path', 'id')).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
     })
   })
 
+  // Scenario: a list that never ends is refused rather than read without limit.
   it('fails as unavailable when the list runs past the page bound', async () => {
-    // Scenario: a list that never ends is refused rather than read without limit.
     const page = { items: [{ id: 'a' }], next_page: '/v2/x?starting_after=a' }
     const { http, urls } = scripted(Array.from({ length: MAX_PAGES + 1 }, () => page))
     await expect(listAll(http, '/path', 'id')).rejects.toMatchObject({

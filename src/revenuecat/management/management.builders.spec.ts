@@ -123,8 +123,8 @@ export function purchaseOf(
 const own = expect.getState().testPath === __filename ? describe : (): void => undefined
 
 own('management builders', () => {
+  // Scenario: a read and a write through the two clients are recorded with their bodies.
   it('records each request and tells the writes from the reads', async () => {
-    // Scenario: a read and a write through the two clients are recorded with their bodies.
     const { context, calls, writes } = stubbed(() => ok({ done: true }))
     await context.http.get('/a')
     await context.httpV1?.post('/b', { x: 1 })
@@ -137,8 +137,8 @@ own('management builders', () => {
     expect(writes()).toHaveLength(2)
   })
 
+  // Scenario: a failure answer carries a status only.
   it('answers a status with an empty body when none is given', async () => {
-    // Scenario: a failure answer carries a status only.
     const { context } = stubbed(() => ({ status: 500 }))
     await expect(context.http.get('/a')).rejects.toBeInstanceOf(Error)
   })

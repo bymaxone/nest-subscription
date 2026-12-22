@@ -30,9 +30,9 @@ function reading(store: string, identifier: string | null = 'store-sub-1'): Resp
 }
 
 describe('stopRenewalAt', () => {
+  // Scenario: the identifier is read from the source and the cancel goes to version 1, with the
+  // App User ID and the store identifier encoded into the path.
   it('makes exactly one version 1 write for a Google Play subscription, with no body', async () => {
-    // Scenario: the identifier is read from the source and the cancel goes to version 1, with the
-    // App User ID and the store identifier encoded into the path.
     const { context, calls, writes } = stubbed(reading('play_store'))
     expect(await stopRenewalAt(context, ACCOUNT, subscriptionOf())).toStrictEqual({
       outcome: 'accepted'
@@ -47,8 +47,8 @@ describe('stopRenewalAt', () => {
     expect(calls.filter((call) => call.url.startsWith('https://rc.test/v2'))).toHaveLength(1)
   })
 
+  // Scenario: the store is rc_billing; the cancel goes to the subscription's action path.
   it('makes exactly one version 2 write for RevenueCat web billing', async () => {
-    // Scenario: the store is rc_billing; the cancel goes to the subscription's action path.
     const { context, writes } = stubbed(reading('rc_billing'))
     await stopRenewalAt(context, ACCOUNT, subscriptionOf({ origin: 'web' }))
     expect(writes().map((call) => `${call.method} ${call.url}`)).toStrictEqual([
@@ -56,6 +56,7 @@ describe('stopRenewalAt', () => {
     ])
   })
 
+  // Scenario: not possible from a server; at most the store is read.
   it.each([
     ['an App Store subscription', subscriptionOf({ origin: 'app_store' }), 'unused', 0],
     ['a Stripe subscription tracked by RevenueCat', subscriptionOf({ origin: 'web' }), 'stripe', 1],
@@ -63,7 +64,6 @@ describe('stopRenewalAt', () => {
   ])(
     'makes no write for %s and returns the management reference',
     async (_label, record, store, reads) => {
-      // Scenario: not possible from a server; at most the store is read.
       const { context, calls, writes } = stubbed(reading(store))
       expect(await stopRenewalAt(context, ACCOUNT, record)).toStrictEqual({
         outcome: 'customer_action_required',
@@ -74,8 +74,8 @@ describe('stopRenewalAt', () => {
     }
   )
 
+  // Scenario: the read has no store_subscription_identifier, so no cancel can be addressed.
   it('fails as unavailable, with no store identifier, when a Google Play subscription names none', async () => {
-    // Scenario: the read has no store_subscription_identifier, so no cancel can be addressed.
     const { context, writes } = stubbed(reading('play_store', null))
     await expect(stopRenewalAt(context, ACCOUNT, subscriptionOf())).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
@@ -83,13 +83,13 @@ describe('stopRenewalAt', () => {
     expect(writes()).toHaveLength(0)
   })
 
+  // Scenario: the operation is refused (409 then 404); the failure is the fixed one.
   it.each([
     ['version 1', 'play_store', 'play_store'],
     ['version 2', 'web', 'rc_billing']
   ] as const)(
     'turns a 4xx of the %s operation into a typed failure with no body, key or identifier',
     async (_label, origin, store) => {
-      // Scenario: the operation is refused (409 then 404); the failure is the fixed one.
       for (const status of [409, 404]) {
         const { context } = stubbed((call) =>
           call.method === 'GET'
@@ -116,8 +116,8 @@ describe('stopRenewalAt', () => {
 })
 
 describe('stopRenewalAt without a version 1 key', () => {
+  // Scenario: Google Play stop renewal exists only in version 1.
   it('makes no request for a Google Play subscription and returns the management reference', async () => {
-    // Scenario: Google Play stop renewal exists only in version 1.
     const { context, calls } = stubbed(reading('play_store'), false)
     expect(await stopRenewalAt(context, ACCOUNT, subscriptionOf())).toStrictEqual({
       outcome: 'customer_action_required',
@@ -126,8 +126,8 @@ describe('stopRenewalAt without a version 1 key', () => {
     expect(calls).toHaveLength(0)
   })
 
+  // Scenario: the version 1 key is not needed for the version 2 operation.
   it('still stops a web billing renewal through version 2', async () => {
-    // Scenario: the version 1 key is not needed for the version 2 operation.
     const { context, writes } = stubbed(reading('rc_billing'), false)
     await stopRenewalAt(context, ACCOUNT, subscriptionOf({ origin: 'web' }))
     expect(writes()).toHaveLength(1)

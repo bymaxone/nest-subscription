@@ -54,8 +54,8 @@ const signed = (body: Uint8Array): Record<string, string> => ({
 })
 
 describe('revenueCatSource', () => {
+  // Scenario: the snapshot carries the adapter's name and the customer of the request.
   it('is named revenuecat and reads an account through the version 2 API', async () => {
-    // Scenario: the snapshot carries the adapter's name and the customer of the request.
     const calls: FetchCall[] = []
     const source = sourceWith({ fetch: fixtureFetch('active-subscription', calls) })
     const snapshot = await source.readAccount({ accountId: 'customer_PLACEHOLDER_active' })
@@ -68,26 +68,26 @@ describe('revenueCatSource', () => {
     expect(calls[0]?.init.headers).toMatchObject({ authorization: `Bearer ${API_KEY}` })
   })
 
+  // Scenario: allowSandbox reaches the read.
   it('reads the customer of the account it is asked for, and the sandbox setting it was given', async () => {
-    // Scenario: allowSandbox reaches the read.
     const source = sourceWith({ fetch: fixtureFetch('sandbox-subscription'), allowSandbox: true })
     expect((await source.readAccount({ accountId: 'c' })).entitlements).toHaveLength(1)
     const closed = sourceWith({ fetch: fixtureFetch('sandbox-subscription') })
     expect((await closed.readAccount({ accountId: 'c' })).entitlements).toHaveLength(0)
   })
 
+  // Scenario: the module compares this declaration with its own allowSandbox at boot.
   it.each([
     ['true', { allowSandbox: true }, true],
     ['false', { allowSandbox: false }, false],
     ['left unset', {}, false]
   ])('declares that it admits sandbox purchases as its option says: %s', (_name, extra, admits) => {
-    // Scenario: the module compares this declaration with its own allowSandbox at boot.
     expect(sourceWith(extra).admitsSandbox).toBe(admits)
   })
 
+  // Scenario: the source advertises no server-side operation, and the answer carries the
+  // management reference for the person to act on.
   it('answers stop renewal as not possible for the App Store, with the management reference', async () => {
-    // Scenario: the source advertises no server-side operation, and the answer carries the
-    // management reference for the person to act on.
     const source = sourceWith()
     const snapshot = await source.readAccount({ accountId: 'c' })
     const subscription = snapshot.subscriptions[0]
@@ -108,9 +108,9 @@ describe('revenueCatSource', () => {
 describe('revenueCatSource when RevenueCat limits the rate', () => {
   const limited = (): Response => new Response('', { status: 429, headers: { 'retry-after': '4' } })
 
+  // Scenario: the attempts option reaches the client, which waits what is asked on the default
+  // timer of the runtime.
   it('retries a read with the attempts of the options, on the default wait', async () => {
-    // Scenario: the attempts option reaches the client, which waits what is asked on the default
-    // timer of the runtime.
     jest.useFakeTimers()
     try {
       let requests = 0
@@ -132,8 +132,8 @@ describe('revenueCatSource when RevenueCat limits the rate', () => {
     }
   })
 
+  // Scenario: the host's cap and logger are the ones used.
   it('gives up with one warning to the logger when the cap is below what is asked', async () => {
-    // Scenario: the host's cap and logger are the ones used.
     const wait = jest.fn(() => Promise.resolve())
     const warnings: SubscriptionLogEntry[] = []
     const source = sourceWith({
@@ -151,9 +151,9 @@ describe('revenueCatSource when RevenueCat limits the rate', () => {
     ])
   })
 
+  // Scenario: the version 2 read of the store detail answers, and the Google Play cancel under
+  // the version 1 key is limited.
   it('gives a limited version 1 write up at once, with the typed error and one warning', async () => {
-    // Scenario: the version 2 read of the store detail answers, and the Google Play cancel under
-    // the version 1 key is limited.
     const active = await sourceWith().readAccount({ accountId: 'c' })
     const [subscription] = active.subscriptions
     if (subscription === undefined) throw new Error('the fixture holds a subscription')
@@ -187,8 +187,8 @@ describe('revenueCatSource when RevenueCat limits the rate', () => {
 })
 
 describe('revenueCatSource extend', () => {
+  // Scenario: the source hands the request to the extend operation with the adapter's own client.
   it('extends an App Store subscription through the version 2 action, with its key', async () => {
-    // Scenario: the source hands the request to the extend operation with the adapter's own client.
     const requests: Array<{ url: string; init: RequestInit }> = []
     const source = sourceWith({
       fetch: (url, init) => {
@@ -212,8 +212,8 @@ describe('revenueCatSource extend', () => {
 })
 
 describe('revenueCatSource refund', () => {
+  // Scenario: the source hands the request to the refund operation with the adapter's own client.
   it('refunds a web billing purchase through the version 2 action, with its key', async () => {
-    // Scenario: the source hands the request to the refund operation with the adapter's own client.
     const requests: Array<{ url: string; method: string | undefined }> = []
     const source = sourceWith({
       fetch: (url, init) => {
@@ -246,8 +246,8 @@ describe('revenueCatSource refund', () => {
 })
 
 describe('revenueCatSource purchases', () => {
+  // Scenario: a purchase carries no management reference, so none is answered.
   it('has no management reference for a non-renewing purchase', async () => {
-    // Scenario: a purchase carries no management reference, so none is answered.
     const purchase = {
       purchaseReference: 'p1',
       entitlementNames: ['pro'],
@@ -266,8 +266,8 @@ describe('revenueCatSource purchases', () => {
 })
 
 describe('revenueCatSource one-time purchases', () => {
+  // Scenario: a consumable is listed through the version 2 purchases path of the customer.
   it('lists the purchases of the account it is asked for, as records of the source', async () => {
-    // Scenario: a consumable is listed through the version 2 purchases path of the customer.
     const calls: FetchCall[] = []
     const source = sourceWith({ fetch: fixtureFetch('consumable-purchase', calls) })
     const records = await source.readPurchases?.({ accountId: 'customer_PLACEHOLDER_a' })
@@ -279,9 +279,9 @@ describe('revenueCatSource one-time purchases', () => {
     ])
   })
 
+  // Scenario: SEC01: the event is only a reason to read; the list is the only record. The event
+  // names a purchase, the source lists none, and the read delivers nothing.
   it('makes no record from a webhook that names a purchase the source does not list', async () => {
-    // Scenario: SEC01: the event is only a reason to read; the list is the only record. The event
-    // names a purchase, the source lists none, and the read delivers nothing.
     const payload = encode(loadFixture('webhook-non-renewing-purchase'))
     const source = sourceWith({
       webhookAuthorization: AUTHORIZATION,
@@ -298,9 +298,9 @@ describe('revenueCatSource one-time purchases', () => {
     expect(await source.readPurchases?.({ accountId: 'user_PLACEHOLDER_a' })).toStrictEqual([])
   })
 
+  // Scenario: the web origin needs the host's link; the account is the path and the product the
+  // package.
   it('starts no purchase without a link, and builds the address of the link it was given', async () => {
-    // Scenario: the web origin needs the host's link; the account is the path and the product the
-    // package.
     const account = { accountId: 'customer_a' }
     expect(await sourceWith().startPurchase?.(account, 'package_1', {})).toStrictEqual({
       kind: 'unavailable'
@@ -313,8 +313,8 @@ describe('revenueCatSource one-time purchases', () => {
     })
   })
 
+  // Scenario: returnUrl changes nothing in the address.
   it('answers the same for any return address, because RevenueCat takes none per request', async () => {
-    // Scenario: returnUrl changes nothing in the address.
     const linked = sourceWith({ webPurchaseLinkBase: 'https://pay.rev.cat/token_PLACEHOLDER' })
     const account = { accountId: 'customer_a' }
     const without = await linked.startPurchase?.(account, 'package_1', {})
@@ -324,8 +324,8 @@ describe('revenueCatSource one-time purchases', () => {
     expect(given).toStrictEqual(without)
   })
 
+  // Scenario: the link is customer-facing but stays out of every log and request.
   it('never reports the link or the address it builds, and makes no request', async () => {
-    // Scenario: the link is customer-facing but stays out of every log and request.
     const warnings: SubscriptionLogEntry[] = []
     const calls: FetchCall[] = []
     const linked = sourceWith({
@@ -339,6 +339,7 @@ describe('revenueCatSource one-time purchases', () => {
 })
 
 describe('revenueCatSource options', () => {
+  // Scenario: SEC07: the second option is required, and the boot fails without it.
   it.each([
     ['an empty project', { projectId: '', apiKey: API_KEY }, ['projectId']],
     [
@@ -347,7 +348,6 @@ describe('revenueCatSource options', () => {
       ['confirmSandboxInProduction']
     ]
   ])('refuses %s at boot, naming the option and no value', (_label, options, paths) => {
-    // Scenario: SEC07: the second option is required, and the boot fails without it.
     expect.assertions(3)
     try {
       revenueCatSource(options)
@@ -361,15 +361,15 @@ describe('revenueCatSource options', () => {
     }
   })
 
+  // Scenario: the two options together.
   it('accepts sandbox access in production when the confirmation is given', () => {
-    // Scenario: the two options together.
     expect(() =>
       sourceWith({ allowSandbox: true, isProduction: true, confirmSandboxInProduction: true })
     ).not.toThrow()
   })
 
+  // Scenario: validation comes before every side effect.
   it('calls no host function and makes no request when the options are refused', () => {
-    // Scenario: validation comes before every side effect.
     const warn = jest.fn()
     const fetchStub = jest.fn()
     expect(() =>
@@ -385,8 +385,8 @@ describe('revenueCatSource options', () => {
     expect(fetchStub).toHaveBeenCalledTimes(0)
   })
 
+  // Scenario: FR12: the weaker method is allowed and reported.
   it('reports the header-only method once, at boot, and says nothing when the signature is set', () => {
-    // Scenario: FR12: the weaker method is allowed and reported.
     const warn = jest.fn()
     sourceWith({ webhookAuthorization: AUTHORIZATION, logger: { warn } })
     expect(warn).toHaveBeenCalledTimes(1)
@@ -410,8 +410,8 @@ describe('revenueCatSource webhooks', () => {
     body = encode(loadFixture('webhook-initial-purchase'))
   })
 
+  // Scenario: the header method alone.
   it('accepts a request with the right header and returns the notification', async () => {
-    // Scenario: the header method alone.
     const source = sourceWith({ webhookAuthorization: AUTHORIZATION })
     expect(
       await source.verifyWebhook({ rawBody: body, headers: { authorization: AUTHORIZATION } })
@@ -427,8 +427,8 @@ describe('revenueCatSource webhooks', () => {
     })
   })
 
+  // Scenario: the signature method, with the previous secret still valid.
   it('accepts a request with the right signature, and one of two rotated secrets', async () => {
-    // Scenario: the signature method, with the previous secret still valid.
     const source = sourceWith({
       webhookSigningSecret: { current: 'a-newer-secret', previous: SIGNING }
     })
@@ -437,18 +437,18 @@ describe('revenueCatSource webhooks', () => {
     })
   })
 
+  // Scenario: SEC03: whatever failed, the caller gets the same frozen value.
   it.each([
     ['a wrong header', { authorization: 'wrong' }],
     ['no header', {}],
     ['a header that differs in case', { authorization: AUTHORIZATION.toUpperCase() }]
   ])('refuses %s with the one refusal value', async (_label, headers) => {
-    // Scenario: SEC03: whatever failed, the caller gets the same frozen value.
     const source = sourceWith({ webhookAuthorization: AUTHORIZATION })
     expect(await source.verifyWebhook({ rawBody: body, headers })).toBe(REFUSED)
   })
 
+  // Scenario: AC02 for RevenueCat, through the assembled source.
   it('refuses a body altered after signing, a stale timestamp and a source with no method, all as the one value', async () => {
-    // Scenario: AC02 for RevenueCat, through the assembled source.
     const source = sourceWith({ webhookSigningSecret: SIGNING })
     const altered = new TextEncoder().encode(`${new TextDecoder().decode(body)} `)
     const stale = sourceWith({
@@ -461,8 +461,8 @@ describe('revenueCatSource webhooks', () => {
     expect(await bare.verifyWebhook({ rawBody: body, headers: signed(body) })).toBe(REFUSED)
   })
 
+  // Scenario: both identifiers of the transfer are accounts to refresh.
   it('names the accounts of a transfer event, both of them, and reads nothing from the payload', async () => {
-    // Scenario: both identifiers of the transfer are accounts to refresh.
     const source = sourceWith({ webhookAuthorization: AUTHORIZATION })
     const result = await source.verifyWebhook({
       rawBody: encode(loadFixture('webhook-transfer')),
@@ -474,8 +474,8 @@ describe('revenueCatSource webhooks', () => {
     })
   })
 
+  // Scenario: recorded and reported, never dropped silently: a log line, a callback, no account.
   it('reports an event that names only anonymous identifiers, without any identifier, and still accepts it', async () => {
-    // Scenario: recorded and reported, never dropped silently: a log line, a callback, no account.
     const warn = jest.fn()
     const onUnidentifiedEvent = jest.fn()
     const source = sourceWith({
@@ -508,8 +508,8 @@ describe('revenueCatSource webhooks', () => {
     )
   })
 
+  // Scenario: a failing report path never fails the verification.
   it('does not report an event that names an account, and survives a logger and a callback that throw', async () => {
-    // Scenario: a failing report path never fails the verification.
     const warn = jest.fn()
     const onUnidentifiedEvent = jest.fn()
     const quiet = sourceWith({
@@ -540,9 +540,9 @@ describe('revenueCatSource webhooks', () => {
     ).toMatchObject({ accepted: true })
   })
 
+  // Scenario: an async `warn` fits the `void` signature; the event is still accepted and the
+  // rejection is listened to.
   it('handles the rejection of a logger that returns a promise', async () => {
-    // Scenario: an async `warn` fits the `void` signature; the event is still accepted and the
-    // rejection is listened to.
     const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
       reject(new Error('logger rejected'))
     })
@@ -562,9 +562,9 @@ describe('revenueCatSource webhooks', () => {
     expect(then).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: an async callback fits the `void` signature; an unhandled rejection would end the
+  // process. The thenable records that someone listened to it.
   it('handles the rejection of a callback that returns a promise', async () => {
-    // Scenario: an async callback fits the `void` signature; an unhandled rejection would end the
-    // process. The thenable records that someone listened to it.
     const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
       reject(new Error('callback rejected'))
     })
@@ -580,8 +580,8 @@ describe('revenueCatSource webhooks', () => {
     expect(then).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: FR20.
   it('accepts a verified event of a kind it has never seen and names its accounts, so the receiver refreshes', async () => {
-    // Scenario: FR20.
     const source = sourceWith({ webhookAuthorization: AUTHORIZATION })
     const result = await source.verifyWebhook({
       rawBody: encode(loadFixture('webhook-unknown-kind')),
@@ -595,8 +595,8 @@ describe('revenueCatSource webhooks', () => {
 })
 
 describe('revenueCatSource containment', () => {
+  // Scenario: SEC05 and D26: the four paths and the property names, over a source that holds every secret.
   it('shows no credential or secret in JSON.stringify, a spread, util.inspect or the property names of the source', () => {
-    // Scenario: SEC05 and D26: the four paths and the property names, over a source that holds every secret.
     const source = sourceWith({
       webhookAuthorization: { current: AUTHORIZATION },
       webhookSigningSecret: SIGNING
@@ -619,8 +619,8 @@ describe('revenueCatSource containment', () => {
 })
 
 describe('revenueCatSource describing itself', () => {
+  // Scenario: both webhook checks configured, each with a previous value.
   it('says what is checked, what is being rotated and the time limits', () => {
-    // Scenario: both webhook checks configured, each with a previous value.
     const source = sourceWith({
       webhookAuthorization: { current: AUTHORIZATION, previous: `${AUTHORIZATION}-old` },
       webhookSigningSecret: { current: SIGNING, previous: `${SIGNING}-old` },
@@ -639,8 +639,8 @@ describe('revenueCatSource describing itself', () => {
     })
   })
 
+  // Scenario: one authorization value and no signing secret, with the default time limit.
   it('reports no signature tolerance and no previous value when only the header is checked', () => {
-    // Scenario: one authorization value and no signing secret, with the default time limit.
     const source = sourceWith({ webhookAuthorization: AUTHORIZATION, logger: { warn: () => {} } })
     expect(source.describe?.()).toStrictEqual({
       webhookVerification: {
@@ -654,8 +654,8 @@ describe('revenueCatSource describing itself', () => {
     })
   })
 
+  // Scenario: a signing secret and no authorization value.
   it('reports the header as unchecked when only the signature is', () => {
-    // Scenario: a signing secret and no authorization value.
     const source = sourceWith({ webhookSigningSecret: SIGNING, logger: { warn: () => {} } })
     expect(source.describe?.().webhookVerification).toMatchObject({
       isSignatureChecked: true,
@@ -664,8 +664,8 @@ describe('revenueCatSource describing itself', () => {
     })
   })
 
+  // Scenario: every credential and webhook secret is a marker, searched for in the description.
   it('holds no secret', () => {
-    // Scenario: every credential and webhook secret is a marker, searched for in the description.
     const source = sourceWith({
       webhookAuthorization: AUTHORIZATION,
       webhookSigningSecret: SIGNING
