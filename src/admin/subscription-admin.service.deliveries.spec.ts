@@ -124,8 +124,8 @@ function callWith(service: SubscriptionAdminService, params: unknown): Promise<u
 }
 
 describe('SubscriptionAdminService.listDeliveries', () => {
+  // Scenario: processed and ignored are both shown as accepted.
   it('shows each delivery with its result and nothing the log did not give', async () => {
-    // Scenario: processed and ignored are both shown as accepted.
     const { list } = answering({
       deliveries: [delivery(), delivery({ outcome: 'ignored' })],
       nextCursor: null
@@ -150,8 +150,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     })
   })
 
+  // Scenario: a refusal with no event and a tenant.
   it('shows the event of a refused delivery as null', async () => {
-    // Scenario: a refusal with no event and a tenant.
     const { list } = answering({
       deliveries: [
         delivery({
@@ -169,8 +169,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect(view.items[0]).toMatchObject({ result: 'refused', eventId: null, tenantId: 't1' })
   })
 
+  // Scenario: every filter given, an account that is hashed and instants in another zone.
   it('asks the log for the filter, with the result mapped back to its outcomes', async () => {
-    // Scenario: every filter given, an account that is hashed and instants in another zone.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await setup(list, { accountHashSalt: new Secret('salt-1') }).listDeliveries({
       results: ['failed', 'accepted'],
@@ -195,21 +195,21 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     ])
   })
 
+  // Scenario: one result asked for; the log is asked for exactly its outcomes.
   it.each<[DeliveryResult, readonly string[]]>([
     ['accepted', ['processed', 'ignored']],
     ['duplicate', ['duplicate']],
     ['refused', ['refused']],
     ['failed', ['failed']]
   ])('maps the result %s to its outcomes', async (result, outcomes) => {
-    // Scenario: one result asked for; the log is asked for exactly its outcomes.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await setup(list).listDeliveries({ results: [result] })
     expect(asked[0]?.outcomes).toStrictEqual(outcomes)
   })
 
+  // Scenario: the filter limit equals the limit the receiver records; a delivery kept with an
+  // identifier is therefore always one the filter can name.
   it('accepts exactly the longest event identifier a delivery keeps and no longer one', async () => {
-    // Scenario: the filter limit equals the limit the receiver records; a delivery kept with an
-    // identifier is therefore always one the filter can name.
     const { list } = answering({ deliveries: [], nextCursor: null })
     const service = setup(list)
     await expect(
@@ -220,15 +220,15 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     ).resolves.toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
   })
 
+  // Scenario: no results given.
   it('leaves outcomes out of the query when no result is asked for', async () => {
-    // Scenario: no results given.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await setup(list).listDeliveries()
     expect(asked[0]).not.toHaveProperty('outcomes')
   })
 
+  // Scenario: as many deliveries as the limit, each with zero accounts read and zero duration.
   it('accepts a page of exactly the limit and counts and durations of zero', async () => {
-    // Scenario: as many deliveries as the limit, each with zero accounts read and zero duration.
     const { list } = answering({
       deliveries: [delivery({ accountsRead: 0, durationMs: 0 })],
       nextCursor: null
@@ -237,15 +237,15 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect(view.items).toMatchObject([{ accountsRead: 0, durationMs: 0 }])
   })
 
+  // Scenario: the account is only ever a hash in the query.
   it('never hands the raw account identifier to the log', async () => {
-    // Scenario: the account is only ever a hash in the query.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await setup(list).listDeliveries({ accountId: 'acct-raw-1' })
     expect(JSON.stringify(asked)).not.toContain('acct-raw-1')
   })
 
+  // Scenario: the tenant is part of the account's hash and of the query.
   it('hashes the account within the tenant on a multi-tenant host', async () => {
-    // Scenario: the tenant is part of the account's hash and of the query.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await setup(list, { multiTenant: true }).listDeliveries({ tenantId: 't1', accountId: 'a1' })
     expect(asked[0]).toMatchObject({
@@ -254,8 +254,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     })
   })
 
+  // Scenario: the cursor of a page is read on the next call and refused under another filter.
   it('issues a cursor bound to its filter and accepts it back for the same filter only', async () => {
-    // Scenario: the cursor of a page is read on the next call and refused under another filter.
     const { list, asked } = answering({ deliveries: [delivery()], nextCursor: 'position-1' })
     const service = setup(list)
     const first = await service.listDeliveries({ eventId: 'evt-1' })
@@ -268,8 +268,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     )
   })
 
+  // Scenario: the digest of the deliveries and of the accounts differ.
   it('refuses, in an account listing, a cursor that a delivery listing issued', async () => {
-    // Scenario: the digest of the deliveries and of the accounts differ.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const { list } = answering({ deliveries: [delivery()], nextCursor: 'position-1' })
     const service = new SubscriptionAdminService(
@@ -286,16 +286,16 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     )
   })
 
+  // Scenario: no log was set.
   it('is not possible when the host keeps no delivery log', async () => {
-    // Scenario: no log was set.
     const service = setup(() => Promise.reject(new Error('never')), { deliveryLog: null })
     await expect(codeOf(service.listDeliveries())).resolves.toBe(
       SUBSCRIPTION_ERROR_CODES.OPERATION_NOT_POSSIBLE
     )
   })
 
+  // Scenario: a limit of 201 against a page of at most 200 is refused, not clamped.
   it('names the parameter and the ceiling of a limit above the largest page', async () => {
-    // Scenario: a limit of 201 against a page of at most 200 is refused, not clamped.
     const { list } = answering({ deliveries: [], nextCursor: null })
     const error = await setup(list)
       .listDeliveries({ limit: 201 })
@@ -304,6 +304,7 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect((error as SubscriptionError).details).toStrictEqual({ field: 'limit', max: 200 })
   })
 
+  // Scenario: each invalid parameter is one typed refusal, and the log is never asked.
   it.each<[string, Record<string, unknown>]>([
     ['a limit of zero', { limit: 0 }],
     ['results that are not a list', { results: 'failed' }],
@@ -320,7 +321,6 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     ['a cursor that is not text', { cursor: 4 }],
     ['a signal that is not one', { signal: {} }]
   ])('refuses %s', async (_name, params) => {
-    // Scenario: each invalid parameter is one typed refusal, and the log is never asked.
     const { list, asked } = answering({ deliveries: [], nextCursor: null })
     await expect(codeOf(setup(list).listDeliveries(params))).resolves.toBe(
       SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
@@ -328,8 +328,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect(asked).toStrictEqual([])
   })
 
+  // Scenario: null where the parameters go.
   it('refuses a parameter object that is not an object', async () => {
-    // Scenario: null where the parameters go.
     const { list } = answering({ deliveries: [], nextCursor: null })
     const service = setup(list)
     await expect(codeOf(callWith(service, null))).resolves.toBe(
@@ -337,16 +337,16 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     )
   })
 
+  // Scenario: no tenant given.
   it('requires a tenant on a multi-tenant host', async () => {
-    // Scenario: no tenant given.
     const { list } = answering({ deliveries: [], nextCursor: null })
     await expect(codeOf(setup(list, { multiTenant: true }).listDeliveries())).resolves.toBe(
       SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
     )
   })
 
+  // Scenario: a log that ignores its filter is not believed.
   it('drops what the log answered for another tenant and refusals nobody asked for', async () => {
-    // Scenario: a log that ignores its filter is not believed.
     const { list } = answering({
       deliveries: [
         delivery({ tenantId: 't1' }),
@@ -360,8 +360,8 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect(view.items[0]?.tenantId).toBe('t1')
   })
 
+  // Scenario: a refusal names no tenant and is shown with includeRefused.
   it('lists a refusal that names no tenant when refusals are asked for', async () => {
-    // Scenario: a refusal names no tenant and is shown with includeRefused.
     const { list } = answering({
       deliveries: [delivery({ outcome: 'refused', eventId: null })],
       nextCursor: null
@@ -373,6 +373,7 @@ describe('SubscriptionAdminService.listDeliveries', () => {
     expect(view.items).toHaveLength(1)
   })
 
+  // Scenario: a host log that answers something that cannot be shown.
   it.each<[string, unknown]>([
     ['a page that is not an object', null],
     ['deliveries that are not a list', { deliveries: 'x', nextCursor: null }],
@@ -434,23 +435,22 @@ describe('SubscriptionAdminService.listDeliveries', () => {
       { deliveries: [delivery({ isSnapshotWritten: 1 as never })], nextCursor: null }
     ]
   ])('answers with the store being unavailable for %s', async (_name, page) => {
-    // Scenario: a host log that answers something that cannot be shown.
     const service = setup(() => Promise.resolve(page as WebhookDeliveryPage), {}, 200)
     await expect(codeOf(service.listDeliveries({ limit: 1 }))).resolves.toBe(
       SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
     )
   })
 
+  // Scenario: a rejected read.
   it('answers with the store being unavailable when the log fails', async () => {
-    // Scenario: a rejected read.
     const service = setup(() => Promise.reject(new Error('down')))
     await expect(codeOf(service.listDeliveries())).resolves.toBe(
       SUBSCRIPTION_ERROR_CODES.STORE_UNAVAILABLE
     )
   })
 
+  // Scenario: a known salt and a raw identifier are nowhere in the view.
   it('leaves no raw account or salt in what it shows', async () => {
-    // Scenario: a known salt and a raw identifier are nowhere in the view.
     const { list } = answering({ deliveries: [delivery()], nextCursor: null })
     const view = await setup(list, { accountHashSalt: new Secret('SALT-SENTINEL') }).listDeliveries(
       {

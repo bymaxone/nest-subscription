@@ -10,8 +10,8 @@ import { SubscriptionAdminActionsService } from './subscription-admin-actions.se
 import { SubscriptionAdminService } from './subscription-admin.service'
 
 describe('admin entry point', () => {
+  // Scenario: the entry point is loaded by its relative path.
   it('exports the module, the two services, the action list and the three tokens', () => {
-    // Scenario: the entry point is loaded by its relative path.
     expect({ ...entry }).toStrictEqual({
       ADMIN_ACTIONS,
       ADMIN_WAIT,
@@ -23,8 +23,8 @@ describe('admin entry point', () => {
     })
   })
 
+  // Scenario: the list is what the audit, the services and the gate agree on.
   it('lists exactly the three audited actions, frozen', () => {
-    // Scenario: the list is what the audit, the services and the gate agree on.
     expect(entry.ADMIN_ACTIONS).toStrictEqual([
       'subscription.account.refresh',
       'subscription.reconciliation.run',

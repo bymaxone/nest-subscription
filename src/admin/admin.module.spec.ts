@@ -46,8 +46,8 @@ function provider(module: DynamicModule, token: symbol): FactoryProvider {
 class Imported {}
 
 describe('SubscriptionAdminModule', () => {
+  // Scenario: registered with no options.
   it('provides and exports the two services, is not global and has no controller', async () => {
-    // Scenario: registered with no options.
     const module = SubscriptionAdminModule.forRoot()
     expect(module.module).toBe(SubscriptionAdminModule)
     expect([module.global, module.imports, module.controllers]).toEqual([false, [], undefined])
@@ -62,8 +62,8 @@ describe('SubscriptionAdminModule', () => {
     await expect(resolved(module, SUBSCRIPTION_ADMIN_AUDIT)).resolves.toBeNull()
   })
 
+  // Scenario: a global registration with its own page size.
   it('takes the options, the scope and the imports it is given', async () => {
-    // Scenario: a global registration with its own page size.
     const module = SubscriptionAdminModule.forRoot({
       global: true,
       imports: [Imported],
@@ -75,8 +75,8 @@ describe('SubscriptionAdminModule', () => {
     })
   })
 
+  // Scenario: the options come from the application's configuration.
   it('resolves what the factory returns from the injected values', async () => {
-    // Scenario: the options come from the application's configuration.
     const module = SubscriptionAdminModule.forRootAsync({
       useFactory: (size: number) => ({ maxPageSize: size }),
       inject: ['SIZE'],
@@ -90,14 +90,14 @@ describe('SubscriptionAdminModule', () => {
     expect([module.global, module.imports]).toEqual([true, [Imported]])
   })
 
+  // Scenario: no inject list.
   it('injects nothing into a factory that asks for nothing', () => {
-    // Scenario: no inject list.
     const module = SubscriptionAdminModule.forRootAsync({ useFactory: () => ({}) })
     expect(provider(module, settingsToken(module)).inject).toEqual([])
   })
 
+  // Scenario: the factory throws with a secret in its message.
   it('names the factory, and nothing it raised, when it fails', async () => {
-    // Scenario: the factory throws with a secret in its message.
     const module = SubscriptionAdminModule.forRootAsync({
       useFactory: () => {
         throw new Error('postgres://db.example.invalid:5432/app')
@@ -111,8 +111,8 @@ describe('SubscriptionAdminModule', () => {
     await expect(failed).rejects.not.toHaveProperty('cause')
   })
 
+  // Scenario: the application's own audit log, set as an option and returned by a factory.
   it('provides the sink it is given, from either registration', async () => {
-    // Scenario: the application's own audit log, set as an option and returned by a factory.
     const audit = { record: () => undefined }
     const sync = SubscriptionAdminModule.forRoot({ audit })
     const async = SubscriptionAdminModule.forRootAsync({ useFactory: () => ({ audit }) })

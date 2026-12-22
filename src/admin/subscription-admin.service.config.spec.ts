@@ -84,8 +84,8 @@ function setup(
 }
 
 describe('SubscriptionAdminService.describeConfig', () => {
+  // Scenario: a source with no description and an in-memory store.
   it('reports the configuration as a new plain object', () => {
-    // Scenario: a source with no description and an in-memory store.
     const { service, source } = setup({
       host: { cache: {}, onChange: () => undefined, multiTenant: true }
     })
@@ -124,8 +124,8 @@ describe('SubscriptionAdminService.describeConfig', () => {
     expect(service.describeConfig()).not.toBe(view)
   })
 
+  // Scenario: a log and a salt are set, the opposite of the default view.
   it('reports a configured delivery log and a stable account hash', () => {
-    // Scenario: a log and a salt are set, the opposite of the default view.
     const { service } = setup({
       host: {
         deliveryLog: { list: () => Promise.reject(new Error('never')) },
@@ -138,8 +138,8 @@ describe('SubscriptionAdminService.describeConfig', () => {
     })
   })
 
+  // Scenario: the controller switched on at a route.
   it('reports the mounted route and no cache or hook', () => {
-    // Scenario: the controller switched on at a route.
     const { service } = setup({
       host: { webhookController: true, webhookPath: 'hooks/billing' }
     })
@@ -148,8 +148,8 @@ describe('SubscriptionAdminService.describeConfig', () => {
     expect([view.cache.isConfigured, view.hasChangeHook]).toEqual([false, false])
   })
 
+  // Scenario: a description that carries an extra field and values of the wrong type.
   it('copies what the adapter says about itself, field by field', () => {
-    // Scenario: a description that carries an extra field and values of the wrong type.
     const { service, source } = setup()
     const described = source as SubscriptionSource
     Object.assign(described, {
@@ -180,11 +180,11 @@ describe('SubscriptionAdminService.describeConfig', () => {
     })
   })
 
+  // Scenario: only the boolean true says a check is on.
   it.each<[string, unknown, boolean]>([
     ['true', true, true],
     ['text in place of true', 'yes', false]
   ])('reads every verification flag given as %s', (_name, given, expected) => {
-    // Scenario: only the boolean true says a check is on.
     const { service, source } = setup()
     const flags = [
       'isSignatureChecked',
@@ -204,8 +204,8 @@ describe('SubscriptionAdminService.describeConfig', () => {
     })
   })
 
+  // Scenario: a source that verifies no webhook and has a request limit.
   it('reports no verification for an adapter that says it has none', () => {
-    // Scenario: a source that verifies no webhook and has a request limit.
     const { service, source } = setup()
     Object.assign(source, {
       describe: () => ({ webhookVerification: null, requestTimeoutMs: 900 })
@@ -218,8 +218,8 @@ describe('SubscriptionAdminService.describeConfig', () => {
 })
 
 describe('SubscriptionAdminService.getLastReconciliation', () => {
+  // Scenario: the log the reconciler writes to.
   it('is null until a run ends and then the last one', () => {
-    // Scenario: the log the reconciler writes to.
     const { service, log } = setup()
     expect(service.getLastReconciliation()).toBeNull()
     const run = {
