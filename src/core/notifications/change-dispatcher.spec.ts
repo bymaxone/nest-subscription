@@ -80,8 +80,8 @@ async function pendingKeys(store: SubscriptionStore): Promise<string[]> {
 }
 
 describe('ChangeDispatcher.deliver', () => {
+  // Scenario: a first delivery after a write.
   it('calls the hook with the previous snapshot, the new one and the changes', async () => {
-    // Scenario: a first delivery after a write.
     const hook = jest.fn()
     const { dispatcher } = await setup(hook)
     const previous = snapshot('before')
@@ -91,24 +91,24 @@ describe('ChangeDispatcher.deliver', () => {
     expect(hook).toHaveBeenCalledWith({ previous, current, changes: CHANGES, redelivery: false })
   })
 
+  // Scenario: the first contact with an account.
   it('passes a null previous snapshot when the account had none stored', async () => {
-    // Scenario: the first contact with an account.
     const hook = jest.fn()
     const { dispatcher } = await setup(hook)
     await dispatcher.deliver(KEY, null, snapshot('now'), CHANGES)
     expect(hook.mock.calls[0]?.[0]).toMatchObject({ previous: null, redelivery: false })
   })
 
+  // Scenario: two changes pending, the hook is told of one; only that key is cleared.
   it('clears the delivered keys and no others', async () => {
-    // Scenario: two changes pending, the hook is told of one; only that key is cleared.
     const hook = jest.fn()
     const { dispatcher, store } = await setup(hook)
     await dispatcher.deliver(KEY, null, snapshot('now'), [CHANGES[0] as SubscriptionChange])
     expect(await pendingKeys(store)).toStrictEqual(['key-2'])
   })
 
+  // Scenario: the hook settles later; at that moment the changes are still pending.
   it('waits for an asynchronous hook before it clears anything', async () => {
-    // Scenario: the hook settles later; at that moment the changes are still pending.
     let release: () => void = () => undefined
     const hook = jest.fn(
       () =>
@@ -125,14 +125,16 @@ describe('ChangeDispatcher.deliver', () => {
     expect(await pendingKeys(store)).toStrictEqual([])
   })
 
+  // Scenario: a refresh that changed nothing has nothing to tell.
   it('calls nothing for an empty list of changes', async () => {
-    // Scenario: a refresh that changed nothing has nothing to tell.
     const hook = jest.fn()
     const { dispatcher } = await setup(hook)
     await dispatcher.deliver(KEY, null, snapshot('now'), [])
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: a hook failing both ways; the snapshot stays, the changes stay marked, the log
+  // line names the code of the catalogue and nothing else.
   it.each([
     [
       'throws',
@@ -144,8 +146,6 @@ describe('ChangeDispatcher.deliver', () => {
   ])(
     'keeps the changes pending, logs the code and resolves when the hook %s',
     async (_how, hook) => {
-      // Scenario: a hook failing both ways; the snapshot stays, the changes stay marked, the log
-      // line names the code of the catalogue and nothing else.
       const { dispatcher, store, lines } = await setup(hook)
       await expect(dispatcher.deliver(KEY, null, snapshot('now'), CHANGES)).resolves.toBeUndefined()
       expect(await pendingKeys(store)).toStrictEqual(['key-1', 'key-2'])
@@ -156,8 +156,8 @@ describe('ChangeDispatcher.deliver', () => {
     }
   )
 
+  // Scenario: the host's hook throws an error whose message carries the account identifier.
   it("logs an error that is not the library's as unclassified, without its text", async () => {
-    // Scenario: the host's hook throws an error whose message carries the account identifier.
     const { dispatcher, lines } = await setup(() => {
       throw new Error('boom for sentinel-account')
     })
@@ -167,8 +167,8 @@ describe('ChangeDispatcher.deliver', () => {
     expect(lines[0]).not.toMatch(/sentinel|boom/)
   })
 
+  // Scenario: one delivered call and one failed call.
   it('tells the observer how the call ended, with no identifier', async () => {
-    // Scenario: one delivered call and one failed call.
     const onChangeDelivery = jest.fn()
     let fail = false
     const { dispatcher } = await setup(
@@ -186,8 +186,8 @@ describe('ChangeDispatcher.deliver', () => {
     ])
   })
 
+  // Scenario: the hook returned but the store cannot clear; the call still resolves.
   it('logs a failure to clear and leaves the changes to be delivered again', async () => {
-    // Scenario: the hook returned but the store cannot clear; the call still resolves.
     const failure = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     const { dispatcher, store, lines } = await setup(jest.fn(), {
       store: (base) => ({
@@ -218,8 +218,8 @@ function bind(base: SubscriptionStore): SubscriptionStore {
 }
 
 describe('ChangeDispatcher.redeliver', () => {
+  // Scenario: a crash left two changes pending; the redelivery carries their stored keys.
   it('calls the hook with the stored snapshot, the pending changes and no previous snapshot', async () => {
-    // Scenario: a crash left two changes pending; the redelivery carries their stored keys.
     const hook = jest.fn()
     const { dispatcher, store } = await setup(hook)
     await dispatcher.redeliver(KEY, ACCOUNT)
@@ -233,23 +233,23 @@ describe('ChangeDispatcher.redeliver', () => {
     })
   })
 
+  // Scenario: the hook returns, so the pending mark is removed.
   it('clears the changes it delivered', async () => {
-    // Scenario: the hook returns, so the pending mark is removed.
     const { dispatcher, store } = await setup(jest.fn())
     await dispatcher.redeliver(KEY, ACCOUNT)
     expect(await pendingKeys(store)).toStrictEqual([])
   })
 
+  // Scenario: the hook rejects on the redelivery; the next run will try again.
   it('keeps the changes pending when the hook fails, and resolves', async () => {
-    // Scenario: the hook rejects on the redelivery; the next run will try again.
     const { dispatcher, store, lines } = await setup(() => Promise.reject(new Error('boom')))
     await expect(dispatcher.redeliver(KEY, ACCOUNT)).resolves.toBeUndefined()
     expect(await pendingKeys(store)).toStrictEqual(['key-1', 'key-2'])
     expect(lines).toHaveLength(1)
   })
 
+  // Scenario: the observer sees the redelivery flag.
   it('tells the observer the call was a redelivery', async () => {
-    // Scenario: the observer sees the redelivery flag.
     const onChangeDelivery = jest.fn()
     const { dispatcher } = await setup(jest.fn(), { observer: { onChangeDelivery } })
     await dispatcher.redeliver(KEY, ACCOUNT)
@@ -258,8 +258,8 @@ describe('ChangeDispatcher.redeliver', () => {
     )
   })
 
+  // Scenario: everything was cleared already.
   it('calls nothing when the account has no pending change', async () => {
-    // Scenario: everything was cleared already.
     const hook = jest.fn()
     const { dispatcher, store } = await setup(hook)
     await store.clearPendingChanges(KEY, ['key-1', 'key-2'])
@@ -267,8 +267,8 @@ describe('ChangeDispatcher.redeliver', () => {
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: the key names an account the store does not hold.
   it('calls nothing when no snapshot is stored under the key', async () => {
-    // Scenario: the key names an account the store does not hold.
     const hook = jest.fn()
     const { dispatcher } = await setup(hook)
     const other = { accountId: 'other' }
@@ -276,8 +276,8 @@ describe('ChangeDispatcher.redeliver', () => {
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: a store that answers with another account's snapshot is not trusted.
   it('calls nothing when the stored snapshot does not name the account of the key', async () => {
-    // Scenario: a store that answers with another account's snapshot is not trusted.
     const hook = jest.fn()
     const { dispatcher } = await setup(hook, {
       store: (base) => ({
@@ -292,8 +292,8 @@ describe('ChangeDispatcher.redeliver', () => {
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: the read of the pending changes fails.
   it('logs the code and calls nothing when the store cannot be read', async () => {
-    // Scenario: the read of the pending changes fails.
     const hook = jest.fn()
     const { dispatcher, lines } = await setup(hook, {
       store: (base) => ({

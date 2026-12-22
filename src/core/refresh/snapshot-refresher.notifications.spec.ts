@@ -167,9 +167,9 @@ function withHook(hook: (notification: SubscriptionChangeNotification) => unknow
 }
 
 describe('SnapshotRefresher change notifications', () => {
+  // Scenario: the first refresh finds a subscription; the store receives the `started` change in
+  // the same putSnapshot call as the snapshot, and nowhere else.
   it('stores the changes with the snapshot in one write', async () => {
-    // Scenario: the first refresh finds a subscription; the store receives the `started` change in
-    // the same putSnapshot call as the snapshot, and nowhere else.
     const { source, store, clock, refresher } = withHook(jest.fn())
     const putSnapshot = jest.spyOn(store, 'putSnapshot')
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -181,8 +181,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect(result.changes.map((change) => change.kind)).toStrictEqual(['started'])
   })
 
+  // Scenario: a renewal between two refreshes reaches the hook once and leaves nothing pending.
   it('calls the hook with the previous snapshot, the new one and the changes, then clears them', async () => {
-    // Scenario: a renewal between two refreshes reaches the hook once and leaves nothing pending.
     const hook = jest.fn()
     const { source, store, clock, refresher } = withHook(hook)
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -205,8 +205,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect((await store.getSnapshot(encodeAccountKey(ACCOUNT)))?.pendingChanges).toStrictEqual([])
   })
 
+  // Scenario: the write is held; the hook has not run, and it runs after the write is released.
   it('does not call the hook until the store write has resolved', async () => {
-    // Scenario: the write is held; the hook has not run, and it runs after the write is released.
     const hook = jest.fn()
     const { source, store, clock } = setup()
     let release: () => void = () => undefined
@@ -237,8 +237,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: a newer snapshot is already stored, so the write returns false and no change exists.
   it('does not call the hook when the store refuses the write', async () => {
-    // Scenario: a newer snapshot is already stored, so the write returns false and no change exists.
     const hook = jest.fn()
     const { source, store, clock } = setup()
     const refusing = delegating(store, { putSnapshot: () => Promise.resolve(false) })
@@ -258,8 +258,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: the source answers with an older state than the store holds.
   it('does not call the hook when the stored snapshot is newer than the one read', async () => {
-    // Scenario: the source answers with an older state than the store holds.
     const hook = jest.fn()
     const { source, refresher } = withHook(hook)
     source.setAccount(ACCOUNT, subscribed(T20))
@@ -274,8 +274,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: the same state is read again later; only the fetch instant differs.
   it('calls no hook for a refresh that changes nothing', async () => {
-    // Scenario: the same state is read again later; only the fetch instant differs.
     const hook = jest.fn()
     const { source, store, clock, refresher } = withHook(hook)
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -291,8 +291,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect((await store.getSnapshot(encodeAccountKey(ACCOUNT)))?.pendingChanges).toStrictEqual([])
   })
 
+  // Scenario: a webhook-style caller that does not wait for the host's reaction.
   it('resolves before a slow hook finishes, and delivery settles when it does', async () => {
-    // Scenario: a webhook-style caller that does not wait for the host's reaction.
     let release: () => void = () => undefined
     const hook = jest.fn(
       () =>
@@ -315,8 +315,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect(settled).toBe(true)
   })
 
+  // Scenario: the hook fails; the refresh still resolves with the snapshot written.
   it('keeps the stored snapshot and the pending changes when the hook throws', async () => {
-    // Scenario: the hook fails; the refresh still resolves with the snapshot written.
     const { source, store, refresher, lines } = withHook(() => {
       throw new Error('boom')
     })
@@ -330,8 +330,8 @@ describe('SnapshotRefresher change notifications', () => {
     expect(lines).toHaveLength(1)
   })
 
+  // Scenario: no dispatcher; a subscription appears and the store receives an empty change list.
   it('stores no change when the host set no hook', async () => {
-    // Scenario: no dispatcher; a subscription appears and the store receives an empty change list.
     const { source, store, clock } = setup()
     const putSnapshot = jest.spyOn(store, 'putSnapshot')
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -371,8 +371,8 @@ function observed(
 }
 
 describe('SnapshotRefresher observer', () => {
+  // Scenario: the read is held for 250 ms of the injected clock, then the snapshot is stored.
   it('reports a written refresh with its source, duration and change count', async () => {
-    // Scenario: the read is held for 250 ms of the injected clock, then the snapshot is stored.
     const onRefresh = jest.fn()
     const { source, clock, refresher } = observed({ onRefresh })
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -393,8 +393,8 @@ describe('SnapshotRefresher observer', () => {
     })
   })
 
+  // Scenario: the stored snapshot is newer than the one the source returns.
   it('reports a refresh whose snapshot a newer one superseded, with no changes', async () => {
-    // Scenario: the stored snapshot is newer than the one the source returns.
     const onRefresh = jest.fn()
     const { source, refresher } = observed({ onRefresh })
     source.setAccount(ACCOUNT, subscribed(T20))
@@ -407,8 +407,8 @@ describe('SnapshotRefresher observer', () => {
     )
   })
 
+  // Scenario: ten callers share one read, so the observer hears of one refresh.
   it('reports one refresh for many concurrent callers', async () => {
-    // Scenario: ten callers share one read, so the observer hears of one refresh.
     const onRefresh = jest.fn()
     const { source, refresher } = observed({ onRefresh })
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -416,8 +416,8 @@ describe('SnapshotRefresher observer', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the source rejects after 40 ms of the injected clock.
   it('reports a failed read as a source error and not as a refresh', async () => {
-    // Scenario: the source rejects after 40 ms of the injected clock.
     const onSourceError = jest.fn()
     const onRefresh = jest.fn()
     const { source, clock, refresher } = observed({ onSourceError, onRefresh })
@@ -432,8 +432,8 @@ describe('SnapshotRefresher observer', () => {
     expect(onRefresh).not.toHaveBeenCalled()
   })
 
+  // Scenario: the source answers with another account's snapshot.
   it('reports a snapshot that does not fit the account as a source error', async () => {
-    // Scenario: the source answers with another account's snapshot.
     const onSourceError = jest.fn()
     const { source, refresher } = observed({ onSourceError })
     source.setAccount(ACCOUNT, snapshotOf({ accountId: 'someone-else' }, T10))
@@ -467,15 +467,15 @@ describe('SnapshotRefresher observer', () => {
       }
     }
 
+    // Scenario: the same refresh with and without a broken observer; everything it leaves is equal.
     it('leaves the result, the stored state and the delivery as they are with no observer', async () => {
-      // Scenario: the same refresh with and without a broken observer; everything it leaves is equal.
       const without = await leaves(null)
       expect(await leaves(broken)).toStrictEqual(without)
       expect(without).toMatchObject({ written: true, delivered: [expect.anything()] })
     })
 
+    // Scenario: the source fails; the refresh rejects with the library's error either way.
     it('rejects a failed read with the same error as with no observer', async () => {
-      // Scenario: the source fails; the refresh rejects with the library's error either way.
       const reject = async (observer: SubscriptionObserver | null): Promise<unknown> => {
         const { source, refresher } = observed(observer)
         source.failNextRead(new Error('source down'))
@@ -489,10 +489,10 @@ describe('SnapshotRefresher observer', () => {
     })
   })
 
+  // Scenario: one refresh reads the clock twice when no observer is set, for the fetch instant
+  // and for the summary handed to the store; with an observer that wants durations it reads it
+  // twice more.
   it('reads the clock no more often with no observer than the refresh itself needs', async () => {
-    // Scenario: one refresh reads the clock twice when no observer is set, for the fetch instant
-    // and for the summary handed to the store; with an observer that wants durations it reads it
-    // twice more.
     const reads = async (observer: SubscriptionObserver | null): Promise<number> => {
       const { source, clock, refresher } = observed(observer)
       const now = jest.spyOn(clock, 'now')
@@ -506,10 +506,10 @@ describe('SnapshotRefresher observer', () => {
 })
 
 describe('SnapshotRefresher callers that share a flight', () => {
+  // Scenario: ten refreshes of one account start while the read is held; they share one flight,
+  // so the source is read once and the hook is called once, and each caller's delivery is the
+  // same promise.
   it('makes one source read and one hook call for ten concurrent refreshes, with one delivery', async () => {
-    // Scenario: ten refreshes of one account start while the read is held; they share one flight,
-    // so the source is read once and the hook is called once, and each caller's delivery is the
-    // same promise.
     const hook = jest.fn()
     const { source, refresher } = withHook(hook)
     source.setAccount(ACCOUNT, subscribed(T10))
@@ -524,8 +524,8 @@ describe('SnapshotRefresher callers that share a flight', () => {
     for (const result of results) expect(result.delivery).toBe(results[0]?.delivery)
   })
 
+  // Scenario: the hook looks at how many flights are in progress when it is called.
   it('starts the delivery after the flight of the account is released', async () => {
-    // Scenario: the hook looks at how many flights are in progress when it is called.
     let inFlight = -1
     const hookRefresher: { current?: SnapshotRefresher } = {}
     const { source, refresher } = withHook(() => {

@@ -91,22 +91,22 @@ function changesOf(previous: SubscriptionSnapshot, current: SubscriptionSnapshot
 }
 
 describe('access that begins on an account with records', () => {
+  // Scenario: the account lost access and bought again; the old record is still listed.
   it('reports a start for a new subscription beside an expired one', () => {
-    // Scenario: the account lost access and bought again; the old record is still listed.
     expect(changesOf(snapshotOf([EXPIRED]), snapshotOf([EXPIRED, SECOND]))).toStrictEqual([
       'started sub-2'
     ])
   })
 
+  // Scenario: the expired record itself gives access again and its renewal intent is as before.
   it('reports a start for the same subscription coming back after it expired', () => {
-    // Scenario: the expired record itself gives access again and its renewal intent is as before.
     expect(changesOf(snapshotOf([EXPIRED]), snapshotOf([record()]))).toStrictEqual([
       'started sub-1'
     ])
   })
 
+  // Scenario: the expired subscription had renewal turned off and comes back with it on.
   it('keeps the start when the return carries a change of another kind', () => {
-    // Scenario: the expired subscription had renewal turned off and comes back with it on.
     const stopped = { ...EXPIRED, willRenew: 'no' as const }
     expect(changesOf(snapshotOf([stopped]), snapshotOf([record()]))).toStrictEqual([
       'started sub-1',
@@ -114,65 +114,65 @@ describe('access that begins on an account with records', () => {
     ])
   })
 
+  // Scenario: access returns through a non-renewing purchase.
   it('reports a start for a new purchase beside an expired subscription', () => {
-    // Scenario: access returns through a non-renewing purchase.
     expect(changesOf(snapshotOf([EXPIRED]), snapshotOf([EXPIRED], [PURCHASE]))).toStrictEqual([
       'started buy-1'
     ])
   })
 
+  // Scenario: the account keeps `premium` and gains `extra` through another subscription.
   it('reports a start for a second subscription that grants an entitlement nothing granted', () => {
-    // Scenario: the account keeps `premium` and gains `extra` through another subscription.
     const addOn = snapshotOf([record(), SECOND], [], { 'sub-2': ['extra'] })
     expect(changesOf(snapshotOf([record()]), addOn)).toStrictEqual(['started sub-2'])
   })
 
+  // Scenario: the new subscription grants both.
   it('reports one start for a record that grants two entitlements', () => {
-    // Scenario: the new subscription grants both.
     const back = snapshotOf([EXPIRED, SECOND], [], { 'sub-2': ['premium', 'extra'] })
     expect(changesOf(snapshotOf([EXPIRED]), back)).toStrictEqual(['started sub-2'])
   })
 
+  // Scenario: two rules see the new subscription.
   it('reports each start once when the account held purchases and no subscription', () => {
-    // Scenario: two rules see the new subscription.
     const expired = { ...PURCHASE, givesAccess: false }
     expect(changesOf(snapshotOf([], [expired]), snapshotOf([SECOND], [expired]))).toStrictEqual([
       'started sub-2'
     ])
   })
 
+  // Scenario: the same record gets access back through a state that has its own change.
   it.each([
     ['recovered', record({ status: 'on_hold', givesAccess: false })],
     ['resumed', record({ status: 'paused', givesAccess: false })],
     ['trial_converted', record({ status: 'trialing', givesAccess: false })]
   ])('leaves a return that %s announces to that change', (kind, before) => {
-    // Scenario: the same record gets access back through a state that has its own change.
     expect(changesOf(snapshotOf([before]), snapshotOf([record()]))).toStrictEqual([`${kind} sub-1`])
   })
 
+  // Scenario: access did not begin, or the record that grants already gave access.
   it.each([
     ['a second subscription for the same entitlement', [record(), SECOND], {}],
     ['a held subscription that gains an entitlement', [record()], { 'sub-1': ['premium', 'x'] }]
   ])('reports no start for %s', (_name, subscriptions, grants) => {
-    // Scenario: access did not begin, or the record that grants already gave access.
     const current = snapshotOf(subscriptions, [], grants)
     expect(changesOf(snapshotOf([record()]), current).join()).not.toContain('started')
   })
 
+  // Scenario: a known limit; the entitlement never had no grantor.
   it('reports no start when access moves between subscriptions within one read', () => {
-    // Scenario: a known limit; the entitlement never had no grantor.
     const moved = snapshotOf([EXPIRED, SECOND])
     expect(changesOf(snapshotOf([record()]), moved)).toStrictEqual(['expired sub-1'])
   })
 
+  // Scenario: a second record appears already expired.
   it('reports nothing for a new record that gives no access', () => {
-    // Scenario: a second record appears already expired.
     const other = record({ subscriptionReference: 'sub-2', status: 'expired', givesAccess: false })
     expect(changesOf(snapshotOf([EXPIRED]), snapshotOf([EXPIRED, other]))).toStrictEqual([])
   })
 
+  // Scenario: the same record returns twice, from states read at different instants.
   it('gives each return its own key', () => {
-    // Scenario: the same record returns twice, from states read at different instants.
     const keyAfter = (fetchedAt: string): string | undefined =>
       diffSnapshots(snapshotOf([EXPIRED], [], {}, fetchedAt), snapshotOf([record()]))[0]?.key
     expect(keyAfter('2026-01-02T00:00:00.000Z')).toMatch(/^[0-9a-f]{64}$/)

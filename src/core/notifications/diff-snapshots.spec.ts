@@ -150,9 +150,9 @@ function kindsOf(previous: SubscriptionSnapshot | null, current: SubscriptionSna
 }
 
 describe('diffCandidates', () => {
+  // Scenario: a field added to, removed from or changed in the empty snapshot of the library
+  // makes the written-out fixture differ from it.
   it('builds its snapshots from the fields of the empty snapshot of the library', () => {
-    // Scenario: a field added to, removed from or changed in the empty snapshot of the library
-    // makes the written-out fixture differ from it.
     const fetchedAt = '2026-01-05T00:00:00.000Z'
     expect(snapshotOf([], fetchedAt, 'cust-9')).toStrictEqual({
       ...createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt }),
@@ -160,58 +160,58 @@ describe('diffCandidates', () => {
     })
   })
 
+  // Scenario: a kind added to the model without a row here fails this test, so it cannot go
+  // untested.
   it('has a table row for every change kind of the model', () => {
-    // Scenario: a kind added to the model without a row here fails this test, so it cannot go
-    // untested.
     expect(ROWS.map((row) => row.kind).sort()).toStrictEqual([...CHANGE_KINDS].sort())
   })
 
+  // Scenario: the pair of the row, built to trigger that kind and no other.
   it.each(ROWS)('yields $kind from its pair of snapshots', ({ kind, previous, current }) => {
-    // Scenario: the pair of the row, built to trigger that kind and no other.
     expect(kindsOf(previous, current)).toStrictEqual([kind])
   })
 
+  // Scenario: nothing changed between two reads.
   it('yields nothing for two equal snapshots', () => {
-    // Scenario: nothing changed between two reads.
     expect(kindsOf(snapshotOf([record()]), snapshotOf([record()]))).toStrictEqual([])
   })
 
+  // Scenario: the same state read again later.
   it('yields nothing when only the fetch instant differs', () => {
-    // Scenario: the same state read again later.
     const later = snapshotOf([record()], '2026-01-02T00:00:00.000Z')
     expect(kindsOf(snapshotOf([record()]), later)).toStrictEqual([])
   })
 
+  // Scenario: no previous snapshot and an empty one now.
   it('yields nothing for a first contact with an account that has no subscription', () => {
-    // Scenario: no previous snapshot and an empty one now.
     expect(kindsOf(null, snapshotOf([]))).toStrictEqual([])
   })
 
+  // Scenario: one comparison in which a refund also ends the subscription.
   it('yields both a refund and an expiry, in the fixed order of the model', () => {
-    // Scenario: one comparison in which a refund also ends the subscription.
     const current = snapshotOf([
       record({ status: 'expired', givesAccess: false, refundedAt: '2026-01-12T00:00:00.000Z' })
     ])
     expect(kindsOf(snapshotOf([record()]), current)).toStrictEqual(['expired', 'refunded'])
   })
 
+  // Scenario: the subscription renews into another product.
   it('yields a renewal together with a product change, in the fixed order of the model', () => {
-    // Scenario: the subscription renews into another product.
     const current = snapshotOf([
       record({ currentPeriodEnd: '2026-03-01T00:00:00.000Z', productReference: 'pro_yearly' })
     ])
     expect(kindsOf(snapshotOf([record()]), current)).toStrictEqual(['renewed', 'product_changed'])
   })
 
+  // Scenario: one subscription expires and stops renewing; the model lists will_not_renew before
+  // expired, though the lifecycle rule runs before the renewal rule.
   it('puts a kind that comes earlier in the model first even when its rule runs later', () => {
-    // Scenario: one subscription expires and stops renewing; the model lists will_not_renew before
-    // expired, though the lifecycle rule runs before the renewal rule.
     const current = snapshotOf([record({ status: 'expired', givesAccess: false, willRenew: 'no' })])
     expect(kindsOf(snapshotOf([record()]), current)).toStrictEqual(['will_not_renew', 'expired'])
   })
 
+  // Scenario: the first subscription expires and the second stops renewing.
   it('puts the kinds of two subscriptions in the order of the model, not of the subscriptions', () => {
-    // Scenario: the first subscription expires and the second stops renewing.
     const previous = snapshotOf([
       record({ subscriptionReference: 'a' }),
       record({ subscriptionReference: 'b' })
@@ -223,8 +223,8 @@ describe('diffCandidates', () => {
     expect(kindsOf(previous, current)).toStrictEqual(['will_not_renew', 'expired'])
   })
 
+  // Scenario: two subscriptions refunded in one comparison.
   it('orders several subscriptions of one kind by their order in the current snapshot', () => {
-    // Scenario: two subscriptions refunded in one comparison.
     const refunded = (reference: string): SubscriptionRecord =>
       record({ subscriptionReference: reference, refundedAt: '2026-01-12T00:00:00.000Z' })
     const previous = snapshotOf([
@@ -235,8 +235,8 @@ describe('diffCandidates', () => {
     expect(changes.map((change) => change.subscriptionReference)).toStrictEqual(['b', 'a'])
   })
 
+  // Scenario: the list is reordered and only one subscription changed.
   it('pairs subscriptions by reference, not by position', () => {
-    // Scenario: the list is reordered and only one subscription changed.
     const previous = snapshotOf([
       record({ subscriptionReference: 'a' }),
       record({ subscriptionReference: 'b' })
@@ -251,8 +251,8 @@ describe('diffCandidates', () => {
     ])
   })
 
+  // Scenario: the comparison reads its arguments and writes to neither.
   it('leaves both snapshots as they were', () => {
-    // Scenario: the comparison reads its arguments and writes to neither.
     const previous = snapshotOf([record()])
     const current = snapshotOf([
       record({ currentPeriodEnd: '2026-03-01T00:00:00.000Z' }),
@@ -365,8 +365,8 @@ const SEVERAL: ReadonlyArray<readonly [string, SubscriptionSnapshot | null, Subs
   )
 
 describe('diffSnapshots', () => {
+  // Scenario: an account and a tenant with recognizable names still give a fixed-width hex key.
   it('gives a change a key of 64 lowercase hexadecimal characters', () => {
-    // Scenario: an account and a tenant with recognizable names still give a fixed-width hex key.
     const current = {
       ...snapshotOf([record()]),
       accountId: 'sentinel-account',
@@ -377,16 +377,16 @@ describe('diffSnapshots', () => {
     expect(keys[0]).toMatch(/^[0-9a-f]{64}$/)
   })
 
+  // Scenario: the typed list carries both fields of a change.
   it('returns the kind of a change beside its key', () => {
-    // Scenario: the typed list carries both fields of a change.
     const changes = diffSnapshots(null, snapshotOf([record()]))
     expect(changes).toStrictEqual([
       { kind: 'started', key: expect.stringMatching(/^[0-9a-f]{64}$/) }
     ])
   })
 
+  // Scenario: the instant the new state was read is not part of any key.
   it.each(ROWS)('gives the same $kind change the same key when read at another instant', (row) => {
-    // Scenario: the instant the new state was read is not part of any key.
     const later = { ...row.current, fetchedAt: '2026-06-01T00:00:00.000Z' }
     expect(diffSnapshots(row.previous, later)).toStrictEqual(
       diffSnapshots(row.previous, row.current)
@@ -396,9 +396,9 @@ describe('diffSnapshots', () => {
   /** The kinds whose key names one period or one instant of the source, so they happen once. */
   const ONCE: readonly ChangeKind[] = ['renewed', 'trial_converted', 'refunded']
 
+  // Scenario: the same two states, with the earlier one read at another instant. A kind the
+  // source's facts can bring back gets another key; the others keep theirs.
   it.each(ROWS)('tells apart by the state it left a $kind change only if it can recur', (row) => {
-    // Scenario: the same two states, with the earlier one read at another instant. A kind the
-    // source's facts can bring back gets another key; the others keep theirs.
     const previous =
       row.previous === null ? null : { ...row.previous, fetchedAt: '2025-12-01T00:00:00.000Z' }
     const keys = diffSnapshots(previous, row.current).map((change) => change.key)
@@ -407,8 +407,8 @@ describe('diffSnapshots', () => {
     else expect(keys).not.toStrictEqual(base)
   })
 
+  // Scenario: the account stops renewing, resumes and stops again inside one period.
   it('gives a change that happens, is undone and happens again two different keys', () => {
-    // Scenario: the account stops renewing, resumes and stops again inside one period.
     const at = (willRenew: 'yes' | 'no', day: string): SubscriptionSnapshot =>
       snapshotOf([record({ willRenew })], `2026-01-${day}T00:00:00.000Z`)
     const first = diffSnapshots(at('yes', '01'), at('no', '02'))
@@ -417,6 +417,7 @@ describe('diffSnapshots', () => {
     expect(again[0]?.key).not.toBe(first[0]?.key)
   })
 
+  // Scenario: it starts, leaves the account and comes back with the same facts of the source.
   it.each([
     ['subscription', snapshotOf([record()], '2026-01-02T00:00:00.000Z')],
     [
@@ -439,7 +440,6 @@ describe('diffSnapshots', () => {
       }
     ]
   ])('gives a %s that starts again after leaving the account another key', (_name, held) => {
-    // Scenario: it starts, leaves the account and comes back with the same facts of the source.
     const none = (day: string): SubscriptionSnapshot =>
       snapshotOf([], `2026-01-${day}T00:00:00.000Z`)
     const first = diffSnapshots(none('01'), held)
@@ -448,8 +448,8 @@ describe('diffSnapshots', () => {
     expect(again[0]?.key).not.toBe(first[0]?.key)
   })
 
+  // Scenario: the variant pair yields the same kind, so only the discriminating fact differs.
   it.each(ROWS)('gives a $kind change with another discriminating fact another key', (row) => {
-    // Scenario: the variant pair yields the same kind, so only the discriminating fact differs.
     const [previous, current] = VARIANTS[row.kind]
     const base = diffSnapshots(row.previous, row.current)
     const variant = diffSnapshots(previous, current)
@@ -457,8 +457,8 @@ describe('diffSnapshots', () => {
     expect(variant[0]?.key).not.toBe(base[0]?.key)
   })
 
+  // Scenario: the period moves forward twice; each renewal is its own change.
   it('gives two consecutive renewals of one subscription different keys', () => {
-    // Scenario: the period moves forward twice; each renewal is its own change.
     const first = diffSnapshots(one(), one({ currentPeriodEnd: '2026-03-01T00:00:00.000Z' }))
     const second = diffSnapshots(
       one({ currentPeriodEnd: '2026-03-01T00:00:00.000Z' }),
@@ -467,8 +467,8 @@ describe('diffSnapshots', () => {
     expect(first[0]?.key).not.toBe(second[0]?.key)
   })
 
+  // Scenario: two subscriptions of one account renew in the same comparison.
   it('gives the same kind of change on two subscriptions different keys', () => {
-    // Scenario: two subscriptions of one account renew in the same comparison.
     const renewed = (reference: string): SubscriptionRecord =>
       record({ subscriptionReference: reference, currentPeriodEnd: '2026-03-01T00:00:00.000Z' })
     const previous = snapshotOf([
@@ -482,8 +482,8 @@ describe('diffSnapshots', () => {
     expect(new Set(keys).size).toBe(2)
   })
 
+  // Scenario: the same state change in four places: two accounts, and one account in two tenants.
   it('gives the same change on two accounts, and on two tenants, different keys', () => {
-    // Scenario: the same state change in four places: two accounts, and one account in two tenants.
     const place = (accountId: string, tenantId?: string): string[] => {
       const base = (snapshot: SubscriptionSnapshot): SubscriptionSnapshot => ({
         ...snapshot,
@@ -498,8 +498,8 @@ describe('diffSnapshots', () => {
     expect(new Set(keys).size).toBe(4)
   })
 
+  // Scenario: ('a:b', 'c') and ('a', 'b:c') are different accounts and must not collide.
   it('does not let the account and the tenant trade content to make one key', () => {
-    // Scenario: ('a:b', 'c') and ('a', 'b:c') are different accounts and must not collide.
     const keyOf = (accountId: string, tenantId: string): string | undefined => {
       const snapshot = { ...snapshotOf([record()]), accountId, tenantId }
       return diffSnapshots(null, snapshot)[0]?.key
@@ -507,8 +507,8 @@ describe('diffSnapshots', () => {
     expect(keyOf('a:b', 'c')).not.toBe(keyOf('a', 'b:c'))
   })
 
+  // Scenario: sub-1 and sub-2 grant both pro and addon; each entitlement overlaps on its own.
   it('gives two entitlements with the same grantors different overlap keys', () => {
-    // Scenario: sub-1 and sub-2 grant both pro and addon; each entitlement overlaps on its own.
     const grants = { 'sub-1': ['pro', 'addon'], 'sub-2': ['pro', 'addon'] }
     const current = grantingSnapshot([{}, { subscriptionReference: 'sub-2' }], grants)
     const keys = diffSnapshots(null, current)
@@ -518,11 +518,11 @@ describe('diffSnapshots', () => {
     expect(new Set(keys).size).toBe(2)
   })
 
+  // Scenario: the source lists the same subscriptions in another order in one snapshot or in
+  // both; the comparison must find the same changes under the same keys, and must find some.
   it.each(SEVERAL)(
     'gives the same keys for %s when the previous, the current or both snapshots list their subscriptions in another order',
     (_name, previous, current) => {
-      // Scenario: the source lists the same subscriptions in another order in one snapshot or in
-      // both; the comparison must find the same changes under the same keys, and must find some.
       const reversed = (snapshot: SubscriptionSnapshot): SubscriptionSnapshot => ({
         ...snapshot,
         subscriptions: [...snapshot.subscriptions].reverse()
@@ -540,15 +540,15 @@ describe('diffSnapshots', () => {
     }
   )
 
+  // Scenario: encodeAccountKey tells them apart, and the change key keeps that difference.
   it('gives a tenant-less account and an account of an empty tenant different keys', () => {
-    // Scenario: encodeAccountKey tells them apart, and the change key keeps that difference.
     const without = diffSnapshots(null, snapshotOf([record()]))
     const empty = diffSnapshots(null, { ...snapshotOf([record()]), tenantId: '' })
     expect(without[0]?.key).not.toBe(empty[0]?.key)
   })
 
+  // Scenario: the key cannot be built for an account with no identifier.
   it('refuses a snapshot with a blank account identifier', () => {
-    // Scenario: the key cannot be built for an account with no identifier.
     const blank = { ...snapshotOf([record()]), accountId: ' ' }
     expect(() => diffSnapshots(null, blank)).toThrow(
       expect.objectContaining({ code: 'SUBSCRIPTION_INVALID_INPUT' })
@@ -581,6 +581,8 @@ const WEB = { subscriptionReference: 'web' }
 const THIRD = { subscriptionReference: 'third' }
 
 describe('diffSnapshots overlap per entitlement', () => {
+  // Scenario: overlap is decided per entitlement from who grants it, not from how many
+  // subscriptions give access.
   it.each([
     [
       'an App Store subscription for pro beside a web one for addon, with one before',
@@ -615,8 +617,6 @@ describe('diffSnapshots overlap per entitlement', () => {
       []
     ]
   ] as const)('reports %s', (_name, before, beforeGrants, after, afterGrants, expected) => {
-    // Scenario: overlap is decided per entitlement from who grants it, not from how many
-    // subscriptions give access.
     const previous = grantingSnapshot(before, beforeGrants)
     const current = grantingSnapshot(after, afterGrants)
     expect(kindsOf(previous, current).filter((kind) => kind === 'overlap_detected')).toStrictEqual(

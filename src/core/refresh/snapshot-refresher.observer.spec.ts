@@ -44,9 +44,9 @@ function setup(overrides: (clock: ManualClock) => Partial<SubscriptionStore>): {
 }
 
 describe('SnapshotRefresher reporting a failed write', () => {
+  // Scenario: the source answers and the store rejects the write 25 ms later; the caller gets
+  // the store's own error and the observer gets one store error and no refresh outcome.
   it('reports a store error when the read succeeds and the write fails', async () => {
-    // Scenario: the source answers and the store rejects the write 25 ms later; the caller gets
-    // the store's own error and the observer gets one store error and no refresh outcome.
     const broken = new Error('write refused')
     const { capture, refresher } = setup((clock) => ({
       putSnapshot: () => {
@@ -60,18 +60,18 @@ describe('SnapshotRefresher reporting a failed write', () => {
     ])
   })
 
+  // Scenario: the write is ordered against the stored snapshot, so a failed read of the store
+  // after a good read of the source is also a store error.
   it('reports a store error when the stored snapshot cannot be read', async () => {
-    // Scenario: the write is ordered against the stored snapshot, so a failed read of the store
-    // after a good read of the source is also a store error.
     const broken = new Error('read refused')
     const { capture, refresher } = setup(() => ({ getSnapshot: () => Promise.reject(broken) }))
     await expect(refresher.refresh(ACCOUNT)).rejects.toBe(broken)
     expect(capture.payloads.map((entry) => entry.method)).toStrictEqual(['onStoreError'])
   })
 
+  // Scenario: the stored snapshot keeps changing under the conditional write, so nothing is
+  // written and the refresh fails as the documented source error.
   it('reports a store error when a conditional write keeps being refused', async () => {
-    // Scenario: the stored snapshot keeps changing under the conditional write, so nothing is
-    // written and the refresh fails as the documented source error.
     const { capture, refresher } = setup(() => ({
       replaceSnapshot: () => Promise.resolve(false)
     }))
@@ -81,8 +81,8 @@ describe('SnapshotRefresher reporting a failed write', () => {
     expect(capture.payloads.map((entry) => entry.method)).toStrictEqual(['onStoreError'])
   })
 
+  // Scenario: a refresh that stores its snapshot reports its outcome only.
   it('reports no store error for a write that succeeds', async () => {
-    // Scenario: a refresh that stores its snapshot reports its outcome only.
     const { capture, refresher } = setup(() => ({}))
     await refresher.refresh(ACCOUNT)
     expect(capture.payloads.map((entry) => entry.method)).toStrictEqual(['onRefresh'])

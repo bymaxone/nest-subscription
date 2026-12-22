@@ -139,9 +139,9 @@ function activeSnapshot(): SubscriptionSnapshot {
 }
 
 describe('WebhookProcessor delivery of a verified request', () => {
+  // Scenario: a notification names two accounts and the source holds an entitlement for one;
+  // the delivery is what the log is given, once.
   it('writes the notification facts, the hashed accounts, the reads and their change kinds', async () => {
-    // Scenario: a notification names two accounts and the source holds an entitlement for one;
-    // the delivery is what the log is given, once.
     const { source, processor, written } = build()
     source.setAccount({ accountId: 'acc-1' }, activeSnapshot())
     await processor.process(source.buildRequest(NOTIFICATION))
@@ -167,12 +167,12 @@ describe('WebhookProcessor delivery of a verified request', () => {
 })
 
 describe('WebhookProcessor delivery of a failed event', () => {
+  // Scenario: the read fails and the removal of the identifier settles; the delivery is written
+  // once the removal settled, with the identifier retained only when the removal failed.
   it.each([
     ['its removal succeeded', true, false],
     ['its removal failed', false, true]
   ] as const)('records retained for a failed event when %s', async (_name, succeeds, retained) => {
-    // Scenario: the read fails and the removal of the identifier settles; the delivery is written
-    // once the removal settled, with the identifier retained only when the removal failed.
     const { source, store, processor, written } = build()
     const settle = holdRemoval(store)
     source.failNextRead(new Error('source down'))
@@ -186,8 +186,8 @@ describe('WebhookProcessor delivery of a failed event', () => {
 })
 
 describe('WebhookProcessor.recordUnreadableRequest', () => {
+  // Scenario: the controller reports a request with no raw body.
   it('writes a failed delivery that names no event', async () => {
-    // Scenario: the controller reports a request with no raw body.
     const { processor, written } = build()
     processor.recordUnreadableRequest()
     await flush()
@@ -205,6 +205,8 @@ describe('WebhookProcessor.recordUnreadableRequest', () => {
 })
 
 describe('WebhookProcessor delivery of an event whose record is still unsettled at the deadline', () => {
+  // Scenario: the mark outlasts the deadline, so the request is answered failed at once; the
+  // delivery waits for the record and the removal behind it and carries what they left.
   it.each([
     ['is new and its removal succeeds', 'new', true, false],
     ['is new and its removal fails', 'new', false, true],
@@ -214,8 +216,6 @@ describe('WebhookProcessor delivery of an event whose record is still unsettled 
   ] as const)(
     'writes the delivery once the record settles and %s',
     async (_name, settled, removalSucceeds, retained) => {
-      // Scenario: the mark outlasts the deadline, so the request is answered failed at once; the
-      // delivery waits for the record and the removal behind it and carries what they left.
       const { source, store, processor, written, expire } = build()
       let settleMark: () => void = () => undefined
       jest.spyOn(store, 'markEventProcessed').mockImplementation(
@@ -243,9 +243,9 @@ describe('WebhookProcessor delivery of an event whose record is still unsettled 
     }
   )
 
+  // Scenario: the store never answers the mark; the delivery is still written, as retained,
+  // because the identifier may be held.
   it('writes the delivery within one more deadline, retained, when the record never settles', async () => {
-    // Scenario: the store never answers the mark; the delivery is still written, as retained,
-    // because the identifier may be held.
     const { source, store, processor, written, expire } = build()
     jest
       .spyOn(store, 'markEventProcessed')

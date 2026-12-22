@@ -22,6 +22,8 @@ function aged(ageMs: number): SubscriptionSnapshot {
 }
 
 describe('applyFailPolicy', () => {
+  // Scenario: the tolerance is one hour; "younger than" is strict, so the snapshot aged exactly
+  // the tolerance is refused and one millisecond less is trusted.
   it.each([
     ['one millisecond younger than the tolerance', HOUR_MS - 1, true],
     ['exactly the tolerance', HOUR_MS, false],
@@ -29,8 +31,6 @@ describe('applyFailPolicy', () => {
     ['no age at all', 0, true],
     ['a day old', 24 * HOUR_MS, false]
   ])('under last_known_state a snapshot %s is trusted: %s', (_title, ageMs, trusted) => {
-    // Scenario: the tolerance is one hour; "younger than" is strict, so the snapshot aged exactly
-    // the tolerance is refused and one millisecond less is trusted.
     const outcome = applyFailPolicy({
       policy: 'last_known_state',
       toleranceMs: HOUR_MS,
@@ -40,8 +40,8 @@ describe('applyFailPolicy', () => {
     expect(outcome.allow).toBe(trusted)
   })
 
+  // Scenario: a trusted outcome carries the snapshot it judged, not a copy or another one.
   it('hands back the snapshot it trusted, so the decision is taken on that very value', () => {
-    // Scenario: a trusted outcome carries the snapshot it judged, not a copy or another one.
     const snapshot = aged(HOUR_MS - 1)
     const outcome = applyFailPolicy({
       policy: 'last_known_state',
@@ -53,8 +53,8 @@ describe('applyFailPolicy', () => {
     expect(outcome.allow && outcome.snapshot).toBe(snapshot)
   })
 
+  // Scenario: the store was unreadable and nothing came from a cache; there is nothing to trust.
   it('refuses under last_known_state when there is no snapshot', () => {
-    // Scenario: the store was unreadable and nothing came from a cache; there is nothing to trust.
     const outcome = applyFailPolicy({
       policy: 'last_known_state',
       toleranceMs: HOUR_MS,
@@ -64,11 +64,11 @@ describe('applyFailPolicy', () => {
     expect(outcome).toEqual({ allow: false })
   })
 
+  // Scenario: the default policy trusts nothing that cannot be shown current, young or old,
+  // even with a tolerance that would trust it under the other policy.
   it.each([0, 1, HOUR_MS - 1, HOUR_MS, 24 * HOUR_MS])(
     'refuses under refuse whatever the age: %d ms',
     (ageMs) => {
-      // Scenario: the default policy trusts nothing that cannot be shown current, young or old,
-      // even with a tolerance that would trust it under the other policy.
       const outcome = applyFailPolicy({
         policy: 'refuse',
         toleranceMs: 48 * HOUR_MS,
@@ -79,8 +79,8 @@ describe('applyFailPolicy', () => {
     }
   )
 
+  // Scenario: the default policy with an unreadable store.
   it('refuses under refuse when there is no snapshot', () => {
-    // Scenario: the default policy with an unreadable store.
     const outcome = applyFailPolicy({
       policy: 'refuse',
       toleranceMs: HOUR_MS,
@@ -90,9 +90,9 @@ describe('applyFailPolicy', () => {
     expect(outcome).toEqual({ allow: false })
   })
 
+  // Scenario: a loosely typed caller passes another string; only the exact value
+  // `last_known_state` ever trusts a snapshot.
   it('refuses for a policy value that is not one of the two', () => {
-    // Scenario: a loosely typed caller passes another string; only the exact value
-    // `last_known_state` ever trusts a snapshot.
     const loose = applyFailPolicy as (input: {
       policy: string
       toleranceMs: number
@@ -106,11 +106,11 @@ describe('applyFailPolicy', () => {
     }
   })
 
+  // Scenario: a tolerance that is not a positive number trusts nothing, not even a snapshot
+  // fetched this instant.
   it.each([Number.NaN, -1, 0])(
     'refuses under last_known_state for a tolerance of %d',
     (tolerance) => {
-      // Scenario: a tolerance that is not a positive number trusts nothing, not even a snapshot
-      // fetched this instant.
       const outcome = applyFailPolicy({
         policy: 'last_known_state',
         toleranceMs: tolerance,

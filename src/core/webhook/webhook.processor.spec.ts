@@ -179,9 +179,9 @@ async function flush(): Promise<void> {
 }
 
 describe('WebhookProcessor verified notifications', () => {
+  // Scenario: the signed payload claims an active entitlement for the account while the source
+  // says the account has none. Only the source's state may be stored (SEC01).
   it('stores what the source reads and ignores the state the payload claims', async () => {
-    // Scenario: the signed payload claims an active entitlement for the account while the source
-    // says the account has none. Only the source's state may be stored (SEC01).
     const { source, store, processor } = harness()
     const claimed = {
       ...NOTIFICATION,
@@ -198,8 +198,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(stored?.snapshot.subscriptions).toStrictEqual([])
   })
 
+  // Scenario: the stored snapshot is the source's own, so the source's entitlement is stored.
   it('stores the source state when the source says the account is entitled', async () => {
-    // Scenario: the stored snapshot is the source's own, so the source's entitlement is stored.
     const { source, store, processor } = harness()
     source.setAccount(ACCOUNT, entitled('2026-01-01T00:00:10.000Z'))
     await processor.process(source.buildRequest(NOTIFICATION))
@@ -207,8 +207,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(stored?.snapshot.entitlements[0]?.active).toBe(true)
   })
 
+  // Scenario: verification is delegated, with the very request object the host handed over.
   it('passes the adapter the bytes and the headers exactly as received', async () => {
-    // Scenario: verification is delegated, with the very request object the host handed over.
     const { source, processor } = harness()
     const verify = jest.spyOn(source, 'verifyWebhook')
     const request = source.buildRequest(NOTIFICATION)
@@ -217,8 +217,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(verify.mock.calls[0]?.[0]).toBe(request)
   })
 
+  // Scenario: the order of calls is mark, read, so a duplicate arriving mid-read is seen.
   it('records the event before it reads the source', async () => {
-    // Scenario: the order of calls is mark, read, so a duplicate arriving mid-read is seen.
     const { source, store, processor } = harness()
     const order: string[] = []
     jest.spyOn(store, 'markEventProcessed').mockImplementation((...args) => {
@@ -233,8 +233,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(order).toStrictEqual(['mark', 'read'])
   })
 
+  // Scenario: the identifier is scoped by source and stamped by the injected clock.
   it('records the event under the source name with the receipt instant', async () => {
-    // Scenario: the identifier is scoped by source and stamped by the injected clock.
     const { source, store, processor, clock } = harness()
     const mark = jest.spyOn(store, 'markEventProcessed')
     clock.advance(5000)
@@ -242,8 +242,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(mark).toHaveBeenCalledWith('fake', 'evt-1', '2026-01-01T00:00:05.000Z')
   })
 
+  // Scenario: three names, one of them repeated, are two accounts and two reads.
   it('reads every distinct account a notification names, once each', async () => {
-    // Scenario: three names, one of them repeated, are two accounts and two reads.
     const { source, processor } = harness()
     const outcome = await processor.process(
       source.buildRequest({ ...NOTIFICATION, accountIds: ['acc-1', 'acc-2', 'acc-1'] })
@@ -253,8 +253,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(source.readCount({ accountId: 'acc-2' })).toBe(1)
   })
 
+  // Scenario: a kind added by the source tomorrow is accepted and refreshes the account (FR20).
   it('accepts an event kind nobody knows and reads the account', async () => {
-    // Scenario: a kind added by the source tomorrow is accepted and refreshes the account (FR20).
     const { source, processor } = harness()
     const outcome = await processor.process(
       source.buildRequest({ ...NOTIFICATION, kind: 'SOMETHING_NEW_FROM_THE_SOURCE' })
@@ -263,8 +263,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(source.readCount(ACCOUNT)).toBe(1)
   })
 
+  // Scenario: whether sandbox state grants access is decided by the read, not by the receiver.
   it('processes a sandbox notification like a production one', async () => {
-    // Scenario: whether sandbox state grants access is decided by the read, not by the receiver.
     const { source, processor } = harness()
     const outcome = await processor.process(
       source.buildRequest({ ...NOTIFICATION, environment: 'sandbox' })
@@ -273,8 +273,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(source.readCount(ACCOUNT)).toBe(1)
   })
 
+  // Scenario: nothing to read, nothing to record, nothing to store.
   it('answers a notification that names no account as ignored and touches nothing', async () => {
-    // Scenario: nothing to read, nothing to record, nothing to store.
     const { source, store, processor } = harness()
     const mark = jest.spyOn(store, 'markEventProcessed')
     const outcome = await processor.process(
@@ -286,8 +286,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(await store.getSnapshot(encodeAccountKey(ACCOUNT))).toBeNull()
   })
 
+  // Scenario: the hook never returns; the receiver still answers (the hook is outside the deadline).
   it('does not wait for the host hook', async () => {
-    // Scenario: the hook never returns; the receiver still answers (the hook is outside the deadline).
     const { source, processor, hook } = harness()
     source.setAccount(ACCOUNT, entitled('2026-01-01T00:00:10.000Z'))
     hook.mockReturnValue(new Promise(() => undefined))
@@ -297,8 +297,8 @@ describe('WebhookProcessor verified notifications', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: a stored change reaches the hook once, with the source's state as `current`.
   it('calls the host hook once with the changes the read produced', async () => {
-    // Scenario: a stored change reaches the hook once, with the source's state as `current`.
     const { source, processor, hook } = harness()
     source.setAccount(ACCOUNT, entitled('2026-01-01T00:00:10.000Z'))
     await processor.process(source.buildRequest(NOTIFICATION))
@@ -314,9 +314,9 @@ describe('WebhookProcessor observer payloads', () => {
     return h.capture.payloads.filter((entry) => entry.method === 'onWebhook').map((e) => e.payload)
   }
 
+  // Scenario: five outcomes in turn, the failed one with an identifier the store forgot; each
+  // payload says `retained: false`, and a store that cannot record says it too.
   it('reports retained false for a processed, a duplicate, an ignored, a refused and a failed event', async () => {
-    // Scenario: five outcomes in turn, the failed one with an identifier the store forgot; each
-    // payload says `retained: false`, and a store that cannot record says it too.
     const h = harness()
     await h.processor.process(h.source.buildRequest(NOTIFICATION))
     await h.processor.process(h.source.buildRequest(NOTIFICATION))
@@ -340,8 +340,8 @@ describe('WebhookProcessor observer payloads', () => {
     expect(told(down)).toStrictEqual([{ outcome: 'failed', durationMs: 0, retained: false }])
   })
 
+  // Scenario: the reference handed to the source has no `tenantId` property, not an undefined one.
   it('reads an account of a single-tenant host without a tenant key at all', async () => {
-    // Scenario: the reference handed to the source has no `tenantId` property, not an undefined one.
     const h = harness()
     const read = jest.spyOn(h.source, 'readAccount')
     await h.processor.process(h.source.buildRequest(NOTIFICATION))
@@ -428,9 +428,9 @@ describe('WebhookProcessor refusals', () => {
     expect(h.hook).toHaveBeenCalledTimes(0)
   }
 
+  // Scenario: the fake source refuses this request for its own reason; the answer is the shared
+  // refusal and the store, the source and the hook are untouched.
   it.each(REFUSALS)('refuses %s with the one refusal and changes nothing', async (_name, build) => {
-    // Scenario: the fake source refuses this request for its own reason; the answer is the shared
-    // refusal and the store, the source and the hook are untouched.
     const h = harness()
     const mark = jest.spyOn(h.store, 'markEventProcessed')
     const outcome = await h.processor.process(build(h.source))
@@ -442,9 +442,9 @@ describe('WebhookProcessor refusals', () => {
     await expectUntouched(h, mark)
   })
 
+  // Scenario: the adapter itself misbehaves; a verifier that throws is a refusal and never a
+  // server error, so a malformed request cannot make the source retry.
   it.each(VERIFIER_FAILURES)('refuses %s with the one refusal', async (_name, script) => {
-    // Scenario: the adapter itself misbehaves; a verifier that throws is a refusal and never a
-    // server error, so a malformed request cannot make the source retry.
     const h = harness()
     const mark = jest.spyOn(h.store, 'markEventProcessed')
     h.source.scripted = true
@@ -455,8 +455,8 @@ describe('WebhookProcessor refusals', () => {
     await expectUntouched(h, mark)
   })
 
+  // Scenario: the answers of all causes, compared as serialized text, are one text.
   it('answers every cause with byte-identical answers', async () => {
-    // Scenario: the answers of all causes, compared as serialized text, are one text.
     const answers: string[] = []
     for (const [, build] of REFUSALS) {
       const h = harness()
@@ -472,8 +472,8 @@ describe('WebhookProcessor refusals', () => {
     expect(new Set(answers).size).toBe(1)
   })
 
+  // Scenario: the observer is told `refused` and nothing that names a check.
   it('reports a refusal to the observer without a cause', async () => {
-    // Scenario: the observer is told `refused` and nothing that names a check.
     const h = harness()
     await h.processor.process({ rawBody: new Uint8Array(), headers: {} })
     expect(h.capture.payloads).toStrictEqual([
@@ -483,8 +483,8 @@ describe('WebhookProcessor refusals', () => {
 })
 
 describe('WebhookProcessor de-duplication', () => {
+  // Scenario: one event, five sequential deliveries (AC03): one read, one host notification.
   it('reads the source once for the same event delivered five times in turn', async () => {
-    // Scenario: one event, five sequential deliveries (AC03): one read, one host notification.
     const { source, processor, hook } = harness()
     source.setAccount(ACCOUNT, entitled('2026-01-01T00:00:10.000Z'))
     const request = source.buildRequest(NOTIFICATION)
@@ -502,8 +502,8 @@ describe('WebhookProcessor de-duplication', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: five concurrent deliveries while the read is held: exactly one reads the source.
   it('reads the source once for the same event delivered five times at once', async () => {
-    // Scenario: five concurrent deliveries while the read is held: exactly one reads the source.
     const { source, processor, hook } = harness()
     source.setAccount(ACCOUNT, entitled('2026-01-01T00:00:10.000Z'))
     const release = source.delayNextRead()
@@ -519,8 +519,8 @@ describe('WebhookProcessor de-duplication', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the identifier was recorded earlier by another delivery; no read is made.
   it('answers a repeated identifier without reading the source', async () => {
-    // Scenario: the identifier was recorded earlier by another delivery; no read is made.
     const { source, store, processor } = harness()
     await store.markEventProcessed('fake', 'evt-1', T0)
     const outcome = await processor.process(source.buildRequest(NOTIFICATION))
@@ -528,16 +528,16 @@ describe('WebhookProcessor de-duplication', () => {
     expect(source.totalReads).toBe(0)
   })
 
+  // Scenario: two events for the same account are two reads.
   it('keeps events of different identifiers apart', async () => {
-    // Scenario: two events for the same account are two reads.
     const { source, processor } = harness()
     await processor.process(source.buildRequest(NOTIFICATION))
     await processor.process(source.buildRequest({ ...NOTIFICATION, eventId: 'evt-2' }))
     expect(source.readCount(ACCOUNT)).toBe(2)
   })
 
+  // Scenario: the first delivery fails at the source; the retry of the same event is processed (D16).
   it('removes the identifier of an event whose read failed, so the retry is processed', async () => {
-    // Scenario: the first delivery fails at the source; the retry of the same event is processed (D16).
     const { source, processor } = harness()
     source.failNextRead(new Error('source down'))
     const request = source.buildRequest(NOTIFICATION)
@@ -548,8 +548,8 @@ describe('WebhookProcessor de-duplication', () => {
     expect(source.readCount(ACCOUNT)).toBe(2)
   })
 
+  // Scenario: the identifier removed is the one recorded, by source and event.
   it('removes the identifier through forgetEvent under the source name', async () => {
-    // Scenario: the identifier removed is the one recorded, by source and event.
     const { source, store, processor } = harness()
     const forget = jest.spyOn(store, 'forgetEvent')
     source.failNextRead(new Error('source down'))
@@ -558,8 +558,8 @@ describe('WebhookProcessor de-duplication', () => {
     expect(forget).toHaveBeenCalledWith('fake', 'evt-1')
   })
 
+  // Scenario: two accounts; the first read fails; the event is failed and its retry is allowed.
   it('fails the event when one of several accounts cannot be read, and forgets it', async () => {
-    // Scenario: two accounts; the first read fails; the event is failed and its retry is allowed.
     const { source, processor } = harness()
     source.failNextRead(new Error('source down'))
     const request = source.buildRequest({ ...NOTIFICATION, accountIds: ['acc-1', 'acc-2'] })
@@ -569,10 +569,10 @@ describe('WebhookProcessor de-duplication', () => {
     expect(second).toStrictEqual({ kind: 'processed', accounts: 2 })
   })
 
+  // Scenario: the source is down and so is forgetEvent; the outcome is failed, the identifier
+  // stays recorded, the observer says so and the log holds a fixed sentence with a code. The
+  // retry starts the removal again and is answered as a failure, so each says so once.
   it('still answers failed, and tells the observer, when the identifier cannot be forgotten', async () => {
-    // Scenario: the source is down and so is forgetEvent; the outcome is failed, the identifier
-    // stays recorded, the observer says so and the log holds a fixed sentence with a code. The
-    // retry starts the removal again and is answered as a failure, so each says so once.
     const h = harness({
       store: (base) =>
         delegating(base, {
@@ -597,8 +597,8 @@ describe('WebhookProcessor de-duplication', () => {
     ])
   })
 
+  // Scenario: the store raises its own error; the line carries `unclassified` and no error text.
   it("logs a forget failure that is not the library's as unclassified", async () => {
-    // Scenario: the store raises its own error; the line carries `unclassified` and no error text.
     const h = harness({
       store: (base) =>
         delegating(base, { forgetEvent: () => Promise.reject(new Error('secret-text')) })
@@ -612,8 +612,8 @@ describe('WebhookProcessor de-duplication', () => {
 })
 
 describe('WebhookProcessor tenants', () => {
+  // Scenario: a multi-tenant host passes the tenant of its authenticated route (SEC08).
   it("reads the accounts under the tenant of the host's route", async () => {
-    // Scenario: a multi-tenant host passes the tenant of its authenticated route (SEC08).
     const h = harness({ multiTenant: true })
     const account = { tenantId: 't-1', accountId: 'acc-1' }
     const outcome = await h.processor.process(h.source.buildRequest(NOTIFICATION), {
@@ -625,14 +625,14 @@ describe('WebhookProcessor tenants', () => {
     expect(await h.store.getSnapshot(encodeAccountKey(account))).not.toBeNull()
   })
 
+  // Scenario: a multi-tenant host that forgot the tenant gets a programming error, and the
+  // adapter, the store and the source are never called.
   it.each([
     ['no context', undefined],
     ['an empty context', {}],
     ['a blank tenant', { tenantId: '  ' }],
     ['a tenant with a lone surrogate', { tenantId: 't\ud800' }]
   ])('throws for %s in a multi-tenant host before anything is called', async (_name, context) => {
-    // Scenario: a multi-tenant host that forgot the tenant gets a programming error, and the
-    // adapter, the store and the source are never called.
     const h = harness({ multiTenant: true })
     const verify = jest.spyOn(h.source, 'verifyWebhook')
     const mark = jest.spyOn(h.store, 'markEventProcessed')
@@ -645,9 +645,9 @@ describe('WebhookProcessor tenants', () => {
     expect(h.capture.payloads).toStrictEqual([])
   })
 
+  // Scenario: a tenant that has no UTF-8 form would key two tenants alike, so it is refused
+  // before anything is called whether or not the host is multi-tenant.
   it('throws for a tenant with a lone surrogate in a host that is not multi-tenant', async () => {
-    // Scenario: a tenant that has no UTF-8 form would key two tenants alike, so it is refused
-    // before anything is called whether or not the host is multi-tenant.
     const h = harness()
     const verify = jest.spyOn(h.source, 'verifyWebhook')
     await expect(
@@ -657,6 +657,8 @@ describe('WebhookProcessor tenants', () => {
     expect(h.source.totalReads).toBe(0)
   })
 
+  // Scenario: a signed payload, or a header, that names a tenant of its own; the one read is
+  // under the tenant of the host's route (SEC08).
   it.each([
     ['a top-level tenantId', { tenantId: 'evil' }, {}],
     ['a top-level tenant', { tenant: 'evil' }, {}],
@@ -667,8 +669,6 @@ describe('WebhookProcessor tenants', () => {
   ])(
     'reads under the route tenant only when the request carries %s',
     async (_n, extra, headers) => {
-      // Scenario: a signed payload, or a header, that names a tenant of its own; the one read is
-      // under the tenant of the host's route (SEC08).
       const h = harness({ multiTenant: true })
       const built = h.source.buildRequest({ ...NOTIFICATION, ...extra })
       await h.processor.process(
@@ -680,8 +680,8 @@ describe('WebhookProcessor tenants', () => {
     }
   )
 
+  // Scenario: a blank tenant means none; the account is read without one.
   it('ignores a blank tenant in a single-tenant host', async () => {
-    // Scenario: a blank tenant means none; the account is read without one.
     const h = harness()
     await h.processor.process(h.source.buildRequest(NOTIFICATION), { tenantId: ' ' })
     expect(h.source.readCount(ACCOUNT)).toBe(1)
@@ -689,9 +689,9 @@ describe('WebhookProcessor tenants', () => {
 })
 
 describe('WebhookProcessor containment', () => {
+  // Scenario: sentinels sit in the account, the event, a header and the body; across every
+  // outcome none reaches a log line or an observer payload (SEC06).
   it('keeps every sentinel of the request out of the log and the observer', async () => {
-    // Scenario: sentinels sit in the account, the event, a header and the body; across every
-    // outcome none reaches a log line or an observer payload (SEC06).
     const h = harness()
     const sentinels = ['sentinel-account', 'sentinel-event', 'sentinel-header', 'sentinel-body']
     const notification = {

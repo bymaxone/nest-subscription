@@ -30,8 +30,8 @@ function record(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord
 }
 
 describe('renewalIntentChanges', () => {
+  // Scenario: the intent goes from yes to no with a cancellation instant.
   it('reports will_not_renew told apart by the period end and the cancellation instant', () => {
-    // Scenario: the intent goes from yes to no with a cancellation instant.
     const current = record({ willRenew: 'no', cancelledAt: '2026-01-10T00:00:00.000Z' })
     expect(renewalIntentChanges({ previous: record(), current })).toStrictEqual([
       {
@@ -42,8 +42,8 @@ describe('renewalIntentChanges', () => {
     ])
   })
 
+  // Scenario: the source says no renewal but gives no cancellation instant.
   it('uses the empty string for a will_not_renew with no cancellation instant', () => {
-    // Scenario: the source says no renewal but gives no cancellation instant.
     const current = record({ willRenew: 'no' })
     expect(renewalIntentChanges({ previous: record(), current })[0]?.facts).toStrictEqual([
       BASE.currentPeriodEnd,
@@ -51,8 +51,8 @@ describe('renewalIntentChanges', () => {
     ])
   })
 
+  // Scenario: the intent goes from no back to yes.
   it('reports will_renew_again told apart by the cancellation it undoes', () => {
-    // Scenario: the intent goes from no back to yes.
     const previous = record({ willRenew: 'no', cancelledAt: '2026-01-10T00:00:00.000Z' })
     expect(renewalIntentChanges({ previous, current: record() })).toStrictEqual([
       {
@@ -63,8 +63,8 @@ describe('renewalIntentChanges', () => {
     ])
   })
 
+  // Scenario: the previous record had no cancellation instant.
   it('uses the empty string for a will_renew_again that undoes no recorded cancellation', () => {
-    // Scenario: the previous record had no cancellation instant.
     const previous = record({ willRenew: 'no' })
     expect(renewalIntentChanges({ previous, current: record() })[0]?.facts).toStrictEqual([
       BASE.currentPeriodEnd,
@@ -72,8 +72,8 @@ describe('renewalIntentChanges', () => {
     ])
   })
 
+  // Scenario: the flip is from `no` to anything else, not only to `yes`.
   it('treats a move from no to an unknown intent as renewing again', () => {
-    // Scenario: the flip is from `no` to anything else, not only to `yes`.
     const previous = record({ willRenew: 'no' })
     const current = record({ willRenew: 'unknown' })
     expect(renewalIntentChanges({ previous, current }).map((c) => c.kind)).toStrictEqual([
@@ -81,13 +81,13 @@ describe('renewalIntentChanges', () => {
     ])
   })
 
+  // Scenario: a move that neither enters nor leaves `no`.
   it.each([
     ['yes to changes_product', 'yes', 'changes_product'],
     ['yes to unknown', 'yes', 'unknown'],
     ['no to no', 'no', 'no'],
     ['yes to yes', 'yes', 'yes']
   ] as const)('reports nothing for a move from %s', (_name, before, after) => {
-    // Scenario: a move that neither enters nor leaves `no`.
     const previous = record({ willRenew: before })
     expect(renewalIntentChanges({ previous, current: record({ willRenew: after }) })).toStrictEqual(
       []

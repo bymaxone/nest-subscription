@@ -70,8 +70,8 @@ function build(isCacheHeld = false): {
 }
 
 describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', () => {
+  // Scenario: the store holds the write; the caller was told of the read, and not of a write.
   it('tells the caller when the source answered, before the result is stored', async () => {
-    // Scenario: the store holds the write; the caller was told of the read, and not of a write.
     const { store, refresher } = build()
     jest.spyOn(store, 'replaceSnapshot').mockReturnValue(new Promise(() => undefined))
     const told = progress()
@@ -80,9 +80,9 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect([told.sourceRead.mock.calls.length, told.stored.mock.calls.length]).toEqual([1, 0])
   })
 
+  // Scenario: the store wrote the snapshot and the cache never finishes dropping the old one;
+  // the call is pending and the caller was told of the write.
   it('tells the caller of the write while the cache still holds the invalidation', async () => {
-    // Scenario: the store wrote the snapshot and the cache never finishes dropping the old one;
-    // the call is pending and the caller was told of the write.
     const { refresher } = build(true)
     const told = progress()
     void refresher.refreshAfter(ACCOUNT, 'webhook', told)
@@ -90,8 +90,8 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect([told.sourceRead.mock.calls.length, told.stored.mock.calls.length]).toEqual([1, 1])
   })
 
+  // Scenario: the source was read and the write failed; the call rejects after the notice.
   it('tells the caller of the read but not of a write when the store rejects the result', async () => {
-    // Scenario: the source was read and the write failed; the call rejects after the notice.
     const { store, refresher } = build()
     jest.spyOn(store, 'replaceSnapshot').mockRejectedValue(new Error('store down'))
     const told = progress()
@@ -99,9 +99,9 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect([told.sourceRead.mock.calls.length, told.stored.mock.calls.length]).toEqual([1, 0])
   })
 
+  // Scenario: the notice belongs to the flight the caller got; a flight started afterwards
+  // must not call it a second time.
   it('tells a caller once and not again when a later read of the account answers', async () => {
-    // Scenario: the notice belongs to the flight the caller got; a flight started afterwards
-    // must not call it a second time.
     const { refresher } = build()
     const told = progress()
     await refresher.refreshAfter(ACCOUNT, 'webhook', told)
@@ -109,8 +109,8 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect([told.sourceRead.mock.calls.length, told.stored.mock.calls.length]).toEqual([1, 1])
   })
 
+  // Scenario: the source refuses the read.
   it('tells nobody when the source could not be read', async () => {
-    // Scenario: the source refuses the read.
     const { source, refresher } = build()
     source.failNextRead(new Error('source down'))
     const told = progress()
@@ -118,9 +118,9 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect([told.sourceRead.mock.calls.length, told.stored.mock.calls.length]).toEqual([0, 0])
   })
 
+  // Scenario: an older read is held; two callers wait for it and share the next flight. The
+  // older read answering tells neither; the next flight answering tells both once.
   it('tells every caller that shares a flight, and not the one that waited for an older read', async () => {
-    // Scenario: an older read is held; two callers wait for it and share the next flight. The
-    // older read answering tells neither; the next flight answering tells both once.
     const { source, refresher } = build()
     const release = source.delayNextRead()
     void refresher.refresh(ACCOUNT).catch(() => undefined)
@@ -138,8 +138,8 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect(source.readCount(ACCOUNT)).toBe(2)
   })
 
+  // Scenario: the caller waits for an older read; a plain refresh starts the next flight first.
   it('tells a caller that joins a flight another call started after it asked', async () => {
-    // Scenario: the caller waits for an older read; a plain refresh starts the next flight first.
     const { source, refresher } = build()
     const release = source.delayNextRead()
     void refresher.refresh(ACCOUNT).catch(() => undefined)
@@ -153,9 +153,9 @@ describe('SnapshotRefresher.refreshAfter progress of the flight a caller got', (
     expect([told.sourceRead.mock.calls.length, told.stored.mock.calls.length]).toEqual([1, 1])
   })
 
+  // Scenario: two calls are made in one turn, so the second gets the flight after the first;
+  // the first flight answers and the second is held. Only the first caller was told.
   it('tells the caller of a successor flight of that flight and not of the one before it', async () => {
-    // Scenario: two calls are made in one turn, so the second gets the flight after the first;
-    // the first flight answers and the second is held. Only the first caller was told.
     const { source, refresher } = build()
     const releaseFirst = source.delayNextRead()
     const first = progress()

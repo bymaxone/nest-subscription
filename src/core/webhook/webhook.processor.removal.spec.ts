@@ -117,10 +117,10 @@ function fail(
 }
 
 describe('WebhookProcessor delivery while a removal is unsettled', () => {
+  // Scenario: the removal is held; the source retries and gets a temporary failure, and
+  // nothing is recorded or read for that delivery. Once the removal succeeded, the next
+  // delivery is processed.
   it('answers a failure, with no store call and no read, while the removal is pending', async () => {
-    // Scenario: the removal is held; the source retries and gets a temporary failure, and
-    // nothing is recorded or read for that delivery. Once the removal succeeded, the next
-    // delivery is processed.
     const { source, store, processor } = build()
     const removals = holdRemovals(store)
     const mark = jest.spyOn(store, 'markEventProcessed')
@@ -136,9 +136,9 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     expect(source.totalReads).toBe(2)
   })
 
+  // Scenario: the first removal fails; the retry starts a new removal and gets a failure
+  // without being processed; when that removal succeeds the next retry is processed.
   it('starts the removal again after it failed, and processes once it succeeded', async () => {
-    // Scenario: the first removal fails; the retry starts a new removal and gets a failure
-    // without being processed; when that removal succeeds the next retry is processed.
     const { source, store, processor } = build()
     const removals = holdRemovals(store)
     await fail(source, processor)
@@ -152,9 +152,9 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     expect(source.totalReads).toBe(2)
   })
 
+  // Scenario: removals keep failing; each retry starts exactly one, and retries that arrive
+  // while one is in flight start none.
   it('starts one removal for each retry after a failed removal, never two at once', async () => {
-    // Scenario: removals keep failing; each retry starts exactly one, and retries that arrive
-    // while one is in flight start none.
     const { source, store, processor } = build()
     const removals = holdRemovals(store)
     await fail(source, processor)
@@ -171,8 +171,8 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     expect(source.totalReads).toBe(1)
   })
 
+  // Scenario: nothing failed, so nothing is remembered and the second delivery is a duplicate.
   it('still answers a duplicate of an event that never failed', async () => {
-    // Scenario: nothing failed, so nothing is remembered and the second delivery is a duplicate.
     const { source, processor } = build()
     const request = source.buildRequest(NOTIFICATION)
     await processor.process(request)
@@ -180,9 +180,9 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     expect(source.totalReads).toBe(1)
   })
 
+  // Scenario: the removal never returns; the failed delivery, a retry during it and a retry
+  // after a failed removal that starts another one that never returns, are all answered at once.
   it('does not wait for a removal that never settles, on the failure and on the retry', async () => {
-    // Scenario: the removal never returns; the failed delivery, a retry during it and a retry
-    // after a failed removal that starts another one that never returns, are all answered at once.
     const { source, store, processor } = build()
     const removals = holdRemovals(store)
     const request = source.buildRequest(NOTIFICATION)
@@ -194,10 +194,10 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     expect(removals).toHaveLength(2)
   })
 
+  // Scenario: the store raises its own error on the removal; the log holds one fixed sentence,
+  // the observer hears the failed delivery once with the identifier retained, and the error text
+  // and the identifier appear nowhere.
   it('reports a failed removal once to the log and the observer, without the identifier', async () => {
-    // Scenario: the store raises its own error on the removal; the log holds one fixed sentence,
-    // the observer hears the failed delivery once with the identifier retained, and the error text
-    // and the identifier appear nowhere.
     const { source, store, processor, capture } = build()
     const removals = holdRemovals(store)
     await fail(source, processor, { ...NOTIFICATION, eventId: 'sentinel-event-id' })
@@ -212,9 +212,9 @@ describe('WebhookProcessor delivery while a removal is unsettled', () => {
     expect(JSON.stringify([capture.lines, capture.payloads])).not.toContain('sentinel')
   })
 
+  // Scenario: a pending removal, a failed one, a retry that restarts it, a success and a
+  // duplicate, with the identifier, the account and the error text carrying sentinels (SEC06).
   it('keeps every sentinel of the event out of the log and the observer on these paths', async () => {
-    // Scenario: a pending removal, a failed one, a retry that restarts it, a success and a
-    // duplicate, with the identifier, the account and the error text carrying sentinels (SEC06).
     const { source, store, processor, capture } = build()
     const [eventId, accountId] = ['sentinel-evt-3', 'sentinel-acc-3']
     const notification = { ...NOTIFICATION, eventId, accountIds: [accountId] }

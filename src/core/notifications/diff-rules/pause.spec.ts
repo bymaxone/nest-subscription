@@ -30,8 +30,8 @@ function record(overrides: Partial<SubscriptionRecord> = {}): SubscriptionRecord
 }
 
 describe('pauseChanges', () => {
+  // Scenario: an active subscription becomes paused.
   it('reports paused told apart by the period end', () => {
-    // Scenario: an active subscription becomes paused.
     expect(
       pauseChanges({ previous: record(), current: record({ status: 'paused' }) })
     ).toStrictEqual([
@@ -39,10 +39,10 @@ describe('pauseChanges', () => {
     ])
   })
 
+  // Scenario: a paused subscription is live again; the change is told apart by the period start.
   it.each(['active', 'trialing'] as const)(
     'reports resumed when a paused one becomes %s',
     (after) => {
-      // Scenario: a paused subscription is live again; the change is told apart by the period start.
       const previous = record({ status: 'paused' })
       expect(pauseChanges({ previous, current: record({ status: after }) })).toStrictEqual([
         { kind: 'resumed', subscriptionReference: 'sub-1', facts: [BASE.currentPeriodStart] }
@@ -50,13 +50,13 @@ describe('pauseChanges', () => {
     }
   )
 
+  // Scenario: a move that neither pauses nor resumes.
   it.each([
     ['paused to paused', 'paused', 'paused'],
     ['paused to expired', 'paused', 'expired'],
     ['active to active', 'active', 'active'],
     ['active to in_grace', 'active', 'in_grace']
   ] as const)('reports nothing for a move from %s', (_name, before, after) => {
-    // Scenario: a move that neither pauses nor resumes.
     const previous = record({ status: before })
     expect(pauseChanges({ previous, current: record({ status: after }) })).toStrictEqual([])
   })

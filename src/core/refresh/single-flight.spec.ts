@@ -22,8 +22,8 @@ function deferred<T>(): {
 }
 
 describe('SingleFlight', () => {
+  // Scenario: a hundred callers arrive while the first run is held; only one run starts.
   it('starts one run for a hundred concurrent callers of one key and gives them one result', async () => {
-    // Scenario: a hundred callers arrive while the first run is held; only one run starts.
     const flights = new SingleFlight<number>(() => undefined)
     const gate = deferred<number>()
     const start = jest.fn(() => gate.promise)
@@ -33,8 +33,8 @@ describe('SingleFlight', () => {
     expect(start).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the run of key a is held; the run of key b completes meanwhile.
   it('does not make a run of one key wait for a run of another', async () => {
-    // Scenario: the run of key a is held; the run of key b completes meanwhile.
     const flights = new SingleFlight<string>(() => undefined)
     const held = deferred<string>()
     const first = flights.run('a', () => held.promise)
@@ -43,8 +43,8 @@ describe('SingleFlight', () => {
     await expect(first).resolves.toBe('a done')
   })
 
+  // Scenario: the run fails while three callers wait.
   it('shares one rejection with every waiting caller', async () => {
-    // Scenario: the run fails while three callers wait.
     const flights = new SingleFlight<number>(() => undefined)
     const gate = deferred<number>()
     const failure = new Error('boom')
@@ -55,8 +55,8 @@ describe('SingleFlight', () => {
     for (const caller of callers) await expect(caller).rejects.toBe(failure)
   })
 
+  // Scenario: the entry is counted before, during and after a successful run.
   it('holds an entry only while its run is in flight and none after success', async () => {
-    // Scenario: the entry is counted before, during and after a successful run.
     const flights = new SingleFlight<number>(() => undefined)
     const gate = deferred<number>()
     expect(flights.size).toBe(0)
@@ -67,8 +67,8 @@ describe('SingleFlight', () => {
     expect(flights.size).toBe(0)
   })
 
+  // Scenario: a run rejects; the next call for the key starts again instead of reusing it.
   it('holds no entry after a failed run and starts a new run on the next call', async () => {
-    // Scenario: a run rejects; the next call for the key starts again instead of reusing it.
     const flights = new SingleFlight<number>(() => undefined)
     await expect(flights.run('k', () => Promise.reject(new Error('boom')))).rejects.toThrow('boom')
     expect(flights.size).toBe(0)
@@ -77,8 +77,8 @@ describe('SingleFlight', () => {
     expect(start).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the start function throws before returning a promise.
   it('turns a start function that throws synchronously into a rejection and keeps no entry', async () => {
-    // Scenario: the start function throws before returning a promise.
     const flights = new SingleFlight<number>(() => undefined)
     const run = flights.run('k', () => {
       throw new Error('sync')
@@ -87,8 +87,8 @@ describe('SingleFlight', () => {
     expect(flights.size).toBe(0)
   })
 
+  // Scenario: two runs one after the other, each calls its own start function.
   it('starts a new run for a key once the earlier run has settled', async () => {
-    // Scenario: two runs one after the other, each calls its own start function.
     const flights = new SingleFlight<number>(() => undefined)
     const start = jest.fn(() => Promise.resolve(1))
     await flights.run('k', start)
@@ -97,8 +97,8 @@ describe('SingleFlight', () => {
   })
 
   describe('runAfter', () => {
+    // Scenario: no earlier run, so the new run starts at once and leaves no entry.
     it('is a plain run when nothing is in flight', async () => {
-      // Scenario: no earlier run, so the new run starts at once and leaves no entry.
       const flights = new SingleFlight<number>(() => undefined)
       const start = jest.fn(() => Promise.resolve(5))
       await expect(flights.runAfter('k', start)).resolves.toBe(5)
@@ -106,8 +106,8 @@ describe('SingleFlight', () => {
       expect(flights.size).toBe(0)
     })
 
+    // Scenario: the older run is held; the new one does not start until it settles.
     it('waits for the run in flight and then starts a run of its own', async () => {
-      // Scenario: the older run is held; the new one does not start until it settles.
       const flights = new SingleFlight<string>(() => undefined)
       const older = deferred<string>()
       const first = flights.run('k', () => older.promise)
@@ -121,8 +121,8 @@ describe('SingleFlight', () => {
       expect(start).toHaveBeenCalledTimes(1)
     })
 
+    // Scenario: the older run rejects; the caller that waited for it still gets a run of its own.
     it('ignores how the older run ended, and leaves its rejection to its own callers', async () => {
-      // Scenario: the older run rejects; the caller that waited for it still gets a run of its own.
       const flights = new SingleFlight<string>(() => undefined)
       const older = deferred<string>()
       const first = flights.run('k', () => older.promise)
@@ -132,8 +132,8 @@ describe('SingleFlight', () => {
       await expect(after).resolves.toBe('new')
     })
 
+    // Scenario: fifty callers arrive while one run is held; they start one run between them.
     it('shares one new run between callers that wait for the same older run', async () => {
-      // Scenario: fifty callers arrive while one run is held; they start one run between them.
       const flights = new SingleFlight<number>(() => undefined)
       const older = deferred<number>()
       void flights.run('k', () => older.promise)
@@ -144,8 +144,8 @@ describe('SingleFlight', () => {
       expect(start).toHaveBeenCalledTimes(1)
     })
 
+    // Scenario: the second caller is given the first one's wait, not a wait of its own.
     it('hands every caller that waits for one older run the same promise', async () => {
-      // Scenario: the second caller is given the first one's wait, not a wait of its own.
       const flights = new SingleFlight<number>(() => undefined)
       const older = deferred<number>()
       void flights.run('k', () => older.promise)
@@ -157,8 +157,8 @@ describe('SingleFlight', () => {
       expect(start).toHaveBeenCalledTimes(1)
     })
 
+    // Scenario: the run the first caller started is itself older than a later caller.
     it('waits for a run that began after an earlier caller but before this one', async () => {
-      // Scenario: the run the first caller started is itself older than a later caller.
       const flights = new SingleFlight<number>(() => undefined)
       const older = deferred<number>()
       const second = deferred<number>()
@@ -176,8 +176,8 @@ describe('SingleFlight', () => {
       await expect(laterAfter).resolves.toBe(3)
     })
 
+    // Scenario: the new run rejects.
     it('rejects for its own callers when the new run fails, and keeps no entry', async () => {
-      // Scenario: the new run rejects.
       const flights = new SingleFlight<number>(() => undefined)
       const older = deferred<number>()
       void flights.run('k', () => older.promise)
@@ -196,8 +196,8 @@ describe('SingleFlight context of a run', () => {
     return new SingleFlight<number, { readonly id: number }>(() => ({ id: (next += 1) }))
   }
 
+  // Scenario: two callers share the first run; a caller after it settled gets a new context.
   it('gives every caller of one run that run context and a later run its own', async () => {
-    // Scenario: two callers share the first run; a caller after it settled gets a new context.
     const flights = withContext()
     const gate = deferred<number>()
     const seen: number[] = []
@@ -220,9 +220,9 @@ describe('SingleFlight context of a run', () => {
     ])
   })
 
+  // Scenario: two callers wait for the same older run; both are told the context of the one run
+  // that follows it, not the older run's.
   it('tells each caller that waits for a run after an older one which run it got', async () => {
-    // Scenario: two callers wait for the same older run; both are told the context of the one run
-    // that follows it, not the older run's.
     const flights = withContext()
     const older = deferred<number>()
     const next = deferred<number>()
@@ -249,8 +249,8 @@ describe('SingleFlight context of a run', () => {
     expect(told).toEqual([2, 2])
   })
 
+  // Scenario: the waiting caller is told which run it got, the one a plain call started.
   it('tells a caller that waits for a run the context of a run another caller started', async () => {
-    // Scenario: the waiting caller is told which run it got, the one a plain call started.
     const flights = withContext()
     const older = deferred<number>()
     void flights.run('k', () => older.promise)
@@ -266,8 +266,8 @@ describe('SingleFlight context of a run', () => {
     expect(told).toEqual([2])
   })
 
+  // Scenario: with nothing in flight the caller starts the run and is told at once.
   it('tells a caller the context of the run it starts when none is in flight', async () => {
-    // Scenario: with nothing in flight the caller starts the run and is told at once.
     const flights = withContext()
     const told: number[] = []
     const call = flights.runAfter(

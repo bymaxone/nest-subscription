@@ -94,9 +94,9 @@ const ROWS: readonly Row[] = [
 ]
 
 describe.each(ROWS)('a management $name read-back while another refresh is in flight', (row) => {
+  // Scenario: while the write is made, an unrelated refresh starts and reads the state from
+  // before it; the write changes the state, and the held read is released after that.
   it('shows the state after the write, not the state an older refresh read before it', async () => {
-    // Scenario: while the write is made, an unrelated refresh starts and reads the state from
-    // before it; the write changes the state, and the held read is released after that.
     const parts = harness()
     const { source, context, service } = parts
     source.setCapabilities('play_store', { operations: [row.name], managementReference: null })
@@ -132,9 +132,9 @@ beforeAll(() => {
 })
 
 describe('a verified webhook while another refresh is in flight', () => {
+  // Scenario: a refresh started before the event holds the state from before it; the source
+  // changes; the webhook's own read must not join the older one.
   it('stores the state after the event, and answers success only then', async () => {
-    // Scenario: a refresh started before the event holds the state from before it; the source
-    // changes; the webhook's own read must not join the older one.
     const source = new FakeSubscriptionSource()
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const clock = new ManualClock(BEFORE)
@@ -165,8 +165,8 @@ describe('a verified webhook while another refresh is in flight', () => {
 })
 
 describe('refreshes that join one another', () => {
+  // Scenario: control: two callers that arrive while a read is held get that one read.
   it('shares one source read between two concurrent refreshes', async () => {
-    // Scenario: control: two callers that arrive while a read is held get that one read.
     const { source, context } = harness()
     source.setAccount(ACCOUNT, PRE_EVENT)
     const release = source.delayNextRead()
@@ -180,8 +180,8 @@ describe('refreshes that join one another', () => {
 })
 
 describe('refreshAfter', () => {
+  // Scenario: the older refresh fails; the read that follows it is not failed by it.
   it('starts a read of its own when the refresh in flight rejects', async () => {
-    // Scenario: the older refresh fails; the read that follows it is not failed by it.
     const { source, context } = harness()
     source.setAccount(ACCOUNT, PRE_EVENT)
     const release = source.delayNextRead()
@@ -198,8 +198,8 @@ describe('refreshAfter', () => {
     )
   })
 
+  // Scenario: the older refresh works and the read that follows it fails.
   it('fails on its own read, not on the older one', async () => {
-    // Scenario: the older refresh works and the read that follows it fails.
     const { source, context } = harness()
     source.setAccount(ACCOUNT, PRE_EVENT)
     const release = source.delayNextRead()
@@ -212,8 +212,8 @@ describe('refreshAfter', () => {
     await expect(after).rejects.toMatchObject({ code: 'SUBSCRIPTION_SOURCE_UNAVAILABLE' })
   })
 
+  // Scenario: three callers wait for one held read and read once between them.
   it('shares one read between refreshes that follow the same older one', async () => {
-    // Scenario: three callers wait for one held read and read once between them.
     const { source, context } = harness()
     source.setAccount(ACCOUNT, PRE_EVENT)
     const release = source.delayNextRead()
@@ -225,8 +225,8 @@ describe('refreshAfter', () => {
     expect(source.readCount(ACCOUNT)).toBe(2)
   })
 
+  // Scenario: an extension and a refund of two records at the same time, with a refresh in flight.
   it('serves two management operations on one account at once, each with its own effect', async () => {
-    // Scenario: an extension and a refund of two records at the same time, with a refresh in flight.
     const parts = harness()
     const { source, service, context } = parts
     source.setCapabilities('play_store', {
