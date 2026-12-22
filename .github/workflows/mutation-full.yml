@@ -34,11 +34,16 @@ jobs:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
       node-version: '26'
-      # The inventory step runs after the score, so the ceiling has to leave room for both, with
-      # Stryker restarting its Jest runner every two mutants. Nothing blocks on this job, so an
-      # over-wide ceiling costs only the minutes it uses.
+      # The ceiling applies to each shard job, and a run it cancels leaves no score and no baseline
+      # for the week. One job for the whole tree took 6.1 hours, and the time grows with the source,
+      # so the way to stay under the ceiling is more shards, not a longer ceiling: keep the slowest
+      # shard well below it.
       timeout-minutes: 350
       # A unit test the cold run did not run fails the job. A spec that judges no mutant belongs
       # outside the unit suite of jest.config.ts, not in scripts/mutation-inventory.exempt.json.
       inventory: enforce
       inventory-node-options: --experimental-vm-modules
+      # Eight shards of two workers each. The count and the concurrency are passed here, not written
+      # into stryker.config.json, which the per-push incremental job and local runs share.
+      shards: 8
+      concurrency: 2
