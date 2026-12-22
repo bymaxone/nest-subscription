@@ -30,6 +30,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Changed
 
+- A one-time purchase without a product (no `product_id`, a null one or an empty one) now fails `readOneTimePurchases` as `SUBSCRIPTION_SOURCE_UNAVAILABLE`, like a missing status, instant or quantity, where it was stored with an empty `productReference`. The snapshot read keeps the empty reference on purpose, because an entitlement read must not fail over a field it does not use.
 - The optional `@bymax-one/nest-core` peer floor rises to `^1.8.2`.
 - **Apply to a derived backend:** a host that installs `@bymax-one/nest-core` and stays on 1.8.0 or 1.8.1 moves to 1.8.2 or newer; a host without it needs nothing.
 - Sandbox purchases are now admitted when only the source admits sandbox. Access is decided once, from the module's `allowSandbox` and, when the module sets none, from what the source declares it admits (`admitsSandbox`). The purchase read, the administrator's configuration and the capability list now follow that answer; before, a host that enabled sandbox on its source alone had them refuse and report it off while the entitlement path and the boot rule already treated it as on. Production still requires the confirming `confirmSandboxInProduction`: a source-only sandbox host without it is refused at boot, as before.
