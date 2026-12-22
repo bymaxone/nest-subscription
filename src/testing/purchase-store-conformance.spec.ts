@@ -311,8 +311,8 @@ describe('the purchase store conformance cases', () => {
     }
   })
 
+  // Scenario: a purchase is one record with one set of deliveries whichever account reports it.
   it('are failed by a store that owes a purchase again when another account reports it', async () => {
-    // Scenario: a purchase is one record with one set of deliveries whichever account reports it.
     expect(await failures(resetsDeliveriesOnMove())).toEqual([CASE.oneRecord])
   })
 
