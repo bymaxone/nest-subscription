@@ -77,22 +77,22 @@ const SWITCHES: ReadonlyArray<[string, Partial<SubscriptionOptionsInput>]> = [
 ]
 
 describe('the capability contract', () => {
+  // Scenario: the contributor carries the key `@bymax-one/nest-core` scans for, with every name.
   it('marks the contributor with the metadata key a host reads, holding the names of the tuple', () => {
-    // Scenario: the contributor carries the key `@bymax-one/nest-core` scans for, with every name.
     expect(
       Reflect.getMetadata('bymax-one:capability-contributor', SubscriptionCapabilitiesContributor)
     ).toEqual([...BYMAX_SUBSCRIPTION_CAPABILITIES])
   })
 
+  // Scenario: the revision of the contract this package is written against.
   it('reports contract revision 1', () => {
-    // Scenario: the revision of the contract this package is written against.
     expect(contributionOf(bare()).contractVersion).toBe(1)
   })
 })
 
 describe('the contribution', () => {
+  // Scenario: a bare deployment reports every name of the tuple and no other.
   it('lists exactly the names of the exported tuple, in order, at the version of the package', () => {
-    // Scenario: a bare deployment reports every name of the tuple and no other.
     const contribution = contributionOf(bare())
 
     expect(contribution.capabilities.map((entry) => entry.name)).toEqual([
@@ -102,8 +102,8 @@ describe('the contribution', () => {
     expect(contribution.version).toBe(version)
   })
 
+  // Scenario: with no optional feature configured, only the base capability is enabled.
   it('reports a bare deployment as one capability on and every optional one off', () => {
-    // Scenario: with no optional feature configured, only the base capability is enabled.
     expect(enabledOf(bare())).toEqual({
       subscription: true,
       'subscription.purchases': false,
@@ -116,24 +116,24 @@ describe('the contribution', () => {
     })
   })
 
+  // Scenario: one option on; its capability turns on and every other name keeps its bare value.
   it.each(SWITCHES)('switches on %s, and only that name, with its own option', (name, option) => {
-    // Scenario: one option on; its capability turns on and every other name keeps its bare value.
     const expected = { ...enabledOf(bare()), [name]: true }
 
     expect(enabledOf({ ...bare(), ...option })).toEqual(expected)
   })
 
+  // Scenario: a feature that is off still has its entry, marked off.
   it('reports a disabled sub-feature and does not omit it', () => {
-    // Scenario: a feature that is off still has its entry, marked off.
     const names = contributionOf(bare()).capabilities.map((entry) => entry.name)
 
     expect(names).toHaveLength(BYMAX_SUBSCRIPTION_CAPABILITIES.length)
   })
 
+  // Scenario: the entries a client may read are the base and purchases; a hidden name carries
+  // no `isPublic` property, which is not the same as `false`.
+  // The webhook controller and the multi-tenant mode refuse each other, so one is left off.
   it('marks only the two client-facing names public, and gives every other name no flag at all', () => {
-    // Scenario: the entries a client may read are the base and purchases; a hidden name carries
-    // no `isPublic` property, which is not the same as `false`.
-    // The webhook controller and the multi-tenant mode refuse each other, so one is left off.
     const everything = {
       ...bare(),
       ...Object.assign(
@@ -161,8 +161,8 @@ describe('the contribution', () => {
     ).toBe(true)
   })
 
+  // Scenario: sandbox, last-known-state and webhook describe how the package is configured.
   it('keeps a name that describes a weakened or missing control out of the public set', () => {
-    // Scenario: sandbox, last-known-state and webhook describe how the package is configured.
     const entries = contributionOf(bare()).capabilities
     const sensitive = [
       'subscription.sandbox',
@@ -175,8 +175,8 @@ describe('the contribution', () => {
     ).toEqual([undefined, undefined, undefined])
   })
 
+  // Scenario: neither the tuple, the contribution, its list nor an entry can be changed.
   it('is frozen at every level, as the tuple is', () => {
-    // Scenario: neither the tuple, the contribution, its list nor an entry can be changed.
     const contribution = contributionOf(bare())
 
     expect(
@@ -189,16 +189,16 @@ describe('the contribution', () => {
     ).toBe(true)
   })
 
+  // Scenario: two calls return one value, not a promise.
   it('answers synchronously with the same object on every call', () => {
-    // Scenario: two calls return one value, not a promise.
     const contributor = new SubscriptionCapabilitiesContributor(resolveOptions(bare()))
 
     expect(contributor.contributeCapabilities()).toBe(contributor.contributeCapabilities())
     expect(contributor.contributeCapabilities()).not.toBeInstanceOf(Promise)
   })
 
+  // Scenario: a secret and a route in the options never reach the contribution.
   it('carries no value of an option, only whether each feature is on', () => {
-    // Scenario: a secret and a route in the options never reach the contribution.
     const text = JSON.stringify(
       contributionOf({
         ...bare(),

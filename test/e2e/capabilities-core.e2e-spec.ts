@@ -159,9 +159,9 @@ describe.each(WIRINGS)('the capability contribution through %s', (_label, wire) 
     await app.close()
   })
 
+  // Scenario: a bare deployment. Expected: the administrator sees every name at the package's
+  // version, and the client document names only the two public ones, each with its value.
   it('is assembled by the core: every name for an administrator, only the public ones for a client', async () => {
-    // Scenario: a bare deployment. Expected: the administrator sees every name at the package's
-    // version, and the client document names only the two public ones, each with its value.
     app = await boot(wire, bare())
 
     const admin = adminView(app)
@@ -171,9 +171,9 @@ describe.each(WIRINGS)('the capability contribution through %s', (_label, wire) 
     expect(publicView(app)).toEqual({ subscription: true, 'subscription.purchases': false })
   })
 
+  // Scenario: every option that can be on is on. Expected: each hidden name is on for the
+  // administrator and absent from the client document, so a flipped flag fails here.
   it('keeps every hidden name out of the public document with every option on', async () => {
-    // Scenario: every option that can be on is on. Expected: each hidden name is on for the
-    // administrator and absent from the client document, so a flipped flag fails here.
     app = await boot(wire, allButTenant())
 
     const admin = adminView(app).enabled
@@ -188,8 +188,8 @@ describe.each(WIRINGS)('the capability contribution through %s', (_label, wire) 
     )
   })
 
+  // Scenario: the multi-tenant mode on. Expected: on for the administrator, never for a client.
   it('keeps the multi-tenant name out of the public document when it is on', async () => {
-    // Scenario: the multi-tenant mode on. Expected: on for the administrator, never for a client.
     app = await boot(wire, tenantOnly())
 
     expect(adminView(app).enabled['subscription.multiTenant']).toBe(true)
@@ -198,8 +198,8 @@ describe.each(WIRINGS)('the capability contribution through %s', (_label, wire) 
 })
 
 describe('the declarations of the contract', () => {
+  // Scenario: the same names decorated by the real core and by this package carry equal metadata.
   it('mark the contributor with the metadata the real decorator writes', () => {
-    // Scenario: the same names decorated by the real core and by this package carry equal metadata.
     class Twin {}
     Injectable()(Twin)
     BymaxCapabilityContributor(BYMAX_SUBSCRIPTION_CAPABILITIES)(Twin)
@@ -211,8 +211,8 @@ describe('the declarations of the contract', () => {
     expect(markOf(Twin)).toEqual([...BYMAX_SUBSCRIPTION_CAPABILITIES])
   })
 
+  // Scenario: the revision the booted package reports is the one the core checks.
   it('are written against the contract version of the real package', async () => {
-    // Scenario: the revision the booted package reports is the one the core checks.
     const app = await boot(SubscriptionModule.forRoot.bind(SubscriptionModule), bare())
     const runtime = app.get(RuntimeDescriptionService, { strict: false }).describeRuntime()
     await app.close()
@@ -223,8 +223,8 @@ describe('the declarations of the contract', () => {
     )
   })
 
+  // Scenario: the compile-time check above holds all three shapes equal.
   it('have the types of the real package', () => {
-    // Scenario: the compile-time check above holds all three shapes equal.
     expect(SAME_SHAPES).toEqual([true, true, true])
   })
 })
