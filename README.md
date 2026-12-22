@@ -123,7 +123,7 @@ A host loads only the adapter it uses: with one adapter configured, the other ad
 | `reflect-metadata`      | `^0.2.0`  | the root entry point (the application loads it once)                                                  |
 | `rxjs`                  | `^7.8.0`  | the root entry point                                                                                  |
 | `@bymax-one/nest-cache` | `^1.4.0`  | optional: declared so a host on the family resolves compatible ranges; the library does not import it |
-| `@bymax-one/nest-core`  | `^1.8.0`  | `./observability` only (optional): the metrics contract                                               |
+| `@bymax-one/nest-core`  | `^1.8.2`  | optional: the capability contract (root) and the metrics contract (`./observability`)                 |
 | `@prometheus-io/client` | `^0.16.1` | `./observability` only (optional)                                                                     |
 | `@opentelemetry/api`    | `^1.10.0` | `./observability` only (optional)                                                                     |
 
@@ -454,7 +454,7 @@ An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, 
 
 A host that runs `@bymax-one/nest-core` with its capabilities on learns what this package offers without a line of host code: `SubscriptionModule` registers a contributor of its own, `forRoot` and `forRootAsync` alike. The contributor is synchronous and never throws, and it reports whether each feature is on, read from the resolved options. It carries no option value, no route and no secret. A feature that is off is reported as off, never left out.
 
-`BYMAX_SUBSCRIPTION_CAPABILITIES` is the closed, frozen list of names, exported from the root. The first segment, `subscription`, belongs to this package. The package imports nothing from `@bymax-one/nest-core` at run time, so the optional peer stays optional.
+`BYMAX_SUBSCRIPTION_CAPABILITIES` is the closed, frozen list of names, exported from the root. The first segment, `subscription`, belongs to this package. The package imports nothing from `@bymax-one/nest-core` at run time, so the optional peer stays optional. Contributions reach a host only on `@bymax-one/nest-core` 1.8.2 or newer, the first release with the capability contract.
 
 | Name                          | Meaning                                             | Enabled when                         | Public |
 | ----------------------------- | --------------------------------------------------- | ------------------------------------ | ------ |

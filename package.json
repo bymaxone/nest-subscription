@@ -133,7 +133,7 @@
   "dependencies": {},
   "peerDependencies": {
     "@bymax-one/nest-cache": "^1.4.0",
-    "@bymax-one/nest-core": "^1.8.0",
+    "@bymax-one/nest-core": "^1.8.2",
     "@nestjs/common": "^12.6.0",
     "@nestjs/core": "^12.6.0",
     "@opentelemetry/api": "^1.10.0",
