@@ -135,15 +135,20 @@ export class PurchaseReader {
   }
 }
 
+/** The key of one purchase: a source never reuses an identifier, and two sources may. */
+function purchaseKey(purchase: { readonly source: string; readonly purchaseId: string }): string {
+  return JSON.stringify([purchase.source, purchase.purchaseId])
+}
+
 /** Counts the purchases the store took, by their state. */
 function countStored(
   kept: readonly OneTimePurchaseRecord[],
   result: RecordPurchasesResult,
   counts: Counts
 ): void {
-  const refused = new Set(result.refused.map((refusal) => refusal.purchaseId))
+  const refused = new Set(result.refused.map((refusal) => purchaseKey(refusal)))
   for (const record of kept) {
-    if (refused.has(record.purchaseId)) continue
+    if (refused.has(purchaseKey(record))) continue
     if (record.status === 'completed') counts.recorded += 1
     else if (record.status === 'pending') counts.pending += 1
     else counts.reversed += 1

@@ -113,7 +113,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
         this.#purchases.set(key, { record: copyOf(record), events: plan.events })
         accepted += 1
       } else {
-        refused.push({ purchaseId: record.purchaseId, reason: plan.reason })
+        refused.push({ source: record.source, purchaseId: record.purchaseId, reason: plan.reason })
       }
     }
     return Promise.resolve({ accepted, refused })

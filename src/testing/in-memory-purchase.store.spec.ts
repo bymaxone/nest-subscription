@@ -65,7 +65,11 @@ describe('InMemoryPurchaseStore', () => {
     )
     expect(result).toEqual({
       accepted: 0,
-      refused: ids.map((purchaseId) => ({ purchaseId, reason: 'identifier_invalid' }))
+      refused: ids.map((purchaseId) => ({
+        source: base({}).source,
+        purchaseId,
+        reason: 'identifier_invalid'
+      }))
     })
   })
 

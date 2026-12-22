@@ -265,7 +265,10 @@ describe('purchase reads in a running application', () => {
     failing.recordPurchases = () => Promise.reject(new Error('down'))
     const refusing = new InMemoryPurchaseStore()
     refusing.recordPurchases = () =>
-      Promise.resolve({ accepted: 0, refused: [{ purchaseId: 'p1', reason: 'occurrence_limit' }] })
+      Promise.resolve({
+        accepted: 0,
+        refused: [{ source: 'fake', purchaseId: 'p1', reason: 'occurrence_limit' }]
+      })
     const outcomes: string[] = []
     for (const purchaseStore of [failing, refusing]) {
       const metrics = new SubscriptionMetrics()

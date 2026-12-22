@@ -4,6 +4,7 @@
  * @layer testing
  */
 import {
+  type AccountReference,
   maxPurchaseIdLength,
   type PendingPurchaseDelivery,
   type PurchasePage,
@@ -51,6 +52,41 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
       }
     }
     return store
+  }
+}
+
+/**
+ * A store whose listings are right but whose deliveries belong to the account that reported the
+ * purchase, so another account reporting it owes `purchased` again.
+ */
+function resetsDeliveriesOnMove(): PurchaseStoreFactory {
+  return () => {
+    const listing = new InMemoryPurchaseStore()
+    const deliveries = new Map<string, InMemoryPurchaseStore>()
+    const of = (account: AccountReference): InMemoryPurchaseStore => {
+      const held = deliveries.get(account.accountId) ?? new InMemoryPurchaseStore()
+      deliveries.set(account.accountId, held)
+      return held
+    }
+    return {
+      recordPurchases: async (account, purchases) => {
+        await of(account).recordPurchases(account, purchases)
+        return listing.recordPurchases(account, purchases)
+      },
+      listPurchases: (account, query) => listing.listPurchases(account, query),
+      listUnacknowledged: async (limit) =>
+        (await Promise.all([...deliveries.values()].map((held) => held.listUnacknowledged(limit))))
+          .flat()
+          .slice(0, limit),
+      acknowledge: async (source, purchaseId, kind, n, when) => {
+        const done = await Promise.all(
+          [...deliveries.values()].map((held) =>
+            held.acknowledge(source, purchaseId, kind, n, when)
+          )
+        )
+        return done.includes(true)
+      }
+    }
   }
 }
 
@@ -107,6 +143,7 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
         return {
           accepted: 0,
           refused: long.map((one) => ({
+            source: one.source,
             purchaseId: one.purchaseId,
             reason: 'identifier_too_long' as const
           }))
@@ -124,7 +161,11 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
           ...answer,
           refused: purchases
             .filter((one) => one.purchaseId.length > 175)
-            .map((one) => ({ purchaseId: one.purchaseId, reason: 'identifier_too_long' as const }))
+            .map((one) => ({
+              source: one.source,
+              purchaseId: one.purchaseId,
+              reason: 'identifier_too_long' as const
+            }))
         }
       }
     }
@@ -164,6 +205,9 @@ const CASE = {
   longest: 'accepts an identifier of exactly the longest length and refuses one character more',
   perSource: 'computes the longest identifier from the name of the source of each purchase',
   restOfBatch: 'stores the rest of a batch when it refuses one purchase',
+  refusalSource:
+    'names the source of a refused purchase when another source reports the same identifier',
+  oneRecord: 'keeps one record for an identifier of one source whichever account reports it',
   updates: 'updates the record of a purchase whose state did not change'
 } as const
 
@@ -177,7 +221,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.accounts,
     CASE.lastPage,
     CASE.longest,
-    CASE.restOfBatch
+    CASE.restOfBatch,
+    CASE.refusalSource,
+    CASE.oneRecord
   ],
   'a store that ignores the limit of a page': [CASE.paging, CASE.moved, CASE.lastPage],
   'a store that owes nothing': [
@@ -187,7 +233,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.firstReversed,
     CASE.inOrder,
     CASE.numbering,
-    CASE.owedOrder
+    CASE.owedOrder,
+    CASE.oneRecord
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -196,7 +243,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.firstReversed,
     CASE.inOrder,
     CASE.numbering,
-    CASE.owedOrder
+    CASE.owedOrder,
+    CASE.oneRecord
   ],
   'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder],
   'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
@@ -206,7 +254,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.atBound,
     CASE.pastBound,
     CASE.longest,
-    CASE.restOfBatch
+    CASE.restOfBatch,
+    CASE.refusalSource
   ],
   'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
   'a store that accepts a control character in an identifier': [CASE.restOfBatch],
@@ -216,7 +265,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.pastBound,
     CASE.longest,
     CASE.perSource,
-    CASE.restOfBatch
+    CASE.restOfBatch,
+    CASE.refusalSource
   ],
   'a store that accepts nothing': [
     CASE.readBack,
@@ -238,6 +288,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.longest,
     CASE.perSource,
     CASE.restOfBatch,
+    CASE.refusalSource,
+    CASE.oneRecord,
     CASE.updates
   ]
 }
@@ -258,6 +310,11 @@ describe('the purchase store conformance cases', () => {
       })
       expect({ name: one.name, built }).toEqual({ name: one.name, built: 1 })
     }
+  })
+
+  // Scenario: a purchase is one record with one set of deliveries whichever account reports it.
+  it('are failed by a store that owes a purchase again when another account reports it', async () => {
+    expect(await failures(resetsDeliveriesOnMove())).toEqual([CASE.oneRecord])
   })
 
   it.each(BREAKAGES)(

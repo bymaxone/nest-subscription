@@ -276,7 +276,7 @@ describe('the purchase read stage of a refresh', () => {
       recordPurchases: (): Promise<RecordPurchasesResult> =>
         Promise.resolve({
           accepted: 0,
-          refused: [{ purchaseId: 'p1', reason: 'occurrence_limit' }]
+          refused: [{ source: 'fake', purchaseId: 'p1', reason: 'occurrence_limit' }]
         })
     })
     const { source, capture, refresher } = harness({ purchaseStore: refusing })
@@ -323,6 +323,7 @@ describe('the purchase read stage of a refresh', () => {
           Promise.resolve({
             accepted: purchases.length - reasons.length,
             refused: reasons.map((reason, index) => ({
+              source: purchases[index]?.source ?? '',
               purchaseId: purchases[index]?.purchaseId ?? '',
               reason
             }))
@@ -337,6 +338,24 @@ describe('the purchase read stage of a refresh', () => {
       ])
     }
   )
+
+  // Scenario: two purchases with the same identifier under two sources; the store refuses only the second.
+  it('counts a purchase that shares its identifier with a refused one from another source', async () => {
+    const refusing = delegating({
+      recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
+        Promise.resolve({
+          accepted: purchases.length - 1,
+          refused: [{ source: 'other', purchaseId: 'p1', reason: 'occurrence_limit' }]
+        })
+    })
+    const { source, capture, refresher } = harness({ purchaseStore: refusing })
+    source.setPurchases(ACCOUNT, [
+      purchase({ purchaseId: 'p1', source: 'fake' }),
+      purchase({ purchaseId: 'p1', source: 'other' })
+    ])
+    await refresher.refresh(ACCOUNT)
+    expect(reads(capture)).toEqual([expect.objectContaining({ outcome: 'written', recorded: 1 })])
+  })
 
   it('answers a webhook as failed when the purchase store failed', async () => {
     // Scenario: the purchase store throws while a webhook is processed; the webhook is answered as failed.
