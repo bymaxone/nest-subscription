@@ -30,8 +30,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Breaking
 
-- `PurchaseRefusal` carries a required `source`, the source that reported the refused purchase, so a refusal names one purchase and not every purchase that shares its identifier. The purchase read counted a purchase from another source as refused when it only shared the refused one's identifier; it now counts each by source and identifier. This ships in a minor release under the package's compatibility rule for a store written against the purchase port.
-- **Apply to a derived backend:** a host's own `PurchaseStore` must set `source` on every entry of `refused` in `recordPurchases`, copying `source` from the refused record; TypeScript refuses the store until it does, and a JavaScript store that omits it at run time has its refusals match no record, so the read counts a refused purchase as stored. `purchaseStoreConformanceCases` now checks it. `InMemoryPurchaseStore` already sets it.
+- `PurchaseRefusal` carries a required `source`, the source that reported the refused purchase, so a refusal names one purchase and not every purchase that shares its identifier. The purchase read counted a purchase from another source as refused when it only shared the refused one's identifier; it now counts each by source and identifier.
+- **Apply to a derived backend:** a host's own `PurchaseStore` must set `source` on every entry of `refused` in `recordPurchases`, copying `source` from the refused record; TypeScript refuses the store until it does, and a JavaScript store that omits it at run time has its refusals match no record, so the read counts a refused purchase as stored. `purchaseStoreConformanceCases` now checks it.
 
 ### Changed
 
