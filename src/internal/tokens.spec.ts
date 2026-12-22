@@ -7,8 +7,8 @@ import * as tokens from './tokens'
 describe('injection tokens', () => {
   const entries = Object.entries(tokens)
 
+  // Scenario: a token added or renamed without its own test would show here.
   it('holds exactly the eight tokens of the module', () => {
-    // Scenario: a token added or renamed without its own test would show here.
     expect(entries.map(([name]) => name).sort()).toEqual([
       'SUBSCRIPTION_ACTIONS',
       'SUBSCRIPTION_CACHE',
@@ -21,14 +21,14 @@ describe('injection tokens', () => {
     ])
   })
 
+  // Scenario: a symbol with a description reads clearly in a Nest resolution error.
   it.each(entries)('%s is a symbol described by its own name', (name, token) => {
-    // Scenario: a symbol with a description reads clearly in a Nest resolution error.
     expect(typeof token).toBe('symbol')
     expect((token as symbol).description).toBe(name)
   })
 
+  // Scenario: two tokens sharing a value would resolve one provider for both.
   it('gives no two tokens the same symbol', () => {
-    // Scenario: two tokens sharing a value would resolve one provider for both.
     expect(new Set(entries.map(([, token]) => token)).size).toBe(entries.length)
   })
 })

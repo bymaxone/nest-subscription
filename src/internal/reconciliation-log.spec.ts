@@ -19,21 +19,21 @@ const RUN: ReconciliationRun = {
 }
 
 describe('ReconciliationLog', () => {
+  // Scenario: a process that has reconciled nothing since it started.
   it('holds nothing before a run ends', () => {
-    // Scenario: a process that has reconciled nothing since it started.
     expect(new ReconciliationLog().last()).toBeNull()
   })
 
+  // Scenario: two runs, one after the other.
   it('holds the latest run only', () => {
-    // Scenario: two runs, one after the other.
     const log = new ReconciliationLog()
     log.record(RUN, log.start(), false)
     log.record({ ...RUN, outcome: 'failed', refreshed: 0 }, log.start(), false)
     expect(log.last()).toEqual({ ...RUN, outcome: 'failed', refreshed: 0 })
   })
 
+  // Scenario: the run on record is this one, so no run started after it.
   it('takes an abandoned run when no later one is on record', () => {
-    // Scenario: the run on record is this one, so no run started after it.
     const log = new ReconciliationLog()
     const ticket = log.start()
     log.record(RUN, ticket, false)
@@ -41,8 +41,8 @@ describe('ReconciliationLog', () => {
     expect(log.last()).toMatchObject({ refreshed: 0 })
   })
 
+  // Scenario: the caller keeps and changes both objects.
   it('is not changed by what is done to the object recorded or read', () => {
-    // Scenario: the caller keeps and changes both objects.
     const log = new ReconciliationLog()
     const given = { ...RUN }
     log.record(given, log.start(), false)
@@ -53,8 +53,8 @@ describe('ReconciliationLog', () => {
 })
 
 describe('the defaults of a run', () => {
+  // Scenario: what a run uses when the caller passes neither.
   it('are a hundred accounts at six reads a second', () => {
-    // Scenario: what a run uses when the caller passes neither.
     expect([DEFAULT_RECONCILE_BATCH_SIZE, DEFAULT_RECONCILE_CALLS_PER_SECOND]).toEqual([100, 6])
   })
 })

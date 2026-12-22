@@ -54,13 +54,13 @@ const AT_REST: readonly string[] = [
 ]
 
 describe('SubscriptionMetrics registration', () => {
+  // Scenario: nest-core finds a contributor by metadata on the class.
   it('carries the marker nest-core discovers contributors by', () => {
-    // Scenario: nest-core finds a contributor by metadata on the class.
     expect(Reflect.getMetadata(BYMAX_METRICS_CONTRIBUTOR_METADATA, SubscriptionMetrics)).toBe(true)
   })
 
+  // Scenario: an alert on a rate needs the series to exist before the first event.
   it('publishes every closed series at zero before anything happens', async () => {
-    // Scenario: an alert on a rate needs the series to exist before the first event.
     const { registry } = registered()
     const lines = await samples(registry)
     expect(lines.filter((line) => !line.includes('_duration_seconds'))).toStrictEqual(AT_REST)
@@ -68,8 +68,8 @@ describe('SubscriptionMetrics registration', () => {
     expect(lines).toContain('bymax_subscription_refresh_duration_seconds_count 0')
   })
 
+  // Scenario: the scrape describes each metric.
   it('gives every metric a help text and its type', async () => {
-    // Scenario: the scrape describes each metric.
     const { registry } = registered()
     const text = await registry.metrics()
     const described = [...text.matchAll(/^# TYPE (\S+) (\S+)$/gm)].map((m) => `${m[1]} ${m[2]}`)
@@ -93,8 +93,8 @@ describe('SubscriptionMetrics registration', () => {
     }
   })
 
+  // Scenario: a host reconciles while it boots, before nest-core calls the contributor.
   it('counts what happened before it was registered', async () => {
-    // Scenario: a host reconciles while it boots, before nest-core calls the contributor.
     const metrics = new SubscriptionMetrics()
     await metrics.observer.onCacheLookup?.({ outcome: 'hit' })
     const registry = new Registry()
@@ -106,8 +106,8 @@ describe('SubscriptionMetrics registration', () => {
 })
 
 describe('SubscriptionMetrics events', () => {
+  // Scenario: one duplicate delivery answered in 250 ms.
   it('counts a webhook and observes its duration in seconds', async () => {
-    // Scenario: one duplicate delivery answered in 250 ms.
     const { metrics, registry } = registered()
     await metrics.observer.onWebhook?.({ outcome: 'duplicate', durationMs: 250, retained: false })
     const lines = await samples(registry)
@@ -116,8 +116,8 @@ describe('SubscriptionMetrics events', () => {
     expect(lines).toContain('bymax_subscription_webhook_duration_seconds_count 1')
   })
 
+  // Scenario: one refresh of each kind; the changes of the written one are added up.
   it('counts every way a refresh that read the source can end', async () => {
-    // Scenario: one refresh of each kind; the changes of the written one are added up.
     const { metrics, registry } = registered()
     const { observer } = metrics
     await observer.onRefresh?.({
@@ -143,8 +143,8 @@ describe('SubscriptionMetrics events', () => {
     expect(lines).toContain('bymax_subscription_refresh_duration_seconds_count 4')
   })
 
+  // Scenario: the hook failed once.
   it('counts a delivery to the change hook by its outcome', async () => {
-    // Scenario: the hook failed once.
     const { metrics, registry } = registered()
     await metrics.observer.onChangeDelivery?.({
       outcome: 'failed',
@@ -158,8 +158,8 @@ describe('SubscriptionMetrics events', () => {
     )
   })
 
+  // Scenario: one request allowed and one refused.
   it('counts a guard decision by outcome and catalogue code', async () => {
-    // Scenario: one request allowed and one refused.
     const { metrics, registry } = registered()
     await metrics.observer.onGuardDecision?.({ outcome: 'allowed', code: null })
     await metrics.observer.onGuardDecision?.({
@@ -175,8 +175,8 @@ describe('SubscriptionMetrics events', () => {
     )
   })
 
+  // Scenario: one background refresh failed.
   it('counts a background refresh that failed', async () => {
-    // Scenario: one background refresh failed.
     const { metrics, registry } = registered()
     await metrics.observer.onBackgroundRefreshFailure?.({ code: null })
     expect(await samples(registry)).toContain(
@@ -184,8 +184,8 @@ describe('SubscriptionMetrics events', () => {
     )
   })
 
+  // Scenario: one completed run and one that failed after two accounts.
   it('counts a reconciliation run and the accounts it handled', async () => {
-    // Scenario: one completed run and one that failed after two accounts.
     const { metrics, registry } = registered()
     await metrics.observer.onReconcile?.({
       outcome: 'completed',
@@ -206,8 +206,8 @@ describe('SubscriptionMetrics events', () => {
     expect(lines).toContain('bymax_subscription_reconcile_accounts_total{outcome="failed"} 1')
   })
 
+  // Scenario: a read that wrote and a read that failed, with purchases of each state; the counters hold each outcome and state.
   it('counts a purchase read by its outcome and each purchase by its state', async () => {
-    // Scenario: a read that wrote and a read that failed, with purchases of each state; the counters hold each outcome and state.
     const { registry, metrics } = registered()
     await metrics.observer.onPurchaseRead?.({
       outcome: 'written',
@@ -240,8 +240,8 @@ describe('SubscriptionMetrics events', () => {
     ])
   })
 
+  // Scenario: a host's adapter has any name it likes, which must not add series.
   it('never makes a source name a label', async () => {
-    // Scenario: a host's adapter has any name it likes, which must not add series.
     const { metrics, registry } = registered()
     const before = (await samples(registry)).length
     for (const source of ['alpha-sentinel', 'beta-sentinel']) {

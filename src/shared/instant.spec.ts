@@ -66,14 +66,14 @@ const REFUSED: ReadonlyArray<readonly [string, string]> = [
 ]
 
 describe('parseInstant', () => {
+  // Scenario: an ISO 8601 instant with a zone is read to the milliseconds it denotes.
   it.each(ACCEPTED)('accepts %s', (_form, value, milliseconds) => {
-    // Scenario: an ISO 8601 instant with a zone is read to the milliseconds it denotes.
     expect(parseInstant(value)).toBe(milliseconds)
   })
 
+  // Scenario: anything that is not a complete ISO 8601 instant with a zone, or that names a
+  // date or a time that does not exist, is a caller error with the catalogue code.
   it.each(REFUSED)('refuses %s', (_form, value) => {
-    // Scenario: anything that is not a complete ISO 8601 instant with a zone, or that names a
-    // date or a time that does not exist, is a caller error with the catalogue code.
     let failure: unknown
     try {
       parseInstant(value)

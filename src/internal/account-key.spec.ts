@@ -29,12 +29,14 @@ function pairs(): Array<{ tenantId: string | undefined; accountId: string }> {
 }
 
 describe('encodeAccountKey', () => {
+  // Scenario: a pair with a tenant, and one without, pin the exact construction.
   it('writes each field with its length so the boundary is readable', () => {
-    // Scenario: a pair with a tenant, and one without, pin the exact construction.
     expect(encodeAccountKey({ tenantId: 'acme', accountId: 'acc_1' })).toBe('t4:acme:a5:acc_1')
     expect(encodeAccountKey({ accountId: 'acc_1' })).toBe('a5:acc_1')
   })
 
+  // Scenario: the known collision shapes of a delimited join, a missing tenant against an empty
+  // one, and a field that imitates the encoding of another.
   it.each([
     [
       { tenantId: 'a:b', accountId: 'c' },
@@ -61,14 +63,12 @@ describe('encodeAccountKey', () => {
       { tenantId: 'e', accountId: 'a' }
     ]
   ])('gives two different pairs different keys: %j against %j', (left, right) => {
-    // Scenario: the known collision shapes of a delimited join, a missing tenant against an empty
-    // one, and a field that imitates the encoding of another.
     expect(encodeAccountKey(left)).not.toBe(encodeAccountKey(right))
   })
 
+  // Scenario: every pair over strings that hold the delimiter, the markers, digits, accents,
+  // an astral character; a key shared by two pairs fails the case.
   it('gives every pair of a generated set a key no other pair has', () => {
-    // Scenario: every pair over strings that hold the delimiter, the markers, digits, accents,
-    // an astral character; a key shared by two pairs fails the case.
     const seen = new Map<string, string>()
     for (const pair of pairs()) {
       const key = encodeAccountKey(pair)
@@ -83,18 +83,18 @@ describe('encodeAccountKey', () => {
     expect(seen.size).toBe(pairs().length)
   })
 
+  // Scenario: the same set run through a naive join collides, so the property above can fail.
   it('would be caught by this set if it joined with a delimiter', () => {
-    // Scenario: the same set run through a naive join collides, so the property above can fail.
     const naive = new Set(
       pairs().map(({ tenantId, accountId }) => `${tenantId ?? ''}:${accountId}`)
     )
     expect(naive.size).toBeLessThan(pairs().length)
   })
 
+  // Scenario: an empty or whitespace-only account identifier.
   it.each(['', ' ', '\t\n '])(
     'refuses the blank account %j with a SubscriptionError',
     (accountId) => {
-      // Scenario: an empty or whitespace-only account identifier.
       expect(() => encodeAccountKey({ accountId })).toThrow(SubscriptionError)
       expect(() => encodeAccountKey({ tenantId: 't', accountId })).toThrow(
         expect.objectContaining({ code: 'SUBSCRIPTION_INVALID_INPUT' })
@@ -102,6 +102,8 @@ describe('encodeAccountKey', () => {
     }
   )
 
+  // Scenario: an identifier that has no UTF-8 form would hash and store as the replacement
+  // character, so two such identifiers would share a key; none is encoded.
   it.each([
     ['a lone high surrogate account', { accountId: 'x\ud800' }],
     ['a lone low surrogate account', { accountId: '\udfff' }],
@@ -109,16 +111,14 @@ describe('encodeAccountKey', () => {
     ['a lone high surrogate tenant', { tenantId: 'x\ud800', accountId: 'a' }],
     ['a lone low surrogate tenant', { tenantId: '\udc00', accountId: 'a' }]
   ])('refuses %s with SUBSCRIPTION_INVALID_INPUT', (_name, account) => {
-    // Scenario: an identifier that has no UTF-8 form would hash and store as the replacement
-    // character, so two such identifiers would share a key; none is encoded.
     expect(() => encodeAccountKey(account)).toThrow(SubscriptionError)
     expect(() => encodeAccountKey(account)).toThrow(
       expect.objectContaining({ code: 'SUBSCRIPTION_INVALID_INPUT' })
     )
   })
 
+  // Scenario: both would encode to the same UTF-8, so neither may produce a key at all.
   it('keeps two identifiers that differ only by a lone surrogate from sharing a key', () => {
-    // Scenario: both would encode to the same UTF-8, so neither may produce a key at all.
     const keys = ['x\ud800', 'x\udfff'].map((accountId) => {
       try {
         return encodeAccountKey({ accountId })
@@ -129,13 +129,13 @@ describe('encodeAccountKey', () => {
     expect(keys).toEqual([null, null])
   })
 
+  // Scenario: well-formed astral characters are ordinary identifiers.
   it('accepts a valid surrogate pair and a tenant that is a valid pair', () => {
-    // Scenario: well-formed astral characters are ordinary identifiers.
     expect(encodeAccountKey({ tenantId: '😀', accountId: '😀' })).toBe('t2:😀:a2:😀')
   })
 
+  // Scenario: the message is the fixed text of the code, so it holds no identifier.
   it('names neither identifier in the refusal', () => {
-    // Scenario: the message is the fixed text of the code, so it holds no identifier.
     const failure = (() => {
       try {
         encodeAccountKey({ tenantId: 'tenant-sentinel', accountId: ' ' })
@@ -149,9 +149,9 @@ describe('encodeAccountKey', () => {
 })
 
 describe('decodeAccountKey', () => {
+  // Scenario: every pair of the generated set survives a round trip, delimiters, markers,
+  // digits, accents and an astral character included.
   it('gives back the pair of every key the encoder makes, whatever characters it holds', () => {
-    // Scenario: every pair of the generated set survives a round trip, delimiters, markers,
-    // digits, accents and an astral character included.
     for (const pair of pairs()) {
       const decoded = decodeAccountKey(encodeAccountKey(pair))
       expect(decoded).toEqual(pair.tenantId === undefined ? { accountId: pair.accountId } : pair)
@@ -161,19 +161,20 @@ describe('decodeAccountKey', () => {
     }
   })
 
+  // Scenario: a stored key holding a lone surrogate decodes as absent, never as an account.
   it('returns null for a key that holds a lone surrogate', () => {
-    // Scenario: a stored key holding a lone surrogate decodes as absent, never as an account.
     expect(decodeAccountKey('a2:x\ud800')).toBeNull()
     expect(decodeAccountKey('t1:\udc00:a1:x')).toBeNull()
   })
 
+  // Scenario: a key with a tenant and one without, read by hand.
   it('reads the two shapes the encoder writes', () => {
-    // Scenario: a key with a tenant and one without, read by hand.
     expect(decodeAccountKey('t4:acme:a5:acc_1')).toEqual({ tenantId: 'acme', accountId: 'acc_1' })
     expect(decodeAccountKey('a5:acc_1')).toEqual({ accountId: 'acc_1' })
     expect(decodeAccountKey('t0::a1:x')).toEqual({ tenantId: '', accountId: 'x' })
   })
 
+  // Scenario: text the encoder could not have written is not an account.
   it.each([
     ['an empty key', ''],
     ['a key with an unknown marker', 'x1:a'],
@@ -191,7 +192,6 @@ describe('decodeAccountKey', () => {
     ['a key whose account is blank', 'a1: '],
     ['a key whose length is beyond any string', `a${'9'.repeat(30)}:x`]
   ])('returns null for %s', (_name, key) => {
-    // Scenario: text the encoder could not have written is not an account.
     expect(decodeAccountKey(key)).toBeNull()
   })
 })

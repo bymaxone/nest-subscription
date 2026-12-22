@@ -39,14 +39,14 @@ function populated(): SubscriptionSnapshot {
 }
 
 describe('toSnapshotView', () => {
+  // Scenario: the view equals the snapshot with one more field.
   it('carries every field of the snapshot and its age', () => {
-    // Scenario: the view equals the snapshot with one more field.
     const snapshot = populated()
     expect(toSnapshotView(snapshot, 1234)).toEqual({ ...snapshot, ageMs: 1234 })
   })
 
+  // Scenario: the top level, the lists, a list element and a nested object are all frozen.
   it('freezes the view and every object and array inside it', () => {
-    // Scenario: the top level, the lists, a list element and a nested object are all frozen.
     const view = toSnapshotView(populated(), 0)
     expect(Object.isFrozen(view)).toBe(true)
     expect(Object.isFrozen(view.entitlements)).toBe(true)
@@ -56,8 +56,8 @@ describe('toSnapshotView', () => {
     expect(Object.isFrozen(view.sourceCustomer)).toBe(true)
   })
 
+  // Scenario: the stored object stays mutable and untouched, because the view is a copy.
   it('does not freeze or change the snapshot it was made from', () => {
-    // Scenario: the stored object stays mutable and untouched, because the view is a copy.
     const snapshot = populated()
     const view = toSnapshotView(snapshot, 0)
     expect(Object.isFrozen(snapshot)).toBe(false)
@@ -66,8 +66,8 @@ describe('toSnapshotView', () => {
     expect(snapshot).not.toHaveProperty('ageMs')
   })
 
+  // Scenario: a caller tries to change a nested field and a top-level field; both stay as they were.
   it('refuses a write to the view and to what is inside it', () => {
-    // Scenario: a caller tries to change a nested field and a top-level field; both stay as they were.
     const view = toSnapshotView(populated(), 0)
     const entitlement = view.entitlements[0]
     expect(entitlement).toBeDefined()

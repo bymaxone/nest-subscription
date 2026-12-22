@@ -43,8 +43,8 @@ describe('SubscriptionTracing', () => {
     jest.restoreAllMocks()
   })
 
+  // Scenario: any traced operation.
   it('names its tracer after the package', async () => {
-    // Scenario: any traced operation.
     const { names } = faked()
     await new SubscriptionTracing().trace('subscription.webhook', () =>
       Promise.resolve({ outcome: 'processed', code: null })
@@ -52,6 +52,7 @@ describe('SubscriptionTracing', () => {
     expect(names).toStrictEqual(['@bymax-one/nest-subscription'])
   })
 
+  // Scenario: an operation that did what it was asked.
   it.each([
     'processed',
     'duplicate',
@@ -61,7 +62,6 @@ describe('SubscriptionTracing', () => {
     'superseded',
     'completed'
   ] as const)('sets the outcome %s and no error status', async (outcome) => {
-    // Scenario: an operation that did what it was asked.
     await expect(traced({ outcome, code: null })).resolves.toStrictEqual([
       ['start', 'subscription.refresh'],
       ['setAttribute', 'bymax.subscription.outcome', outcome],
@@ -69,10 +69,10 @@ describe('SubscriptionTracing', () => {
     ])
   })
 
+  // Scenario: a failure that carries no library error.
   it.each(['failed', 'source_error', 'store_error'] as const)(
     'marks the outcome %s as an error named by the outcome when there is no code',
     async (outcome) => {
-      // Scenario: a failure that carries no library error.
       await expect(traced({ outcome, code: null })).resolves.toStrictEqual([
         ['start', 'subscription.refresh'],
         ['setAttribute', 'bymax.subscription.outcome', outcome],
@@ -82,8 +82,8 @@ describe('SubscriptionTracing', () => {
     }
   )
 
+  // Scenario: the source could not be read.
   it('names the error by the library code when there is one', async () => {
-    // Scenario: the source could not be read.
     const calls = await traced({ outcome: 'source_error', code: 'SUBSCRIPTION_SOURCE_UNAVAILABLE' })
     expect(calls).toContainEqual([
       'setStatus',
@@ -91,8 +91,8 @@ describe('SubscriptionTracing', () => {
     ])
   })
 
+  // Scenario: the library needs the work to start with the span active.
   it('runs the operation inside the span, before it returns', () => {
-    // Scenario: the library needs the work to start with the span active.
     const { calls } = faked()
     void new SubscriptionTracing().trace('subscription.reconcile', () => {
       calls.push(['run'])

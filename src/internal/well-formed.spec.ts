@@ -11,6 +11,7 @@ function platformAnswer(value: string): boolean {
 }
 
 describe('isWellFormed', () => {
+  // Scenario: each shape of surrogate and its neighbours, checked against the platform rule.
   it.each([
     ['a lone high surrogate', '\ud800', false],
     ['a lone low surrogate', '\udfff', false],
@@ -28,7 +29,6 @@ describe('isWellFormed', () => {
     ['the code unit before the range', '퟿', true],
     ['the code unit after the range', '', true]
   ])('answers for %s', (_name, value, expected) => {
-    // Scenario: each shape of surrogate and its neighbours, checked against the platform rule.
     expect(isWellFormed(value)).toBe(expected)
     expect(isWellFormed(value)).toBe(platformAnswer(value))
   })

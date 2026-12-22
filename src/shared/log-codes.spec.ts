@@ -9,8 +9,8 @@ import { SUBSCRIPTION_LOG_CODES } from './log-codes'
 describe('SUBSCRIPTION_LOG_CODES', () => {
   const codes: readonly string[] = Object.values(SUBSCRIPTION_LOG_CODES)
 
+  // Scenario: nine warnings of the core, three of the RevenueCat adapter, one of the admin actions and one of the purchase read.
   it('names one code for each warning the library writes, and no other', () => {
-    // Scenario: nine warnings of the core, three of the RevenueCat adapter, one of the admin actions and one of the purchase read.
     expect(SUBSCRIPTION_LOG_CODES).toStrictEqual({
       BACKGROUND_REFRESH_FAILED: 'SUBSCRIPTION_BACKGROUND_REFRESH_FAILED',
       CHANGE_HOOK_FAILED: 'SUBSCRIPTION_CHANGE_HOOK_FAILED',
@@ -29,14 +29,14 @@ describe('SUBSCRIPTION_LOG_CODES', () => {
     })
   })
 
+  // Scenario: a host that searches its logs for an error code must not match an event.
   it('shares no value with the error codes', () => {
-    // Scenario: a host that searches its logs for an error code must not match an event.
     const errors: readonly string[] = Object.values(SUBSCRIPTION_ERROR_CODES)
     expect(codes.filter((code) => errors.includes(code))).toStrictEqual([])
   })
 
+  // Scenario: a host cannot add or replace a code for every other caller.
   it('is frozen', () => {
-    // Scenario: a host cannot add or replace a code for every other caller.
     expect(Object.isFrozen(SUBSCRIPTION_LOG_CODES)).toBe(true)
   })
 })
