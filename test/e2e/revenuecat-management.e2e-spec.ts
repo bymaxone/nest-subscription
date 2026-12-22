@@ -123,9 +123,9 @@ afterEach(async () => {
 })
 
 describe('revenuecat management: stop renewal', () => {
+  // Scenario: the cancel goes to version 1; the stand-in then serves the customer as no longer
+  // renewing, and that read is the result.
   it('stops a Google Play renewal with one version 1 write and returns the customer read back', async () => {
-    // Scenario: the cancel goes to version 1; the stand-in then serves the customer as no longer
-    // renewing, and that read is the result.
     running = await boot('play_store')
     const { service, stand } = running
     stand.respondWith(
@@ -148,8 +148,8 @@ describe('revenuecat management: stop renewal', () => {
     expect(version2.every((request) => request.authorization === `Bearer ${KEY}`)).toBe(true)
   })
 
+  // Scenario: the lookup of one subscription is limited once, outside any account read.
   it('reads the store detail again after a rate limit and writes once', async () => {
-    // Scenario: the lookup of one subscription is limited once, outside any account read.
     running = await boot('rc_billing')
     const { service, stand } = running
     const answers = serving('rc_billing', () => {
@@ -169,8 +169,8 @@ describe('revenuecat management: stop renewal', () => {
     expect(writes(stand)).toHaveLength(1)
   })
 
+  // Scenario: RevenueCat's own web billing; the origin is web and the store decides.
   it('stops a web billing renewal with one version 2 write', async () => {
-    // Scenario: RevenueCat's own web billing; the origin is web and the store decides.
     running = await boot('rc_billing')
     const { service, stand } = running
     stand.respondWith(
@@ -185,13 +185,13 @@ describe('revenuecat management: stop renewal', () => {
     ])
   })
 
+  // Scenario: not possible from a server; the reference of the read is returned.
   it.each([
     ['app_store', 'App Store'],
     ['stripe', 'Stripe tracked by RevenueCat']
   ])(
     'asks the person to act, with the management reference, and writes nothing for %s',
     async (store) => {
-      // Scenario: not possible from a server; the reference of the read is returned.
       running = await boot(store)
       const { service, stand } = running
       stand.respondWith(serving(store, () => ({ status: 500 })))
@@ -203,8 +203,8 @@ describe('revenuecat management: stop renewal', () => {
     }
   )
 
+  // Scenario: the write answers 200 and the customer is unchanged.
   it('reports not stopped when RevenueCat accepted the request and the read-back still renews', async () => {
-    // Scenario: the write answers 200 and the customer is unchanged.
     running = await boot('play_store')
     const { service, stand } = running
     stand.respondWith(serving('play_store', () => ({ status: 200, body: {} })))
@@ -212,8 +212,8 @@ describe('revenuecat management: stop renewal', () => {
     expect(result.outcome).toBe('not_stopped')
   })
 
+  // Scenario: a 4xx on the cancel; the stored snapshot is as it was.
   it('fails as source-unavailable, with no body or identifier in the error, when the operation is refused', async () => {
-    // Scenario: a 4xx on the cancel; the stored snapshot is as it was.
     running = await boot('play_store')
     const { service, stand } = running
     stand.respondWith(
@@ -232,8 +232,8 @@ describe('revenuecat management: stop renewal', () => {
     expect(after.subscriptions).toStrictEqual(before.subscriptions)
   })
 
+  // Scenario: Appendix A.4 for stop renewal, through the service.
   it('answers the capabilities of each origin and store from the adapter', async () => {
-    // Scenario: Appendix A.4 for stop renewal, through the service.
     const expected: ReadonlyArray<readonly [string, boolean]> = [
       ['play_store', true],
       ['rc_billing', true],
@@ -254,6 +254,7 @@ describe('revenuecat management: stop renewal', () => {
 })
 
 describe('revenuecat management: resume and change product', () => {
+  // Scenario: RevenueCat documents no server operation for either, for any origin or store.
   it.each([
     ['play_store', 'resume'],
     ['rc_billing', 'resume'],
@@ -266,7 +267,6 @@ describe('revenuecat management: resume and change product', () => {
   ] as const)(
     'answers %s as not possible for %s, with the management reference, and writes nothing',
     async (store, operation) => {
-      // Scenario: RevenueCat documents no server operation for either, for any origin or store.
       running = await boot(store)
       const { service, stand } = running
       stand.respondWith(serving(store, () => ({ status: 500 })))
@@ -289,6 +289,8 @@ describe('revenuecat management: extend', () => {
   const PERIOD_END = 1797600000000
   const WEEK = 7 * 24 * 3600 * 1000
 
+  // Scenario: the write goes to the extend action with whole days; the stand-in then serves the
+  // customer with a later period end, and that read is the result.
   it.each([
     ['play_store', 'Google Play', undefined],
     ['rc_billing', 'RevenueCat web billing', undefined],
@@ -296,8 +298,6 @@ describe('revenuecat management: extend', () => {
   ])(
     'extends %s with one version 2 write and returns the period read back',
     async (store, _label, reason) => {
-      // Scenario: the write goes to the extend action with whole days; the stand-in then serves the
-      // customer with a later period end, and that read is the result.
       running = await boot(store)
       const { service, stand } = running
       stand.respondWith(
@@ -322,16 +322,16 @@ describe('revenuecat management: extend', () => {
     }
   )
 
+  // Scenario: the write answers 200 and the next read is the same period.
   it('reports not extended when RevenueCat accepted and the period did not move', async () => {
-    // Scenario: the write answers 200 and the next read is the same period.
     running = await boot('play_store')
     const { service, stand } = running
     stand.respondWith(serving('play_store', () => ({ status: 200, body: {} })))
     expect((await service.extend(ACCOUNT, SUBSCRIPTION, { days: 7 })).outcome).toBe('not_extended')
   })
 
+  // Scenario: the origin's limits are checked ahead of the write, after the fresh read.
   it('refuses an App Store extension without a reason or past 90 days before any write', async () => {
-    // Scenario: the origin's limits are checked ahead of the write, after the fresh read.
     running = await boot('app_store')
     const { service, stand } = running
     stand.respondWith(serving('app_store', () => ({ status: 500 })))
@@ -343,8 +343,8 @@ describe('revenuecat management: extend', () => {
     expect(writes(stand)).toHaveLength(0)
   })
 
+  // Scenario: Stripe is not listed as extendable; the capability column says the same.
   it('asks the person to act for Stripe, and answers the capability per origin', async () => {
-    // Scenario: Stripe is not listed as extendable; the capability column says the same.
     running = await boot('stripe')
     const { service, stand } = running
     stand.respondWith(serving('stripe', () => ({ status: 500 })))
@@ -422,6 +422,8 @@ function refunding(
 }
 
 describe('revenuecat management: refund', () => {
+  // Scenario: the write goes where the documentation sends it; the stand-in then serves the
+  // customer as refunded, and that read is the result.
   it.each([
     [
       'play_store',
@@ -442,8 +444,6 @@ describe('revenuecat management: refund', () => {
   ])(
     'refunds on %s: %s with one write, and the result is the customer read back',
     async (store, reference, write) => {
-      // Scenario: the write goes where the documentation sends it; the stand-in then serves the
-      // customer as refunded, and that read is the result.
       running = await boot(store)
       const { service, stand } = running
       stand.serve(ACCOUNT.accountId, refundCustomer({ store, refunded: false }))
@@ -462,8 +462,8 @@ describe('revenuecat management: refund', () => {
     }
   )
 
+  // Scenario: the write answers 200 and the customer is unchanged.
   it('reports not refunded when RevenueCat accepted and the read-back shows no refund', async () => {
-    // Scenario: the write answers 200 and the customer is unchanged.
     running = await boot('rc_billing')
     const { service, stand } = running
     stand.serve(ACCOUNT.accountId, refundCustomer({ store: 'rc_billing', refunded: false }))
@@ -472,13 +472,13 @@ describe('revenuecat management: refund', () => {
     expect((await service.refund(ACCOUNT, SUBSCRIPTION)).outcome).toBe('not_refunded')
   })
 
+  // Scenario: Apple and Stripe refunds are done outside RevenueCat.
   it.each([
     ['app_store', SUBSCRIPTION],
     ['app_store', 'purchase_PLACEHOLDER_1'],
     ['stripe', SUBSCRIPTION],
     ['stripe', 'purchase_PLACEHOLDER_1']
   ])('asks the person to act and writes nothing for %s: %s', async (store, reference) => {
-    // Scenario: Apple and Stripe refunds are done outside RevenueCat.
     running = await boot(store)
     const { service, stand } = running
     stand.serve(ACCOUNT.accountId, refundCustomer({ store, refunded: false }))
@@ -489,8 +489,8 @@ describe('revenuecat management: refund', () => {
     expect(writes(stand)).toHaveLength(0)
   })
 
+  // Scenario: a 4xx on the refund of a Google Play purchase through version 1.
   it('fails as source-unavailable, with no body or identifier in the error, when the refund is refused', async () => {
-    // Scenario: a 4xx on the refund of a Google Play purchase through version 1.
     running = await boot('play_store')
     const { service, stand } = running
     stand.serve(ACCOUNT.accountId, refundCustomer({ store: 'play_store', refunded: false }))
@@ -552,6 +552,7 @@ describe('revenuecat management: the adapter asked directly', () => {
     return { source, stand, subscription, purchase }
   }
 
+  // Scenario: the adapter does not rely on the service having asked for capabilities.
   it.each([
     [
       'app_store',
@@ -584,13 +585,13 @@ describe('revenuecat management: the adapter asked directly', () => {
   ])(
     'answers %s: %s as not possible with no write, whatever the caller checked first',
     async (store, _label, act) => {
-      // Scenario: the adapter does not rely on the service having asked for capabilities.
       const { source, stand, subscription } = await adapterOver(store, { store })
       expect(await act(source, subscription)).toMatchObject({ outcome: 'customer_action_required' })
       expect(writes(stand)).toHaveLength(0)
     }
   )
 
+  // Scenario: what the next request needs is missing from RevenueCat's answer.
   it.each([
     ['a Google Play stop whose subscription names no store identifier', 'play_store', 'stop'],
     [
@@ -600,7 +601,6 @@ describe('revenuecat management: the adapter asked directly', () => {
     ],
     ['a store read that is not an object', 'play_store', 'list']
   ])('fails as unavailable, without a write, for %s', async (_label, store, kind) => {
-    // Scenario: what the next request needs is missing from RevenueCat's answer.
     const reading = kind === 'list' ? [] : { store }
     const { source, stand, subscription, purchase } = await adapterOver(store, reading)
     const attempt =
@@ -613,8 +613,8 @@ describe('revenuecat management: the adapter asked directly', () => {
     expect(writes(stand)).toHaveLength(0)
   })
 
+  // Scenario: the transactions list is empty, then holds an item with no id.
   it('fails as unavailable when the newest transaction of a Google Play subscription is missing or unnamed', async () => {
-    // Scenario: the transactions list is empty, then holds an item with no id.
     const { source, stand, subscription } = await adapterOver('play_store', { store: 'play_store' })
     for (const items of [[], [{ nope: 1 }], [7]]) {
       stand.respondWith((request) =>
@@ -643,9 +643,9 @@ describe('revenuecat management: the adapter asked directly', () => {
 })
 
 describe('revenuecat management: without a version 1 key', () => {
+  // Scenario: no apiKeyV1: the two operations that exist only in version 1 are not possible,
+  // and the version 2 key is never offered to version 1.
   it("answers Google Play stop renewal and purchase refund as the person's, with no request, and says so in the capabilities", async () => {
-    // Scenario: no apiKeyV1: the two operations that exist only in version 1 are not possible,
-    // and the version 2 key is never offered to version 1.
     running = await boot('play_store', false)
     const { service, stand } = running
     stand.serve(ACCOUNT.accountId, refundCustomer({ store: 'play_store', refunded: false }))

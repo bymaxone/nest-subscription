@@ -78,11 +78,11 @@ describe.each([
   ['the controller', CONTROLLER_ROUTE],
   ['the processor on a host route', DIRECT_ROUTE]
 ])('webhook receiver failures through %s', (_form, route) => {
+  // Scenario: the adapter itself misbehaves; the answer, headers included, is the refusal every
+  // other failed check gets, and nothing is read, recorded or stored.
   it.each(MISBEHAVING)(
     'answers %s with the one refusal and changes nothing',
     async (_name, script) => {
-      // Scenario: the adapter itself misbehaves; the answer, headers included, is the refusal every
-      // other failed check gets, and nothing is read, recorded or stored.
       const source = new ScriptedSource()
       const app = await buildWebhookApp({ source })
       const reference = await send(app, route, { bytes: Buffer.alloc(0) })
@@ -97,9 +97,9 @@ describe.each([
     }
   )
 
+  // Scenario: the store is down for the first call; the source is told to retry, nothing is read,
+  // and the identifier is removed because the failed record may have stored it.
   it('answers a failure, and removes the identifier, when the store cannot record the event', async () => {
-    // Scenario: the store is down for the first call; the source is told to retry, nothing is read,
-    // and the identifier is removed because the failed record may have stored it.
     let failing: FailingStore | undefined
     const app = await buildWebhookApp({
       wrapStore: (store) => (failing = createFailingStore(store))
@@ -112,9 +112,9 @@ describe.each([
     await app.app.close()
   })
 
+  // Scenario: every conditional write is refused; nothing is stored, and the identifier is
+  // removed so the next delivery of the event is processed.
   it('answers a failure a source retries when the stored snapshot never stops changing', async () => {
-    // Scenario: every conditional write is refused; nothing is stored, and the identifier is
-    // removed so the next delivery of the event is processed.
     const app = await buildWebhookApp()
     const contended = jest.spyOn(app.store, 'replaceSnapshot').mockResolvedValue(false)
     const refused = await send(app, route, signed(app))
@@ -126,9 +126,9 @@ describe.each([
     await app.app.close()
   })
 
+  // Scenario: the source is down and the removal is held; the retry during it gets a 503 and
+  // reads nothing; when the removal succeeded the next retry is read and answered 200 (D16).
   it('answers a retry as a failure while the removal is pending and processes it once it succeeded', async () => {
-    // Scenario: the source is down and the removal is held; the retry during it gets a 503 and
-    // reads nothing; when the removal succeeded the next retry is read and answered 200 (D16).
     const app = await buildWebhookApp()
     const settles = holdRemovals(app.store)
     app.source.failNextRead(new Error('source down'))
@@ -143,9 +143,9 @@ describe.each([
     await app.app.close()
   })
 
+  // Scenario: the removal fails, which the log and the observer hear once; the retry starts it
+  // again and gets a 503; when that one succeeded the next retry is processed.
   it('starts the removal again for a retry after it failed and processes once it succeeded', async () => {
-    // Scenario: the removal fails, which the log and the observer hear once; the retry starts it
-    // again and gets a 503; when that one succeeded the next retry is processed.
     const app = await buildWebhookApp()
     const settles = holdRemovals(app.store)
     app.source.failNextRead(new Error('source down'))
@@ -165,10 +165,10 @@ describe.each([
     await app.app.close()
   })
 
+  // Scenario: the store cannot forget and raises the library's own error; the log holds one fixed
+  // sentence with its code, the observer reports the identifier as retained, and the retry gets
+  // a 503 because the removal is started again.
   it('logs a failed removal by the code of the error and answers the retry as a failure', async () => {
-    // Scenario: the store cannot forget and raises the library's own error; the log holds one fixed
-    // sentence with its code, the observer reports the identifier as retained, and the retry gets
-    // a 503 because the removal is started again.
     let failing: FailingStore | undefined
     const app = await buildWebhookApp({
       wrapStore: (store) => (failing = createFailingStore(store))
@@ -186,8 +186,8 @@ describe.each([
     await app.app.close()
   })
 
+  // Scenario: a wait that rejects cannot make the receiver throw or keep the event.
   it('answers a failure and frees the event when the deadline wait itself breaks', async () => {
-    // Scenario: a wait that rejects cannot make the receiver throw or keep the event.
     const app = await buildWebhookApp({ wait: () => Promise.reject(new Error('wait broke')) })
     const first = await send(app, route, signed(app))
     const second = await send(app, route, signed(app))
@@ -197,10 +197,10 @@ describe.each([
 })
 
 describe('webhook receiver memory of failed events', () => {
+  // Scenario: more events than the bound fail and their removal fails too; the processor keeps
+  // the newest ones, so the oldest event's retry is answered as already seen (the documented
+  // limit of the bound) and a recent one's is answered as a failure.
   it('drops the oldest failed event past the bound and answers its retry as already seen', async () => {
-    // Scenario: more events than the bound fail and their removal fails too; the processor keeps
-    // the newest ones, so the oldest event's retry is answered as already seen (the documented
-    // limit of the bound) and a recent one's is answered as a failure.
     let failing: FailingStore | undefined
     const app = await buildWebhookApp({
       wrapStore: (store) => (failing = createFailingStore(store))
@@ -246,9 +246,9 @@ function holdRemovals(
 }
 
 describe('webhook receiver removal of an event dropped from the memory', () => {
+  // Scenario: the removal of the oldest event is still pending when the memory drops it; when it
+  // settles nothing happens, and a retry of that event is answered as the store says.
   it('settles the removal of an event that was dropped past the bound without effect', async () => {
-    // Scenario: the removal of the oldest event is still pending when the memory drops it; when it
-    // settles nothing happens, and a retry of that event is answered as the store says.
     const app = await buildWebhookApp()
     const settles = holdRemovals(app.store)
     const processor = app.moduleRef.get(WebhookProcessor)
@@ -268,11 +268,11 @@ describe('webhook receiver removal of an event dropped from the memory', () => {
 })
 
 describe('webhook receiver record still unsettled at the deadline', () => {
+  // Scenario: the store answers the record only after the deadline has been answered.
   it.each([
     ['removes the identifier of an event it recorded late', true, 1],
     ['leaves the identifier an earlier delivery recorded', false, 0]
   ])('answers a failure and then %s', async (_label, isNew, removals) => {
-    // Scenario: the store answers the record only after the deadline has been answered.
     const app = await buildWebhookApp()
     let settle: (value: boolean) => void = () => undefined
     jest
@@ -294,8 +294,8 @@ describe('webhook receiver record still unsettled at the deadline', () => {
 })
 
 describe('webhook receiver record that never settles', () => {
+  // Scenario: the store never answers the record, so the delivery is written on the second deadline.
   it('writes the delivery as retained one deadline after the failed answer', async () => {
-    // Scenario: the store never answers the record, so the delivery is written on the second deadline.
     const log = createBoundedDeliveryLog()
     const record = jest.spyOn(log, 'record')
     const app = await buildWebhookApp({ module: { deliveryLog: log } })
@@ -318,9 +318,9 @@ describe('webhook receiver record that never settles', () => {
 })
 
 describe('webhook receiver tenants', () => {
+  // Scenario: a multi-tenant host passes the tenant its authentication gave (SEC08); a tenant
+  // named in the signed body is not used.
   it('reads under the tenant of the host route and not the one a signed body names', async () => {
-    // Scenario: a multi-tenant host passes the tenant its authentication gave (SEC08); a tenant
-    // named in the signed body is not used.
     const app = await buildWebhookApp({
       module: { multiTenant: true, webhookController: false }
     })
@@ -335,8 +335,8 @@ describe('webhook receiver tenants', () => {
     await app.app.close()
   })
 
+  // Scenario: the host's route forgot the tenant, which is its own mistake and not the request's.
   it('fails the route before the adapter is called when a multi-tenant host gives no tenant', async () => {
-    // Scenario: the host's route forgot the tenant, which is its own mistake and not the request's.
     const app = await buildWebhookApp({
       module: { multiTenant: true, webhookController: false }
     })
@@ -352,9 +352,9 @@ describe('webhook receiver deadline with the real wait', () => {
     jest.useRealTimers()
   })
 
+  // Scenario: with the module's own wait, a held read is answered as a failure at the deadline
+  // and the timer is gone afterwards; time moves by Jest's fake timers, not by waiting.
   it('answers a failure when the timer fires and leaves no timer pending', async () => {
-    // Scenario: with the module's own wait, a held read is answered as a failure at the deadline
-    // and the timer is gone afterwards; time moves by Jest's fake timers, not by waiting.
     const app = await buildWebhookApp({ wait: 'timer' })
     const processor = app.moduleRef.get(WebhookProcessor)
     app.source.setAccount(ACCOUNT, subscribed('sentinel-acc-1', '2026-01-01T00:00:10.000Z'))
@@ -371,8 +371,8 @@ describe('webhook receiver deadline with the real wait', () => {
     await app.app.close()
   })
 
+  // Scenario: a read that finishes at once leaves no timer pending.
   it('clears the timer when the read finishes first', async () => {
-    // Scenario: a read that finishes at once leaves no timer pending.
     const app = await buildWebhookApp({ wait: 'timer' })
     const processor = app.moduleRef.get(WebhookProcessor)
     jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] })
@@ -384,9 +384,9 @@ describe('webhook receiver deadline with the real wait', () => {
 })
 
 describe('retention purge by reconciliation', () => {
+  // Scenario: one day of retention; an event recorded two days ago is new again after a run,
+  // and one recorded an hour ago is still seen.
   it('forgets identifiers older than the retention and keeps the younger ones', async () => {
-    // Scenario: one day of retention; an event recorded two days ago is new again after a run,
-    // and one recorded an hour ago is still seen.
     const app = await buildWebhookApp({ module: { eventRetentionMs: 86_400_000 } })
     await app.store.markEventProcessed('fake', 'old', '2025-12-30T00:00:00.000Z')
     await app.store.markEventProcessed('fake', 'young', '2025-12-31T23:00:00.000Z')
@@ -398,8 +398,8 @@ describe('retention purge by reconciliation', () => {
     await app.app.close()
   })
 
+  // Scenario: the store cannot purge; the run still ends and the line carries no text of the error.
   it('logs one line for a failed purge, without the error text, and finishes the run', async () => {
-    // Scenario: the store cannot purge; the run still ends and the line carries no text of the error.
     let failing: FailingStore | undefined
     const app = await buildWebhookApp({
       wrapStore: (store) => (failing = createFailingStore(store))
@@ -413,8 +413,8 @@ describe('retention purge by reconciliation', () => {
     await app.app.close()
   })
 
+  // Scenario: a retention beyond what a date can hold leaves nothing older to purge.
   it('skips the purge when the retention reaches before the earliest instant', async () => {
-    // Scenario: a retention beyond what a date can hold leaves nothing older to purge.
     const app = await buildWebhookApp({ module: { eventRetentionMs: Number.MAX_SAFE_INTEGER } })
     const purge = jest.spyOn(app.store, 'deleteEventsOlderThan')
     await app.moduleRef.get(SubscriptionService).reconcile({})
@@ -434,6 +434,7 @@ describe('webhook configuration at boot', () => {
     }
   }
 
+  // Scenario: the application does not start, and the error names the option and no value.
   it.each([
     ['the controller on with no route', { webhookController: true }, 'webhookPath'],
     [
@@ -443,13 +444,13 @@ describe('webhook configuration at boot', () => {
     ],
     ['a deadline above the source limit', { webhookDeadlineMs: 60_001 }, 'webhookDeadlineMs']
   ])('refuses %s and names the option', async (_name, extra, path) => {
-    // Scenario: the application does not start, and the error names the option and no value.
     const compile = Test.createTestingModule({
       imports: [SubscriptionModule.forRoot(options(extra))]
     }).compile()
     await expect(compile).rejects.toThrow(`Offending options: ${path}.`)
   })
 
+  // Scenario: the contradiction stops the application where it can be seen.
   it.each([
     [
       'a factory that enables the controller and names a route, with no static route',
@@ -482,7 +483,6 @@ describe('webhook configuration at boot', () => {
       'webhookController'
     ]
   ])('refuses %s in forRootAsync', async (_name, async, path) => {
-    // Scenario: the contradiction stops the application where it can be seen.
     const build = async (): Promise<unknown> =>
       Test.createTestingModule({ imports: [SubscriptionModule.forRootAsync(async)] }).compile()
     await expect(build()).rejects.toThrow(`Offending options: ${path}.`)

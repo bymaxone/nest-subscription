@@ -123,8 +123,8 @@ async function boot(hookThrows = false): Promise<{
 }
 
 describe('management: stop renewal', () => {
+  // Scenario: the origin can stop; the source accepts and its next read shows will renew no.
   it('stops a Google Play renewal with one source call and returns the snapshot read back, and the hook hears will_not_renew', async () => {
-    // Scenario: the origin can stop; the source accepts and its next read shows will renew no.
     const { app, source, service, notified } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -143,8 +143,8 @@ describe('management: stop renewal', () => {
     await app.close()
   })
 
+  // Scenario: an App Store subscription; the answer is a value carrying the reference.
   it('returns the management reference and calls nothing where a server cannot stop the renewal', async () => {
-    // Scenario: an App Store subscription; the answer is a value carrying the reference.
     const { app, source, service } = await boot()
     source.setAccount(OWNER, stateOf(OWNER, { ...SUBSCRIPTION, origin: 'app_store' }, T1))
     await service.refresh(OWNER)
@@ -160,8 +160,8 @@ describe('management: stop renewal', () => {
     await app.close()
   })
 
+  // Scenario: the request is accepted and nothing changed at the source.
   it('reports not stopped when the source accepted and the read-back still shows a renewing subscription', async () => {
-    // Scenario: the request is accepted and nothing changed at the source.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -174,11 +174,11 @@ describe('management: stop renewal', () => {
     await app.close()
   })
 
+  // Scenario: SEC10 across accounts and tenants, with a subscription and a purchase.
   it.each([
     ['another account', { accountId: 'sentinel-acc-2', tenantId: 'tenant-a' }],
     ['another tenant', { accountId: 'sentinel-acc-1', tenantId: 'tenant-b' }]
   ])('refuses a record of %s, for both kinds, and reaches no source', async (_label, caller) => {
-    // Scenario: SEC10 across accounts and tenants, with a subscription and a purchase.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -198,8 +198,8 @@ describe('management: stop renewal', () => {
     await app.close()
   })
 
+  // Scenario: the capability answer is the one scripted for the origin of the record.
   it('reads capabilities per origin through the service', async () => {
-    // Scenario: the capability answer is the one scripted for the origin of the record.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal', 'refund'],
@@ -216,8 +216,8 @@ describe('management: stop renewal', () => {
 })
 
 describe('management: refusals and failures', () => {
+  // Scenario: neither reaches a source.
   it('refuses a blank reference as invalid input and an unknown one as an unknown account', async () => {
-    // Scenario: neither reaches a source.
     const { app, source, service } = await boot()
     await expect(service.stopRenewal(OWNER, ' ')).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
@@ -229,8 +229,8 @@ describe('management: refusals and failures', () => {
     await app.close()
   })
 
+  // Scenario: the origin can stop renewals; a non-renewing purchase renews nothing.
   it('does not ask a source to stop the renewal of a purchase, and says where the person acts', async () => {
-    // Scenario: the origin can stop renewals; a non-renewing purchase renews nothing.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -244,8 +244,8 @@ describe('management: refusals and failures', () => {
     await app.close()
   })
 
+  // Scenario: once the source accepted, its next read has no such subscription.
   it('reports not stopped when the read-back no longer holds the subscription', async () => {
-    // Scenario: once the source accepted, its next read has no such subscription.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -258,9 +258,9 @@ describe('management: refusals and failures', () => {
     await app.close()
   })
 
+  // Scenario: the adapter rejects, throws at once, fails the capability query, or the read that
+  // precedes the write fails; a library error from the adapter keeps its own code.
   it('surfaces each kind of source failure as the source-unavailable code, and keeps a library error', async () => {
-    // Scenario: the adapter rejects, throws at once, fails the capability query, or the read that
-    // precedes the write fails; a library error from the adapter keeps its own code.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -347,9 +347,9 @@ const OPERATIONS: readonly Operation[] = [
 ]
 
 describe.each(OPERATIONS)('management: $name through the module', (operation) => {
+  // Scenario: the result follows the read after the write: unchanged in the first call, and the
+  // effect in the second.
   it('returns the snapshot read back, and not done when the read-back shows nothing', async () => {
-    // Scenario: the result follows the read after the write: unchanged in the first call, and the
-    // effect in the second.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: [operation.name],
@@ -371,8 +371,8 @@ describe.each(OPERATIONS)('management: $name through the module', (operation) =>
     await app.close()
   })
 
+  // Scenario: nothing is possible for the origin; nothing is asked of the source.
   it('asks the person to act, with the reference, where the origin cannot do it', async () => {
-    // Scenario: nothing is possible for the origin; nothing is asked of the source.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: [],
@@ -386,13 +386,13 @@ describe.each(OPERATIONS)('management: $name through the module', (operation) =>
     await app.close()
   })
 
+  // Scenario: SEC10 for this operation.
   it.each([
     ['another account', { accountId: 'sentinel-acc-2', tenantId: 'tenant-a' }],
     ['another tenant', { accountId: 'sentinel-acc-1', tenantId: 'tenant-b' }]
   ])(
     'refuses a subscription and a purchase of %s and reaches no source',
     async (_label, caller) => {
-      // Scenario: SEC10 for this operation.
       const { app, source, service } = await boot()
       source.setCapabilities('play_store', {
         operations: [operation.name],
@@ -410,8 +410,8 @@ describe.each(OPERATIONS)('management: $name through the module', (operation) =>
 })
 
 describe('management: purchases and input', () => {
+  // Scenario: the purchase is refunded through the same flow; bad input never reaches a source.
   it('refunds a purchase, and refuses a bad extension or product before any call', async () => {
-    // Scenario: the purchase is refunded through the same flow; bad input never reaches a source.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['refund', 'extend', 'change_product'],
@@ -440,9 +440,9 @@ describe('management: purchases and input', () => {
 })
 
 describe('management: a non-renewing purchase', () => {
+  // Scenario: every operation is listed for the origin; four of them do not apply to a
+  // purchase, and a refund with no scripted answer is the person's, with no reference.
   it("reaches the source for a refund only, whatever the capabilities list, and answers the others as the person's", async () => {
-    // Scenario: every operation is listed for the origin; four of them do not apply to a
-    // purchase, and a refund with no scripted answer is the person's, with no reference.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal', 'resume', 'change_product', 'extend', 'refund'],
@@ -463,9 +463,9 @@ describe('management: a non-renewing purchase', () => {
 })
 
 describe('management: the public surface', () => {
+  // Scenario: the methods of the service are the reads, the refresh, the reconciliation and
+  // these seven, and nothing else is public.
   it('adds exactly the capability query, the management reference and the five operations to the service', () => {
-    // Scenario: the methods of the service are the reads, the refresh, the reconciliation and
-    // these seven, and nothing else is public.
     expect(Object.getOwnPropertyNames(SubscriptionService.prototype).sort()).toStrictEqual([
       'changeProduct',
       'constructor',
@@ -486,11 +486,11 @@ describe('management: the public surface', () => {
 })
 
 describe('management: a read-back that fails, and the order of the flow', () => {
+  // Scenario: the source accepted and the read that should confirm it rejects; the host must
+  // not repeat the operation, and the result says so without an error.
   it.each(OPERATIONS)(
     'returns unconfirmed, with no snapshot and no error, for $name',
     async (operation) => {
-      // Scenario: the source accepted and the read that should confirm it rejects; the host must
-      // not repeat the operation, and the result says so without an error.
       const { app, source, service } = await boot()
       source.setCapabilities('play_store', {
         operations: [operation.name],
@@ -507,9 +507,9 @@ describe('management: a read-back that fails, and the order of the flow', () => 
     }
   )
 
+  // Scenario: the source already shows a later period end than the stored snapshot; the write
+  // changes nothing further.
   it('reads the account afresh before the write, so a renewal the store has not seen is not the extension', async () => {
-    // Scenario: the source already shows a later period end than the stored snapshot; the write
-    // changes nothing further.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', { operations: ['extend'], managementReference: null })
     source.setOperationResult('extend', 'play_store', { outcome: 'accepted' })
@@ -519,8 +519,8 @@ describe('management: a read-back that fails, and the order of the flow', () => 
     await app.close()
   })
 
+  // Scenario: the record is in the stored snapshot and gone at the source.
   it('refuses a record the fresh read no longer holds, and writes nothing', async () => {
-    // Scenario: the record is in the stored snapshot and gone at the source.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', { operations: ['extend'], managementReference: null })
     source.setOperationResult('extend', 'play_store', { outcome: 'accepted' })
@@ -532,8 +532,8 @@ describe('management: a read-back that fails, and the order of the flow', () => 
     await app.close()
   })
 
+  // Scenario: the person must act; the source is not read, not even afresh.
   it('reads nothing and writes nothing where a server cannot do the operation', async () => {
-    // Scenario: the person must act; the source is not read, not even afresh.
     const { app, source, service } = await boot()
     const reads = source.totalReads
     expect((await service.refund(OWNER, 'sub-1')).outcome).toBe('person_must_act')
@@ -542,9 +542,9 @@ describe('management: a read-back that fails, and the order of the flow', () => 
     await app.close()
   })
 
+  // Scenario: the host's hook throws on the fresh read and on the read-back; neither fails the
+  // operation.
   it('returns the result of an operation whose change hook fails, on both reads', async () => {
-    // Scenario: the host's hook throws on the fresh read and on the read-back; neither fails the
-    // operation.
     const { app, source, service } = await boot(true)
     source.setCapabilities('play_store', {
       operations: ['stop_renewal'],
@@ -558,8 +558,8 @@ describe('management: a read-back that fails, and the order of the flow', () => 
     await app.close()
   })
 
+  // Scenario: the specs answer the person's, with no reference, and say they do not apply.
   it('answers the fallback of each operation for a record or an adapter it does not apply to', async () => {
-    // Scenario: the specs answer the person's, with no reference, and say they do not apply.
     const { app, source } = await boot()
     const specs = [
       STOP_RENEWAL,
@@ -592,9 +592,9 @@ describe('management: a read-back that fails, and the order of the flow', () => 
 })
 
 describe('management: reads that start after the write', () => {
+  // Scenario: a refresh reads the state from before the write and is released after it; the
+  // read-back does not join it.
   it('shows the state after the write when a refresh that began before it is still in flight', async () => {
-    // Scenario: a refresh reads the state from before the write and is released after it; the
-    // read-back does not join it.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', { operations: ['extend'], managementReference: null })
     const effect = { ...SUBSCRIPTION, currentPeriodEnd: '2026-02-08T00:00:00.000Z' }
@@ -610,8 +610,8 @@ describe('management: reads that start after the write', () => {
     await app.close()
   })
 
+  // Scenario: the older refresh rejects; the operation's read is not failed by it.
   it('reads on its own when the refresh in flight fails', async () => {
-    // Scenario: the older refresh rejects; the operation's read is not failed by it.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', { operations: ['extend'], managementReference: null })
     source.setOperationResult('extend', 'play_store', { outcome: 'accepted' })
@@ -626,8 +626,8 @@ describe('management: reads that start after the write', () => {
     await app.close()
   })
 
+  // Scenario: both wait for the same older refresh and share the read that follows it.
   it('serves two operations on one account at once while a refresh is in flight', async () => {
-    // Scenario: both wait for the same older refresh and share the read that follows it.
     const { app, source, service } = await boot()
     source.setCapabilities('play_store', {
       operations: ['stop_renewal', 'extend'],

@@ -56,18 +56,18 @@ async function runManagement(
 }
 
 describe('secret containment', () => {
+  // Scenario: the resolved options hold a source whose credential is a rotation pair in a Secret.
+  // The sweep reaches the Secret (its placeholder is printed) and finds no value.
   it('shows no secret on any path of the resolved options', () => {
-    // Scenario: the resolved options hold a source whose credential is a rotation pair in a Secret.
-    // The sweep reaches the Secret (its placeholder is printed) and finds no value.
     const resolved = resolveOptions(sentinelOptions())
     expectNoSentinel(outputsOf(resolved))
     expect(JSON.stringify(resolved)).toContain('[Secret]')
     expect(inspect(resolved, { depth: null })).toContain('[Secret]')
   })
 
+  // Scenario: an application boots with the credentialed source; the service and the refresher
+  // hold it, and a sweep of each, after a refresh, finds no value.
   it('shows no secret on any path of the service and the refresher the module provides', async () => {
-    // Scenario: an application boots with the credentialed source; the service and the refresher
-    // hold it, and a sweep of each, after a refresh, finds no value.
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -87,10 +87,10 @@ describe('secret containment', () => {
     await app.close()
   })
 
+  // Scenario: D26: the adapter holds an API key, a webhook authorization and a signing secret,
+  // each a rotation pair; the module options hold none, and a sweep of the source, of the
+  // resolved options and of the service after a read finds no value.
   it('shows no secret on any path of the RevenueCat source, the options and the service that holds it', async () => {
-    // Scenario: D26: the adapter holds an API key, a webhook authorization and a signing secret,
-    // each a rotation pair; the module options hold none, and a sweep of the source, of the
-    // resolved options and of the service after a read finds no value.
     const source = revenueCatSource({
       projectId: 'proj_PLACEHOLDER',
       apiKey: { current: WEBHOOK_SENTINEL, previous: ROTATED_SENTINEL },
@@ -123,11 +123,11 @@ describe('secret containment', () => {
     await app.close()
   })
 
+  // Scenario: the module is configured with the RevenueCat adapter (a rotation pair for each
+  // credential), a webhook controller, a cache and an observer; every token the dynamic module
+  // exports is resolved, the source the adapter factory returns and the fake source with a
+  // credential are swept, and each of the four serialization paths finds no value.
   it('shows no secret on any path of every provider the module exports or of the object each adapter factory returns', async () => {
-    // Scenario: the module is configured with the RevenueCat adapter (a rotation pair for each
-    // credential), a webhook controller, a cache and an observer; every token the dynamic module
-    // exports is resolved, the source the adapter factory returns and the fake source with a
-    // credential are swept, and each of the four serialization paths finds no value.
     const source = revenueCatSource({
       projectId: 'proj_PLACEHOLDER',
       apiKey: { current: WEBHOOK_SENTINEL, previous: ROTATED_SENTINEL },
@@ -164,10 +164,10 @@ describe('secret containment', () => {
     await app.close()
   })
 
+  // Scenario: SEC05: the adapter holds a rotation pair as its API key and talks to the stand-in,
+  // which refuses the operations with a body that holds the key; nothing returned, raised or
+  // held shows it.
   it('shows no secret in what any management operation returns or raises, or in the adapter and service afterwards', async () => {
-    // Scenario: SEC05: the adapter holds a rotation pair as its API key and talks to the stand-in,
-    // which refuses the operations with a body that holds the key; nothing returned, raised or
-    // held shows it.
     const stand = await startStandIn(WEBHOOK_SENTINEL)
     stand.serveFixture('customer_a', 'active-subscription')
     const source = revenueCatSource({
@@ -211,13 +211,13 @@ describe('secret containment', () => {
     await stand.close()
   })
 
+  // Scenario: the holder is swept on its own, as an adapter or a host would hold it.
   it('shows no secret on any path of the Secret holder itself', () => {
-    // Scenario: the holder is swept on its own, as an adapter or a host would hold it.
     expectNoSentinel(outputsOf(new Secret(WEBHOOK_SENTINEL, ROTATED_SENTINEL)))
   })
 
+  // Scenario: during a rotation a request carrying either value verifies (SEC09).
   it('still returns both secrets to a deliberate read, and accepts either for verification', () => {
-    // Scenario: during a rotation a request carrying either value verifies (SEC09).
     const secret = credentialedSource().credential
     expect(secret.candidates()).toEqual([WEBHOOK_SENTINEL, ROTATED_SENTINEL])
     expect(secret.matches(WEBHOOK_SENTINEL)).toBe(true)
@@ -225,9 +225,9 @@ describe('secret containment', () => {
     expect(secret.matches('another-value')).toBe(false)
   })
 
+  // Scenario: the deliberate read of one value, and a holder built from nothing or from an
+  // empty previous value, which would otherwise accept an empty presentation.
   it('reads back the single value it was given and refuses to hold an unusable one', () => {
-    // Scenario: the deliberate read of one value, and a holder built from nothing or from an
-    // empty previous value, which would otherwise accept an empty presentation.
     expect(new Secret(WEBHOOK_SENTINEL).reveal()).toBe(WEBHOOK_SENTINEL)
     expect(Secret.from(WEBHOOK_SENTINEL).candidates()).toEqual([WEBHOOK_SENTINEL])
     expect(
@@ -241,8 +241,8 @@ describe('secret containment', () => {
     expect(Reflect.apply(held.matches, held, [undefined])).toBe(false)
   })
 
+  // Scenario: the refusal of an empty previous value next to a real current one.
   it('keeps the value out of the error a refused secret raises', () => {
-    // Scenario: the refusal of an empty previous value next to a real current one.
     try {
       new Secret(WEBHOOK_SENTINEL, '')
     } catch (error) {

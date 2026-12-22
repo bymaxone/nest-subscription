@@ -84,8 +84,8 @@ describe('tracing', () => {
     jest.restoreAllMocks()
   })
 
+  // Scenario: a written refresh, a superseded one, a failed read, a failed write and two runs.
   it('traces every way a refresh and a reconciliation end', async () => {
-    // Scenario: a written refresh, a superseded one, a failed read, a failed write and two runs.
     const ended = recordSpans()
     const { module, service, source, store } = await boot()
     const state = createEmptySnapshot({ ...ACCOUNT, source: 'fake', fetchedAt: T0 })
@@ -113,8 +113,8 @@ describe('tracing', () => {
     await module.close()
   })
 
+  // Scenario: one verified delivery and its repetition.
   it('traces a webhook request over HTTP', async () => {
-    // Scenario: one verified delivery and its repetition.
     const ended = recordSpans()
     const built = await buildWebhookApp({ module: { tracer: new SubscriptionTracing() } })
     const delivery = signed(built)
@@ -129,6 +129,7 @@ describe('tracing', () => {
     await built.app.close()
   })
 
+  // Scenario: a host's own tracer is broken.
   it.each([
     [
       'throws',
@@ -138,7 +139,6 @@ describe('tracing', () => {
     ],
     ['rejects', (): Promise<never> => Promise.reject(new Error('tracer down'))]
   ])('keeps a refresh working when the tracer %s', async (_label, faulty) => {
-    // Scenario: a host's own tracer is broken.
     const { module, service } = await boot({ trace: faulty })
     await expect(service.refresh(ACCOUNT)).resolves.toMatchObject(ACCOUNT)
     await module.close()

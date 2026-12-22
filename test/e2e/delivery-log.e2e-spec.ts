@@ -77,9 +77,9 @@ async function settled(
 }
 
 describe('delivery log', () => {
+  // Scenario: one accepted delivery, one repeat and one forged request; the operator sees the
+  // outcomes and a hashed account, and no raw account id or signature anywhere.
   it('lists what the receiver kept and nothing of the request', async () => {
-    // Scenario: one accepted delivery, one repeat and one forged request; the operator sees the
-    // outcomes and a hashed account, and no raw account id or signature anywhere.
     const { app, admin } = await boot({
       deliveryLog: createBoundedDeliveryLog(),
       recordRefusedDeliveries: true
@@ -103,9 +103,9 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
+  // Scenario: filters by event with account and by window; a page of one with its cursor;
+  // parameters that are refused; a limit above the ceiling names the ceiling.
   it('filters, pages and refuses what is not valid', async () => {
-    // Scenario: filters by event with account and by window; a page of one with its cursor;
-    // parameters that are refused; a limit above the ceiling names the ceiling.
     const { app, admin } = await boot({
       deliveryLog: createBoundedDeliveryLog(),
       recordRefusedDeliveries: true
@@ -140,8 +140,8 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
+  // Scenario: no log is configured; then a log whose list rejects; then one whose page is wrong.
   it('refuses as not possible with no log, and as unavailable with a log that fails or answers wrongly', async () => {
-    // Scenario: no log is configured; then a log whose list rejects; then one whose page is wrong.
     const none = await boot({})
     expect(await codeOf(none.admin.listDeliveries())).toBe('SUBSCRIPTION_OPERATION_NOT_POSSIBLE')
     await none.app.app.close()
@@ -160,8 +160,8 @@ describe('delivery log', () => {
     await wrong.app.app.close()
   })
 
+  // Scenario: record rejects; the answer is 200 and the host log gets a line that omits the error text.
   it('answers 200 when the log rejects, and logs a line without the error text', async () => {
-    // Scenario: record rejects; the answer is 200 and the host log gets a line that omits the error text.
     const log: WebhookDeliveryLog = {
       ...createBoundedDeliveryLog(),
       record: () => Promise.reject(new Error('disk full'))
@@ -174,8 +174,8 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
+  // Scenario: record never settles; every request is answered and a line reports the writes.
   it('answers every request while the log never settles, and reports an unrecorded write', async () => {
-    // Scenario: record never settles; every request is answered and a line reports the writes.
     const log: WebhookDeliveryLog = {
       ...createBoundedDeliveryLog(),
       record: () => new Promise<void>(() => undefined)
@@ -193,8 +193,8 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
+  // Scenario: recordRefusedDeliveries left at its default; only the accepted delivery is kept.
   it('does not record a refused request unless refusals are turned on', async () => {
-    // Scenario: recordRefusedDeliveries left at its default; only the accepted delivery is kept.
     const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() })
     await send(app, CONTROLLER_ROUTE, { bytes: Buffer.alloc(0) })
     await send(app, CONTROLLER_ROUTE, signed(app))
@@ -203,9 +203,9 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
+  // Scenario: the salt cannot be read when the delivery is built; the answer is 200,
+  // a line reports the failure and nothing is kept.
   it('answers as usual when a delivery cannot be built', async () => {
-    // Scenario: the salt cannot be read when the delivery is built; the answer is 200,
-    // a line reports the failure and nothing is kept.
     class Unreadable extends Secret {
       override reveal(): string {
         throw new SubscriptionError('SUBSCRIPTION_INVALID_INPUT')
@@ -222,8 +222,8 @@ describe('delivery log', () => {
     await app.app.close()
   })
 
+  // Scenario: the salt forms the options accept and the ones they refuse.
   it('accepts a salt as text, as a rotation pair and refuses one that is not usable', async () => {
-    // Scenario: the salt forms the options accept and the ones they refuse.
     const base = { deliveryLog: createBoundedDeliveryLog() }
     for (const salt of ['a-salt', { current: 'now', previous: 'before' }, { current: 'now' }]) {
       const { app, admin } = await boot({ ...base, accountHashSalt: salt })
@@ -236,9 +236,9 @@ describe('delivery log', () => {
     }
   })
 
+  // Scenario: deleteOlderThan rejects during a reconciliation; the run finishes and a line
+  // reports the failed purge.
   it('goes on when the purge of old deliveries fails', async () => {
-    // Scenario: deleteOlderThan rejects during a reconciliation; the run finishes and a line
-    // reports the failed purge.
     const log: WebhookDeliveryLog = {
       ...createBoundedDeliveryLog(),
       deleteOlderThan: () => Promise.reject(new Error('locked'))
@@ -306,15 +306,15 @@ const BAD_PAGES: ReadonlyArray<readonly [string, unknown]> = [
 ]
 
 describe('delivery log listing refusals', () => {
+  // Scenario: a parameter that is not valid is refused as invalid input.
   it.each(BAD_PARAMETERS)('refuses %s', async (_name, params) => {
-    // Scenario: a parameter that is not valid is refused as invalid input.
     const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() })
     expect(await codeOf(admin.listDeliveries(params))).toBe('SUBSCRIPTION_INVALID_INPUT')
     await app.app.close()
   })
 
+  // Scenario: a page the log should not have given is unavailable, never shown.
   it.each(BAD_PAGES)('does not believe a log that answers with %s', async (_name, page) => {
-    // Scenario: a page the log should not have given is unavailable, never shown.
     const log: WebhookDeliveryLog = {
       record: () => Promise.resolve(),
       deleteOlderThan: () => Promise.resolve(),
@@ -325,8 +325,8 @@ describe('delivery log listing refusals', () => {
     await app.app.close()
   })
 
+  // Scenario: a log hands back a row of another tenant and a refused row nobody asked for.
   it('drops the rows a multi-tenant host must not see', async () => {
-    // Scenario: a log hands back a row of another tenant and a refused row nobody asked for.
     const log: WebhookDeliveryLog = {
       record: () => Promise.resolve(),
       deleteOlderThan: () => Promise.resolve(),
@@ -350,8 +350,8 @@ describe('delivery log listing refusals', () => {
     await app.app.close()
   })
 
+  // Scenario: a multi-tenant host route; the delivery carries its tenant and is found by tenant and account.
   it('keeps the tenant of a delivery and finds it by tenant and account', async () => {
-    // Scenario: a multi-tenant host route; the delivery carries its tenant and is found by tenant and account.
     const { app, admin } = await boot({
       deliveryLog: createBoundedDeliveryLog(),
       multiTenant: true,
@@ -367,8 +367,8 @@ describe('delivery log listing refusals', () => {
     await app.app.close()
   })
 
+  // Scenario: the page is an object that throws when read; the error is the unavailable store.
   it('does not show a page whose own read throws something unexpected', async () => {
-    // Scenario: the page is an object that throws when read; the error is the unavailable store.
     const page = {
       get deliveries(): never {
         throw new Error('boom')
@@ -385,9 +385,9 @@ describe('delivery log listing refusals', () => {
     await app.app.close()
   })
 
+  // Scenario: a source reports a kind that is too long, an environment nobody knows and an empty
+  // event time; they are kept as null, never as given.
   it('keeps only short facts and known environments of an event', async () => {
-    // Scenario: a source reports a kind that is too long, an environment nobody knows and an empty
-    // event time; they are kept as null, never as given.
     class Odd extends FakeSubscriptionSource {
       override async verifyWebhook(request: WebhookRequest): Promise<WebhookVerification> {
         const verified = await super.verifyWebhook(request)
@@ -417,8 +417,8 @@ describe('delivery log listing refusals', () => {
     await app.app.close()
   })
 
+  // Scenario: the application has no raw body; the delivery is a failed one that names no event.
   it('records a request the application kept no raw body of', async () => {
-    // Scenario: the application has no raw body; the delivery is a failed one that names no event.
     const { app, admin } = await boot({ deliveryLog: createBoundedDeliveryLog() }, false)
     await send(app, CONTROLLER_ROUTE, signed(app))
     await settled(admin, 1)
@@ -427,9 +427,9 @@ describe('delivery log listing refusals', () => {
     await app.app.close()
   })
 
+  // Scenario: deliveries at different instants are paged by cursor; a log of two keeps the two
+  // newest.
   it('pages across instants and keeps no more than its capacity', async () => {
-    // Scenario: deliveries at different instants are paged by cursor; a log of two keeps the two
-    // newest.
     const { app, admin } = await boot({
       deliveryLog: createBoundedDeliveryLog(),
       recordRefusedDeliveries: true
@@ -454,8 +454,8 @@ describe('delivery log listing refusals', () => {
     expect(kept.deliveries.map((one) => one.eventId)).toEqual(['e2', 'e1'])
   })
 
+  // Scenario: a capacity of 0 is refused with a SubscriptionError; a foreign cursor is invalid input.
   it('refuses a log made with a capacity it cannot hold and a cursor it did not issue', async () => {
-    // Scenario: a capacity of 0 is refused with a SubscriptionError; a foreign cursor is invalid input.
     expect(() => createBoundedDeliveryLog({ capacity: 0 })).toThrow(SubscriptionError)
     const log = createBoundedDeliveryLog()
     const error = await log.list({ limit: 1, cursor: 'nonsense' }).catch((e: unknown) => e)
@@ -464,10 +464,10 @@ describe('delivery log listing refusals', () => {
 })
 
 describe('delivery log conformance through the testing subpath', () => {
+  // Scenario: a host runs each case against the shipped log; none fails.
   it.each(webhookDeliveryLogConformanceCases().map((one) => [one.name, one] as const))(
     'passes %s with the bounded log',
     async (_name, one) => {
-      // Scenario: a host runs each case against the shipped log; none fails.
       await expect(one.run(() => createBoundedDeliveryLog())).resolves.toBeUndefined()
     }
   )

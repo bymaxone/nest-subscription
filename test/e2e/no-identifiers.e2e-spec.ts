@@ -157,9 +157,9 @@ function operationsRunner(service: SubscriptionService): {
 }
 
 describe('no identifiers', () => {
+  // Scenario: refresh, cached reads, an allowed and a refused request, a failing background
+  // refresh, a failing source and a reconciliation run that calls a throwing hook.
   it('finds no sentinel in the log lines and observer payloads of a refresh, reads, guarded requests, a failing source and reconciliation', async () => {
-    // Scenario: refresh, cached reads, an allowed and a refused request, a failing background
-    // refresh, a failing source and a reconciliation run that calls a throwing hook.
     const capture = createCapture()
     watch(capture)
     let hookWorks = false
@@ -208,8 +208,8 @@ describe('no identifiers', () => {
     await built.app.close()
   })
 
+  // Scenario: the store fails with a message that names the account.
   it('finds no sentinel in what a refresh with a failing write reports', async () => {
-    // Scenario: the store fails with a message that names the account.
     const capture = createCapture()
     watch(capture)
     const built = await buildGuardedApp({
@@ -225,9 +225,9 @@ describe('no identifiers', () => {
     await built.app.close()
   })
 
+  // Scenario: the line a failing hook produces carries the hash of the account key and nothing
+  // of the account or tenant.
   it('names the account in the log only by its salted hash', async () => {
-    // Scenario: the line a failing hook produces carries the hash of the account key and nothing
-    // of the account or tenant.
     const capture = createCapture()
     watch(capture)
     const built = await buildGuardedApp({
@@ -245,8 +245,8 @@ describe('no identifiers', () => {
     await built.app.close()
   })
 
+  // Scenario: the receiver reports a webhook through the bridge; the payload is closed.
   it('delivers the webhook outcome payload with an outcome, a duration and whether the identifier was retained, and nothing else', () => {
-    // Scenario: the receiver reports a webhook through the bridge; the payload is closed.
     const capture = createCapture()
     const clock = new ManualClock('2026-01-01T00:00:00.000Z')
     const bridge = new ObserverBridge(capture.observer, clock)
@@ -258,21 +258,22 @@ describe('no identifiers', () => {
     ])
   })
 
+  // Scenario: an observer with no `onWebhook`; the report is a no-op and reads no clock.
   it('reports a webhook to an observer that does not want it without building anything', () => {
-    // Scenario: an observer with no `onWebhook`; the report is a no-op and reads no clock.
     const clock = new ManualClock('2026-01-01T00:00:00.000Z')
     const now = jest.spyOn(clock, 'now')
     new ObserverBridge({}, clock).webhook('processed', 0, 0, false)
     expect(now).not.toHaveBeenCalled()
   })
 
+  // Scenario: an empty list and an empty string are misuse, not a clean result.
   it('refuses a sweep with no sentinel or an empty one, which would pass or fail for nothing', () => {
-    // Scenario: an empty list and an empty string are misuse, not a clean result.
     const capture = createCapture()
     expect(() => assertNoSentinel(capture, [])).toThrow(/at least one sentinel/)
     expect(() => assertNoSentinel(capture, [''])).toThrow(/at least one sentinel/)
   })
 
+  // Scenario: the sentinel sits in one place of the payload's structure; the walk reaches it.
   it.each([
     ['a Map key', 'sentinel-planted', new Map([['sentinel-planted', 1]])],
     ['a Map value', 'sentinel-planted', new Map([[1, 'sentinel-planted']])],
@@ -280,14 +281,13 @@ describe('no identifiers', () => {
     ['a BigInt', '12345678901234567890', { count: 12345678901234567890n }],
     ['a string with a quote and a newline', 'sentinel"planted\n', { source: 'sentinel"planted\n' }]
   ])('finds a planted sentinel held as %s', (_where, sentinel, payload) => {
-    // Scenario: the sentinel sits in one place of the payload's structure; the walk reaches it.
     const capture = createCapture()
     capture.observer.onWebhook?.(payload as never)
     expect(() => assertNoSentinel(capture, [sentinel])).toThrow(/found in observer payload 0/)
   })
 
+  // Scenario: the payload contains itself; the search ends and still reaches the string.
   it('finds a planted sentinel beside a reference to the payload itself', () => {
-    // Scenario: the payload contains itself; the search ends and still reaches the string.
     const loop: Record<string, unknown> = { deep: ['sentinel-planted'] }
     loop['self'] = loop
     const capture = createCapture()
@@ -295,8 +295,8 @@ describe('no identifiers', () => {
     expect(() => assertNoSentinel(capture, ['sentinel-planted'])).toThrow(/found in observer/)
   })
 
+  // Scenario: values with no text are walked without failing.
   it('passes payloads of functions, symbols, null and undefined that hold no sentinel', () => {
-    // Scenario: values with no text are walked without failing.
     const capture = createCapture()
     capture.observer.onWebhook?.({
       run: () => 1,
@@ -307,9 +307,9 @@ describe('no identifiers', () => {
     expect(() => assertNoSentinel(capture, ['sentinel-planted'])).not.toThrow()
   })
 
+  // Scenario: the adapter's request fails with an error that holds the identifier; the error the
+  // library raises has a fixed message, so neither the log nor the observer ever holds it.
   it('keeps the account out of a log line and an observer payload when the RevenueCat source fails', async () => {
-    // Scenario: the adapter's request fails with an error that holds the identifier; the error the
-    // library raises has a fixed message, so neither the log nor the observer ever holds it.
     const capture = createCapture()
     watch(capture)
     const source = revenueCatSource({
@@ -340,10 +340,10 @@ describe('no identifiers', () => {
     await app.close()
   })
 
+  // Scenario: SEC06: the five operations run not possible, accepted with the read-back
+  // unchanged, failing with an error that holds the identifiers, and refused for a foreign
+  // record; neither what the logger and the observer received nor the errors raised hold one.
   it('keeps every identifier out of the logs, the observer and the errors of every management operation and branch', async () => {
-    // Scenario: SEC06: the five operations run not possible, accepted with the read-back
-    // unchanged, failing with an error that holds the identifiers, and refused for a foreign
-    // record; neither what the logger and the observer received nor the errors raised hold one.
     const capture = createCapture()
     watch(capture)
     const { app, service, source } = await managementApp(capture)
@@ -375,8 +375,8 @@ describe('no identifiers', () => {
     await app.close()
   })
 
+  // Scenario: a sentinel put into a log line and into a payload fails the assertion.
   it('detects an identifier when one is planted, so the sweep is not vacuous', () => {
-    // Scenario: a sentinel put into a log line and into a payload fails the assertion.
     const inLine = createCapture()
     inLine.logger.warn(`failed for ${SENTINEL_ACCOUNT}`)
     const inPayload = createCapture()
@@ -385,8 +385,8 @@ describe('no identifiers', () => {
     expect(() => assertNoSentinel(inPayload, SENTINELS)).toThrow(/found in observer payload 0/)
   })
 
+  // Scenario: the message is clean and a field of the entry holds the identifier.
   it('detects an identifier planted in a field of a log entry beside a clean message', () => {
-    // Scenario: the message is clean and a field of the entry holds the identifier.
     const inEntry = createCapture()
     const planted = {
       event: 'SUBSCRIPTION_CHANGE_HOOK_FAILED' as const,

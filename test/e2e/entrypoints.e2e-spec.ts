@@ -101,9 +101,9 @@ const INTERNAL_NAMES = [
 ]
 
 describe('entry points', () => {
+  // Scenario: a consumer imports the shared subpath; a name exported without its owning code
+  // would show here. Reading every value resolves each re-export to the real value.
   it('exposes exactly the names of the shared subpath', () => {
-    // Scenario: a consumer imports the shared subpath; a name exported without its owning code
-    // would show here. Reading every value resolves each re-export to the real value.
     expect(Object.keys(shared).sort()).toEqual([
       'ACCOUNT_STATUSES',
       'CHANGE_KINDS',
@@ -128,9 +128,9 @@ describe('entry points', () => {
     expect([...shared.SUBSCRIPTION_ENVIRONMENTS]).toEqual(['production', 'sandbox'])
   })
 
+  // Scenario: the root and the internal bundle re-export the error class that the shared subpath
+  // defines, so all three name one class.
   it('exposes exactly the names of the root and the internal bundle', () => {
-    // Scenario: the root and the internal bundle re-export the error class that the shared subpath
-    // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
     expect(Object.values(core)).toHaveLength(37)
     expect(Object.keys(internal).sort()).toEqual([...INTERNAL_NAMES].sort())
@@ -139,14 +139,14 @@ describe('entry points', () => {
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })
 
+  // Scenario: the RevenueCat factory and its signing function; the finance subpath holds no name.
   it('exposes the names of the RevenueCat subpath and nothing yet from the finance subpath', () => {
-    // Scenario: the RevenueCat factory and its signing function; the finance subpath holds no name.
     expect(Object.keys(revenuecat).sort()).toEqual(['revenueCatSource', 'signRevenueCatWebhook'])
     expect(Object.keys(finance)).toEqual([])
   })
 
+  // Scenario: the store, the fake source, the manual clock, the failing store, the conformance cases and the RevenueCat request builder.
   it('exposes exactly the names of the testing subpath', () => {
-    // Scenario: the store, the fake source, the manual clock, the failing store, the conformance cases and the RevenueCat request builder.
     expect(Object.keys(testing).sort()).toEqual([
       'FakeSubscriptionSource',
       'InMemoryPurchaseStore',
@@ -164,8 +164,8 @@ describe('entry points', () => {
     expect(Object.values(testing)).toHaveLength(12)
   })
 
+  // Scenario: the contributor, its module, the tracer and the observer combiner.
   it('exposes exactly the names of the observability subpath', () => {
-    // Scenario: the contributor, its module, the tracer and the observer combiner.
     expect(Object.keys(observability).sort()).toEqual([
       'SubscriptionMetrics',
       'SubscriptionObservabilityModule',
@@ -175,8 +175,8 @@ describe('entry points', () => {
     expect(Object.values(observability)).toHaveLength(4)
   })
 
+  // Scenario: the module, its two services, the action list and the three tokens.
   it('exposes exactly the names of the admin subpath', () => {
-    // Scenario: the module, its two services, the action list and the three tokens.
     expect(Object.keys(admin).sort()).toEqual([
       'ADMIN_ACTIONS',
       'ADMIN_WAIT',
@@ -188,9 +188,9 @@ describe('entry points', () => {
     ])
   })
 
+  // Scenario: the root re-exports the class the internal bundle defines, so one constructor
+  // serves every instanceof check, and its serialized form holds the code and message only.
   it('raises one error class whichever entry point it is reached from', () => {
-    // Scenario: the root re-exports the class the internal bundle defines, so one constructor
-    // serves every instanceof check, and its serialized form holds the code and message only.
     expect(core.SubscriptionError).toBe(internal.SubscriptionError)
     expect(core.encodeAccountKey).toBe(internal.encodeAccountKey)
     const error = new core.SubscriptionError(core.SUBSCRIPTION_ERROR_CODES.NO_ACCESS)

@@ -87,8 +87,8 @@ async function boot(options: { log: boolean; audit: boolean }): Promise<{
 }
 
 describe('purging webhook deliveries', () => {
+  // Scenario: an operator purges before February; the March delivery stays listed.
   it('deletes what was received before the instant and audits it with the cutoff', async () => {
-    // Scenario: an operator purges before February; the March delivery stays listed.
     const { actions, admin, events, close } = await boot({ log: true, audit: true })
     await expect(
       actions.purgeDeliveries({ before: '2026-02-01T00:00:00+00:00', actor: ACTOR })
@@ -106,8 +106,8 @@ describe('purging webhook deliveries', () => {
     await close()
   })
 
+  // Scenario: a cutoff far past now would empty the log; it is refused with the field named.
   it('refuses a cutoff in the future and deletes nothing', async () => {
-    // Scenario: a cutoff far past now would empty the log; it is refused with the field named.
     const { actions, admin, events, close } = await boot({ log: true, audit: true })
     await expect(
       actions.purgeDeliveries({ before: '2999-01-01T00:00:00.000Z', actor: ACTOR })
@@ -120,10 +120,10 @@ describe('purging webhook deliveries', () => {
     await close()
   })
 
+  // Scenario: a cutoff that is not an instant is refused with the field named, before any entry.
   it.each([undefined, 5, 'yesterday', '2026-13-01T00:00:00Z'])(
     'refuses the cutoff %p and deletes nothing',
     async (before) => {
-      // Scenario: a cutoff that is not an instant is refused with the field named, before any entry.
       const { actions, admin, events, close } = await boot({ log: true, audit: true })
       await expect(
         actions.purgeDeliveries({ before, actor: ACTOR } as never)
@@ -136,8 +136,8 @@ describe('purging webhook deliveries', () => {
     }
   )
 
+  // Scenario: the port the admin actions call, reached with no log set.
   it('refuses at the service itself when no log is set', async () => {
-    // Scenario: the port the admin actions call, reached with no log set.
     const { service, close } = await boot({ log: false, audit: true })
     await expect(service[PURGE_DELIVERIES]('2026-02-01T00:00:00.000Z')).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.OPERATION_NOT_POSSIBLE
@@ -145,8 +145,8 @@ describe('purging webhook deliveries', () => {
     await close()
   })
 
+  // Scenario: one application sets no log; another sets a log and no sink.
   it('refuses with no delivery log, and with no audit sink', async () => {
-    // Scenario: one application sets no log; another sets a log and no sink.
     const noLog = await boot({ log: false, audit: true })
     await expect(
       noLog.actions.purgeDeliveries({ before: '2026-02-01T00:00:00.000Z', actor: ACTOR })

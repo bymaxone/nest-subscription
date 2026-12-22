@@ -20,16 +20,16 @@ import { declaredSentinels, emptyRecording, findLeaks } from './setup/sweep-core
 const LEAK = 'sentinel-planted-in-this-spec-9f2c'
 
 describe('sentinel sweep', () => {
+  // Scenario: a log line with an identifier, planted among clean ones, is found by position.
   it('finds a sentinel in a log line and names the place without repeating the value', () => {
-    // Scenario: a log line with an identifier, planted among clean ones, is found by position.
     const recording = { ...emptyRecording(), lines: ['fine', `refreshed ${LEAK}`] }
     const leaks = findLeaks(recording, ['sentinel-other', LEAK])
     expect(leaks).toStrictEqual([{ place: 'log line', index: 1, sentinel: 1 }])
     expect(JSON.stringify(leaks)).not.toContain(LEAK)
   })
 
+  // Scenario: one planted value in each remaining kind of output is found in its own kind.
   it('finds a sentinel nested in an observer payload, in a response body and in an error message', () => {
-    // Scenario: one planted value in each remaining kind of output is found in its own kind.
     const recording = {
       lines: [],
       payloads: [{ method: 'onRefresh', payload: { deep: [new Map([['k', LEAK]])] } }],
@@ -43,15 +43,15 @@ describe('sentinel sweep', () => {
     ])
   })
 
+  // Scenario: a clean run passes, and an empty sentinel, which matches everything, is refused.
   it('finds nothing in a clean recording and refuses an empty sentinel', () => {
-    // Scenario: a clean run passes, and an empty sentinel, which matches everything, is refused.
     const clean = { ...emptyRecording(), lines: ['a fixed sentence'], errors: ['a code'] }
     expect(findLeaks(clean, [LEAK])).toStrictEqual([])
     expect(() => findLeaks(clean, [''])).toThrow('may not be empty')
   })
 
+  // Scenario: the list is read from the specs and fixtures, so a new sentinel needs no list.
   it('searches for every sentinel the specs declare and for none they plant on purpose', () => {
-    // Scenario: the list is read from the specs and fixtures, so a new sentinel needs no list.
     const declared = declaredSentinels()
     expect(declared).toContain('sentinel-account-7f3a')
     expect(declared).toContain('sentinel-parity-api-key-1a2b')
@@ -59,9 +59,9 @@ describe('sentinel sweep', () => {
     expect(declared).toStrictEqual([...new Set(declared)].sort())
   })
 
+  // Scenario: a framework log line, an HTTP response of a framework application and an error the
+  // library's own code builds are all recorded, so the search at the end has something to read.
   it('records what the library logs, sends and throws while a spec runs', async () => {
-    // Scenario: a framework log line, an HTTP response of a framework application and an error the
-    // library's own code builds are all recorded, so the search at the end has something to read.
     const before = {
       lines: recorded().lines.length,
       bodies: recorded().bodies.length,

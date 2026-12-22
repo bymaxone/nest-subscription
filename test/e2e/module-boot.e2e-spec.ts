@@ -85,8 +85,8 @@ async function refusal(module: ReturnType<typeof SubscriptionModule.forRoot>): P
 }
 
 describe('module boot', () => {
+  // Scenario: the fake source and the in-memory store go in; the tokens give them back.
   it('boots through forRoot and provides the four tokens with the host objects', async () => {
-    // Scenario: the fake source and the in-memory store go in; the tokens give them back.
     const options = good()
     const clock = { now: () => new Date(0) }
     const app = await boot(SubscriptionModule.forRoot({ ...options, clock }))
@@ -100,8 +100,8 @@ describe('module boot', () => {
     await app.close()
   })
 
+  // Scenario: no clock option; the token gives a clock that reads the current time.
   it('provides the system clock when the host passes none', async () => {
-    // Scenario: no clock option; the token gives a clock that reads the current time.
     const app = await boot(SubscriptionModule.forRoot(good()))
     const before = Date.now()
     const now = app.get<Clock>(SUBSCRIPTION_CLOCK).now().getTime()
@@ -110,8 +110,8 @@ describe('module boot', () => {
     await app.close()
   })
 
+  // Scenario: a host cache and a host observer are passed in and come back under their tokens.
   it('provides the cache and the observer when they are configured', async () => {
-    // Scenario: a host cache and a host observer are passed in and come back under their tokens.
     const cache = { get: jest.fn(), set: jest.fn(), delete: jest.fn() }
     const observer = {}
     const app = await boot(SubscriptionModule.forRoot({ ...good(), cache, observer }))
@@ -120,8 +120,8 @@ describe('module boot', () => {
     await app.close()
   })
 
+  // Scenario: the host provides the store under its own token and names the token.
   it('boots through forRoot with the store given as the token of a provider the host registers', async () => {
-    // Scenario: the host provides the store under its own token and names the token.
     const store = new InMemorySubscriptionStore()
     @Module({ providers: [{ provide: HOST_STORE, useValue: store }], exports: [HOST_STORE] })
     class StoreModule {}
@@ -132,8 +132,8 @@ describe('module boot', () => {
     await app.close()
   })
 
+  // Scenario: the factory reads the host's settings through `inject`.
   it('boots through forRootAsync with a factory that injects a provider of an imported module', async () => {
-    // Scenario: the factory reads the host's settings through `inject`.
     const app = await boot(
       SubscriptionModule.forRootAsync({
         imports: [SettingsModule],
@@ -151,9 +151,9 @@ describe('module boot', () => {
     await app.close()
   })
 
+  // Scenario: the factory returns a promise and the module is global, so a provider of a module
+  // that imports nothing injects the source token and receives the instance the factory built.
   it('gives a provider of a sibling module the configured source when the module is global', async () => {
-    // Scenario: the factory returns a promise and the module is global, so a provider of a module
-    // that imports nothing injects the source token and receives the instance the factory built.
     const options = good()
     const app = await Test.createTestingModule({
       imports: [
@@ -168,9 +168,9 @@ describe('module boot', () => {
     await app.close()
   })
 
+  // Scenario: the same sibling cannot resolve the token without the module being global, so the
+  // previous case passes because of `global` and not because tokens leak.
   it('refuses to inject the source into a sibling module when the module is not global', async () => {
-    // Scenario: the same sibling cannot resolve the token without the module being global, so the
-    // previous case passes because of `global` and not because tokens leak.
     const compiling = Test.createTestingModule({
       imports: [
         SubscriptionModule.forRootAsync({ useFactory: () => Promise.resolve(good()) }),
@@ -180,8 +180,8 @@ describe('module boot', () => {
     await expect(compiling).rejects.toThrow(/SiblingConsumer/)
   })
 
+  // Scenario: both peers throw if imported (see the mocks above); every boot of this file passes.
   it('boots with @bymax-one/nest-cache and @bymax-one/nest-core absent from the module graph', async () => {
-    // Scenario: both peers throw if imported (see the mocks above); every boot of this file passes.
     expect(() => require('@bymax-one/nest-cache')).toThrow('must not be loaded')
     expect(() => require('@bymax-one/nest-core')).toThrow('must not be loaded')
     const app = await boot(SubscriptionModule.forRoot(good()))
@@ -221,8 +221,8 @@ const INVALID: readonly (readonly [string, Record<string, unknown>])[] = [
 ]
 
 describe('module boot refuses a wrong configuration', () => {
+  // Scenario: one rule is broken with a sentinel; the boot fails with the aggregated error.
   it.each(INVALID)('forRoot names %s and none of its value', async (path, override) => {
-    // Scenario: one rule is broken with a sentinel; the boot fails with the aggregated error.
     const error = await refusal(SubscriptionModule.forRoot({ ...good(), ...override } as never))
     expect(error).toBeInstanceOf(SubscriptionError)
     const printed = `${String(error)} ${JSON.stringify(error)}`
@@ -230,8 +230,8 @@ describe('module boot refuses a wrong configuration', () => {
     expect(printed).not.toContain(SENTINEL)
   })
 
+  // Scenario: the same configurations returned by a factory fail the boot the same way.
   it.each(INVALID)('forRootAsync names %s and none of its value', async (path, override) => {
-    // Scenario: the same configurations returned by a factory fail the boot the same way.
     const error = await refusal(
       SubscriptionModule.forRootAsync({ useFactory: () => ({ ...good(), ...override }) as never })
     )
@@ -240,8 +240,8 @@ describe('module boot refuses a wrong configuration', () => {
     expect(String(error)).not.toContain(SENTINEL)
   })
 
+  // Scenario: the factory returns a string.
   it('names the options as a whole when the factory returns something that is not an object', async () => {
-    // Scenario: the factory returns a string.
     const error = await refusal(
       SubscriptionModule.forRootAsync({ useFactory: () => SENTINEL as never })
     )
@@ -249,8 +249,8 @@ describe('module boot refuses a wrong configuration', () => {
     expect(String(error)).not.toContain(SENTINEL)
   })
 
+  // Scenario: three options are wrong at once.
   it('lists every offending option of one configuration in one error', async () => {
-    // Scenario: three options are wrong at once.
     const error = await refusal(
       SubscriptionModule.forRoot({
         ...good(),
@@ -267,8 +267,8 @@ describe('module boot refuses a wrong configuration', () => {
     expect((error as SubscriptionError).code).toBe('SUBSCRIPTION_CONFIG_INVALID')
   })
 
+  // Scenario: SEC07, then the same configuration with the second option.
   it('stops the boot when sandbox access is enabled in production without the confirmation', async () => {
-    // Scenario: SEC07, then the same configuration with the second option.
     const unconfirmed = { ...good(), allowSandbox: true, isProduction: true }
     const error = await refusal(SubscriptionModule.forRoot(unconfirmed))
     expect((error as SubscriptionError).optionPaths).toEqual(['confirmSandboxInProduction'])
@@ -279,8 +279,8 @@ describe('module boot refuses a wrong configuration', () => {
     await app.close()
   })
 
+  // Scenario: SEC07 with the module option left unset, then the confirmation added.
   it('stops the boot of both forms when only the source admits sandbox in production', async () => {
-    // Scenario: SEC07 with the module option left unset, then the confirmation added.
     const source = Object.assign(new FakeSubscriptionSource(), { admitsSandbox: true })
     const unconfirmed = { ...good(), source, isProduction: true }
     for (const form of [
@@ -297,11 +297,11 @@ describe('module boot refuses a wrong configuration', () => {
     await app.close()
   })
 
+  // Scenario: allowSandbox set on the module disagrees with what the source declares.
   it.each([
     ['the module allows and the source does not', true, false],
     ['the module refuses and the source allows', false, true]
   ])('stops the boot of both forms when %s', async (_name, module, admits) => {
-    // Scenario: allowSandbox set on the module disagrees with what the source declares.
     const source = Object.assign(new FakeSubscriptionSource(), { admitsSandbox: admits })
     const options = { ...good(), source, allowSandbox: module }
     for (const form of [
@@ -314,8 +314,8 @@ describe('module boot refuses a wrong configuration', () => {
     }
   })
 
+  // Scenario: the same value on both sides, and the module option left unset.
   it('boots both forms when the module and the source agree on sandbox access', async () => {
-    // Scenario: the same value on both sides, and the module option left unset.
     const source = Object.assign(new FakeSubscriptionSource(), { admitsSandbox: true })
     for (const options of [
       { ...good(), source, allowSandbox: true },
@@ -328,8 +328,8 @@ describe('module boot refuses a wrong configuration', () => {
     }
   })
 
+  // Scenario: a factory fails with a message that holds a secret.
   it('names only the factory when it rejects, with the secret it raised absent', async () => {
-    // Scenario: a factory fails with a message that holds a secret.
     const error = await refusal(
       SubscriptionModule.forRootAsync({
         useFactory: () => Promise.reject(new Error(`token=${SENTINEL}`))
@@ -341,10 +341,10 @@ describe('module boot refuses a wrong configuration', () => {
 })
 
 describe('secret containment across the module', () => {
+  // Scenario: both forms boot with a source that holds a rotation pair in a Secret; every token
+  // is swept, and the sweep of the source and of the options reaches the Secret (its placeholder
+  // is printed), so finding no sentinel is not vacuous.
   it('shows no secret on any path of the resolved options or of any provider', async () => {
-    // Scenario: both forms boot with a source that holds a rotation pair in a Secret; every token
-    // is swept, and the sweep of the source and of the options reaches the Secret (its placeholder
-    // is printed), so finding no sentinel is not vacuous.
     const withSecret: SubscriptionOptionsInput = {
       ...good(),
       source: credentialedSource(),
@@ -377,8 +377,8 @@ describe('secret containment across the module', () => {
     }
   })
 
+  // Scenario: the host's object and its source keep their descriptors across a boot.
   it('does not change the options object the host passed', async () => {
-    // Scenario: the host's object and its source keep their descriptors across a boot.
     const options = { ...good(), source: credentialedSource() }
     const descriptors = Object.getOwnPropertyDescriptors(options)
     const sourceDescriptors = Object.getOwnPropertyDescriptors(options.source)

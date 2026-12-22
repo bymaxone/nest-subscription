@@ -64,8 +64,8 @@ afterEach(async () => {
 })
 
 describe('the RevenueCat adapter with non-renewing purchases, through the service', () => {
+  // Scenario: D31: the recorded lifetime purchase grants its entitlement for ever.
   it('gives an active entitlement with no end for a lifetime purchase', async () => {
-    // Scenario: D31: the recorded lifetime purchase grants its entitlement for ever.
     running = await boot()
     running.stand.serveFixture('customer_a', 'lifetime-purchase')
     const snapshot = await running.service.refresh(ACCOUNT)
@@ -81,8 +81,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(true)
   })
 
+  // Scenario: the recorded year pass has an expiry on its entitlement.
   it('gives an active entitlement until the instant RevenueCat reports for a term purchase', async () => {
-    // Scenario: the recorded year pass has an expiry on its entitlement.
     running = await boot()
     running.stand.serveFixture('customer_a', 'non-renewing-purchase')
     const snapshot = await running.service.refresh(ACCOUNT)
@@ -94,8 +94,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(true)
   })
 
+  // Scenario: D36: the entitlement is active only while its end is later than now, by the clock.
   it('stops giving the entitlement of a term purchase once the clock passes its end', async () => {
-    // Scenario: D36: the entitlement is active only while its end is later than now, by the clock.
     running = await boot()
     running.stand.serveFixture('customer_a', 'non-renewing-purchase')
     await running.service.refresh(ACCOUNT)
@@ -103,8 +103,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(false)
   })
 
+  // Scenario: D31: a purchase whose entitlement list is empty is not held.
   it('grants nothing for a consumable', async () => {
-    // Scenario: D31: a purchase whose entitlement list is empty is not held.
     running = await boot()
     running.stand.serveFixture('customer_a', 'consumable-purchase')
     const snapshot = await running.service.refresh(ACCOUNT)
@@ -113,8 +113,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(false)
   })
 
+  // Scenario: the grant is a start; the refund is a refund and an expiry, through the existing kinds.
   it('removes the access of a refunded purchase on the next read and reports the grant and the refund', async () => {
-    // Scenario: the grant is a start; the refund is a refund and an expiry, through the existing kinds.
     running = await boot()
     running.stand.serveFixture('customer_a', 'lifetime-purchase')
     await running.service.refresh(ACCOUNT)
@@ -131,8 +131,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     ])
   })
 
+  // Scenario: AC06 for purchases, both configurations.
   it('gives nothing for a sandbox purchase RevenueCat reports as active, and the entitlement when sandbox is allowed', async () => {
-    // Scenario: AC06 for purchases, both configurations.
     running = await boot()
     running.stand.serveFixture('customer_a', 'sandbox-purchase')
     await running.service.refresh(ACCOUNT)
@@ -145,8 +145,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(true)
   })
 
+  // Scenario: FR05 with a purchase: the lifetime purchase outranks the dated subscription.
   it('gives one active entitlement, with the latest end, when a subscription and a purchase grant it', async () => {
-    // Scenario: FR05 with a purchase: the lifetime purchase outranks the dated subscription.
     running = await boot()
     running.stand.serve('customer_a', {
       subscriptions: fixtureLists('active-subscription').subscriptions,
@@ -161,9 +161,9 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     })
   })
 
+  // Scenario: the active list spans both environments and names no grantor; with sandbox access
+  // off the sandbox purchase is no evidence for the production one, so the service denies it.
   it('gives no access for a production purchase whose entitlement a sandbox purchase also grants', async () => {
-    // Scenario: the active list spans both environments and names no grantor; with sandbox access
-    // off the sandbox purchase is no evidence for the production one, so the service denies it.
     running = await boot()
     const list = (items: unknown[]): unknown => ({ object: 'list', items, next_page: null })
     const entitlements = list([{ id: 'entl_1', lookup_key: 'premium' }])
@@ -189,9 +189,9 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(true)
   })
 
+  // Scenario: a refunded purchase grants nothing, so it is not what keeps the entitlement in the
+  // active list and the production purchase stays active.
   it('keeps access for a production purchase beside a refunded sandbox purchase of the same entitlement', async () => {
-    // Scenario: a refunded purchase grants nothing, so it is not what keeps the entitlement in the
-    // active list and the production purchase stays active.
     running = await boot()
     const list = (items: unknown[]): unknown => ({ object: 'list', items, next_page: null })
     const entitlements = list([{ id: 'entl_1', lookup_key: 'premium' }])
@@ -213,9 +213,9 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     expect(await running.service.hasEntitlement(ACCOUNT, 'premium')).toBe(true)
   })
 
+  // Scenario: a subscription's entitlement list disappears between two requests of one read: the
+  // refresh fails, the stored snapshot still grants access and no change is delivered.
   it('keeps the stored entitlement when a later request of a refresh answers 404', async () => {
-    // Scenario: a subscription's entitlement list disappears between two requests of one read: the
-    // refresh fails, the stored snapshot still grants access and no change is delivered.
     running = await boot()
     const list = (items: unknown[]): unknown => ({ object: 'list', items, next_page: null })
     const entitlements = list([{ id: 'entl_1', lookup_key: 'premium' }])
@@ -253,8 +253,8 @@ describe('the RevenueCat adapter with non-renewing purchases, through the servic
     ).toStrictEqual(['started'])
   })
 
+  // Scenario: every request is to the stand-in's address, with the bearer key.
   it('reads the stand-in with the key and nowhere else', async () => {
-    // Scenario: every request is to the stand-in's address, with the bearer key.
     running = await boot()
     running.stand.serveFixture('customer_a', 'lifetime-purchase')
     await running.service.refresh(ACCOUNT)

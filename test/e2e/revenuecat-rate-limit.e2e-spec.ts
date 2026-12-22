@@ -75,9 +75,9 @@ function limit(...headers: readonly (string | undefined)[]): void {
 }
 
 describe('the RevenueCat adapter when the stand-in limits the rate', () => {
+  // Scenario: seconds, an IMF-fixdate, an asctime date and a past date, then the customer is read.
+  // The cap is what the four waits add up to, the most one account read may wait in all.
   it('waits what Retry-After asks, in seconds or as a date, and reads the account', async () => {
-    // Scenario: seconds, an IMF-fixdate, an asctime date and a past date, then the customer is read.
-    // The cap is what the four waits add up to, the most one account read may wait in all.
     stand.serveFixture('c', 'active-subscription')
     limit(
       '2',
@@ -91,8 +91,8 @@ describe('the RevenueCat adapter when the stand-in limits the rate', () => {
     expect(waits).toStrictEqual([2000, 3000, 4000, 0])
   })
 
+  // Scenario: no header, then one that is neither form, then the last request.
   it('backs off without a usable header and gives up with the typed error', async () => {
-    // Scenario: no header, then one that is neither form, then the last request.
     limit(undefined, 'soon', undefined)
     const warnings: string[] = []
     const { source, waits } = adapter({
@@ -114,8 +114,8 @@ describe('the RevenueCat adapter when the stand-in limits the rate', () => {
     expect(warnings).toStrictEqual(['SUBSCRIPTION_SOURCE_RATE_LIMITED'])
   })
 
+  // Scenario: two waits of 2 s are asked for under a cap of 3 s; the second does not fit.
   it('gives a read up once its waits add up to the longest one wait', async () => {
-    // Scenario: two waits of 2 s are asked for under a cap of 3 s; the second does not fit.
     stand.serveFixture('c', 'active-subscription')
     limit('2', '2')
     const { source, waits } = adapter({ rateLimitMaxWaitMs: 3000 })
@@ -125,8 +125,8 @@ describe('the RevenueCat adapter when the stand-in limits the rate', () => {
     expect(waits).toStrictEqual([2000])
   })
 
+  // Scenario: a Retry-After of zero on the default wait.
   it('takes its own timer when no wait is given', async () => {
-    // Scenario: a Retry-After of zero on the default wait.
     stand.serveFixture('c', 'active-subscription')
     limit('0')
     const source = revenueCatSource({
@@ -186,8 +186,8 @@ const limited = (retryAfterMs: number) => (): Promise<never> =>
   Promise.reject(new SubscriptionRateLimitError(retryAfterMs))
 
 describe('reconciliation when the source limits the rate', () => {
+  // Scenario: one limited read with no usable wait; all three accounts are refreshed.
   it('pauses and reads the same account again', async () => {
-    // Scenario: one limited read with no usable wait; all three accounts are refreshed.
     const { app, source, service, waits, wait } = await boot()
     const read = source.readAccount.bind(source)
     let isFirst = true
@@ -206,11 +206,11 @@ describe('reconciliation when the source limits the rate', () => {
     await app.close()
   })
 
+  // Scenario: the source stays limited.
   it.each([
     ['after two pauses', 5, [5, 5]],
     ['at once for more than a minute', 60_001, []]
   ])('ends the run %s, counting no failure', async (_name, asked, taken) => {
-    // Scenario: the source stays limited.
     const { app, source, service, waits, wait } = await boot()
     source.readAccount = limited(asked)
     await expect(service.reconcile({ wait })).resolves.toStrictEqual({
@@ -224,8 +224,8 @@ describe('reconciliation when the source limits the rate', () => {
     await app.close()
   })
 
+  // Scenario: the deadline of an operator's run passes before the limited answer arrives.
   it('takes no pause when the run was abandoned while the read was open', async () => {
-    // Scenario: the deadline of an operator's run passes before the limited answer arrives.
     const { app, source, service, waits, wait } = await boot()
     const run: RunControl = {
       isAbandoned: false,
@@ -243,8 +243,8 @@ describe('reconciliation when the source limits the rate', () => {
     await app.close()
   })
 
+  // Scenario: the deadline of an operator's run passes while the run is paused.
   it('reads nothing again when the run was abandoned during a pause', async () => {
-    // Scenario: the deadline of an operator's run passes while the run is paused.
     const { app, source, service } = await boot()
     let reads = 0
     source.readAccount = () => {
@@ -267,8 +267,8 @@ describe('reconciliation when the source limits the rate', () => {
     await app.close()
   })
 
+  // Scenario: an operator's run has no wait, so the first limit ends it.
   it('tells an operator, and records, that the run was limited', async () => {
-    // Scenario: an operator's run has no wait, so the first limit ends it.
     const { app, source, actions, events } = await boot()
     source.readAccount = limited(1000)
     await expect(actions.runReconciliation({ actor: { id: 'operator-1' } })).resolves.toMatchObject(
@@ -278,8 +278,8 @@ describe('reconciliation when the source limits the rate', () => {
     await app.close()
   })
 
+  // Scenario: a host that refreshes one account sees the class, under the usual code.
   it('gives a refresh the same typed error', async () => {
-    // Scenario: a host that refreshes one account sees the class, under the usual code.
     const { app, source, service } = await boot()
     source.readAccount = limited(1000)
     await expect(service.refresh({ accountId: 'a' })).rejects.toBeInstanceOf(

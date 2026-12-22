@@ -168,8 +168,8 @@ async function bootWithDeadline(parts: DeadlineParts) {
 describe('the admin actions', () => {
   const actor = { id: 'operator-1' }
 
+  // Scenario: edge 16.
   it('refreshes an account an operator asks for, listed with the trigger of a request', async () => {
-    // Scenario: edge 16.
     const { app, actions, admin, events } = await bootActions(new FakeSubscriptionSource())
     await expect(actions.refreshAccount({ accountId: 'a', actor })).resolves.toMatchObject({
       summary: { accountId: 'a', trigger: 'request' },
@@ -182,8 +182,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: edge 15.
   it('leaves what is stored when the source cannot be read, and audits one failure', async () => {
-    // Scenario: edge 15.
     const source = new FakeSubscriptionSource()
     const store = memory()
     const { app, actions, events } = await bootActions(source, store)
@@ -203,8 +203,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: a reconciliation run is reading the account when the operator asks.
   it('keeps the trigger of a read already in flight when a refresh joins it', async () => {
-    // Scenario: a reconciliation run is reading the account when the operator asks.
     const { source, release } = heldSource()
     const store = memory()
     const { app, actions, admin, service, events } = await bootActions(source, store)
@@ -227,8 +227,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: edges 19 and 20.
   it('runs one reconciliation at a time and records counts, naming no account', async () => {
-    // Scenario: edges 19 and 20.
     const { source, release } = heldSource()
     const store = memory()
     const { app, actions, events } = await bootActions(source, store)
@@ -251,9 +251,9 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: a source read stays open past the deadline, a second run completes, then the read
+  // settles.
   it('ends a run at its deadline and leaves the newer run on record', async () => {
-    // Scenario: a source read stays open past the deadline, a second run completes, then the read
-    // settles.
     const { source, store, release, reads } = await threeStaleAccounts()
     const { app, actions, admin, events, expire } = await bootWithDeadline({ source, store })
     const first = actions.runReconciliation({ olderThanMs: 0, actor })
@@ -283,8 +283,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: the hook call for the first of two pending accounts stays open past the deadline.
   it('starts no further redelivery after the deadline', async () => {
-    // Scenario: the hook call for the first of two pending accounts stays open past the deadline.
     const store = memory()
     for (const accountId of ['a', 'b']) {
       const empty = createEmptySnapshot({ accountId, source: 'fake', fetchedAt: T0 })
@@ -312,8 +312,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: the module registered without the option.
   it('refuses both actions in an application with no audit sink', async () => {
-    // Scenario: the module registered without the option.
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -334,8 +334,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: a failure that is not the library's, then an invalid `audit` option.
   it('answers a store that fails a run, and refuses a sink that is not one', async () => {
-    // Scenario: a failure that is not the library's, then an invalid `audit` option.
     const store = memory()
     store.listStaleKeys = () => Promise.reject(new Error('connection lost'))
     const { app, actions, events } = await bootActions(new FakeSubscriptionSource(), store)
@@ -369,8 +369,8 @@ describe('the admin actions', () => {
     ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID })
   })
 
+  // Scenario: edge 18, then an actor with its plane and tenant.
   it('refuses an actor that is not valid and copies the three values of a valid one', async () => {
-    // Scenario: edge 18, then an actor with its plane and tenant.
     const { app, actions, events } = await bootActions(new FakeSubscriptionSource())
     const invalid = { code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, details: { field: 'actor' } }
     for (const bad of [null, { id: ' ' }, { id: 'a\nb' }, { id: 'a', plane: 3 }]) {
@@ -389,8 +389,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: values an HTTP body can carry, then a run whose five options are all usable.
   it('refuses a parameter it cannot use before anything is recorded', async () => {
-    // Scenario: values an HTTP body can carry, then a run whose five options are all usable.
     const { app, actions, events } = await bootActions(new FakeSubscriptionSource())
     const invalid = { code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT }
     await expect(actions.refreshAccount({ accountId: 'a\r\nb', actor })).rejects.toMatchObject(
@@ -410,8 +410,8 @@ describe('the admin actions', () => {
     await app.close()
   })
 
+  // Scenario: edge 17 and fail closed, with a sink that throws and one that never answers.
   it('refuses on a request entry that fails, and keeps a result whose outcome is lost', async () => {
-    // Scenario: edge 17 and fail closed, with a sink that throws and one that never answers.
     const warnings: string[] = []
     let failing = 'requested'
     let isSilent = false
