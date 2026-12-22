@@ -96,7 +96,7 @@ export class SubscriptionService implements SubscriptionActions {
    * background, whose failure is logged and reported to the observer and never reaches the caller.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a blank account identifier,
-   * or for a missing tenant when the host is multi-tenant.
+   * for a tenant that is not a string, or for a missing tenant when the host is multi-tenant.
    */
   async getSnapshot(account: AccountReference): Promise<AgedSnapshot> {
     const { account: named, key } = this.#entry(account)

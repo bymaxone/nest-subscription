@@ -1,7 +1,8 @@
 /**
  * @fileoverview The one rule that says which tenant an account is read, stored, listed and started
- * under: a blank tenant is the same as none, so every path asks the store and the source about one
- * account whichever way the host spells "no tenant".
+ * under in the methods of the service and the purchase reads that take an account: a blank tenant
+ * is the same as none, so they ask the store and the source about one account whichever way the
+ * host spells "no tenant". Reconciliation keeps the key a row is stored under.
  * @layer core
  */
 import { hasTenant, type AccountReference } from '@bymax-one/nest-subscription/internal'

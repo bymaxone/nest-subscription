@@ -57,9 +57,9 @@ CREATE INDEX subscription_processed_event_received_at
 
 ## Moving the rows of a blank tenant
 
-A single-tenant host whose accounts reached the library with an empty or blank `tenantId` holds those accounts under a key that names that tenant (`t0::a5:acc-1` for an empty one), next to or instead of the key of an account with no tenant (`a5:acc-1`). The library now reads and writes such an account under the key with no tenant, in every method that takes an account, as the webhook always did. A caller no longer reads a row under the old key, and its own refresh writes the key with no tenant; only reconciliation still refreshes the old row, under its own key. The snapshot that row holds carries the tenant, which the library does not accept for an account with none. Move these rows once, with the host stopped between the old version and the new:
+A single-tenant host whose accounts reached the library with an empty or blank `tenantId` holds those accounts under a key that names that tenant (`t0::a5:acc-1` for an empty one), next to or instead of the key of an account with no tenant (`a5:acc-1`). The library now reads and writes such an account under the key with no tenant, in every method that takes an account, as the webhook always did. A caller no longer reads a row under the old key: an account that holds only that row reads an empty snapshot, so `hasEntitlement` answers `false` for it and a method that looks up its stored record raises `SUBSCRIPTION_ACCOUNT_UNKNOWN`, until a webhook or a `refresh` writes the row under the key with no tenant. A caller's own refresh writes that key; only reconciliation still refreshes the old row, under its own key. The snapshot that row holds carries the tenant, which the library does not accept for an account with none. Move these rows once, with the host stopped between the old version and the new:
 
-1. Drain the changes still pending: run `reconcile` until its result has `pendingCursor: null`. A change that is pending on a row about to be deleted is lost with it, and the statements below delete every blank-tenant row but one per account, so this step covers all of them.
+1. Drain the changes still pending, with the old version alone using the store: stop its traffic, its webhooks and its scheduled reconciliation, run `reconcile` until its result has `pendingCursor: null`, then stop that process too. A `null` cursor only says the listing reached its end: a hook that failed leaves its changes pending, and the refresh phase runs after the redelivery and can store new ones. A change that is pending on a row about to be deleted is lost with it, so the transaction below refuses to run while any blank-tenant row holds one; if it refuses, fix the hook and drain again.
 2. Run the statements below in one transaction. They are not part of the fixture, which does not know about them.
 
 ```sql
@@ -80,6 +80,17 @@ CREATE TEMP TABLE blank_tenant_rows ON COMMIT DROP AS
     WHERE key ~ '^t[0-9]+:'
       AND btrim(snapshot ->> 'tenantId', ' ' || chr(9) || chr(10) || chr(11) || chr(12) || chr(13)) = ''
   ) AS blank;
+
+-- Stop here, with every row unchanged, while a blank-tenant row still holds a change not delivered.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM subscription_snapshot s JOIN blank_tenant_rows b ON s.key = b.old_key
+    WHERE s.pending_changes <> '[]'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'a blank-tenant row still holds changes not delivered: drain them first';
+  END IF;
+END $$;
 
 -- An account that has the plain row keeps it; among several blank-tenant rows and no plain row,
 -- the newest one is kept.
