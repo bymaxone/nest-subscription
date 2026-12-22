@@ -22,6 +22,7 @@ import {
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { SnapshotCache } from './cache/snapshot-cache'
+import { SubscriptionCapabilitiesContributor } from './capabilities/subscription.capabilities'
 import { EntitlementGuard } from './guard/entitlement.guard'
 import { ChangeDispatcher } from './notifications/change-dispatcher'
 import { ObserverBridge } from './observer/observer-bridge'
@@ -217,6 +218,8 @@ function assemble(
       OBSERVER_BRIDGE_PROVIDER,
       CHANGE_DISPATCHER_PROVIDER,
       WEBHOOK_WAIT_PROVIDER,
+      // A host that collects capability contributions finds the package through this provider.
+      SubscriptionCapabilitiesContributor,
       { provide: SUBSCRIPTION_ACTIONS, useExisting: SubscriptionService },
       ...OWN_CLASSES
     ],

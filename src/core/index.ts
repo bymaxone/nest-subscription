@@ -135,6 +135,13 @@ export { EntitlementGuard } from './guard/entitlement.guard'
 export { RequiresEntitlement } from './guard/requires-entitlement.decorator'
 export type { AccountResolver, ResolvedAccount } from './guard/account-resolver.types'
 export { diffSnapshots } from './notifications/diff-snapshots'
+export { BYMAX_SUBSCRIPTION_CAPABILITIES } from './capabilities/subscription.capabilities'
+export type {
+  SubscriptionCapabilityContribution,
+  SubscriptionCapabilityContributor,
+  SubscriptionCapabilityEntry,
+  SubscriptionCapabilityName
+} from './capabilities/subscription.capabilities'
 export { SubscriptionModule } from './subscription.module'
 export { SubscriptionService } from './subscription.service'
 export { toHttpAnswer } from './webhook/webhook-outcome'

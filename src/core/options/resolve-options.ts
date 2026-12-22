@@ -10,7 +10,6 @@ import { Secret } from '@bymax-one/nest-subscription/internal'
 
 import { systemClock } from '../system-clock'
 import {
-  DEFAULT_ALLOW_SANDBOX,
   DEFAULT_CACHE_TTL_MS,
   DEFAULT_DELIVERY_RETENTION_MS,
   DEFAULT_EVENT_RETENTION_MS,
@@ -24,7 +23,7 @@ import type {
   ResolvedSubscriptionOptions,
   SubscriptionOptionsInput
 } from './subscription-options.types'
-import { validateOptions } from './validate-options'
+import { isSandboxAdmitted, validateOptions } from './validate-options'
 
 /** The context a default logger line is written under. */
 const LOGGER_CONTEXT = 'NestSubscription'
@@ -58,7 +57,7 @@ function build(input: SubscriptionOptionsInput): ResolvedSubscriptionOptions {
       input.lastKnownStateToleranceMs ?? DEFAULT_LAST_KNOWN_STATE_TOLERANCE_MS,
     maxSnapshotAgeMs: input.maxSnapshotAgeMs ?? DEFAULT_MAX_SNAPSHOT_AGE_MS,
     cacheTtlMs: input.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS,
-    allowSandbox: input.allowSandbox ?? DEFAULT_ALLOW_SANDBOX,
+    allowSandbox: isSandboxAdmitted(input),
     confirmSandboxInProduction: input.confirmSandboxInProduction ?? false,
     isProduction: input.isProduction ?? false,
     cache: input.cache ?? null,
