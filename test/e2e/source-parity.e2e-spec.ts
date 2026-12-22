@@ -199,16 +199,16 @@ describe.each(SOURCES)('source parity: $name', (entry) => {
     await scripted.close()
   })
 
+  // Scenario: the source reports a granting subscription; after a refresh the route answers 200.
   it('admits a request when the entitlement is granted', async () => {
-    // Scenario: the source reports a granting subscription; after a refresh the route answers 200.
     await boot()
     scripted.grant()
     await host.service.refresh(ACCOUNT)
     expect((await getPremium()).status).toBe(200)
   })
 
+  // Scenario: the source reports an account with nothing; the route answers 403 with the code.
   it('refuses an account with no subscription as the entitlement being required', async () => {
-    // Scenario: the source reports an account with nothing; the route answers 403 with the code.
     await boot()
     scripted.empty()
     await host.service.refresh(ACCOUNT)
@@ -217,9 +217,9 @@ describe.each(SOURCES)('source parity: $name', (entry) => {
     expect(response.body).toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED })
   })
 
+  // Scenario: nothing is stored; one verified event reads the source, stores what it reports and
+  // tells the host that the subscription started.
   it('changes the snapshot and calls the hook once for a verified webhook', async () => {
-    // Scenario: nothing is stored; one verified event reads the source, stores what it reports and
-    // tells the host that the subscription started.
     await boot()
     scripted.grant()
     expect((await getPremium()).status).toBe(403)
@@ -230,8 +230,8 @@ describe.each(SOURCES)('source parity: $name', (entry) => {
     expect((await getPremium()).status).toBe(200)
   })
 
+  // Scenario: the source retries one event; every delivery is answered success.
   it('reads the source once and calls the hook once when the same event arrives five times', async () => {
-    // Scenario: the source retries one event; every delivery is answered success.
     await boot()
     scripted.grant()
     const built = scripted.webhook()
@@ -243,9 +243,9 @@ describe.each(SOURCES)('source parity: $name', (entry) => {
     expect(scripted.reads()).toBe(1)
   })
 
+  // Scenario: the event's bytes are altered after signing; the answer is a refusal and neither
+  // the source is read nor the hook called.
   it('refuses a request that is not signed by the source and changes nothing', async () => {
-    // Scenario: the event's bytes are altered after signing; the answer is a refusal and neither
-    // the source is read nor the hook called.
     await boot()
     scripted.grant()
     const built = scripted.webhook()
@@ -255,14 +255,14 @@ describe.each(SOURCES)('source parity: $name', (entry) => {
     expect(host.notifications).toHaveLength(0)
   })
 
+  // Scenario: a snapshot was stored, a day and a half passes, the source fails; the guard
+  // refuses under `refuse` and trusts the last known state under `last_known_state`.
   it.each([
     ['refuse', 503],
     ['last_known_state', 200]
   ] as const)(
     'follows the %s fail policy when the source is down and the snapshot is stale',
     async (policy, status) => {
-      // Scenario: a snapshot was stored, a day and a half passes, the source fails; the guard
-      // refuses under `refuse` and trusts the last known state under `last_known_state`.
       await boot(policy)
       scripted.grant()
       await host.service.refresh(ACCOUNT)
@@ -275,16 +275,16 @@ describe.each(SOURCES)('source parity: $name', (entry) => {
 })
 
 describe('source parity: the application is written once', () => {
+  // Scenario: the factory file holds no reference to a source by name, so the routes and the
+  // hook cannot be defined per source.
   it('names no billing source in the application factory', () => {
-    // Scenario: the factory file holds no reference to a source by name, so the routes and the
-    // hook cannot be defined per source.
     const text = readFileSync(join(__dirname, 'fixtures', 'parity-app.ts'), 'utf8')
     const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
     expect(code).not.toMatch(/FakeSubscriptionSource|revenueCatSource|RevenueCat|finance/i)
   })
 
+  // Scenario: the suite reads an entry only through its members, never through its name.
   it('never branches on the name of a source in a case', () => {
-    // Scenario: the suite reads an entry only through its members, never through its name.
     const text = readFileSync(__filename, 'utf8')
     const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
     expect(code).not.toMatch(/entry\.name\s*[=!]=|\.name\s*===\s*'/)

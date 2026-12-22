@@ -98,6 +98,7 @@ const purchase = (extra: Record<string, unknown> = {}): unknown => ({
 const withUserInfo = (userInfo: string): string => `https://${userInfo}@example.com`
 
 describe('lists the adapter cannot use', () => {
+  // Scenario: what cannot be named or read to its end is never turned into a partial snapshot.
   it.each([
     ['a list that is not an object', { subscriptions: 'oops' }],
     ['a list with no items', { subscriptions: { object: 'list' } }],
@@ -108,11 +109,12 @@ describe('lists the adapter cannot use', () => {
     ['a purchase that is not an object', { purchases: list(['x']) }],
     ['a purchase with no identifier', { purchases: list([{ status: 'owned' }]) }]
   ])('is a source that cannot be read for %s', async (_label, bodies) => {
-    // Scenario: what cannot be named or read to its end is never turned into a partial snapshot.
     stand.respondWith(lists(bodies))
     expect(await outcome()).toBe(UNAVAILABLE)
   })
 
+  // Scenario: the cursor is taken from the query of next_page, or from the last item when there
+  // is none, and the request goes to the configured address and never to the one next_page names.
   it.each([
     ['an absolute address', 'https://elsewhere.invalid/v2/x?starting_after=s1&limit=1'],
     ['a relative path', '/v2/x?limit=1&starting_after=s1'],
@@ -120,8 +122,6 @@ describe('lists the adapter cannot use', () => {
     ['an address with an empty cursor, so the last item gives it', '/v2/x?starting_after='],
     ['text that is no address, so the last item gives it', 'http://']
   ])('reads the next page from the cursor of next_page given as %s', async (_label, next) => {
-    // Scenario: the cursor is taken from the query of next_page, or from the last item when there
-    // is none, and the request goes to the configured address and never to the one next_page names.
     stand.respondWith((request) => {
       if (resource(request.url) !== 'subscriptions') return { status: 200, body: list([]) }
       return request.url.includes('starting_after=s1')
@@ -133,8 +133,8 @@ describe('lists the adapter cannot use', () => {
     expect(stand.requests.some((request) => request.url.includes('elsewhere.invalid'))).toBe(false)
   })
 
+  // Scenario: every page says another follows, with an item to take the cursor from.
   it('stops at the page bound for a list that never ends, and is a source that cannot be read', async () => {
-    // Scenario: every page says another follows, with an item to take the cursor from.
     let pages = 0
     stand.respondWith((request) => {
       if (resource(request.url) !== 'subscriptions') return { status: 200, body: list([]) }
@@ -145,20 +145,20 @@ describe('lists the adapter cannot use', () => {
     expect(pages).toBe(50)
   })
 
+  // Scenario: the HTTP failures, each mapped to the one fixed error.
   it.each([
     ['a status other than not found', { status: 500 }],
     ['a rate limit', { status: 429 }],
     ['a body that is not JSON', { status: 200, body: '<html>' }],
     ['a redirect', { status: 302, location: 'http://127.0.0.1:1/elsewhere' }]
   ])('is a source that cannot be read for %s', async (_label, answer) => {
-    // Scenario: the HTTP failures, each mapped to the one fixed error.
     stand.respondWith(() => answer)
     expect(await outcome()).toBe(UNAVAILABLE)
   })
 
+  // Scenario: the second page of the subscriptions answers 404; the customer is known, so the
+  // read fails and does not become the empty snapshot.
   it('is a source that cannot be read when a page after the first is not found', async () => {
-    // Scenario: the second page of the subscriptions answers 404; the customer is known, so the
-    // read fails and does not become the empty snapshot.
     stand.respondWith((request) =>
       resource(request.url) !== 'subscriptions'
         ? undefined
@@ -169,21 +169,21 @@ describe('lists the adapter cannot use', () => {
     expect(await outcome()).toBe(UNAVAILABLE)
   })
 
+  // Scenario: a 404 from something on the way says nothing about the customer.
   it('is a source that cannot be read when a not-found answer is not JSON', async () => {
-    // Scenario: a 404 from something on the way says nothing about the customer.
     stand.respondWith(() => ({ status: 404, body: '<html>not found</html>' }))
     expect(await outcome()).toBe(UNAVAILABLE)
   })
 
+  // Scenario: connection refused; the stand-in saw only requests with the bearer key.
   it('is a source that cannot be read when nothing listens, and sends the key to no other address', async () => {
-    // Scenario: connection refused; the stand-in saw only requests with the bearer key.
     await stand.close()
     expect(await outcome()).toBe(UNAVAILABLE)
     stand = await startStandIn(KEY)
   })
 
+  // Scenario: 404 and a dot segment, with and without a tenant.
   it('answers the empty snapshot for a customer that is not known, and for identifiers that cannot be sent', async () => {
-    // Scenario: 404 and a dot segment, with and without a tenant.
     for (const account of [
       { accountId: 'unknown' },
       { accountId: '.', tenantId: 't' },
@@ -195,17 +195,17 @@ describe('lists the adapter cannot use', () => {
     }
   })
 
+  // Scenario: a host that calls the source directly; the platform would throw a bare URIError,
+  // and the refusal is the invalid-input code with nothing sent.
   it('refuses an identifier with a lone surrogate before any request, as a typed failure', async () => {
-    // Scenario: a host that calls the source directly; the platform would throw a bare URIError,
-    // and the refusal is the invalid-input code with nothing sent.
     await expect(adapter().readAccount({ accountId: 'x\ud800' })).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
     })
     expect(stand.requests).toHaveLength(0)
   })
 
+  // Scenario: a tenant given with the account is on the snapshot.
   it('carries the tenant into a snapshot it reads', async () => {
-    // Scenario: a tenant given with the account is on the snapshot.
     stand.serveFixture('c', 'active-subscription')
     expect(await adapter().readAccount({ accountId: 'c', tenantId: 't' })).toMatchObject({
       tenantId: 't'
@@ -214,8 +214,8 @@ describe('lists the adapter cannot use', () => {
 })
 
 describe('subscriptions with fields of the wrong type or missing', () => {
+  // Scenario: nothing but the id; the nested list is absent, so the per-subscription list is read.
   it('reads an item with only an identifier as unknown, with no access, and asks for its entitlements', async () => {
-    // Scenario: nothing but the id; the nested list is absent, so the per-subscription list is read.
     stand.respondWith(lists({ subscriptions: list([{ id: 's1' }]) }))
     expect(await outcome()).toMatchObject({
       subscriptions: [
@@ -230,8 +230,8 @@ describe('subscriptions with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: a status, a renewal status and a store that are not strings; a flag that is a string.
   it('reads values of the wrong type as unknown, and keeps the source access flag', async () => {
-    // Scenario: a status, a renewal status and a store that are not strings; a flag that is a string.
     stand.respondWith(
       lists({
         subscriptions: list([
@@ -246,8 +246,8 @@ describe('subscriptions with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: an unlisted status, and a nested list with an entry that is text and one with no key.
   it('reads a status that is a string no row lists as unknown, and drops nested entitlements it cannot name', async () => {
-    // Scenario: an unlisted status, and a nested list with an entry that is text and one with no key.
     const nested = list(['x', { id: 'entl_9' }, entitlement])
     stand.respondWith(
       lists({
@@ -260,8 +260,8 @@ describe('subscriptions with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: a period end in the past and an access flag that is true (a grace period).
   it('gives no end to access the source says is given after its period', async () => {
-    // Scenario: a period end in the past and an access flag that is true (a grace period).
     stand.respondWith(
       lists({
         subscriptions: list([
@@ -274,8 +274,8 @@ describe('subscriptions with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: a count of milliseconds a date cannot hold, then none at all.
   it('falls back to the start of the subscription and then to the read when a period start is not a date', async () => {
-    // Scenario: a count of milliseconds a date cannot hold, then none at all.
     const beyond = 9e15
     stand.respondWith(
       lists({
@@ -287,8 +287,8 @@ describe('subscriptions with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: the nested list names a next page; the per-subscription list has two pages.
   it('reads the entitlements of a subscription whose nested list is cut from its own endpoint, in two pages', async () => {
-    // Scenario: the nested list names a next page; the per-subscription list has two pages.
     const cut = subscription({ entitlements: list([entitlement], 'next') })
     stand.respondWith((request) => {
       const name = resource(request.url)
@@ -311,8 +311,8 @@ describe('subscriptions with fields of the wrong type or missing', () => {
 describe('purchases with fields of the wrong type or missing', () => {
   const active = (items: unknown[]): unknown => list(items)
 
+  // Scenario: the instant of the read and an empty product stand in; the per-purchase list is read.
   it('reads a purchase with no instant, no product and no nested list, with the entitlements from its own endpoint', async () => {
-    // Scenario: the instant of the read and an empty product stand in; the per-purchase list is read.
     stand.respondWith((request) => {
       const name = resource(request.url)
       if (name === 'purchases')
@@ -327,8 +327,8 @@ describe('purchases with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: the nested list names a next page.
   it('reads the entitlements of a purchase from its own endpoint when the nested list is cut', async () => {
-    // Scenario: the nested list names a next page.
     stand.respondWith((request) => {
       const name = resource(request.url)
       if (name === 'purchases')
@@ -344,19 +344,19 @@ describe('purchases with fields of the wrong type or missing', () => {
     expect(await outcome()).toMatchObject({ nonRenewingPurchases: [{ givesAccess: true }] })
   })
 
+  // Scenario: fail closed: what cannot be read as active is not active.
   it.each([
     ['an entry that is not an object', ['x']],
     ['an entry with no identifier', [{ expires_at: null }]],
     ['an entry with an expiry that is text', [{ entitlement_id: 'entl_1', expires_at: 'never' }]],
     ['an entry with no expiry field', [{ entitlement_id: 'entl_1' }]]
   ])('gives no access to a purchase when the active list holds %s', async (_label, items) => {
-    // Scenario: fail closed: what cannot be read as active is not active.
     stand.respondWith(lists({ purchases: list([purchase()]), active_entitlements: active(items) }))
     expect(await outcome()).toMatchObject({ nonRenewingPurchases: [{ givesAccess: false }] })
   })
 
+  // Scenario: the active list names no grantor; the sandbox purchase's entitlement has a name only.
   it('gives no access to a production purchase whose entitlement a sandbox grantor without an identifier names', async () => {
-    // Scenario: the active list names no grantor; the sandbox purchase's entitlement has a name only.
     const sandboxPurchase = purchase({
       id: 'p2',
       environment: 'sandbox',
@@ -376,8 +376,8 @@ describe('purchases with fields of the wrong type or missing', () => {
     })
   })
 
+  // Scenario: the nested field is text; the per-purchase endpoint is the authority.
   it('treats a nested list that is not a list as a missing one', async () => {
-    // Scenario: the nested field is text; the per-purchase endpoint is the authority.
     stand.respondWith((request) => {
       const name = resource(request.url)
       if (name === 'purchases')
@@ -389,8 +389,8 @@ describe('purchases with fields of the wrong type or missing', () => {
 })
 
 describe('the HTTP client and the options', () => {
+  // Scenario: a POST, which the client supports and the adapter does not use.
   it('sends a POST with a JSON body and the key, and a GET with no query', async () => {
-    // Scenario: a POST, which the client supports and the adapter does not use.
     stand.respondWith((request) =>
       request.method === 'POST'
         ? { status: 200, body: { done: true } }
@@ -411,6 +411,7 @@ describe('the HTTP client and the options', () => {
     ])
   })
 
+  // Scenario: SEC07 and the validation of every option before any side effect.
   it.each([
     ['input that is not an object', undefined],
     ['a secret that is a number', { projectId: 'p', apiKey: 5 }],
@@ -431,18 +432,17 @@ describe('the HTTP client and the options', () => {
       { projectId: 'p', apiKey: KEY, allowSandbox: true, isProduction: true }
     ]
   ])('refuses %s at boot with the configuration error', (_label, options) => {
-    // Scenario: SEC07 and the validation of every option before any side effect.
     expect(() => Reflect.apply(revenueCatSource, undefined, [options])).toThrow(SubscriptionError)
   })
 
+  // Scenario: the defaults; nothing is read from the network at boot.
   it('boots with only the required options, which take the address of the API and the system clock', () => {
-    // Scenario: the defaults; nothing is read from the network at boot.
     expect(() => revenueCatSource({ projectId: 'proj_PLACEHOLDER', apiKey: KEY })).not.toThrow()
     expect(() => adapter({ signatureToleranceMs: 1000, requestTimeoutMs: 1000 })).not.toThrow()
   })
 
+  // Scenario: the fixture stand-in the unit specs read through answers 404 for another path.
   it('serves the fixtures of the unit suite at the paths the adapter reads, and nowhere else', async () => {
-    // Scenario: the fixture stand-in the unit specs read through answers 404 for another path.
     expect(
       (await fixtureFetch('active-subscription')('http://127.0.0.1:9/v2/other', { method: 'GET' }))
         .status
@@ -456,8 +456,8 @@ describe('the HTTP client and the options', () => {
     ).toBe(404)
   })
 
+  // Scenario: the second option and a normalised address.
   it('accepts sandbox access in production when it is confirmed, and an address with a trailing slash', () => {
-    // Scenario: the second option and a normalised address.
     expect(() =>
       adapter({
         allowSandbox: true,
@@ -468,8 +468,8 @@ describe('the HTTP client and the options', () => {
     ).not.toThrow()
   })
 
+  // Scenario: Apple allows an extension and no stop; the person acts on a stop and is told where.
   it('answers stop renewal as not possible for the App Store, which only allows an extension', async () => {
-    // Scenario: Apple allows an extension and no stop; the person acts on a stop and is told where.
     stand.serveFixture('c', 'active-subscription')
     const source = adapter()
     const subscribed = (await source.readAccount({ accountId: 'c' })).subscriptions[0]
@@ -497,6 +497,7 @@ describe('webhook requests that are not the ordinary ones', () => {
     })
   const both = { webhookSigningSecret: SIGNING, webhookAuthorization: AUTHORIZATION }
 
+  // Scenario: AC02: a header that does not parse is a refusal, not an exception.
   it.each([
     ['a signature with no equals sign', 'garbage'],
     ['a signature with an empty key', '=x,t=1,v1=00'],
@@ -504,7 +505,6 @@ describe('webhook requests that are not the ordinary ones', () => {
     ['a signature with a timestamp that is not digits', `t=x,v1=${'0'.repeat(64)}`],
     ['a signature with a digest that is too short', 't=1,v1=00']
   ])('refuses %s with the one refusal', async (_label, header) => {
-    // Scenario: AC02: a header that does not parse is a refusal, not an exception.
     const request = { ...sign({ event: { id: 'e' } }) }
     const result = await signed(both).verifyWebhook({
       rawBody: request.rawBody,
@@ -513,20 +513,20 @@ describe('webhook requests that are not the ordinary ones', () => {
     expect(result).toStrictEqual({ accepted: false })
   })
 
+  // Scenario: the port promises well-formed requests; a caller that breaks it gets a refusal.
   it.each([
     ['a request that is null', null],
     ['a request that is text', 'text'],
     ['a request with a body that is text', { rawBody: 'text', headers: {} }]
   ])('refuses %s without throwing', async (_label, request) => {
-    // Scenario: the port promises well-formed requests; a caller that breaks it gets a refusal.
     const source = signed(both)
     expect(await Reflect.apply(source.verifyWebhook, source, [request])).toStrictEqual({
       accepted: false
     })
   })
 
+  // Scenario: a check that itself fails is a refusal, and a report that fails stops nothing.
   it('refuses a request, without throwing, when the clock fails, and boots when the logger fails', async () => {
-    // Scenario: a check that itself fails is a refusal, and a report that fails stops nothing.
     const failing = {
       now: (): Date => {
         throw new Error('clock failed')
@@ -548,8 +548,8 @@ describe('webhook requests that are not the ordinary ones', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: a source with neither secret verifies nothing, so nothing is accepted.
   it('refuses a request when no method is configured, and says nothing about the header-only method', async () => {
-    // Scenario: a source with neither secret verifies nothing, so nothing is accepted.
     const warn = jest.fn()
     const bare = signed({ logger: { warn } })
     expect(await bare.verifyWebhook(sign({ event: { id: 'e' } }))).toStrictEqual({
@@ -560,6 +560,7 @@ describe('webhook requests that are not the ordinary ones', () => {
     expect(warn).toHaveBeenCalledTimes(0)
   })
 
+  // Scenario: verification passed; the shape never makes an error.
   it.each([
     ['a body that is not JSON', 'not json'],
     ['JSON with no event', { api_version: '1.0' }],
@@ -567,13 +568,12 @@ describe('webhook requests that are not the ordinary ones', () => {
     ['an event with no identifier, no time and no type', { event: { app_user_id: 'a' } }],
     ['an event that changes nothing', { event: { id: 'e', type: 'TEST', app_user_id: 'a' } }]
   ])('accepts a verified request with %s and makes a notification of it', async (_label, body) => {
-    // Scenario: verification passed; the shape never makes an error.
     const result = await signed(both).verifyWebhook(sign(body))
     expect(result).toMatchObject({ accepted: true })
   })
 
+  // Scenario: the callback is asynchronous and fails; the verification stands and nothing leaks.
   it('accepts a request when the callback for an event naming no account rejects', async () => {
-    // Scenario: the callback is asynchronous and fails; the verification stands and nothing leaks.
     const onUnidentifiedEvent = jest.fn(() => Promise.reject(new Error('callback failed')))
     const source = signed({ ...both, onUnidentifiedEvent })
     const result = await source.verifyWebhook(sign(loadFixture('webhook-anonymous-only')))
@@ -582,8 +582,8 @@ describe('webhook requests that are not the ordinary ones', () => {
     await new Promise<void>((resolve) => setImmediate(resolve))
   })
 
+  // Scenario: the two other forms of body the builder takes.
   it('builds a request from bytes and from text as they are', async () => {
-    // Scenario: the two other forms of body the builder takes.
     const bytes = new TextEncoder().encode('{"event":{"id":"e","app_user_id":"a"}}')
     for (const body of [bytes, '{"event":{"id":"e","app_user_id":"a"}}']) {
       const request = buildRevenueCatWebhookRequest({
@@ -617,8 +617,8 @@ describe('purchases that appear, change and leave across reads', () => {
     return source.readAccount({ accountId: 'c' })
   }
 
+  // Scenario: the kinds of the existing change rules over the reads of a purchase.
   it('reports a purchase that appears, one that is refunded, one that is unchanged and one that leaves', async () => {
-    // Scenario: the kinds of the existing change rules over the reads of a purchase.
     const source = adapter()
     const none = await read(source, 'empty-customer')
     const granted = await read(source, 'lifetime-purchase')
@@ -638,9 +638,9 @@ describe('purchases that appear, change and leave across reads', () => {
     expect(kinds(none, none)).toStrictEqual([])
   })
 
+  // Scenario: the recorded fixtures through the whole adapter: no entitlement is active without a
+  // subscription or a purchase that gives access.
   it('reads every recorded customer fixture and gives access only where the source said so', async () => {
-    // Scenario: the recorded fixtures through the whole adapter: no entitlement is active without a
-    // subscription or a purchase that gives access.
     for (const name of [
       'active-subscription',
       'in-grace',
@@ -684,8 +684,8 @@ describe('purchases that appear, change and leave across reads', () => {
     }
   })
 
+  // Scenario: the manual clock is the only time the suite uses.
   it('does not change what a clock reads', () => {
-    // Scenario: the manual clock is the only time the suite uses.
     expect(new ManualClock('2026-11-25T12:00:00.000Z').now().toISOString()).toBe(NOW.toISOString())
   })
 })

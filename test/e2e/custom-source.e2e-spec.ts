@@ -85,20 +85,20 @@ describe('a source written against root exports only', () => {
     headers: {}
   })
 
+  // Scenario: the host's adapter answers a read with a snapshot of the model.
   it('reads an account through the port', async () => {
-    // Scenario: the host's adapter answers a read with a snapshot of the model.
     expect((await source.readAccount({ accountId: 'acc_1' })).source).toBe('host')
   })
 
+  // Scenario: one body is accepted and parsed, the other is refused with no reason attached.
   it('accepts and refuses webhook requests through the port without a reason', async () => {
-    // Scenario: one body is accepted and parsed, the other is refused with no reason attached.
     const accepted = await source.verifyWebhook(request('evt_1'))
     expect(accepted.accepted && accepted.notification.eventId).toBe('evt_1')
     expect(await source.verifyWebhook(request(REFUSED_BODY))).toEqual({ accepted: false })
   })
 
+  // Scenario: the capabilities name the operation, and the stop says the request was accepted.
   it('declares capabilities and stops a renewal through the port', async () => {
-    // Scenario: the capabilities name the operation, and the stop says the request was accepted.
     const capabilities = await source.capabilities(
       { accountId: 'acc_1' },
       { kind: 'subscription', record: RECORD }

@@ -80,9 +80,9 @@ async function seedThree(built: GuardedApp): Promise<void> {
 }
 
 describe('guard: the three outcomes', () => {
+  // Scenario: three accounts call one decorated route. One holds `premium`; one has only
+  // `basic`, so it has no `premium` subscription; one has a `premium` subscription on hold.
   it('allows one account, refuses another as entitlement required and a third as no access', async () => {
-    // Scenario: three accounts call one decorated route. One holds `premium`; one has only
-    // `basic`, so it has no `premium` subscription; one has a `premium` subscription on hold.
     const built = await boot()
     await seedThree(built)
     const allowed = await get(built, '/premium', HELD)
@@ -94,18 +94,18 @@ describe('guard: the three outcomes', () => {
     expectRefusal(noAccess, 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
   })
 
+  // Scenario: nothing is stored for the account; the store is readable, so this is "no
+  // subscription" and the source is not asked.
   it('refuses an account the store has no record of as entitlement required', async () => {
-    // Scenario: nothing is stored for the account; the store is readable, so this is "no
-    // subscription" and the source is not asked.
     const built = await boot()
     const response = await get(built, '/premium', { accountId: 'sentinel-acc-unknown' })
     expectRefusal(response, 403, SUBSCRIPTION_ERROR_CODES.ENTITLEMENT_REQUIRED)
     expect(built.source.totalReads).toBe(0)
   })
 
+  // Scenario: the entitlement ends one hour in; the same request is allowed before and refused
+  // from that instant, and only the manual clock moved.
   it('stops allowing an entitlement at its end instant, by the injected clock', async () => {
-    // Scenario: the entitlement ends one hour in; the same request is allowed before and refused
-    // from that instant, and only the manual clock moved.
     const built = await boot()
     const until = new Date(Date.parse(START) + HOUR_MS).toISOString()
     await built.seed(
@@ -116,9 +116,9 @@ describe('guard: the three outcomes', () => {
     expectRefusal(await get(built, '/premium', HELD), 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
   })
 
+  // Scenario: the account holds `basic` only. The class route needs `basic`; the handler that
+  // overrides it needs `premium`.
   it('applies the entitlement of the class, and the handler over it', async () => {
-    // Scenario: the account holds `basic` only. The class route needs `basic`; the handler that
-    // overrides it needs `premium`.
     const built = await boot()
     await built.seed(snapshotOf(NONE, { givesAccess: true, entitlement: 'basic' }))
     expect((await get(built, '/basic', NONE)).status).toBe(200)
@@ -129,9 +129,9 @@ describe('guard: the three outcomes', () => {
     )
   })
 
+  // Scenario: the open route sits behind the same guard; it answers with no account and with
+  // every store method failing, because the guard resolves and reads nothing for it.
   it('leaves a route without the decorator alone, even with the store down and no account', async () => {
-    // Scenario: the open route sits behind the same guard; it answers with no account and with
-    // every store method failing, because the guard resolves and reads nothing for it.
     const built = await boot()
     built.store.fail()
     const response = await get(built, '/premium/open')
@@ -141,13 +141,14 @@ describe('guard: the three outcomes', () => {
 })
 
 describe('guard: the account comes from the resolver only', () => {
+  // Scenario: no header, so the resolver answers null; 401 with the account code.
   it('refuses a request with no account as unauthenticated, not as unsubscribed', async () => {
-    // Scenario: no header, so the resolver answers null; 401 with the account code.
     const built = await boot()
     await seedThree(built)
     expectRefusal(await get(built, '/premium'), 401, SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED)
   })
 
+  // Scenario: the host's resolver answers with something that is not an account.
   it.each([
     ['a string', '"sentinel-acc-held"'],
     ['an empty object', '{}'],
@@ -156,29 +157,28 @@ describe('guard: the account comes from the resolver only', () => {
     ['a numeric tenant', '{"accountId":"sentinel-acc-held","tenantId":3}'],
     ['null', 'null']
   ])('refuses as unauthenticated a resolver answer that is %s', async (_title, raw) => {
-    // Scenario: the host's resolver answers with something that is not an account.
     const built = await boot()
     await seedThree(built)
     const response = await request(built.app.getHttpServer()).get('/premium').set(RAW_HEADER, raw)
     expectRefusal(response, 401, SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED)
   })
 
+  // Scenario: the resolver throws; the unexpected failure refuses with the catalogue body.
   it('refuses as source unavailable when the resolver throws, and says nothing of why', async () => {
-    // Scenario: the resolver throws; the unexpected failure refuses with the catalogue body.
     const built = await boot()
     await seedThree(built)
     const response = await request(built.app.getHttpServer()).get('/premium').set(THROW_HEADER, '1')
     expectRefusal(response, 503, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
   })
 
+  // Scenario: the host's resolver refuses with its own HTTP exception. From 400 to 599 it leaves
+  // the guard with the host's body; any other status is an unexpected failure.
   it.each([
     [401, 401],
     [403, 403],
     [302, 503],
     [200, 503]
   ])('answers %d for a resolver HTTP exception of status %d', async (status, expected) => {
-    // Scenario: the host's resolver refuses with its own HTTP exception. From 400 to 599 it leaves
-    // the guard with the host's body; any other status is an unexpected failure.
     const built = await boot()
     const response = await request(built.app.getHttpServer())
       .get('/premium')
@@ -191,8 +191,8 @@ describe('guard: the account comes from the resolver only', () => {
     }
   })
 
+  // Scenario: the store rejects with an unauthorized exception; the guard's own refusal answers.
   it('does not pass an HTTP exception of the store through', async () => {
-    // Scenario: the store rejects with an unauthorized exception; the guard's own refusal answers.
     const built = await boot()
     await seedThree(built)
     built.store.fail(['getSnapshot'], new HttpException({ hint: 'store' }, 401))
@@ -203,12 +203,12 @@ describe('guard: the account comes from the resolver only', () => {
     )
   })
 
+  // Scenario: the clock cannot say what time it is after the snapshot was read; the guard refuses
+  // an account that would otherwise be allowed.
   it.each([
     ['an invalid date', (): Date => new Date(Number.NaN)],
     ['a value that is not a date', (): Date => Object.create(null)]
   ])('refuses as source unavailable when the clock gives %s', async (_title, now) => {
-    // Scenario: the clock cannot say what time it is after the snapshot was read; the guard refuses
-    // an account that would otherwise be allowed.
     const built = await boot()
     await seedThree(built)
     expect((await get(built, '/premium', HELD)).status).toBe(200)
@@ -220,9 +220,9 @@ describe('guard: the account comes from the resolver only', () => {
     )
   })
 
+  // Scenario: the caller is `sentinel-acc-none` but the body, the query string and other headers all name
+  // `sentinel-acc-held`; it is refused. The reverse is allowed. The guard reads none of them.
   it('decides for the account the resolver names, whatever the body, query and headers say', async () => {
-    // Scenario: the caller is `sentinel-acc-none` but the body, the query string and other headers all name
-    // `sentinel-acc-held`; it is refused. The reverse is allowed. The guard reads none of them.
     const built = await boot()
     await seedThree(built)
     const forged = await request(built.app.getHttpServer())
@@ -239,9 +239,9 @@ describe('guard: the account comes from the resolver only', () => {
     expect(honest.status).toBe(201)
   })
 
+  // Scenario: the account is subscribed in tenant `t1`. A request resolved to `t1` is allowed,
+  // the same account in `t2` is not, and a request with no tenant is unauthenticated.
   it('keeps tenants apart in a multi-tenant host, and refuses an account with no tenant', async () => {
-    // Scenario: the account is subscribed in tenant `t1`. A request resolved to `t1` is allowed,
-    // the same account in `t2` is not, and a request with no tenant is unauthenticated.
     const built = await boot({ multiTenant: true })
     const inT1: AccountReference = { accountId: 'sentinel-acc-held', tenantId: 't1' }
     await built.seed(snapshotOf(inT1, { givesAccess: true, entitlement: 'premium' }))
@@ -254,11 +254,11 @@ describe('guard: the account comes from the resolver only', () => {
     expectRefusal(await get(built, '/premium', HELD), 401, SUBSCRIPTION_ERROR_CODES.UNAUTHENTICATED)
   })
 
+  // Scenario: unusual identifiers go through the refusals of a decision (both 403s), of a missing
+  // account and of a malformed answer (401), of a resolver failure, of the store down and of a
+  // stale snapshot under refuse (503); each answers its own status, none carries an identifier
+  // in its body, and each body is the code and the message.
   it('puts no account or tenant identifier in the body of any refusal the fixture can reach', async () => {
-    // Scenario: unusual identifiers go through the refusals of a decision (both 403s), of a missing
-    // account and of a malformed answer (401), of a resolver failure, of the store down and of a
-    // stale snapshot under refuse (503); each answers its own status, none carries an identifier
-    // in its body, and each body is the code and the message.
     const built = await boot({ multiTenant: true, maxSnapshotAgeMs: HOUR_MS })
     const hidden: AccountReference = {
       accountId: 'sentinel-acc-sentinel-77',
@@ -315,11 +315,11 @@ function foreverCache(): SubscriptionCache {
 }
 
 describe('guard: the fail policy with the store down', () => {
+  // Scenario: a held account, the store failing on every method; no snapshot can be read, so
+  // neither policy has anything to trust. The refusal is 503, not "no subscription".
   it.each(['refuse', 'last_known_state'] as const)(
     'refuses under %s when the store cannot be read and no cache holds the snapshot',
     async (failPolicy) => {
-      // Scenario: a held account, the store failing on every method; no snapshot can be read, so
-      // neither policy has anything to trust. The refusal is 503, not "no subscription".
       const built = await boot({ failPolicy })
       await built.seed(snapshotOf(HELD, { givesAccess: true, entitlement: 'premium' }))
       built.store.fail()
@@ -331,8 +331,8 @@ describe('guard: the fail policy with the store down', () => {
     }
   )
 
+  // Scenario: the refusal during the outage is not remembered.
   it('allows again once the store is back', async () => {
-    // Scenario: the refusal during the outage is not remembered.
     const built = await boot()
     await built.seed(snapshotOf(HELD, { givesAccess: true, entitlement: 'premium' }))
     built.store.fail(['getSnapshot'])
@@ -356,9 +356,9 @@ describe('guard: the fail policy with the store down', () => {
     return built
   }
 
+  // Scenario: the cache holds the stale snapshot from an earlier read; the store is down and the
+  // snapshot is younger than the tolerance, so the guard allows from the cache.
   it('trusts a cached snapshot within the tolerance under last_known_state, store down', async () => {
-    // Scenario: the cache holds the stale snapshot from an earlier read; the store is down and the
-    // snapshot is younger than the tolerance, so the guard allows from the cache.
     const built = await staleInCacheStoreDown({
       failPolicy: 'last_known_state',
       lastKnownStateToleranceMs: 3 * HOUR_MS
@@ -366,9 +366,9 @@ describe('guard: the fail policy with the store down', () => {
     expect((await get(built, '/premium', HELD)).status).toBe(200)
   })
 
+  // Scenario: the same cached snapshot, the clock moved so its age is exactly the tolerance
+  // (refused: it must be strictly younger) and then one millisecond beyond it.
   it('refuses a cached snapshot aged exactly the tolerance, and one older, store down', async () => {
-    // Scenario: the same cached snapshot, the clock moved so its age is exactly the tolerance
-    // (refused: it must be strictly younger) and then one millisecond beyond it.
     const built = await staleInCacheStoreDown({
       failPolicy: 'last_known_state',
       lastKnownStateToleranceMs: 3 * HOUR_MS
@@ -387,8 +387,8 @@ describe('guard: the fail policy with the store down', () => {
     )
   })
 
+  // Scenario: the default policy does not trust the cached snapshot that cannot be shown current.
   it('refuses a cached stale snapshot under refuse, store down', async () => {
-    // Scenario: the default policy does not trust the cached snapshot that cannot be shown current.
     const built = await staleInCacheStoreDown({ failPolicy: 'refuse' })
     expectRefusal(
       await get(built, '/premium', HELD),
@@ -415,8 +415,8 @@ describe('guard: the fail policy with the source down', () => {
     return built
   }
 
+  // Scenario: the snapshot is two hours old with a one-hour maximum and the source is down.
   it('refuses a stale snapshot under refuse although it holds the entitlement', async () => {
-    // Scenario: the snapshot is two hours old with a one-hour maximum and the source is down.
     const built = await staleSourceDown(2 * HOUR_MS, { failPolicy: 'refuse' })
     expectRefusal(
       await get(built, '/premium', HELD),
@@ -426,20 +426,20 @@ describe('guard: the fail policy with the source down', () => {
     expect(built.source.readCount(HELD)).toBe(1)
   })
 
+  // Scenario: the same state under the other policy; the refresh fails in the background and
+  // the stored snapshot, two hours old, is trusted.
   it('allows a snapshot younger than the tolerance under last_known_state', async () => {
-    // Scenario: the same state under the other policy; the refresh fails in the background and
-    // the stored snapshot, two hours old, is trusted.
     const built = await staleSourceDown(2 * HOUR_MS, { failPolicy: 'last_known_state' })
     expect((await get(built, '/premium', HELD)).status).toBe(200)
     expect(built.source.readCount(HELD)).toBe(1)
   })
 
+  // Scenario: the boundary of the tolerance, measured on the injected clock.
   it.each([
     ['one millisecond under the tolerance', 3 * HOUR_MS - 1, 200],
     ['exactly the tolerance', 3 * HOUR_MS, 503],
     ['one millisecond over the tolerance', 3 * HOUR_MS + 1, 503]
   ])('at %s under last_known_state the status is %d', async (_title, ageMs, status) => {
-    // Scenario: the boundary of the tolerance, measured on the injected clock.
     const built = await staleSourceDown(ageMs, { failPolicy: 'last_known_state' })
     const response = await get(built, '/premium', HELD)
     expect(response.status).toBe(status)
@@ -448,6 +448,8 @@ describe('guard: the fail policy with the source down', () => {
     }
   })
 
+  // Scenario: only the policy is set; the tolerance is the default and the stored snapshot is
+  // stale (past the default 24-hour maximum) with the source down.
   it.each([
     ['two days old', 48 * HOUR_MS, 200],
     ['one millisecond under 72 hours', 72 * HOUR_MS - 1, 200],
@@ -455,8 +457,6 @@ describe('guard: the fail policy with the source down', () => {
   ])(
     'with the default tolerance a snapshot %s answers %d under last_known_state',
     async (_t, ageMs, status) => {
-      // Scenario: only the policy is set; the tolerance is the default and the stored snapshot is
-      // stale (past the default 24-hour maximum) with the source down.
       const built = await boot({ failPolicy: 'last_known_state' })
       await built.seed(snapshotOf(HELD, { givesAccess: true, entitlement: 'premium' }))
       built.clock.advance(ageMs)
@@ -465,8 +465,8 @@ describe('guard: the fail policy with the source down', () => {
     }
   )
 
+  // Scenario: the policy only lets the stale snapshot be read; the account is on hold in it.
   it('still refuses a trusted stale snapshot whose entitlement is not held', async () => {
-    // Scenario: the policy only lets the stale snapshot be read; the account is on hold in it.
     const built = await boot({
       failPolicy: 'last_known_state',
       maxSnapshotAgeMs: HOUR_MS,
@@ -478,9 +478,9 @@ describe('guard: the fail policy with the source down', () => {
     expectRefusal(await get(built, '/premium', ON_HOLD), 403, SUBSCRIPTION_ERROR_CODES.NO_ACCESS)
   })
 
+  // Scenario: with nothing stored, both values refuse as "no subscription": the empty snapshot
+  // is fresh, so there is nothing to refresh and the fail policy is not what decides.
   it('never reads from the source for a missing snapshot, and refuses it under both policies', async () => {
-    // Scenario: with nothing stored, both values refuse as "no subscription": the empty snapshot
-    // is fresh, so there is nothing to refresh and the fail policy is not what decides.
     for (const failPolicy of ['refuse', 'last_known_state'] as const) {
       const built = await boot({ failPolicy })
       expectRefusal(
@@ -494,9 +494,9 @@ describe('guard: the fail policy with the source down', () => {
 })
 
 describe('guard: no decision waits for the source', () => {
+  // Scenario: a fresh snapshot, ten allowed and ten refused requests; the source's read
+  // counter stays at zero.
   it('makes no source call for twenty consecutive decisions on a fresh snapshot', async () => {
-    // Scenario: a fresh snapshot, ten allowed and ten refused requests; the source's read
-    // counter stays at zero.
     const built = await boot()
     await seedThree(built)
     for (let call = 0; call < 10; call += 1) {
@@ -506,15 +506,15 @@ describe('guard: no decision waits for the source', () => {
     expect(built.source.totalReads).toBe(0)
   })
 
+  // Scenario: the snapshot is stale and the source read is held unresolved by the test. The
+  // response comes back while the read is still held, and several concurrent requests start
+  // at most one read for the account.
   it.each([
     ['refuse', 503],
     ['last_known_state', 200]
   ] as const)(
     'answers a request on a stale snapshot under %s with %d while the source read is held',
     async (failPolicy, status) => {
-      // Scenario: the snapshot is stale and the source read is held unresolved by the test. The
-      // response comes back while the read is still held, and several concurrent requests start
-      // at most one read for the account.
       const built = await boot({
         failPolicy,
         maxSnapshotAgeMs: HOUR_MS,
@@ -536,9 +536,9 @@ describe('guard: no decision waits for the source', () => {
     }
   )
 
+  // Scenario: after the held read is released the store holds a fresh snapshot; the refusal of
+  // the stale one under `refuse` is gone and the source is not read again.
   it('sees the refreshed snapshot on the next request, with no further source read', async () => {
-    // Scenario: after the held read is released the store holds a fresh snapshot; the refusal of
-    // the stale one under `refuse` is gone and the source is not read again.
     const built = await boot({ maxSnapshotAgeMs: HOUR_MS })
     await built.seed(snapshotOf(HELD, { givesAccess: true, entitlement: 'premium' }))
     built.source.setAccount(HELD, snapshotOf(HELD, { givesAccess: true, entitlement: 'premium' }))
@@ -552,9 +552,9 @@ describe('guard: no decision waits for the source', () => {
 })
 
 describe('guard: cases a request cannot make', () => {
+  // Scenario: a route cannot be protected with a name nobody holds; the refusal comes when the
+  // decorator is applied, so the application never boots with the route.
   it('refuses a blank entitlement name when the decorator is applied', () => {
-    // Scenario: a route cannot be protected with a name nobody holds; the refusal comes when the
-    // decorator is applied, so the application never boots with the route.
     expect(() => RequiresEntitlement('   ')).toThrow(
       expect.objectContaining({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
     )
@@ -580,8 +580,8 @@ describe('guard: cases a request cannot make', () => {
     throw new Error('the guard allowed')
   }
 
+  // Scenario: a handler that carries the decorator is reached through another transport.
   it('refuses a decorated route reached outside HTTP, without calling the resolver', async () => {
-    // Scenario: a handler that carries the decorator is reached through another transport.
     const built = await boot()
     const handler = (): void => undefined
     Reflect.defineMetadata(REQUIRED_ENTITLEMENT_KEY, 'premium', handler)
@@ -592,8 +592,8 @@ describe('guard: cases a request cannot make', () => {
     )
   })
 
+  // Scenario: the key holds a number; the guard cannot know what the route needs.
   it('refuses a route whose metadata is not an entitlement name', async () => {
-    // Scenario: the key holds a number; the guard cannot know what the route needs.
     const built = await boot()
     const handler = (): void => undefined
     Reflect.defineMetadata(REQUIRED_ENTITLEMENT_KEY, 7, handler)
@@ -601,10 +601,10 @@ describe('guard: cases a request cannot make', () => {
     expect(refusal.getStatus()).toBe(503)
   })
 
+  // Scenario: an entitlement that is active with an `until` that is not an instant. The pure
+  // decision refuses it; the same snapshot written straight into the store reads as absent
+  // through the service, which answers false, and the guard refuses the route.
   it('gives no access for an end it cannot read, to the decision, the service and the guard', async () => {
-    // Scenario: an entitlement that is active with an `until` that is not an instant. The pure
-    // decision refuses it; the same snapshot written straight into the store reads as absent
-    // through the service, which answers false, and the guard refuses the route.
     const snapshot = {
       ...createEmptySnapshot({ accountId: 'sentinel-acc-held', source: 'fake', fetchedAt: START }),
       entitlements: [

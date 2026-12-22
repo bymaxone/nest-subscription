@@ -5,29 +5,29 @@
 import { SubscriptionError, decodeAccountKey, encodeAccountKey } from '@bymax-one/nest-subscription'
 
 describe('account key through the root', () => {
+  // Scenario: ("a:b", "c") and ("a", "b:c") are one string under a colon join.
   it('keeps the pairs that a delimited join would merge apart', () => {
-    // Scenario: ("a:b", "c") and ("a", "b:c") are one string under a colon join.
     const left = encodeAccountKey({ tenantId: 'a:b', accountId: 'c' })
     const right = encodeAccountKey({ tenantId: 'a', accountId: 'b:c' })
     expect(left).not.toBe(right)
   })
 
+  // Scenario: the absence of a tenant is not the empty string.
   it('keeps an account with no tenant apart from one with an empty tenant', () => {
-    // Scenario: the absence of a tenant is not the empty string.
     expect(encodeAccountKey({ accountId: 'x' })).not.toBe(
       encodeAccountKey({ tenantId: '', accountId: 'x' })
     )
   })
 
+  // Scenario: a blank account identifier reaches the encoder.
   it('refuses a blank account with the library error', () => {
-    // Scenario: a blank account identifier reaches the encoder.
     expect(() => encodeAccountKey({ accountId: ' ' })).toThrow(SubscriptionError)
   })
 })
 
 describe('account key decoding', () => {
+  // Scenario: the two pairs that collide under a delimited join each decode to themselves.
   it('gives back the account a key was made from, delimiters and all', () => {
-    // Scenario: the two pairs that collide under a delimited join each decode to themselves.
     for (const pair of [
       { tenantId: 'a:b', accountId: 'c' },
       { tenantId: 'a', accountId: 'b:c' },
@@ -37,8 +37,8 @@ describe('account key decoding', () => {
     }
   })
 
+  // Scenario: foreign keys, a tenant with no account, a length that overruns, a blank account.
   it('refuses text the encoder could not have written', () => {
-    // Scenario: foreign keys, a tenant with no account, a length that overruns, a blank account.
     for (const key of [
       '',
       'foreign',

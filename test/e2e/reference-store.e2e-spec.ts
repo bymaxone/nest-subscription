@@ -49,26 +49,26 @@ function recording(rows: Record<string, unknown>[] = []): {
 }
 
 describe('reference store: the guide and the fixture', () => {
+  // Scenario: the guide is documentation of the fixture, so a statement edited in one place
+  // and not the other fails here.
   it('shows every statement of the fixture in the guide, word for word', () => {
-    // Scenario: the guide is documentation of the fixture, so a statement edited in one place
-    // and not the other fails here.
     const guide = readFileSync(join(__dirname, '..', '..', 'docs', 'reference-store.md'), 'utf8')
     for (const statement of REFERENCE_STATEMENTS) {
       expect(guide).toContain(statement)
     }
   })
 
+  // Scenario: one row per key, and one row per source and event identifier.
   it('creates the two records of the specification with the uniqueness the library relies on', () => {
-    // Scenario: one row per key, and one row per source and event identifier.
     expect(SCHEMA_SQL).toContain('key               text COLLATE "C" PRIMARY KEY')
     expect(SCHEMA_SQL).toContain('PRIMARY KEY (source, event_id)')
   })
 })
 
 describe('reference store: the code around the statements', () => {
+  // Scenario: three keys come back for a limit of two, so the page holds two and a cursor; two
+  // keys for a limit of two end the listing.
   it('sends a page one row longer than asked and returns the cursor only when more remain', async () => {
-    // Scenario: three keys come back for a limit of two, so the page holds two and a cursor; two
-    // keys for a limit of two end the listing.
     const more = recording([{ key: 'a' }, { key: 'b' }, { key: 'c' }])
     const first = await new ReferencePostgresStore(more.client).listKeysWithPendingChanges(2, null)
     expect(first).toStrictEqual({ keys: ['a', 'b'], nextCursor: 'b' })
@@ -79,8 +79,8 @@ describe('reference store: the code around the statements', () => {
     expect(last.calls[0]).toStrictEqual({ text: LIST_STALE_SQL, values: [AT, 3, 'b'] })
   })
 
+  // Scenario: a limit that is not a positive whole number reaches no statement.
   it.each([0, -1, 1.5, Number.NaN])('refuses the page limit %s as invalid input', async (limit) => {
-    // Scenario: a limit that is not a positive whole number reaches no statement.
     const { client, calls } = recording()
     const store = new ReferencePostgresStore(client)
     await expect(store.listKeysWithPendingChanges(limit, null)).rejects.toBeInstanceOf(
@@ -90,8 +90,8 @@ describe('reference store: the code around the statements', () => {
     expect(calls).toHaveLength(0)
   })
 
+  // Scenario: two changes with one key become one in the parameter; a row back means written.
   it('sends a change whose key repeats once, and reports whether a row was written', async () => {
-    // Scenario: two changes with one key become one in the parameter; a row back means written.
     const written = recording([{ written: 1 }])
     const snapshot = createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt: AT })
     const changes = [
@@ -108,8 +108,8 @@ describe('reference store: the code around the statements', () => {
     ).toBe(false)
   })
 
+  // Scenario: the library treats a bad instant as invalid input, and so does the store.
   it('refuses an instant that is not ISO 8601 before any statement', async () => {
-    // Scenario: the library treats a bad instant as invalid input, and so does the store.
     const { client, calls } = recording()
     const store = new ReferencePostgresStore(client)
     const snapshot = createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt: AT })
@@ -126,8 +126,8 @@ describe('reference store: the code around the statements', () => {
     expect(calls).toHaveLength(0)
   })
 
+  // Scenario: the expectation picks the statement, and a returned row means written.
   it('replaces with the insert for a key expected empty and with the update otherwise', async () => {
-    // Scenario: the expectation picks the statement, and a returned row means written.
     const snapshot = createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt: AT })
     const written = recording([{ written: 1 }])
     const store = new ReferencePostgresStore(written.client)
@@ -146,8 +146,8 @@ describe('reference store: the code around the statements', () => {
     ).rejects.toBeInstanceOf(SubscriptionError)
   })
 
+  // Scenario: the row's two columns become the stored snapshot and its pending changes.
   it('returns null for a key with no row and the stored document for one with a row', async () => {
-    // Scenario: the row's two columns become the stored snapshot and its pending changes.
     const snapshot = createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt: AT })
     const none = new ReferencePostgresStore(recording().client)
     expect(await none.getSnapshot('key')).toBeNull()
@@ -191,10 +191,10 @@ withDatabase('reference store: the conformance suite against PostgreSQL', () => 
     await pool.end()
   })
 
+  // Scenario: each case gets the tables emptied, so it sees a fresh store, as the suite asks.
   it.each(storeConformanceCases().map((conformance) => [conformance.name, conformance] as const))(
     'passes: %s',
     async (_name, conformance) => {
-      // Scenario: each case gets the tables emptied, so it sees a fresh store, as the suite asks.
       await conformance.run(async () => {
         await pool.query('TRUNCATE subscription_snapshot, subscription_processed_event', [])
         return new ReferencePostgresStore(pool)

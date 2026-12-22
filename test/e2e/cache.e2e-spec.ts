@@ -147,9 +147,9 @@ function expiringCache(clock: ManualClock): SubscriptionCache {
 }
 
 describe('cache', () => {
+  // Scenario: a lifetime of five seconds on the injected clock; a read 4.999 s after the fill is
+  // served from the cache, a read 5 s after it reaches the store.
   it('serves an entry younger than the lifetime the host set and not one older', async () => {
-    // Scenario: a lifetime of five seconds on the injected clock; a read 4.999 s after the fill is
-    // served from the cache, a read 5 s after it reaches the store.
     const clock = new ManualClock()
     const { app, service, source, store } = await boot(expiringCache(clock), false, {
       clock,
@@ -168,8 +168,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: refresh, then three reads; the store is read once, the cache answers the others.
   it('does not reach the store for a second read of one account', async () => {
-    // Scenario: refresh, then three reads; the store is read once, the cache answers the others.
     const { app, service, source, store } = await boot(mapCache())
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true, '2026-01-01T00:00:10.000Z'))
     await service.refresh(ACCOUNT)
@@ -181,8 +181,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: the entitlement is cached as active; a newer source state removes it.
   it('shows a change on the next read after the refresh that wrote it', async () => {
-    // Scenario: the entitlement is cached as active; a newer source state removes it.
     const { app, service, source } = await boot(mapCache())
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true, '2026-01-01T00:00:10.000Z'))
     await service.refresh(ACCOUNT)
@@ -193,9 +193,9 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: the same account identifier under two tenants fills two entries, each the stored
+  // snapshot as JSON.
   it('holds only what the store holds, under a fixed prefix, and one entry per tenant', async () => {
-    // Scenario: the same account identifier under two tenants fills two entries, each the stored
-    // snapshot as JSON.
     const cache = mapCache()
     const { app, service, source, store } = await boot(cache, true)
     const one: AccountReference = { tenantId: 'one', accountId: 'sentinel-acc-1' }
@@ -217,11 +217,11 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: the host cache holds something else under the snapshot's key; the store's
+  // snapshot is returned and replaces it, and no read is left pending.
   it.each(['not json', '{"unrelated":true}'])(
     'ignores a cache entry that is not a snapshot (%s) and answers from the store',
     async (poisoned) => {
-      // Scenario: the host cache holds something else under the snapshot's key; the store's
-      // snapshot is returned and replaces it, and no read is left pending.
       const cache = mapCache()
       const { app, service, source } = await boot(cache)
       source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true, '2026-01-01T00:00:10.000Z'))
@@ -235,9 +235,9 @@ describe('cache', () => {
     }
   )
 
+  // Scenario: two cache misses read the store, which is held; a refresh stores a newer state and
+  // invalidates; the old value is released, answered, and not cached.
   it('does not let a read that began before a refresh put its old value back in the cache', async () => {
-    // Scenario: two cache misses read the store, which is held; a refresh stores a newer state and
-    // invalidates; the old value is released, answered, and not cached.
     const cache = mapCache()
     const source = new FakeSubscriptionSource()
     const { store, gate } = holdingStore()
@@ -274,8 +274,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: a well-formed snapshot of another account sits under this account's key.
   it('serves the store, not another account, when the host cache holds a foreign snapshot under the key', async () => {
-    // Scenario: a well-formed snapshot of another account sits under this account's key.
     const cache = mapCache()
     const { app, service, source } = await boot(cache)
     const other: AccountReference = { accountId: 'sentinel-acc-2' }
@@ -290,9 +290,9 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: a read fills the cache with active access, and the host cache holds that write; a
+  // refresh then revokes the access and invalidates; the held write lands afterwards.
   it('does not serve revoked access after a held cache write lands behind a refresh', async () => {
-    // Scenario: a read fills the cache with active access, and the host cache holds that write; a
-    // refresh then revokes the access and invalidates; the held write lands afterwards.
     const entries = new Map<string, string>()
     let land = (): void => undefined
     let first = true
@@ -329,9 +329,9 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: the host cache keeps an old entry because its delete rejects; a refresh changes the
+  // account; reads see the change at once, and the cache is used again after the lifetime.
   it('reads the store after a delete failed until the entry lifetime has passed on the injected clock', async () => {
-    // Scenario: the host cache keeps an old entry because its delete rejects; a refresh changes the
-    // account; reads see the change at once, and the cache is used again after the lifetime.
     const clock = new ManualClock()
     const cache = mapCache()
     const failing: SubscriptionCache = {
@@ -357,8 +357,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: get rejects while set and delete work; the lookup is a miss and the store answers.
   it('answers from the store when only the host cache lookup throws', async () => {
-    // Scenario: get rejects while set and delete work; the lookup is a miss and the store answers.
     const cache: SubscriptionCache = {
       ...mapCache(),
       get: () => Promise.reject(new Error('lookup failed'))
@@ -370,8 +370,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: get and delete never settle; each is given up after the bound, on fake timers.
   it('answers from the store when the host cache lookup and delete never answer', async () => {
-    // Scenario: get and delete never settle; each is given up after the bound, on fake timers.
     const never = (): Promise<never> => new Promise<never>(() => undefined)
     const { app, service, source } = await boot({ ...mapCache(), get: never, delete: never })
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true, '2026-01-01T00:00:10.000Z'))
@@ -389,8 +389,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: get, set and delete all reject.
   it('keeps answering reads and refreshes when the host cache throws on every call', async () => {
-    // Scenario: get, set and delete all reject.
     const { app, service, source } = await boot(THROWING_CACHE)
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true, '2026-01-01T00:00:10.000Z'))
     await expect(service.refresh(ACCOUNT)).resolves.toBeDefined()
@@ -398,9 +398,9 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: nothing configured; the snapshot cache provider holds null and every read reaches
+  // the store.
   it('runs the same reads with no cache and holds no cache object', async () => {
-    // Scenario: nothing configured; the snapshot cache provider holds null and every read reaches
-    // the store.
     const { app, service, source, store } = await boot()
     expect(app.get(SnapshotCache)).toBeNull()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true, '2026-01-01T00:00:10.000Z'))
@@ -412,8 +412,8 @@ describe('cache', () => {
     await app.close()
   })
 
+  // Scenario: forRootAsync with a cache gives a snapshot cache; without one it gives null.
   it('builds the snapshot cache from an asynchronous configuration too', async () => {
-    // Scenario: forRootAsync with a cache gives a snapshot cache; without one it gives null.
     const build = async (cache?: SubscriptionCache): Promise<TestingModule> =>
       Test.createTestingModule({
         imports: [

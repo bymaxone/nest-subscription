@@ -47,8 +47,8 @@ function signed(body: string): { rawBody: Uint8Array; headers: Record<string, st
 }
 
 describe('the fake source through the testing subpath', () => {
+  // Scenario: set state for one tenant, read three accounts, and count.
   it('reads state, counts reads and serves unknown accounts, with and without a tenant', async () => {
-    // Scenario: set state for one tenant, read three accounts, and count.
     const source = new FakeSubscriptionSource({ name: 'scripted', clock })
     const tenantState = createEmptySnapshot({
       accountId: 'a',
@@ -69,8 +69,8 @@ describe('the fake source through the testing subpath', () => {
     expect((await unclocked.readAccount({ accountId: 'a' })).source).toBe('fake')
   })
 
+  // Scenario: a read is held until released; after it a scripted failure rejects one read.
   it('delays one read and fails the next, without a timer', async () => {
-    // Scenario: a read is held until released; after it a scripted failure rejects one read.
     const source = new FakeSubscriptionSource({ clock })
     const release = source.delayNextRead()
     const held = source.readAccount({ accountId: 'a' })
@@ -81,8 +81,8 @@ describe('the fake source through the testing subpath', () => {
     await expect(source.readAccount({ accountId: 'a' })).resolves.toBeDefined()
   })
 
+  // Scenario: a queued notification verifies; tampered, unsigned and malformed bodies do not.
   it('accepts the requests it built and refuses everything else', async () => {
-    // Scenario: a queued notification verifies; tampered, unsigned and malformed bodies do not.
     const source = new FakeSubscriptionSource({ clock })
     const request = source.queueNotification(NOTIFICATION)
     expect(source.nextQueuedRequest()).toBe(request)
@@ -109,8 +109,8 @@ describe('the fake source through the testing subpath', () => {
     }
   })
 
+  // Scenario: defaults first, then a script for one origin.
   it('scripts capabilities and renewal results per origin', async () => {
-    // Scenario: defaults first, then a script for one origin.
     const source = new FakeSubscriptionSource({ clock })
     const target = { kind: 'subscription', record: RECORD } as const
     expect((await source.capabilities({ accountId: 'a' }, target)).operations).toEqual([])

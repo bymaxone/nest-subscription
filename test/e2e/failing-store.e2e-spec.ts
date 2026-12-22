@@ -20,19 +20,19 @@ function wrapped(): FailingStore {
 }
 
 describe('the failing store through the testing subpath', () => {
+  // Scenario: a host wraps its store for an outage test; until it fails the wrapper, every
+  // guarantee of the port still holds.
   it.each(storeConformanceCases().map((conformance) => [conformance.name, conformance] as const))(
     'passes the conformance case "%s" while it is healthy',
     async (_name, conformance) => {
-      // Scenario: a host wraps its store for an outage test; until it fails the wrapper, every
-      // guarantee of the port still holds.
       await expect(conformance.run(wrapped)).resolves.toBeUndefined()
     }
   )
 
+  // Scenario: a conditional write is a write, so naming either method fails it.
   it.each(['putSnapshot', 'replaceSnapshot'] as const)(
     'rejects a conditional write when %s is named as failing',
     async (method) => {
-      // Scenario: a conditional write is a write, so naming either method fails it.
       const store = wrapped()
       store.fail([method])
       const snapshot = createEmptySnapshot({ accountId: 'k', source: 'fake', fetchedAt: AT })
@@ -42,15 +42,15 @@ describe('the failing store through the testing subpath', () => {
     }
   )
 
+  // Scenario: a host store without the optional method is wrapped.
   it('offers no conditional write over a store that has none', () => {
-    // Scenario: a host store without the optional method is wrapped.
     const memory = new InMemorySubscriptionStore({ logger: () => undefined })
     Object.defineProperty(memory, 'replaceSnapshot', { value: undefined })
     expect(createFailingStore(memory).replaceSnapshot).toBeUndefined()
   })
 
+  // Scenario: all eight methods are called while failing and then again after recovering.
   it('rejects every method of the port once switched to failing, and none after recover', async () => {
-    // Scenario: all eight methods are called while failing and then again after recovering.
     const store = wrapped()
     const calls = [
       () => store.getSnapshot('k'),

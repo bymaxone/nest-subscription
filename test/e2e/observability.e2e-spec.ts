@@ -83,8 +83,8 @@ async function exercise(built: GuardedApp): Promise<void> {
 }
 
 describe('observability', () => {
+  // Scenario: the change hook fails, so one delivery fails; the source and then the store fail.
   it('counts what a guarded application does, a failed delivery and both failures included', async () => {
-    // Scenario: the change hook fails, so one delivery fails; the source and then the store fail.
     const metrics = new SubscriptionMetrics()
     const built = await buildGuardedApp({
       cache: mapCache(),
@@ -113,8 +113,8 @@ describe('observability', () => {
     await built.app.close()
   })
 
+  // Scenario: one signed delivery sent twice.
   it('counts a webhook request by its outcome', async () => {
-    // Scenario: one signed delivery sent twice.
     const metrics = new SubscriptionMetrics()
     const built = await buildWebhookApp({
       module: { observer: combineSubscriptionObservers(metrics.observer) }
@@ -130,8 +130,8 @@ describe('observability', () => {
     await built.app.close()
   })
 
+  // Scenario: one refresh, two reads and one reconciliation run, then a scrape.
   it('serves what the library counted on the nest-core scrape endpoint', async () => {
-    // Scenario: one refresh, two reads and one reconciliation run, then a scrape.
     const capture = createCapture()
     const source = new FakeSubscriptionSource({ clock: new ManualClock(START) })
     source.setAccount(

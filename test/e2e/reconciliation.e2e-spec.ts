@@ -76,8 +76,8 @@ async function boot(
 }
 
 describe('reconciliation', () => {
+  // Scenario: three stale accounts and one fetched a minute ago.
   it('refreshes the stale accounts and leaves a fresh one alone', async () => {
-    // Scenario: three stale accounts and one fetched a minute ago.
     const { app, service, source, store, clock, wait } = await boot(3)
     const fresh = { accountId: 'fresh' }
     const fetchedAt = new Date(clock.now().getTime() - 60_000).toISOString()
@@ -94,8 +94,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: five stale accounts, two a run.
   it('stops at the batch bound and goes on from the cursor it returned', async () => {
-    // Scenario: five stale accounts, two a run.
     const { app, service, source, wait } = await boot(5)
     const first = await service.reconcile({ olderThanMs: DAY, batchSize: 2, wait })
     expect(first).toMatchObject({ refreshed: 2 })
@@ -117,8 +117,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: a hundred and fifty stale accounts and a batch of that size; two pages are read.
   it('goes on to the next page of the store while the batch has room', async () => {
-    // Scenario: a hundred and fifty stale accounts and a batch of that size; two pages are read.
     const { app, service, source, wait } = await boot(150)
     const result = await service.reconcile({
       olderThanMs: DAY,
@@ -131,8 +131,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: six accounts at two a second; the waits it asks for add up to two seconds.
   it('waits through the function it is given when the rate is spent', async () => {
-    // Scenario: six accounts at two a second; the waits it asks for add up to two seconds.
     const { app, service, clock } = await boot(6)
     const waited: number[] = []
     const result = await service.reconcile({
@@ -149,8 +149,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: six accounts at two a second and nothing to wait with.
   it('ends at its rate with no wait function and returns a cursor to go on from', async () => {
-    // Scenario: six accounts at two a second and nothing to wait with.
     const { app, service, source } = await boot(6)
     const result = await service.reconcile({ olderThanMs: DAY, maxCallsPerSecond: 2 })
     expect(result).toMatchObject({ refreshed: 2, failed: 0 })
@@ -158,8 +158,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: the first read fails.
   it('counts a failed account and goes on with the others', async () => {
-    // Scenario: the first read fails.
     const { app, service, source, wait } = await boot(3)
     source.failNextRead(new Error('down'))
     const result = await service.reconcile({ olderThanMs: DAY, wait })
@@ -167,8 +167,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: one account stored under a tenant, one stored with none.
   it('refuses an account with no tenant in a multi-tenant application, and refreshes the others', async () => {
-    // Scenario: one account stored under a tenant, one stored with none.
     const { app, service, source, store, clock, wait } = await boot(1, true)
     const orphan = { accountId: 'orphan' }
     await store.putSnapshot(
@@ -184,8 +184,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: a foreign key in the store beside a real account.
   it('counts a key it did not write as failed without reading the source', async () => {
-    // Scenario: a foreign key in the store beside a real account.
     const { app, service, source, store, wait } = await boot(1)
     await store.putSnapshot(
       'foreign',
@@ -199,13 +199,13 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: an option out of range stops the run before anything is read.
   it.each([
     ['a rate of zero', { maxCallsPerSecond: 0 }],
     ['a batch of zero', { batchSize: 0 }],
     ['a negative threshold', { olderThanMs: -1 }],
     ['a threshold older than any instant', { olderThanMs: Number.MAX_VALUE }]
   ])('refuses %s with the invalid-input code', async (_name, options) => {
-    // Scenario: an option out of range stops the run before anything is read.
     const { app, service, source } = await boot(1)
     const error = await service.reconcile(options).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(SubscriptionError)
@@ -214,8 +214,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: the default threshold is the module's maximum age, a day; the account is two days old.
   it('runs with its defaults when called with no argument', async () => {
-    // Scenario: the default threshold is the module's maximum age, a day; the account is two days old.
     const { app, service, source } = await boot(1)
     await expect(service.reconcile()).resolves.toEqual({
       refreshed: 1,
@@ -227,8 +227,8 @@ describe('reconciliation', () => {
     await app.close()
   })
 
+  // Scenario: a run that waits through the test's function and one that ends at its rate.
   it('starts no timer while it runs', async () => {
-    // Scenario: a run that waits through the test's function and one that ends at its rate.
     const { app, service, wait } = await boot(4)
     const timeout = jest.spyOn(globalThis, 'setTimeout')
     const interval = jest.spyOn(globalThis, 'setInterval')

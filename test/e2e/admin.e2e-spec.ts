@@ -165,8 +165,8 @@ function expiredSnapshot(): SubscriptionSnapshot {
 }
 
 describe('admin reads', () => {
+  // Scenario: three accounts read from the source, a page of two and the page after it.
   it('lists, counts and opens the accounts the service refreshed', async () => {
-    // Scenario: three accounts read from the source, a page of two and the page after it.
     const { app, admin, service } = await boot(memory())
     for (const accountId of ['a', 'b', 'c']) await service.refresh({ accountId })
     const first = await admin.listAccounts()
@@ -187,8 +187,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: no run yet, then one over a stale account.
   it('reports the configuration and the last reconciliation run', async () => {
-    // Scenario: no run yet, then one over a stale account.
     const clock = new ManualClock(T0)
     const { app, admin, service } = await boot(memory(), clock)
     await service.refresh({ accountId: 'a' })
@@ -203,8 +203,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a signing secret in rotation and no authorization value.
   it('says which webhook checks the RevenueCat adapter runs, and no secret', async () => {
-    // Scenario: a signing secret in rotation and no authorization value.
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -232,8 +232,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a page over the largest, a cursor nobody issued, an identifier that is blank.
   it('refuses a parameter or a cursor that is not valid, and an option over its ceiling', async () => {
-    // Scenario: a page over the largest, a cursor nobody issued, an identifier that is blank.
     const { app, admin } = await boot(memory())
     const invalid = { code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT }
     await expect(admin.listAccounts({ limit: 201 })).rejects.toMatchObject(invalid)
@@ -247,8 +247,8 @@ describe('admin reads', () => {
     ).rejects.toThrow(SubscriptionError)
   })
 
+  // Scenario: every read of the store rejects.
   it('answers that the store is unavailable when it fails', async () => {
-    // Scenario: every read of the store rejects.
     const failing = createFailingStore(memory())
     const { app, admin } = await boot(failing)
     failing.fail(['listAccounts', 'countAccountsByStatus', 'getSnapshot'])
@@ -259,8 +259,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a store written before the two methods existed.
   it('refuses a listing from a store that cannot list', async () => {
-    // Scenario: a store written before the two methods existed.
     const store = memory()
     Object.assign(store, { listAccounts: undefined, countAccountsByStatus: undefined })
     const { app, admin } = await boot(store)
@@ -270,8 +270,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a stored account with refunded purchases, one of them with an unreadable end.
   it('counts the changes pending for an account and shows one whose instant cannot be read', async () => {
-    // Scenario: a stored account with refunded purchases, one of them with an unreadable end.
     const store = memory()
     const { app, admin } = await boot(store)
     const snapshot = {
@@ -290,8 +290,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: an operator of one tenant narrows a listing, then sends values no list holds.
   it('applies every filter in a multi-tenant host, and refuses a filter that is not valid', async () => {
-    // Scenario: an operator of one tenant narrows a listing, then sends values no list holds.
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -341,8 +341,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a day and a half after the read, with and without a tolerance for it.
   it('says how far a stored snapshot that aged can be trusted', async () => {
-    // Scenario: a day and a half after the read, with and without a tolerance for it.
     for (const [failPolicy, trust] of [
       ['refuse', 'stale_untrusted'],
       ['last_known_state', 'stale_trusted']
@@ -372,8 +372,8 @@ describe('admin reads', () => {
     }
   })
 
+  // Scenario: a host store with a mistake in each of its three reads.
   it('believes nothing a store answers that it cannot read', async () => {
-    // Scenario: a host store with a mistake in each of its three reads.
     const store = memory()
     const { app, admin, service } = await boot(store)
     await service.refresh({ accountId: 'a' })
@@ -400,8 +400,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a read the caller aborted, one it aborts while it waits and one over its limit.
   it('stops waiting for a store that does not answer', async () => {
-    // Scenario: a read the caller aborted, one it aborts while it waits and one over its limit.
     const store = memory()
     // The time limit ends only when the case ends it, as the silent store is read the second time.
     const held = heldWait()
@@ -441,8 +441,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: two mistakes a host makes when it registers the module.
   it('refuses a factory that throws and a default page above the largest', async () => {
-    // Scenario: two mistakes a host makes when it registers the module.
     const invalid = { code: SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID }
     for (const module of [
       SubscriptionAdminModule.forRootAsync({
@@ -458,16 +458,16 @@ describe('admin reads', () => {
     }
   })
 
+  // Scenario: the failing store over a store that lists, and over one that does not.
   it('lists what a failing store wraps, and offers no listing when it wraps none', () => {
-    // Scenario: the failing store over a store that lists, and over one that does not.
     const plain = memory()
     Object.assign(plain, { listAccounts: undefined, countAccountsByStatus: undefined })
     expect(createFailingStore(plain).listAccounts).toBeUndefined()
     expect(createFailingStore(memory()).countAccountsByStatus).toBeDefined()
   })
 
+  // Scenario: what a store holds for an account that stopped paying.
   it('opens an account with entitlements and an expired subscription', async () => {
-    // Scenario: what a store holds for an account that stopped paying.
     const store = memory()
     const { app, admin } = await boot(store)
     const snapshot = expiredSnapshot()
@@ -503,8 +503,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a store that answers its columns as the port types them, and then does not.
   it('shows the values of the records, and refuses a row with a value of another type', async () => {
-    // Scenario: a store that answers its columns as the port types them, and then does not.
     const store = memory()
     const { app, admin } = await boot(store)
     const snapshot = {
@@ -528,8 +528,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a host that reads its options from a source that had none.
   it('takes the defaults when a factory gives no options', async () => {
-    // Scenario: a host that reads its options from a source that had none.
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot({
@@ -557,8 +557,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: a clock that works while the run starts and fails when it ends.
   it('records nothing for a run whose clock gives no real instant', async () => {
-    // Scenario: a clock that works while the run starts and fails when it ends.
     const clock = new ManualClock(T0)
     const real = clock.now.bind(clock)
     const { app, admin, service } = await boot(memory(), clock)
@@ -574,8 +574,8 @@ describe('admin reads', () => {
     await app.close()
   })
 
+  // Scenario: the records a console tells apart, at an instant inside their periods.
   it('names each state by the record that decides it', () => {
-    // Scenario: the records a console tells apart, at an instant inside their periods.
     const earlier = '2025-12-01T00:00:00.000Z'
     const of = (...subscriptions: SubscriptionRecord[]): ReturnType<typeof summarizeSnapshot> =>
       summarizeSnapshot(
@@ -609,9 +609,9 @@ describe('admin reads', () => {
     expect(of(record({ subscriptionReference: 's1', givesAccess: false })).status).toBe('unknown')
   })
 
+  // Scenario: a host store answers an object where an instant or a name belongs; the snapshot
+  // does not fit, so the account reads as never stored and nothing of the object is answered.
   it('shows none of a stored leaf that is not the kind it should be', async () => {
-    // Scenario: a host store answers an object where an instant or a name belongs; the snapshot
-    // does not fit, so the account reads as never stored and nothing of the object is answered.
     const store = memory()
     const { app, admin } = await boot(store)
     const nested = { secret: 'nested-secret' }

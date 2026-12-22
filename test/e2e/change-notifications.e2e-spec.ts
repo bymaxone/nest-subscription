@@ -143,8 +143,8 @@ async function pendingKeys(store: SubscriptionStore): Promise<string[]> {
 }
 
 describe('change notifications', () => {
+  // Scenario: a first refresh finds a subscription, a second one a renewal.
   it('calls the hook with the previous snapshot, the new one and the changes, and clears them', async () => {
-    // Scenario: a first refresh finds a subscription, a second one a renewal.
     const { service, source, store, clock, notifications } = await boot()
     source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
     await service.refresh(ACCOUNT)
@@ -175,8 +175,8 @@ describe('change notifications', () => {
     expect(await pendingKeys(store)).toStrictEqual([])
   })
 
+  // Scenario: the subscription expires, then another one appears beside the expired record.
   it('calls the hook once when access returns through a new subscription', async () => {
-    // Scenario: the subscription expires, then another one appears beside the expired record.
     const { service, source, clock, notifications } = await boot()
     const expired: SubscriptionRecord = { ...RECORD, status: 'expired', givesAccess: false }
     const next: SubscriptionRecord = { ...RECORD, subscriptionReference: 'sub-2' }
@@ -192,8 +192,8 @@ describe('change notifications', () => {
     ])
   })
 
+  // Scenario: the same source state is read twice.
   it('calls no hook for a refresh that changes nothing', async () => {
-    // Scenario: the same source state is read twice.
     const { service, source, clock, notifications } = await boot()
     source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
     await service.refresh(ACCOUNT)
@@ -202,8 +202,8 @@ describe('change notifications', () => {
     expect(notifications).toHaveLength(1)
   })
 
+  // Scenario: an async logger fails while the library reports a hook failure.
   it('goes on when the logger of the warning returns a promise that rejects', async () => {
-    // Scenario: an async logger fails while the library reports a hook failure.
     const warn = jest.fn(() => Promise.reject(new Error('logger rejected')))
     const { service, source, setBehaviour } = await boot({ warn })
     setBehaviour(() => {
@@ -215,9 +215,9 @@ describe('change notifications', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the hook throws on the first delivery; the refresh still succeeds, the failure is
+  // logged by its code and told to the observer.
   it('leaves the stored snapshot and its pending changes when the hook throws, and reports it', async () => {
-    // Scenario: the hook throws on the first delivery; the refresh still succeeds, the failure is
-    // logged by its code and told to the observer.
     const onChangeDelivery = jest.fn()
     const { service, source, store, lines, setBehaviour } = await boot({
       observer: { onChangeDelivery }
@@ -238,10 +238,10 @@ describe('change notifications', () => {
     )
   })
 
+  // Scenario: the first delivery fails (as a crash between the write and the hook would leave
+  // it); a later reconciliation run calls the hook with the same keys, marked as a redelivery
+  // and with no previous snapshot, and clears them.
   it('delivers the same change keys again from reconciliation after a failed call', async () => {
-    // Scenario: the first delivery fails (as a crash between the write and the hook would leave
-    // it); a later reconciliation run calls the hook with the same keys, marked as a redelivery
-    // and with no previous snapshot, and clears them.
     const { service, source, store, notifications, setBehaviour } = await boot()
     setBehaviour(() => Promise.reject(new Error('down')))
     source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
@@ -257,9 +257,9 @@ describe('change notifications', () => {
     expect(await pendingKeys(store)).toStrictEqual([])
   })
 
+  // Scenario: the snapshot and its change were stored and the process ended before the hook was
+  // called, so only the pending mark remains; the next reconciliation run delivers it.
   it('delivers a stored change that no hook call ever followed', async () => {
-    // Scenario: the snapshot and its change were stored and the process ended before the hook was
-    // called, so only the pending mark remains; the next reconciliation run delivers it.
     const { service, source, store, notifications, setBehaviour } = await boot()
     setBehaviour(() => undefined)
     source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
@@ -274,8 +274,8 @@ describe('change notifications', () => {
     expect(await pendingKeys(store)).toStrictEqual([])
   })
 
+  // Scenario: the redelivery fails too; nothing is cleared and the next run tries again.
   it('keeps pending the changes whose hook call fails during reconciliation', async () => {
-    // Scenario: the redelivery fails too; nothing is cleared and the next run tries again.
     const { service, source, store, setBehaviour } = await boot()
     setBehaviour(() => {
       throw new Error('still down')
@@ -288,9 +288,9 @@ describe('change notifications', () => {
     expect(await pendingKeys(store)).toStrictEqual(before)
   })
 
+  // Scenario: the write is held. While it is in flight the hook has not been called and nothing
+  // is stored; the hook is called only after the write resolved.
   it('never calls the hook before the store write has resolved', async () => {
-    // Scenario: the write is held. While it is in flight the hook has not been called and nothing
-    // is stored; the hook is called only after the write resolved.
     let release: () => void = () => undefined
     const { service, source, store, notifications } = await boot({
       wrap: (base) => ({
@@ -320,8 +320,8 @@ describe('change notifications', () => {
     expect(notifications).toHaveLength(1)
   })
 
+  // Scenario: the store rejects the write; the refresh fails and the hook was never told.
   it('does not call the hook when the store write fails', async () => {
-    // Scenario: the store rejects the write; the refresh fails and the hook was never told.
     const failure = new Error('store down')
     const { service, source, notifications } = await boot({
       wrap: (base) => ({
@@ -341,8 +341,8 @@ describe('change notifications', () => {
     expect(notifications).toHaveLength(0)
   })
 
+  // Scenario: a slow hook; the host's own refresh call waits for it.
   it('returns from a refresh after the hook has returned', async () => {
-    // Scenario: a slow hook; the host's own refresh call waits for it.
     const { service, source, setBehaviour } = await boot()
     let finished = false
     setBehaviour(async () => {
@@ -354,9 +354,9 @@ describe('change notifications', () => {
     expect(finished).toBe(true)
   })
 
+  // Scenario: two applications compute the same transition from the same two source states; the
+  // keys they hand the hook are equal.
   it('gives the same change the same key in two applications', async () => {
-    // Scenario: two applications compute the same transition from the same two source states; the
-    // keys they hand the hook are equal.
     const keysOf = async (): Promise<string[]> => {
       const { service, source, clock, notifications } = await boot()
       source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
@@ -389,9 +389,9 @@ function over(
 }
 
 describe('change notifications when the store or the observer misbehaves', () => {
+  // Scenario: the hook returns but the store cannot clear; the next run calls it again with the
+  // same keys, and this time the clear works.
   it('logs a failure to clear and delivers the same changes again on the next run', async () => {
-    // Scenario: the hook returns but the store cannot clear; the next run calls it again with the
-    // same keys, and this time the clear works.
     let clearing = false
     const { service, source, store, lines, notifications } = await boot({
       wrap: (base) =>
@@ -413,8 +413,8 @@ describe('change notifications when the store or the observer misbehaves', () =>
     expect(await pendingKeys(store)).toStrictEqual([])
   })
 
+  // Scenario: the store cannot be read while a run tries to deliver; nothing is called or cleared.
   it('logs that pending changes could not be read and keeps them for the next run', async () => {
-    // Scenario: the store cannot be read while a run tries to deliver; nothing is called or cleared.
     let reading = true
     const { service, source, store, lines, notifications, setBehaviour } = await boot({
       wrap: (base) =>
@@ -438,8 +438,8 @@ describe('change notifications when the store or the observer misbehaves', () =>
     expect(await pendingKeys(store)).toHaveLength(1)
   })
 
+  // Scenario: the listing holds a key the library never wrote; the run goes on.
   it('skips a pending key it cannot decode and delivers the others', async () => {
-    // Scenario: the listing holds a key the library never wrote; the run goes on.
     const { service, source, notifications, setBehaviour } = await boot({
       wrap: (base) =>
         over(base, {
@@ -457,6 +457,7 @@ describe('change notifications when the store or the observer misbehaves', () =>
     expect(notifications.map((n) => n.redelivery)).toStrictEqual([false, true])
   })
 
+  // Scenario: an observer that breaks in each way; the host's operations succeed.
   it.each([
     [
       'throws',
@@ -476,7 +477,6 @@ describe('change notifications when the store or the observer misbehaves', () =>
       })
     ]
   ])('does not fail a refresh or a read when the observer %s', async (_how, observer) => {
-    // Scenario: an observer that breaks in each way; the host's operations succeed.
     const { service, source } = await boot({ observer })
     source.setAccount(ACCOUNT, sourceState('2026-02-01T00:00:00.000Z', T0))
     await expect(service.refresh(ACCOUNT)).resolves.toMatchObject({ accountId: 'sentinel-acc-1' })
@@ -487,8 +487,8 @@ describe('change notifications when the store or the observer misbehaves', () =>
 })
 
 describe('change notifications from reconciliation, bounds and defences', () => {
+  // Scenario: the hook throws an error of the library's catalogue; its code is what is logged.
   it('logs the code of a library error the hook throws', async () => {
-    // Scenario: the hook throws an error of the library's catalogue; its code is what is logged.
     const { service, source, lines, setBehaviour } = await boot()
     setBehaviour(() => {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.OPERATION_NOT_POSSIBLE)
@@ -500,8 +500,8 @@ describe('change notifications from reconciliation, bounds and defences', () => 
     ])
   })
 
+  // Scenario: three accounts pending and a bound of two; the next run delivers the third.
   it('delivers no more accounts in a run than the batch bound and the rest in the next run', async () => {
-    // Scenario: three accounts pending and a bound of two; the next run delivers the third.
     const { service, store, notifications } = await boot()
     for (const accountId of ['sentinel-acc-a', 'sentinel-acc-b', 'sentinel-acc-c']) {
       const account = { accountId }
@@ -519,6 +519,8 @@ describe('change notifications from reconciliation, bounds and defences', () => 
     expect(notifications.every((notification) => notification.redelivery)).toBe(true)
   })
 
+  // Scenario: the pending list names the account, but what the store then holds cannot be
+  // delivered; the hook is not called and nothing is cleared.
   it.each([
     ['no snapshot', (): Promise<null> => Promise.resolve(null)],
     [
@@ -540,8 +542,6 @@ describe('change notifications from reconciliation, bounds and defences', () => 
           )
     ]
   ])('calls no hook on a redelivery when the store answers with %s', async (_what, answer) => {
-    // Scenario: the pending list names the account, but what the store then holds cannot be
-    // delivered; the hook is not called and nothing is cleared.
     let answering = false
     const { service, source, store, notifications, setBehaviour } = await boot({
       wrap: (base) =>
@@ -562,9 +562,9 @@ describe('change notifications from reconciliation, bounds and defences', () => 
 })
 
 describe('change notifications for an entitlement with several grantors', () => {
+  // Scenario: the source reports two subscriptions that both grant pro; the snapshot with both
+  // grantors passes the store's validation, is read back whole, and the hook hears of the overlap.
   it('stores, reads back and reports an entitlement that two subscriptions grant', async () => {
-    // Scenario: the source reports two subscriptions that both grant pro; the snapshot with both
-    // grantors passes the store's validation, is read back whole, and the hook hears of the overlap.
     const { service, source, notifications } = await boot()
     const one = sourceState('2026-02-01T00:00:00.000Z', T0)
     const subscriptions = [
@@ -591,10 +591,10 @@ describe('change notifications for an entitlement with several grantors', () => 
 })
 
 describe('change notifications when the hook refreshes the same account', () => {
+  // Scenario: the hook, on its first call, awaits a refresh of the account it was called for.
+  // The outer refresh must resolve, the hook's own call must return, and its changes must be
+  // cleared; the race below names the outcome by assertion instead of by a timeout.
   it('lets a hook await a refresh of its own account, without the two waiting for each other', async () => {
-    // Scenario: the hook, on its first call, awaits a refresh of the account it was called for.
-    // The outer refresh must resolve, the hook's own call must return, and its changes must be
-    // cleared; the race below names the outcome by assertion instead of by a timeout.
     const { service, source, store, notifications, setBehaviour } = await boot()
     let inner = 'not returned'
     setBehaviour(async () => {

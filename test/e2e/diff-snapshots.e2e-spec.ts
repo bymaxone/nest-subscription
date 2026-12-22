@@ -181,26 +181,26 @@ const CASES: ReadonlyArray<
 ]
 
 describe('diffSnapshots end to end', () => {
+  // Scenario: the pair of the row.
   it.each(CASES)('yields the kinds of %s', (_name, previous, current, expected) => {
-    // Scenario: the pair of the row.
     expect(kinds(previous, current)).toStrictEqual(expected)
   })
 
+  // Scenario: the same state read again later.
   it('yields nothing when only the fetch instant differs', () => {
-    // Scenario: the same state read again later.
     expect(
       diffSnapshots(one(), snapshotOf([{}], 'cust-1', '2026-06-01T00:00:00.000Z'))
     ).toStrictEqual([])
   })
 
+  // Scenario: one comparison computed twice.
   it('gives the same change the same key when computed again', () => {
-    // Scenario: one comparison computed twice.
     const current = one({ currentPeriodEnd: LATER })
     expect(diffSnapshots(one(), current)).toStrictEqual(diffSnapshots(one(), current))
   })
 
+  // Scenario: the period moves forward twice.
   it('gives two consecutive renewals different keys', () => {
-    // Scenario: the period moves forward twice.
     const first = diffSnapshots(one(), one({ currentPeriodEnd: LATER }))
     const second = diffSnapshots(
       one({ currentPeriodEnd: LATER }),
@@ -209,8 +209,8 @@ describe('diffSnapshots end to end', () => {
     expect(first[0]?.key).not.toBe(second[0]?.key)
   })
 
+  // Scenario: one account identifier in two tenants.
   it('gives the same change on two tenants different keys', () => {
-    // Scenario: one account identifier in two tenants.
     const place = (tenantId: string): string | undefined =>
       diffSnapshots(null, { ...one(), tenantId })[0]?.key
     expect(place('t1')).not.toBe(place('t2'))
