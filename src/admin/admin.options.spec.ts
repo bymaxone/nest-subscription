@@ -37,6 +37,19 @@ describe('resolveAdminOptions', () => {
     })
   })
 
+  // Scenario: a maximum that is not a whole number in range is the only option named, because a default the host did not set is never clamped to it.
+  it.each([0, -1, 1.5, '10', Number.NaN, 1001, null])(
+    'names only the maximum when it is %s',
+    (maxPageSize) => {
+      expect(() => resolveAdminOptions({ maxPageSize })).toThrow(
+        expect.objectContaining({
+          code: 'SUBSCRIPTION_CONFIG_INVALID',
+          optionPaths: ['maxPageSize']
+        })
+      )
+    }
+  )
+
   // Scenario: the host names both pages, so the default it named is the one that applies.
   it('keeps a default the host set, even when the maximum is lower than the plain default', () => {
     expect(resolveAdminOptions({ defaultPageSize: 5, maxPageSize: 10 })).toMatchObject({
