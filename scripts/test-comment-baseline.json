@@ -3,7 +3,6 @@
     "src/core/notifications/diff-rules/purchases.spec.ts": 14,
     "src/core/purchases/purchase-read.spec.ts": 14,
     "src/core/purchases/purchase-requests.spec.ts": 9,
-    "src/core/reconciliation/rate-limiter.spec.ts": 1,
     "src/core/subscription.service.management.spec.ts": 16,
     "src/core/subscription.service.operations.spec.ts": 20,
     "src/core/subscription.service.purchases.spec.ts": 17,

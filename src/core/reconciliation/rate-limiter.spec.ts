@@ -96,8 +96,8 @@ describe('RateLimiter', () => {
     expect(waits).toEqual([1000, 600])
   })
 
+  // Scenario: every one of 200 000 slots is taken, then one more is asked for.
   it('names the wait of a limiter whose window holds hundreds of thousands of slots', () => {
-    // Scenario: every one of 200 000 slots is taken, then one more is asked for.
     const clock = new ManualClock()
     const limiter = new RateLimiter(clock, 200_000, 1000)
     for (let slot = 0; slot < 200_000; slot += 1) limiter.tryAcquire()
