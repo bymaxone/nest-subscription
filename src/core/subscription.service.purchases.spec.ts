@@ -25,6 +25,7 @@ import {
 
 import { ObserverBridge } from './observer/observer-bridge'
 import { resolveOptions } from './options/resolve-options'
+import { PurchaseReader } from './purchases/purchase-reader'
 import { Reconciler } from './reconciliation/reconciler'
 import { SnapshotRefresher } from './refresh/snapshot-refresher'
 import { SubscriptionService } from './subscription.service'
@@ -67,7 +68,8 @@ function record(purchaseId: string, accountId: string): OneTimePurchaseRecord {
 /** The service over a source that can start a purchase, with the given purchase store or none. */
 function setup(
   purchaseStore: PurchaseStore | null,
-  source: FakeSubscriptionSource = new StartingSource()
+  source: FakeSubscriptionSource = new StartingSource(),
+  multiTenant = false
 ): SubscriptionService {
   const store = new InMemorySubscriptionStore({ logger: () => undefined })
   const clock = new ManualClock(T0)
@@ -76,10 +78,12 @@ function setup(
     store,
     clock,
     accountResolver: () => null,
+    multiTenant,
     ...(purchaseStore === null ? {} : { purchaseStore })
   })
   const bridge = new ObserverBridge(null, clock)
-  const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge)
+  const reader = new PurchaseReader(source, clock, options, bridge)
+  const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge, reader)
   return new SubscriptionService(
     source,
     store,
@@ -111,6 +115,8 @@ async function codeOf(call: Promise<unknown>): Promise<string | undefined> {
     return error instanceof SubscriptionError ? error.code : 'other'
   }
 }
+
+const BLANK_TENANTS: ReadonlyArray<string | undefined> = [undefined, '', ' \t']
 
 describe('SubscriptionService.listPurchases', () => {
   it('lists the purchases of the account asked for and of no other', async () => {
@@ -191,6 +197,38 @@ describe('SubscriptionService.listPurchases', () => {
     expect(await codeOf(setup(null).listPurchases(ACCOUNT))).toBe(
       SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
     )
+  })
+
+  // Scenario: a refresh under a blank tenant stores the purchase under none; a listing under an
+  // absent, empty or blank tenant finds it.
+  it.each(BLANK_TENANTS)('lists what a refresh stored when the tenant is %j', async (tenantId) => {
+    const source = new FakeSubscriptionSource()
+    const purchases = new InMemoryPurchaseStore()
+    const asked = tenantId === undefined ? ACCOUNT : { ...ACCOUNT, tenantId }
+    source.setPurchases(ACCOUNT, [record('p1', 'acc-1')])
+    source.setPurchases(asked, [record('p1', 'acc-1')])
+    const service = setup(purchases, source)
+    await service.refresh({ ...ACCOUNT, tenantId: '' })
+    const page = await service.listPurchases(asked)
+    expect(page.purchases.map((one) => one.purchaseId)).toEqual(['p1'])
+  })
+
+  // Scenario: a named tenant reaches the purchase store exactly as given, never trimmed.
+  it('asks the store about a named tenant as it was given', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    const account = { ...ACCOUNT, tenantId: ' ten-1 ' }
+    await setup(purchases).listPurchases(account)
+    expect(spy.mock.calls[0]?.[0]).toEqual(account)
+  })
+
+  // Scenario: on a multi-tenant host an absent, empty or blank tenant is refused before the store.
+  it.each(BLANK_TENANTS)('refuses the tenant %j on a multi-tenant host', async (tenantId) => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    const account = tenantId === undefined ? ACCOUNT : { ...ACCOUNT, tenantId }
+    const code = await codeOf(setup(purchases, new StartingSource(), true).listPurchases(account))
+    expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 })
 
@@ -294,5 +332,32 @@ describe('SubscriptionService.startPurchase', () => {
       SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE,
       SUBSCRIPTION_ERROR_CODES.ACCOUNT_UNKNOWN
     ])
+  })
+
+  // Scenario: a start under an absent, empty or blank tenant hands the source the account with no
+  // tenant at all.
+  it.each(BLANK_TENANTS)('hands the source no tenant when it is %j', async (tenantId) => {
+    const source = new StartingSource()
+    const account = tenantId === undefined ? ACCOUNT : { ...ACCOUNT, tenantId }
+    await setup(new InMemoryPurchaseStore(), source).startPurchase(account, 'pack')
+    expect(Object.keys(source.calls[0]?.[0] ?? {})).toEqual(['accountId'])
+  })
+
+  // Scenario: a named tenant reaches the source exactly as given, never trimmed.
+  it('hands the source a named tenant as it was given', async () => {
+    const source = new StartingSource()
+    const account = { ...ACCOUNT, tenantId: ' ten-1 ' }
+    await setup(new InMemoryPurchaseStore(), source).startPurchase(account, 'pack')
+    expect(source.calls[0]?.[0]).toEqual(account)
+  })
+
+  // Scenario: on a multi-tenant host an absent, empty or blank tenant is refused before the source.
+  it.each(BLANK_TENANTS)('refuses the tenant %j on a multi-tenant host', async (tenantId) => {
+    const source = new StartingSource()
+    const account = tenantId === undefined ? ACCOUNT : { ...ACCOUNT, tenantId }
+    const code = await codeOf(
+      setup(new InMemoryPurchaseStore(), source, true).startPurchase(account, 'pack')
+    )
+    expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 })

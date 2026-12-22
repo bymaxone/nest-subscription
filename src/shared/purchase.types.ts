@@ -33,7 +33,7 @@ export interface OneTimePurchaseRecord {
   /** The account asked for, never one read from a payload. */
   readonly accountId: string
   /**
-   * The tenant, present exactly when the host is multi-tenant. The library reads and stores a
+   * The tenant, present exactly when the host is multi-tenant. The library reads, stores, lists and starts a
    * purchase under no tenant when the account's tenant is absent, empty or blank, and under a
    * named tenant exactly as given, never trimmed.
    */

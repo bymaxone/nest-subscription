@@ -11,7 +11,6 @@ import {
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_SOURCE,
   encodeAccountKey,
-  hasTenant,
   type AccountReference,
   type Clock,
   type PurchaseStore,
@@ -24,15 +23,10 @@ import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { PurchaseReadOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
+import { withNamedTenant } from './purchase-account'
 
 /** How a stage ended: an outcome of the read, or `skipped` when there was nothing to read with. */
 export type PurchaseStage = PurchaseReadOutcome | 'skipped'
-
-/** The reference with its tenant only when it names one, so a blank tenant is the same as none. */
-function withNamedTenant(account: AccountReference): AccountReference {
-  const { accountId, tenantId } = account
-  return tenantId !== undefined && hasTenant(tenantId) ? { accountId, tenantId } : { accountId }
-}
 
 /** The instant in UTC, so two stores order the same two purchases the same way. */
 function utc(instant: string): string {
