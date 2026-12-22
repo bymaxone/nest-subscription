@@ -145,13 +145,18 @@ describe('readOneTimePurchases', () => {
     expect([record?.environment, record?.origin]).toStrictEqual(['sandbox', 'other'])
   })
 
-  it('reads an absent product as the empty reference, as the snapshot read does', async () => {
-    // Scenario: product_id null keeps today's behaviour.
-    const [record] = await readOneTimePurchases(
-      contextFor(pagesFetch([page([item({ product_id: null })])])),
-      ACCOUNT
-    )
-    expect(record?.productReference).toBe('')
+  it.each([
+    ['no product', item({ product_id: undefined })],
+    ['a null product', item({ product_id: null })],
+    ['an empty product', item({ product_id: '' })]
+  ])('fails the read for %s, and never stores an empty product reference', async (_label, bad) => {
+    // Scenario: this once read an absent product as the empty reference, to match the snapshot read.
+    // Changed because a value the source did not send is never invented, and a record with an empty
+    // product names nothing a delivery could be built from. The snapshot read keeps the empty
+    // reference on purpose: an entitlement read must not fail over a field it does not use.
+    const error = await failureOf(pagesFetch([page([bad])]))
+    expect(error).toBeInstanceOf(SubscriptionError)
+    expect(error).toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE })
   })
 
   it('reads the list to its end, asking for each page with the cursor of the one before', async () => {

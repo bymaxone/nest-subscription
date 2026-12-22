@@ -26,7 +26,7 @@ import { customerPath } from './read-purchases'
  * purchase: `owned` is completed and `refunded` is reversed.
  *
  * @throws SubscriptionError with the source-unavailable code when the status is neither `owned`
- *   nor `refunded`, or the purchase instant or the quantity is missing or unusable.
+ *   nor `refunded`, or the purchase instant, the quantity or the product is missing or unusable.
  */
 export function mapOneTimePurchase(
   parsed: ParsedPurchase,
@@ -38,7 +38,8 @@ export function mapOneTimePurchase(
   if (
     (parsed.status !== 'owned' && !reversed) ||
     purchasedAt === null ||
-    parsed.quantity === null
+    parsed.quantity === null ||
+    parsed.productId === null
   ) {
     throw unreadable()
   }
@@ -47,7 +48,7 @@ export function mapOneTimePurchase(
     accountId: account.accountId,
     ...(account.tenantId === undefined ? {} : { tenantId: account.tenantId }),
     source,
-    productReference: parsed.productId ?? '',
+    productReference: parsed.productId,
     quantity: parsed.quantity,
     amount: null,
     environment: environmentOf(parsed.environment),
