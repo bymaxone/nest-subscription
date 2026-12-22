@@ -339,8 +339,8 @@ describe('the purchase read stage of a refresh', () => {
     }
   )
 
+  // Scenario: two purchases with the same identifier under two sources; the store refuses only the second.
   it('counts a purchase that shares its identifier with a refused one from another source', async () => {
-    // Scenario: two purchases with the same identifier under two sources; the store refuses only the second.
     const refusing = delegating({
       recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
         Promise.resolve({
