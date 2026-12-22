@@ -145,10 +145,10 @@ function later(
 }
 
 describe.each(ROWS)('SubscriptionService.$operation', (row) => {
+  // Scenario: the origin can do it; once the source accepts, its next read shows the effect,
+  // and the result is that read, not the request. The account is read twice: before the write
+  // and after it.
   it('makes one source call, refreshes and returns the snapshot read back as the result', async () => {
-    // Scenario: the origin can do it; once the source accepts, its next read shows the effect,
-    // and the result is that read, not the request. The account is read twice: before the write
-    // and after it.
     const { source, service } = await possible(row, later(row.effect))
     const reads = source.readCount(ACCOUNT)
     const result = await row.call(service, ACCOUNT, 'sub-1')
@@ -162,23 +162,23 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     })
   })
 
+  // Scenario: the source accepts and its state does not change.
   it('reports not done when the source accepted and the read-back shows no effect', async () => {
-    // Scenario: the source accepts and its state does not change.
     const { source, service } = await possible(row)
     const result = await row.call(service, ACCOUNT, 'sub-1')
     expect(result.outcome).toBe(row.notDone)
     expect(source.operationCalls(row.operation)).toBe(1)
   })
 
+  // Scenario: once the source accepts, its next read has neither the subscription nor the
+  // purchase.
   it('reports not done when the read-back no longer holds the record', async () => {
-    // Scenario: once the source accepts, its next read has neither the subscription nor the
-    // purchase.
     const { service } = await possible(row, snapshotOf(ACCOUNT, [], [], '2026-01-02T00:00:00.000Z'))
     expect((await row.call(service, ACCOUNT, 'sub-1')).outcome).toBe(row.notDone)
   })
 
+  // Scenario: the capability answer lacks the operation.
   it('calls nothing and returns the management reference where the origin cannot do it', async () => {
-    // Scenario: the capability answer lacks the operation.
     const { source, seed, service } = harness()
     source.setCapabilities('play_store', {
       operations: ROWS.map((other) => other.operation).filter((name) => name !== row.operation),
@@ -192,9 +192,9 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     expect(source.totalOperationCalls).toBe(0)
   })
 
+  // Scenario: an adapter that names the operation without a method for it; stop renewal is
+  // required by the port, so it has no such adapter.
   it('answers that the person must act when the adapter lists the operation but implements none', async () => {
-    // Scenario: an adapter that names the operation without a method for it; stop renewal is
-    // required by the port, so it has no such adapter.
     const parts = await possible(row)
     if (row.remove === null) return
     row.remove(parts.source)
@@ -205,8 +205,8 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     expect(parts.source.totalOperationCalls).toBe(0)
   })
 
+  // Scenario: the call itself answers customer action required with its own reference.
   it('returns what the source says when it declines a request the capabilities allowed', async () => {
-    // Scenario: the call itself answers customer action required with its own reference.
     const { source, service } = await possible(row)
     source.setOperationResult(row.operation, 'play_store', {
       outcome: 'customer_action_required',
@@ -219,11 +219,11 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     expect(source.operationCalls(row.operation)).toBe(1)
   })
 
+  // Scenario: SEC10 for this operation across accounts and tenants, subscription and purchase.
   it.each([
     ['another account', { accountId: 'acc-2', tenantId: 'tenant-a' }],
     ['another tenant', { accountId: 'acc-1', tenantId: 'tenant-b' }]
   ])('refuses a record of %s, of either kind, and reaches no source', async (_label, caller) => {
-    // Scenario: SEC10 for this operation across accounts and tenants, subscription and purchase.
     const { source, seed, service } = harness(true)
     source.setCapabilities('play_store', {
       operations: [row.operation],
@@ -243,8 +243,8 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     expect(source.totalReads).toBe(reads)
   })
 
+  // Scenario: a record is stored under the tenantless key, so only the tenant rule stops the call.
   it('refuses a multi-tenant account without a tenant before anything is read or asked', async () => {
-    // Scenario: a record is stored under the tenantless key, so only the tenant rule stops the call.
     const { source, store, seed, service } = harness(true)
     source.setCapabilities('play_store', { operations: [row.operation], managementReference: null })
     await seed(ACCOUNT, snapshotOf(ACCOUNT, [before(row)]))
@@ -260,16 +260,16 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
     expect(source.totalOperationCalls).toBe(0)
   })
 
+  // Scenario: a purchase of an origin that allows the operation; only refund reaches the source.
   it('acts on a non-renewing purchase only where the operation applies to one', async () => {
-    // Scenario: a purchase of an origin that allows the operation; only refund reaches the source.
     const { source, service } = await possible(row)
     const result = await row.call(service, ACCOUNT, 'pur-1')
     expect(source.operationCalls(row.operation)).toBe(row.kinds.includes('purchase') ? 1 : 0)
     expect(result.outcome).toBe(row.kinds.includes('purchase') ? row.notDone : 'person_must_act')
   })
 
+  // Scenario: the operation rejects after the read that precedes it; nothing is read back.
   it('fails as source-unavailable, with no read-back, when the call fails', async () => {
-    // Scenario: the operation rejects after the read that precedes it; nothing is read back.
     const { source, service } = await possible(row)
     row.reject(source, new Error('upstream'))
     const reads = source.totalReads
@@ -281,10 +281,10 @@ describe.each(ROWS)('SubscriptionService.$operation', (row) => {
 })
 
 describe('SubscriptionService input validation', () => {
+  // Scenario: change product validates the target product first.
   it.each([[''], ['  ']])(
     'refuses the blank product %j before anything is read or asked',
     async (product) => {
-      // Scenario: change product validates the target product first.
       const { source, service } = harness()
       const asked = jest.spyOn(source, 'capabilities')
       await expect(service.changeProduct(ACCOUNT, 'sub-1', product)).rejects.toMatchObject({
@@ -294,8 +294,8 @@ describe('SubscriptionService input validation', () => {
     }
   )
 
+  // Scenario: a loose caller passes a number.
   it('refuses a product that is not a string', async () => {
-    // Scenario: a loose caller passes a number.
     const { service } = harness()
     const holder: object = { value: 4 }
     const loose: string = Reflect.get(holder, 'value')
@@ -304,6 +304,7 @@ describe('SubscriptionService input validation', () => {
     })
   })
 
+  // Scenario: only whole days of at least one and a known reason pass.
   it.each([
     ['zero days', { days: 0 }],
     ['a fraction of a day', { days: 1.5 }],
@@ -312,7 +313,6 @@ describe('SubscriptionService input validation', () => {
     ['an unsafe integer', { days: Number.MAX_SAFE_INTEGER + 1 }],
     ['an unknown reason', { days: 3, reason: 'because' }]
   ])('refuses an extension of %s before anything is read or asked', async (_label, extension) => {
-    // Scenario: only whole days of at least one and a known reason pass.
     const { source, service } = harness()
     const asked = jest.spyOn(source, 'capabilities')
     const loose: ExtendRequest = {
@@ -325,8 +325,8 @@ describe('SubscriptionService input validation', () => {
     expect(asked).not.toHaveBeenCalled()
   })
 
+  // Scenario: a loose caller passes text.
   it('refuses an extension whose days are not a number', async () => {
-    // Scenario: a loose caller passes text.
     const { service } = harness()
     const holder: object = { days: '3' }
     const loose: ExtendRequest = { days: Reflect.get(holder, 'days') }
@@ -335,6 +335,8 @@ describe('SubscriptionService input validation', () => {
     })
   })
 
+  // Scenario: a caller without types passes no object; it is refused as input, not as a
+  // failed property read, and the adapter is never reached.
   it.each([
     ['null', null],
     ['undefined', undefined],
@@ -343,8 +345,6 @@ describe('SubscriptionService input validation', () => {
   ])(
     'refuses an extension that is %s as invalid input before anything is asked',
     async (_label, value) => {
-      // Scenario: a caller without types passes no object; it is refused as input, not as a
-      // failed property read, and the adapter is never reached.
       const { source, service } = harness()
       const asked = jest.spyOn(source, 'capabilities')
       const holder: object = { value }
@@ -357,8 +357,8 @@ describe('SubscriptionService input validation', () => {
     }
   )
 
+  // Scenario: the request the adapter receives is the caller's, copied.
   it('passes a well-formed extension, with each known reason, to the source unchanged', async () => {
-    // Scenario: the request the adapter receives is the caller's, copied.
     const { source, seed, service } = harness()
     source.setCapabilities('play_store', { operations: ['extend'], managementReference: null })
     await seed(ACCOUNT, snapshotOf(ACCOUNT, [subscriptionOf()]))
@@ -376,8 +376,8 @@ describe('SubscriptionService input validation', () => {
     expect(extend).toHaveBeenLastCalledWith(ACCOUNT, subscriptionOf(), { days: 2 })
   })
 
+  // Scenario: the adapter receives the product the caller named.
   it('passes the target product to the source', async () => {
-    // Scenario: the adapter receives the product the caller named.
     const { source, seed, service } = harness()
     source.setCapabilities('play_store', {
       operations: ['change_product'],
@@ -391,12 +391,12 @@ describe('SubscriptionService input validation', () => {
 })
 
 describe('SubscriptionService.refund: what the read-back must show', () => {
+  // Scenario: the purchase's own read-back decides, never the request.
   it.each([
     ['a refund instant', purchaseOf({ refundedAt: '2026-01-02T00:00:00.000Z' }), true],
     ['access that is gone', purchaseOf({ givesAccess: false }), true],
     ['no change', purchaseOf(), false]
   ])('of a purchase with %s is refunded: %s', async (_label, after, refunded) => {
-    // Scenario: the purchase's own read-back decides, never the request.
     const { source, seed, service } = harness()
     source.setCapabilities('play_store', { operations: ['refund'], managementReference: null })
     source.setOperationResult('refund', 'play_store', { outcome: 'accepted' }, () =>
@@ -408,8 +408,8 @@ describe('SubscriptionService.refund: what the read-back must show', () => {
     )
   })
 
+  // Scenario: access that was not there before cannot be shown to have been revoked.
   it('is not refunded when a purchase that never gave access still gives none', async () => {
-    // Scenario: access that was not there before cannot be shown to have been revoked.
     const { source, seed, service } = harness()
     source.setCapabilities('play_store', { operations: ['refund'], managementReference: null })
     source.setOperationResult('refund', 'play_store', { outcome: 'accepted' })
@@ -423,12 +423,12 @@ describe('SubscriptionService.refund: what the read-back must show', () => {
 })
 
 describe('SubscriptionService.extend: what the read-back must show', () => {
+  // Scenario: only a later end counts, by how much is the source's to say.
   it.each([
     ['later', '2026-02-02T00:00:00.000Z', 'extended'],
     ['the same', '2026-02-01T00:00:00.000Z', 'not_extended'],
     ['earlier', '2026-01-20T00:00:00.000Z', 'not_extended']
   ])('a current period ending %s is %s', async (_label, end, outcome) => {
-    // Scenario: only a later end counts, by how much is the source's to say.
     const { source, seed, service } = harness()
     source.setCapabilities('play_store', { operations: ['extend'], managementReference: null })
     source.setOperationResult('extend', 'play_store', { outcome: 'accepted' }, () =>

@@ -119,8 +119,8 @@ async function codeOf(call: Promise<unknown>): Promise<string | undefined> {
 const BLANK_TENANTS: ReadonlyArray<string | undefined> = [undefined, '', ' \t']
 
 describe('SubscriptionService.listPurchases', () => {
+  // Scenario: a purchase stored for one account; its own listing holds it and another account's listing is empty.
   it('lists the purchases of the account asked for and of no other', async () => {
-    // Scenario: a purchase stored for one account; its own listing holds it and another account's listing is empty.
     const purchases = new InMemoryPurchaseStore()
     await purchases.recordPurchases(ACCOUNT, [record('p1', 'acc-1')])
     const service = setup(purchases)
@@ -129,8 +129,8 @@ describe('SubscriptionService.listPurchases', () => {
     expect([own.purchases.map((one) => one.purchaseId), other.purchases]).toEqual([['p1'], []])
   })
 
+  // Scenario: three purchases and a page limit of two; the first page holds two and its cursor leads to the third.
   it('pages with the limit asked for, and a cursor resumes after the last of a page', async () => {
-    // Scenario: three purchases and a page limit of two; the first page holds two and its cursor leads to the third.
     const purchases = new InMemoryPurchaseStore()
     await purchases.recordPurchases(
       ACCOUNT,
@@ -146,14 +146,15 @@ describe('SubscriptionService.listPurchases', () => {
     ])
   })
 
+  // Scenario: no page request; the store is asked for the default page of twenty-five.
   it('answers a page of twenty-five when no limit is given', async () => {
-    // Scenario: no page request; the store is asked for the default page of twenty-five.
     const purchases = new InMemoryPurchaseStore()
     const spy = jest.spyOn(purchases, 'listPurchases')
     await setup(purchases).listPurchases(ACCOUNT)
     expect(spy).toHaveBeenCalledWith(ACCOUNT, { limit: 25, cursor: null })
   })
 
+  // Scenario: a page request with a bad limit or cursor; the call is refused before the store is asked.
   it.each([
     ['a zero limit', { limit: 0 }],
     ['a limit over a hundred', { limit: 101 }],
@@ -162,38 +163,37 @@ describe('SubscriptionService.listPurchases', () => {
     ['a cursor with a control character', { cursor: 'a\u0000b' }],
     ['a cursor over 2048 characters', { cursor: 'x'.repeat(2049) }]
   ])('refuses %s as invalid input before the store is asked', async (_name, page) => {
-    // Scenario: a page request with a bad limit or cursor; the call is refused before the store is asked.
     const purchases = new InMemoryPurchaseStore()
     const spy = jest.spyOn(purchases, 'listPurchases')
     const code = await codeOf(setup(purchases).listPurchases(ACCOUNT, page))
     expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
+  // Scenario: a bad limit; the error names the page as the refused parameter.
   it('names the page as the refused parameter', async () => {
-    // Scenario: a bad limit; the error names the page as the refused parameter.
     expect(
       await fieldOf(setup(new InMemoryPurchaseStore()).listPurchases(ACCOUNT, { limit: 0 }))
     ).toBe('page')
   })
 
+  // Scenario: an account with a blank id; the call is refused before the store is asked.
   it('refuses a blank account before the store is asked', async () => {
-    // Scenario: an account with a blank id; the call is refused before the store is asked.
     const purchases = new InMemoryPurchaseStore()
     const spy = jest.spyOn(purchases, 'listPurchases')
     const code = await codeOf(setup(purchases).listPurchases({ accountId: '  ' }))
     expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
+  // Scenario: the largest limit and the longest cursor; both reach the store unchanged.
   it('accepts the limit of a hundred and a cursor of 2048 characters', async () => {
-    // Scenario: the largest limit and the longest cursor; both reach the store unchanged.
     const purchases = new InMemoryPurchaseStore()
     const spy = jest.spyOn(purchases, 'listPurchases')
     await setup(purchases).listPurchases(ACCOUNT, { limit: 100, cursor: 'x'.repeat(2048) })
     expect(spy).toHaveBeenCalledWith(ACCOUNT, { limit: 100, cursor: 'x'.repeat(2048) })
   })
 
+  // Scenario: the host has no purchase store; listing answers that purchases are unavailable.
   it('answers that purchases are unavailable where the host has no purchase store', async () => {
-    // Scenario: the host has no purchase store; listing answers that purchases are unavailable.
     expect(await codeOf(setup(null).listPurchases(ACCOUNT))).toBe(
       SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
     )
@@ -233,15 +233,15 @@ describe('SubscriptionService.listPurchases', () => {
 })
 
 describe('SubscriptionService.startPurchase', () => {
+  // Scenario: the host has no purchase store; starting a purchase answers that purchases are unavailable.
   it('answers that purchases are unavailable where the host has no purchase store', async () => {
-    // Scenario: the host has no purchase store; starting a purchase answers that purchases are unavailable.
     const source = new StartingSource()
     const code = await codeOf(setup(null, source).startPurchase(ACCOUNT, 'pack'))
     expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE, 0])
   })
 
+  // Scenario: a start with a product and a return link; the source gets them with the account and its answer is returned.
   it('hands the source the account, the product and the return link, and returns its answer', async () => {
-    // Scenario: a start with a product and a return link; the source gets them with the account and its answer is returned.
     const source = new StartingSource()
     const start = await setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, 'pack', {
       returnUrl: 'https://app.example/back'
@@ -252,8 +252,8 @@ describe('SubscriptionService.startPurchase', () => {
     ])
   })
 
+  // Scenario: a source that cannot start a purchase; the answer is unavailable.
   it('says unavailable when the source cannot start a purchase', async () => {
-    // Scenario: a source that cannot start a purchase; the answer is unavailable.
     const start = await setup(
       new InMemoryPurchaseStore(),
       new FakeSubscriptionSource()
@@ -261,6 +261,7 @@ describe('SubscriptionService.startPurchase', () => {
     expect(start).toEqual({ kind: 'unavailable' })
   })
 
+  // Scenario: a start with a blank or too long product, or a bad return link; the call is refused before the source is asked.
   it.each([
     ['a blank product', '  ', undefined],
     ['a product over 255 characters', 'p'.repeat(256), undefined],
@@ -279,7 +280,6 @@ describe('SubscriptionService.startPurchase', () => {
       { returnUrl: `https://a.example/${'x'.repeat(2048)}` }
     ]
   ])('refuses %s as invalid input before the source is asked', async (_name, product, request) => {
-    // Scenario: a start with a blank or too long product, or a bad return link; the call is refused before the source is asked.
     const source = new StartingSource()
     const code = await codeOf(
       setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, product, request)
@@ -287,8 +287,8 @@ describe('SubscriptionService.startPurchase', () => {
     expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
+  // Scenario: a source that fails while starting; the error keeps the failure as its cause.
   it('keeps the failure of the source as the cause of the error', async () => {
-    // Scenario: a source that fails while starting; the error keeps the failure as its cause.
     const source = new StartingSource()
     const failure = new Error('down')
     source.answer = failure
@@ -298,14 +298,14 @@ describe('SubscriptionService.startPurchase', () => {
     expect(error instanceof SubscriptionError ? error.cause : undefined).toBe(failure)
   })
 
+  // Scenario: a blank product; the error names the purchase as the refused parameter.
   it('names the purchase as the refused parameter', async () => {
-    // Scenario: a blank product; the error names the purchase as the refused parameter.
     const service = setup(new InMemoryPurchaseStore())
     expect(await fieldOf(service.startPurchase(ACCOUNT, '  '))).toBe('purchase')
   })
 
+  // Scenario: an account with a blank id; the start is refused before the source is asked.
   it('refuses a blank account before the source is asked', async () => {
-    // Scenario: an account with a blank id; the start is refused before the source is asked.
     const source = new StartingSource()
     const code = await codeOf(
       setup(new InMemoryPurchaseStore(), source).startPurchase({ accountId: '  ' }, 'pack')
@@ -313,15 +313,15 @@ describe('SubscriptionService.startPurchase', () => {
     expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
+  // Scenario: a start with no request; the source gets an empty request.
   it('hands the source an empty request when none was given', async () => {
-    // Scenario: a start with no request; the source gets an empty request.
     const source = new StartingSource()
     await setup(new InMemoryPurchaseStore(), source).startPurchase(ACCOUNT, 'pack')
     expect(source.calls).toEqual([[ACCOUNT, 'pack', {}]])
   })
 
+  // Scenario: a source that fails, and one that throws a library error; the first is answered as source unavailable and the second passes on as it is.
   it('answers a failing source as source unavailable, and passes a library error on as it is', async () => {
-    // Scenario: a source that fails, and one that throws a library error; the first is answered as source unavailable and the second passes on as it is.
     const source = new StartingSource()
     const service = setup(new InMemoryPurchaseStore(), source)
     source.answer = new Error('down')

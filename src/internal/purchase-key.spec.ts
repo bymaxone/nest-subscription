@@ -71,11 +71,13 @@ describe('the purchase key bounds', () => {
     expect(isSourceName('a:b')).toBe(false)
   })
 
+  // Scenario: a name with no `:` separator and no control character joins into a key without ambiguity, so it is accepted.
   it('accepts a name with no colon and no control character', () => {
     expect(isSourceName('revenuecat')).toBe(true)
     expect(isSourceName('a b-c_d.e')).toBe(true)
   })
 
+  // Scenario: a control character (C0, DEL or C1) breaks a key a ledger stores as text, so a name carrying one is refused.
   it('refuses a colon and every control character in a name', () => {
     expect(isSourceName('a\u0000b')).toBe(false)
     expect(isSourceName('a\u001fb')).toBe(false)

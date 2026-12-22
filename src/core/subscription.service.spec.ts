@@ -136,9 +136,9 @@ function setup(extra: SetupOptions = {}): {
 }
 
 describe('SubscriptionService reads', () => {
+  // Scenario: a held entitlement with no end is stored; the clock then returns an invalid date.
+  // The service cannot tell the entitlement is current, so it is not held.
   it('answers false for an entitlement when the clock gives an unreadable instant', async () => {
-    // Scenario: a held entitlement with no end is stored; the clock then returns an invalid date.
-    // The service cannot tell the entitlement is current, so it is not held.
     const { source, clock, service } = setup()
     const held = snapshotOf(ACCOUNT, true)
     source.setAccount(ACCOUNT, {
@@ -151,9 +151,9 @@ describe('SubscriptionService reads', () => {
     expect(await service.hasEntitlement(ACCOUNT, 'pro')).toBe(false)
   })
 
+  // Scenario: a stored snapshot is never trusted as current under an unreadable clock, so the
+  // read starts the refresh it would start for a stale one.
   it('starts a background refresh when the clock gives an unreadable instant', async () => {
-    // Scenario: a stored snapshot is never trusted as current under an unreadable clock, so the
-    // read starts the refresh it would start for a stale one.
     const { source, clock, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await service.refresh(ACCOUNT)
@@ -163,9 +163,9 @@ describe('SubscriptionService reads', () => {
     expect(source.totalReads).toBe(reads + 1)
   })
 
+  // Scenario: a snapshot stored a minute ago; the read returns it, one minute old, with no read
+  // of the source.
   it('answers a snapshot from the store and carries its age, without calling the source', async () => {
-    // Scenario: a snapshot stored a minute ago; the read returns it, one minute old, with no read
-    // of the source.
     const { source, clock, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await service.refresh(ACCOUNT)
@@ -177,9 +177,9 @@ describe('SubscriptionService reads', () => {
     expect(source.totalReads).toBe(readsAfterRefresh)
   })
 
+  // Scenario: the next source read is held and never released; both reads still resolve, and
+  // the source is not called at all.
   it('answers both reads while a source read is held and never waits for it', async () => {
-    // Scenario: the next source read is held and never released; both reads still resolve, and
-    // the source is not called at all.
     const { source, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await service.refresh(ACCOUNT)
@@ -190,8 +190,8 @@ describe('SubscriptionService reads', () => {
     expect(source.totalReads).toBe(reads)
   })
 
+  // Scenario: an account no refresh has stored; the source is not asked.
   it('answers an account with nothing stored as an empty snapshot and false, not an error', async () => {
-    // Scenario: an account no refresh has stored; the source is not asked.
     const { source, service } = setup()
     const snapshot = await service.getSnapshot(ACCOUNT)
     expect(snapshot).toMatchObject({
@@ -207,20 +207,20 @@ describe('SubscriptionService reads', () => {
     expect(source.totalReads).toBe(0)
   })
 
+  // Scenario: a multi-tenant host asks about an unknown account.
   it('carries the tenant on the empty snapshot of an account that has one', async () => {
-    // Scenario: a multi-tenant host asks about an unknown account.
     const { service } = setup({ multiTenant: true })
     const snapshot = await service.getSnapshot({ tenantId: 't1', accountId: 'acc-1' })
     expect(snapshot.tenantId).toBe('t1')
   })
 
+  // Scenario: the entitlement is active exactly when the subscription's access flag is.
   it.each([
     [true, true],
     [false, false]
   ])(
     'answers an entitlement from the active flag the source gave (access flag %s gives %s)',
     async (givesAccess, expected) => {
-      // Scenario: the entitlement is active exactly when the subscription's access flag is.
       const { source, service } = setup()
       source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, givesAccess))
       await service.refresh(ACCOUNT)
@@ -228,6 +228,7 @@ describe('SubscriptionService reads', () => {
     }
   )
 
+  // Scenario: the active flag is true; only the until instant against the injected now differs.
   it.each([
     ['null, a lifetime grant', null, true],
     ['an instant after now', '2026-01-01T00:00:01.000Z', true],
@@ -236,7 +237,6 @@ describe('SubscriptionService reads', () => {
   ])(
     'answers an active entitlement whose until is %s with %s on the injected clock',
     async (_name, until, expected) => {
-      // Scenario: the active flag is true; only the until instant against the injected now differs.
       const { store, service } = setup()
       const entitlement = {
         name: 'pro',
@@ -255,8 +255,8 @@ describe('SubscriptionService reads', () => {
     }
   )
 
+  // Scenario: until is ten seconds ahead; the answer flips when the clock reaches it.
   it('moves from true to false as the injected clock passes the until instant', async () => {
-    // Scenario: until is ten seconds ahead; the answer flips when the clock reaches it.
     const { store, clock, service } = setup()
     const entitlement = {
       name: 'pro',
@@ -277,8 +277,8 @@ describe('SubscriptionService reads', () => {
     await expect(service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(false)
   })
 
+  // Scenario: a host store holds an entitlement whose until is not an instant.
   it('answers false, and does not reject, for an active entitlement whose until cannot be read', async () => {
-    // Scenario: a host store holds an entitlement whose until is not an instant.
     const { store, service } = setup()
     const entitlement = {
       name: 'pro',
@@ -296,16 +296,16 @@ describe('SubscriptionService reads', () => {
     await expect(service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(false)
   })
 
+  // Scenario: the account has `pro` and is asked about `team`.
   it('answers false for an entitlement the account does not have', async () => {
-    // Scenario: the account has `pro` and is asked about `team`.
     const { source, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await service.refresh(ACCOUNT)
     await expect(service.hasEntitlement(ACCOUNT, 'team')).resolves.toBe(false)
   })
 
+  // Scenario: refresh reads the source once, stores the result and returns it.
   it('refreshes through the refresher and returns what is stored, aged and frozen', async () => {
-    // Scenario: refresh reads the source once, stores the result and returns it.
     const { source, store, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     const refreshed = await service.refresh(ACCOUNT)
@@ -316,8 +316,8 @@ describe('SubscriptionService reads', () => {
     expect({ ...refreshed, ageMs: undefined }).toEqual({ ...stored, ageMs: undefined })
   })
 
+  // Scenario: a hundred refreshes of one account while the first read is held.
   it('collapses a hundred concurrent on-demand refreshes into one source call', async () => {
-    // Scenario: a hundred refreshes of one account while the first read is held.
     const { source, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     const release = source.delayNextRead()
@@ -328,8 +328,8 @@ describe('SubscriptionService reads', () => {
     expect(source.readCount(ACCOUNT)).toBe(1)
   })
 
+  // Scenario: the source cannot be read; the store keeps what it had.
   it('surfaces a source failure on refresh as the source-unavailable code', async () => {
-    // Scenario: the source cannot be read; the store keeps what it had.
     const { source, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await service.refresh(ACCOUNT)
@@ -340,8 +340,8 @@ describe('SubscriptionService reads', () => {
     await expect(service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(true)
   })
 
+  // Scenario: the caller tries to change the result in place; the next read is unchanged.
   it('returns snapshots a caller cannot use to change what is stored', async () => {
-    // Scenario: the caller tries to change the result in place; the next read is unchanged.
     const { source, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await service.refresh(ACCOUNT)
@@ -354,8 +354,8 @@ describe('SubscriptionService reads', () => {
     expect((await service.getSnapshot(ACCOUNT)).accountId).toBe('acc-1')
   })
 
+  // Scenario: acc-1 exists under tenant one only; tenant two reads an empty snapshot.
   it('never returns the data of another tenant for the same account identifier', async () => {
-    // Scenario: acc-1 exists under tenant one only; tenant two reads an empty snapshot.
     const { source, service } = setup({ multiTenant: true })
     const one: AccountReference = { tenantId: 'one', accountId: 'acc-1' }
     const two: AccountReference = { tenantId: 'two', accountId: 'acc-1' }
@@ -366,8 +366,8 @@ describe('SubscriptionService reads', () => {
     expect((await service.getSnapshot(two)).sourceCustomer).toBeNull()
   })
 
+  // Scenario: ("a:b", "c") is stored; ("a", "b:c") reads nothing.
   it('never returns the data of another account when identifiers hold the key delimiter', async () => {
-    // Scenario: ("a:b", "c") is stored; ("a", "b:c") reads nothing.
     const { source, service } = setup({ multiTenant: true })
     const stored: AccountReference = { tenantId: 'a:b', accountId: 'c' }
     const other: AccountReference = { tenantId: 'a', accountId: 'b:c' }
@@ -377,10 +377,10 @@ describe('SubscriptionService reads', () => {
     await expect(service.hasEntitlement(other, 'pro')).resolves.toBe(false)
   })
 
+  // Scenario: the host serves several tenants and the caller passes none.
   it.each(['getSnapshot', 'refresh'] as const)(
     'refuses %s without a tenant in a multi-tenant configuration, before touching the source',
     async (method) => {
-      // Scenario: the host serves several tenants and the caller passes none.
       const { source, service } = setup({ multiTenant: true })
       const error = await service[method]({ accountId: 'acc-1' }).catch((e: unknown) => e)
       expect(error).toBeInstanceOf(SubscriptionError)
@@ -389,8 +389,8 @@ describe('SubscriptionService reads', () => {
     }
   )
 
+  // Scenario: no tenant and a blank tenant are both a missing tenant.
   it('refuses hasEntitlement without a tenant, and a blank tenant, in a multi-tenant configuration', async () => {
-    // Scenario: no tenant and a blank tenant are both a missing tenant.
     const { service } = setup({ multiTenant: true })
     for (const tenantId of [undefined, '', '  ']) {
       const error = await service
@@ -400,16 +400,16 @@ describe('SubscriptionService reads', () => {
     }
   })
 
+  // Scenario: the default configuration serves one tenant and needs none.
   it('accepts a missing tenant when the host is not multi-tenant', async () => {
-    // Scenario: the default configuration serves one tenant and needs none.
     const { service } = setup()
     await expect(service.getSnapshot({ accountId: 'acc-1' })).resolves.toMatchObject({
       accountId: 'acc-1'
     })
   })
 
+  // Scenario: a blank identifier never reaches the store or the source.
   it('refuses a blank account identifier as invalid input', async () => {
-    // Scenario: a blank identifier never reaches the store or the source.
     const { source, service } = setup()
     const error = await service.getSnapshot({ accountId: ' ' }).catch((e: unknown) => e)
     expect((error as SubscriptionError).code).toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
@@ -428,8 +428,8 @@ function nextTurn(): Promise<void> {
 }
 
 describe('SubscriptionService refresh as the admin actions call it', () => {
+  // Scenario: a first read is stored; a second one the store already holds a newer state for.
   it('says whether the store took the snapshot just read', async () => {
-    // Scenario: a first read is stored; a second one the store already holds a newer state for.
     const { source, store, service } = setup()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await expect(service[REFRESH_REPORTING](ACCOUNT)).resolves.toMatchObject({
@@ -446,8 +446,8 @@ describe('SubscriptionService refresh as the admin actions call it', () => {
 })
 
 describe('SubscriptionService reconcile', () => {
+  // Scenario: two accounts a day and a half old; the service's reconcile refreshes both.
   it('refreshes the stale accounts through the reconciler and returns its result', async () => {
-    // Scenario: two accounts a day and a half old; the service's reconcile refreshes both.
     const { source, store, clock, service } = setup()
     for (const n of [1, 2]) {
       const reference = { accountId: `acc-${n}` }
@@ -459,16 +459,16 @@ describe('SubscriptionService reconcile', () => {
     expect(source.totalReads).toBe(2)
   })
 
+  // Scenario: a batch of zero.
   it('refuses an option out of range as invalid input', async () => {
-    // Scenario: a batch of zero.
     const { service } = setup()
     await expect(service.reconcile({ batchSize: 0 })).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
     })
   })
 
+  // Scenario: nothing stored, nothing to do.
   it('runs with its defaults when called with no argument', async () => {
-    // Scenario: nothing stored, nothing to do.
     const { service } = setup()
     await expect(service.reconcile()).resolves.toEqual({
       refreshed: 0,
@@ -498,9 +498,9 @@ describe('SubscriptionService background refresh', () => {
     return built
   }
 
+  // Scenario: a snapshot a day and a millisecond old, with the source read held; the read
+  // returns the old data while the refresh is still running, and the refresh then lands.
   it('returns the stored snapshot at once and starts one background refresh for a stale snapshot', async () => {
-    // Scenario: a snapshot a day and a millisecond old, with the source read held; the read
-    // returns the old data while the refresh is still running, and the refresh then lands.
     const { source, service } = await aged(DAY + 1)
     const reads = source.readCount(ACCOUNT)
     const release = source.delayNextRead()
@@ -513,9 +513,9 @@ describe('SubscriptionService background refresh', () => {
     expect((await service.getSnapshot(ACCOUNT)).ageMs).toBe(0)
   })
 
+  // Scenario: the boundary; a snapshot as old as the maximum age is still fresh, one
+  // millisecond older is stale.
   it('does not start a refresh for a snapshot exactly as old as the limit', async () => {
-    // Scenario: the boundary; a snapshot as old as the maximum age is still fresh, one
-    // millisecond older is stale.
     const { source, clock, service } = await aged(DAY)
     const reads = source.totalReads
     await service.getSnapshot(ACCOUNT)
@@ -527,8 +527,8 @@ describe('SubscriptionService background refresh', () => {
     expect(source.totalReads).toBe(reads + 1)
   })
 
+  // Scenario: neither read leaves the store.
   it('starts no refresh for a fresh snapshot or for an account with nothing stored', async () => {
-    // Scenario: neither read leaves the store.
     const { source, service } = await aged(1000)
     const reads = source.totalReads
     await service.getSnapshot(ACCOUNT)
@@ -538,8 +538,8 @@ describe('SubscriptionService background refresh', () => {
     expect(source.totalReads).toBe(reads)
   })
 
+  // Scenario: fifty reads, mixed between the two read methods, while the first refresh is held.
   it('starts one source call for many reads of one stale account while the refresh is in flight', async () => {
-    // Scenario: fifty reads, mixed between the two read methods, while the first refresh is held.
     const { source, service } = await aged(DAY + 1)
     const reads = source.readCount(ACCOUNT)
     const release = source.delayNextRead()
@@ -554,9 +554,9 @@ describe('SubscriptionService background refresh', () => {
     expect(source.readCount(ACCOUNT)).toBe(reads + 1)
   })
 
+  // Scenario: the background read fails; the read is already answered, nothing is unhandled and
+  // the stored snapshot is untouched.
   it('does not reject the read, leave a rejection unhandled or change the result when the refresh fails', async () => {
-    // Scenario: the background read fails; the read is already answered, nothing is unhandled and
-    // the stored snapshot is untouched.
     const { source, service } = await aged(DAY + 1)
     source.failNextRead(new Error('upstream down for acc-1'))
     await expect(service.getSnapshot(ACCOUNT)).resolves.toMatchObject({ ageMs: DAY + 1 })
@@ -565,8 +565,8 @@ describe('SubscriptionService background refresh', () => {
     expect((await service.getSnapshot(ACCOUNT)).ageMs).toBe(DAY + 1)
   })
 
+  // Scenario: the background failure is a source failure on account acc-1.
   it('logs the failure by its error code only and never names the account', async () => {
-    // Scenario: the background failure is a source failure on account acc-1.
     const { source, service } = await aged(DAY + 1)
     source.failNextRead(new Error('upstream down for acc-1'))
     await service.getSnapshot(ACCOUNT)
@@ -577,8 +577,8 @@ describe('SubscriptionService background refresh', () => {
     expect(message).not.toContain('acc-1')
   })
 
+  // Scenario: an observer with the hook is configured; it receives the code and nothing else.
   it('tells the observer the error code of a failed background refresh', async () => {
-    // Scenario: an observer with the hook is configured; it receives the code and nothing else.
     const onBackgroundRefreshFailure = jest.fn()
     const { source, service } = await aged(DAY + 1, { observer: { onBackgroundRefreshFailure } })
     source.failNextRead(new Error('down'))
@@ -590,8 +590,8 @@ describe('SubscriptionService background refresh', () => {
     })
   })
 
+  // Scenario: the refresher rejects with a plain error, as a failing store would.
   it('reports a failure that is not a library error with no code and without its text', async () => {
-    // Scenario: the refresher rejects with a plain error, as a failing store would.
     const onBackgroundRefreshFailure = jest.fn()
     const { refresher, service } = await aged(DAY + 1, { observer: { onBackgroundRefreshFailure } })
     jest.spyOn(refresher, 'refresh').mockRejectedValue(new Error('store down'))
@@ -603,8 +603,8 @@ describe('SubscriptionService background refresh', () => {
     expect(message).not.toContain('store down')
   })
 
+  // Scenario: the hook throws while the failure is reported.
   it('does not let an observer that throws reject the read or leave a rejection unhandled', async () => {
-    // Scenario: the hook throws while the failure is reported.
     const throwing = await aged(DAY + 1, {
       observer: {
         onBackgroundRefreshFailure: () => {
@@ -619,8 +619,8 @@ describe('SubscriptionService background refresh', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: an asynchronous hook rejects; the read was answered, and nothing escapes.
   it('does not leave a rejection unhandled when the observer hook returns a rejected promise', async () => {
-    // Scenario: an asynchronous hook rejects; the read was answered, and nothing escapes.
     const hook = jest.fn(() => Promise.reject(new Error('async observer broke')))
     const { source, service } = await aged(DAY + 1, {
       observer: { onBackgroundRefreshFailure: hook }
@@ -633,8 +633,8 @@ describe('SubscriptionService background refresh', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the hook returns a promise nobody resolves; the read still resolves at once.
   it('does not wait for an observer hook that never settles', async () => {
-    // Scenario: the hook returns a promise nobody resolves; the read still resolves at once.
     const hook = jest.fn(() => new Promise<void>(() => undefined))
     const { source, service } = await aged(DAY + 1, {
       observer: { onBackgroundRefreshFailure: hook }
@@ -645,8 +645,8 @@ describe('SubscriptionService background refresh', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: an observer object that handles nothing.
   it('reports to the log alone when the observer has no hook', async () => {
-    // Scenario: an observer object that handles nothing.
     const { source, service } = await aged(DAY + 1, { observer: {} })
     source.failNextRead(new Error('down'))
     await service.getSnapshot(ACCOUNT)
@@ -654,9 +654,9 @@ describe('SubscriptionService background refresh', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the refresher returns a rejected promise; the service has handled it by the time
+  // the read returns, so nothing is left for the runtime to report.
   it('attaches a rejection handler to the refresh it starts', async () => {
-    // Scenario: the refresher returns a rejected promise; the service has handled it by the time
-    // the read returns, so nothing is left for the runtime to report.
     const { refresher, service } = await aged(DAY + 1)
     const failed = Promise.reject(new Error('refresh failed'))
     const attach = jest.spyOn(failed, 'catch')
@@ -668,8 +668,8 @@ describe('SubscriptionService background refresh', () => {
     expect(warn).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the refresher never settles; the read still resolves.
   it('does not delay the read for the refresh, whatever the refresh does', async () => {
-    // Scenario: the refresher never settles; the read still resolves.
     const { refresher, service } = await aged(DAY + 1)
     jest.spyOn(refresher, 'refresh').mockReturnValue(new Promise(() => undefined))
     await expect(service.getSnapshot(ACCOUNT)).resolves.toMatchObject({ ageMs: DAY + 1 })
@@ -707,8 +707,8 @@ describe('SubscriptionService with a cache', () => {
     return jest.spyOn(built.store, 'getSnapshot')
   }
 
+  // Scenario: the first read fills the cache; the second is answered from it.
   it('answers a second read of one account without reaching the store', async () => {
-    // Scenario: the first read fills the cache; the second is answered from it.
     const cache = hostCache()
     const built = setup({ cache })
     built.source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
@@ -720,8 +720,8 @@ describe('SubscriptionService with a cache', () => {
     expect(cache.sets).toBe(1)
   })
 
+  // Scenario: a cached snapshot with the entitlement, then a refresh that removes it.
   it('shows a change on the next read after a refresh, not the cached value', async () => {
-    // Scenario: a cached snapshot with the entitlement, then a refresh that removes it.
     const built = setup({ cache: hostCache() })
     built.source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await built.service.refresh(ACCOUNT)
@@ -735,8 +735,8 @@ describe('SubscriptionService with a cache', () => {
     await expect(built.service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(false)
   })
 
+  // Scenario: the cache holds a stale snapshot; the background refresh lands and empties it.
   it('shows the result of a background refresh on the next read', async () => {
-    // Scenario: the cache holds a stale snapshot; the background refresh lands and empties it.
     const built = setup({ cache: hostCache(), maxSnapshotAgeMs: 1000 })
     built.source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await built.service.refresh(ACCOUNT)
@@ -747,8 +747,8 @@ describe('SubscriptionService with a cache', () => {
     expect((await built.service.getSnapshot(ACCOUNT)).ageMs).toBe(0)
   })
 
+  // Scenario: the host cache rejects get, set and delete.
   it('answers reads and refreshes when every call to the host cache fails', async () => {
-    // Scenario: the host cache rejects get, set and delete.
     const failing: SubscriptionCache = {
       get: () => Promise.reject(new Error('down')),
       set: () => Promise.reject(new Error('down')),
@@ -761,8 +761,8 @@ describe('SubscriptionService with a cache', () => {
     await expect(built.service.getSnapshot(ACCOUNT)).resolves.toBeDefined()
   })
 
+  // Scenario: with no cache the read goes to the store every time and no cache object exists.
   it('reaches the store on every read when no cache was configured', async () => {
-    // Scenario: with no cache the read goes to the store every time and no cache object exists.
     const built = setup()
     built.source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, true))
     await built.service.refresh(ACCOUNT)

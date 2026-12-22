@@ -1,12 +1,1 @@
-{
-  "files": {
-    "src/core/subscription.service.management.spec.ts": 16,
-    "src/core/subscription.service.operations.spec.ts": 20,
-    "src/core/subscription.service.purchases.spec.ts": 17,
-    "src/core/subscription.service.purge.spec.ts": 2,
-    "src/core/subscription.service.spec.ts": 44,
-    "src/core/subscription.service.untrusted.spec.ts": 6,
-    "src/internal/purchase-key.spec.ts": 2,
-    "test/e2e/read-and-refresh.e2e-spec.ts": 25
-  }
-}
+{ "files": {} }
