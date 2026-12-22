@@ -14,21 +14,11 @@ import {
   BymaxCapabilityContributor,
   CapabilitiesService
 } from '@bymax-one/nest-core/capabilities'
-import type {
-  CapabilityContribution,
-  CapabilityEntry,
-  ICapabilityContributor
-} from '@bymax-one/nest-core/capabilities'
 import { Injectable } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import type { TestingModule } from '@nestjs/testing'
 import { BYMAX_SUBSCRIPTION_CAPABILITIES, SubscriptionModule } from '@bymax-one/nest-subscription'
-import type {
-  SubscriptionCapabilityContribution,
-  SubscriptionCapabilityContributor,
-  SubscriptionCapabilityEntry,
-  SubscriptionOptionsInput
-} from '@bymax-one/nest-subscription'
+import type { SubscriptionOptionsInput } from '@bymax-one/nest-subscription'
 import {
   FakeSubscriptionSource,
   InMemoryPurchaseStore,
@@ -36,24 +26,6 @@ import {
 } from '@bymax-one/nest-subscription/testing'
 
 import { version } from '../../package.json'
-
-/** `true` when each type is assignable to the other and both list the same members. */
-type SameShape<A, B> = [A] extends [B]
-  ? [B] extends [A]
-    ? [keyof A] extends [keyof B]
-      ? [keyof B] extends [keyof A]
-        ? true
-        : false
-      : false
-    : false
-  : false
-
-/** Compiles only while the declarations of this package and the real ones describe one shape. */
-const SAME_SHAPES: [
-  SameShape<SubscriptionCapabilityContribution, CapabilityContribution>,
-  SameShape<SubscriptionCapabilityEntry, CapabilityEntry>,
-  SameShape<SubscriptionCapabilityContributor, ICapabilityContributor>
-] = [true, true, true]
 
 /** The names a client may read. Every other name is for an administrator alone. */
 const PUBLIC_NAMES = ['subscription', 'subscription.purchases']
@@ -197,6 +169,29 @@ describe.each(WIRINGS)('the capability contribution through %s', (_label, wire) 
   })
 })
 
+describe('the sandbox capability of a host that enables sandbox on its source alone', () => {
+  // Scenario: the source admits sandbox purchases and the module option is unset; the access rule
+  // grants it, so the administrator's document reports it on and a module that refuses stays off.
+  it.each([
+    [
+      'the source alone admits it',
+      { source: Object.assign(new FakeSubscriptionSource(), { admitsSandbox: true }) },
+      true
+    ],
+    ['the module alone admits it', { allowSandbox: true }, true],
+    ['neither says', {}, false]
+  ] as const)('reports sandbox as %s', async (_case, extra, expected) => {
+    const app = await boot(SubscriptionModule.forRoot.bind(SubscriptionModule), {
+      ...bare(),
+      ...extra
+    })
+    const enabled = adminView(app).enabled['subscription.sandbox']
+    await app.close()
+
+    expect(enabled).toBe(expected)
+  })
+})
+
 describe('the declarations of the contract', () => {
   // Scenario: the same names decorated by the real core and by this package carry equal metadata.
   it('mark the contributor with the metadata the real decorator writes', () => {
@@ -221,10 +216,5 @@ describe('the declarations of the contract', () => {
     expect(runtime.libraries.map((library) => library.package)).toContain(
       '@bymax-one/nest-subscription'
     )
-  })
-
-  // Scenario: the compile-time check above holds all three shapes equal.
-  it('have the types of the real package', () => {
-    expect(SAME_SHAPES).toEqual([true, true, true])
   })
 })

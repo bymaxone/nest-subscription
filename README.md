@@ -456,16 +456,16 @@ A host that runs `@bymax-one/nest-core` with its capabilities on learns what thi
 
 `BYMAX_SUBSCRIPTION_CAPABILITIES` is the closed, frozen list of names, exported from the root. The first segment, `subscription`, belongs to this package. The package imports nothing from `@bymax-one/nest-core` at run time, so the optional peer stays optional. Contributions reach a host only on `@bymax-one/nest-core` 1.8.2 or newer.
 
-| Name                          | Meaning                                             | Enabled when                         | Public |
-| ----------------------------- | --------------------------------------------------- | ------------------------------------ | ------ |
-| `subscription`                | The package is registered and reading subscriptions | always                               | yes    |
-| `subscription.purchases`      | One-time purchases can be read and started          | a `purchaseStore` is set             | yes    |
-| `subscription.webhook`        | The package serves the webhook route                | `webhookController` is `true`        | no     |
-| `subscription.deliveryLog`    | Webhook deliveries are recorded                     | a `deliveryLog` is set               | no     |
-| `subscription.cache`          | Snapshots are cached                                | a `cache` is set                     | no     |
-| `subscription.lastKnownState` | A failed read falls back to the last known state    | `failPolicy` is `'last_known_state'` | no     |
-| `subscription.sandbox`        | Sandbox purchases are accepted                      | `allowSandbox` is `true`             | no     |
-| `subscription.multiTenant`    | Accounts are separated by tenant                    | `multiTenant` is `true`              | no     |
+| Name                          | Meaning                                             | Enabled when                                                                                 | Public |
+| ----------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------ |
+| `subscription`                | The package is registered and reading subscriptions | always                                                                                       | yes    |
+| `subscription.purchases`      | One-time purchases can be read and started          | a `purchaseStore` is set                                                                     | yes    |
+| `subscription.webhook`        | The package serves the webhook route                | `webhookController` is `true`                                                                | no     |
+| `subscription.deliveryLog`    | Webhook deliveries are recorded                     | a `deliveryLog` is set                                                                       | no     |
+| `subscription.cache`          | Snapshots are cached                                | a `cache` is set                                                                             | no     |
+| `subscription.lastKnownState` | A failed read falls back to the last known state    | `failPolicy` is `'last_known_state'`                                                         | no     |
+| `subscription.sandbox`        | Sandbox purchases are accepted                      | sandbox access is on (`allowSandbox`, or what the source declares when the module sets none) | no     |
+| `subscription.multiTenant`    | Accounts are separated by tenant                    | `multiTenant` is `true`                                                                      | no     |
 
 A hidden name reaches an administrator and never a client: it describes how the package is configured, and a name that revealed a weakened or missing control would help an attacker. A hidden entry carries no `isPublic` flag at all.
 

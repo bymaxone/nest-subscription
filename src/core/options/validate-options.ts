@@ -132,12 +132,21 @@ function admittedBySource(options: Candidate): unknown {
 }
 
 /**
- * Sandbox access in production needs the second, separate confirming option (SEC07). The access
- * is the module's `allowSandbox`, or, when the module sets none, what the source admits.
+ * Whether sandbox purchases grant access: the module's `allowSandbox`, or, when the module sets
+ * none, what the source admits, and off when neither says. The resolved options, the production
+ * rule below and every reader of the resolved option take their answer from here.
+ *
+ * @param options The options as the host passed them.
+ * @returns `true` when sandbox access is on.
  */
+export function isSandboxAdmitted(options: object): boolean {
+  return (read(options, 'allowSandbox') ?? admittedBySource(options)) === true
+}
+
+/** Sandbox access in production needs the second, separate confirming option (SEC07). */
 const sandboxRule: Rule = (options) => {
   const refused =
-    (read(options, 'allowSandbox') ?? admittedBySource(options)) === true &&
+    isSandboxAdmitted(options) &&
     read(options, 'isProduction') === true &&
     read(options, 'confirmSandboxInProduction') !== true
   return refused ? 'confirmSandboxInProduction' : undefined

@@ -32,6 +32,8 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 - The optional `@bymax-one/nest-core` peer floor rises to `^1.8.2`.
 - **Apply to a derived backend:** a host that installs `@bymax-one/nest-core` and stays on 1.8.0 or 1.8.1 moves to 1.8.2 or newer; a host without it needs nothing.
+- Sandbox access is decided once, from the module's `allowSandbox` and, when the module sets none, from what the source declares it admits (`admitsSandbox`). The resolved option, the purchase read and the administrator's configuration now report that one answer; a host that enabled sandbox on its source alone had them report it off while the boot rule treated it as on.
+- **Apply to a derived backend:** a host that sets sandbox on its source alone now admits sandbox purchases in the purchase read, as the boot rule always assumed; set `allowSandbox` to `false` on the source to keep them out.
 - A page size above the largest page is refused with `SUBSCRIPTION_INVALID_INPUT` whose `details` name the `field` and the ceiling `max`; `SubscriptionErrorDetails.field` is now a `string` and gains `max`. `SUBSCRIPTION_STORE_UNAVAILABLE` now reads "The subscription store or the delivery log could not be read."
 - **Apply to a derived backend:** an identifier that holds a lone surrogate is now refused where it was accepted. If your backend can receive one, handle `SUBSCRIPTION_INVALID_INPUT` there; nothing else moves.
 
