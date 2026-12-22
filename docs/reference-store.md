@@ -55,6 +55,61 @@ CREATE INDEX subscription_processed_event_received_at
 - `source_updated_at` is the instant the source says the state is as of (the caller passes the fetch instant when the source says none). It orders writes. `fetched_at` is the snapshot's own fetch instant and drives the stale listing.
 - The partial index serves "keys that still have changes" without scanning every snapshot; the other two indexes serve the stale listing and the retention delete.
 
+## Moving the rows of a blank tenant
+
+A single-tenant host whose accounts reached the library with an empty or blank `tenantId` holds those accounts under a key that names that tenant (`t0::a5:acc-1` for an empty one), next to or instead of the key of an account with no tenant (`a5:acc-1`). The library now reads and writes such an account under the key with no tenant, in every method that takes an account, as the webhook always did. A caller no longer reads a row under the old key, and its own refresh writes the key with no tenant; only reconciliation still refreshes the old row, under its own key. The snapshot that row holds carries the tenant, which the library does not accept for an account with none. Move these rows once, with the host stopped between the old version and the new:
+
+1. Drain the changes still pending: run `reconcile` until its result has `pendingCursor: null`. A change that is pending on a row about to be deleted is lost with it, and the statements below delete every blank-tenant row but one per account, so this step covers all of them.
+2. Run the statements below in one transaction. They are the ones measured on PostgreSQL 17 for this guide; they are not part of the fixture, which does not know about them.
+
+```sql
+BEGIN;
+
+CREATE TEMP TABLE blank_tenant_rows ON COMMIT DROP AS
+  SELECT old_key, new_key,
+         EXISTS (SELECT 1 FROM subscription_snapshot p WHERE p.key = new_key) AS has_plain,
+         row_number() OVER (
+           PARTITION BY new_key
+           ORDER BY source_updated_at DESC, fetched_at DESC, old_key DESC
+         ) AS place
+  FROM (
+    SELECT key AS old_key, source_updated_at, fetched_at,
+           substr(key, 4 + length((regexp_match(key, '^t([0-9]+):'))[1])
+                         + (regexp_match(key, '^t([0-9]+):'))[1]::int) AS new_key
+    FROM subscription_snapshot
+    WHERE key ~ '^t[0-9]+:'
+      AND btrim(snapshot ->> 'tenantId', E' \t\n\v\f\r') = ''
+  ) AS blank;
+
+-- An account that has the plain row keeps it; among several blank-tenant rows and no plain row,
+-- the newest one is kept.
+DELETE FROM subscription_snapshot s USING blank_tenant_rows b
+  WHERE s.key = b.old_key AND (b.has_plain OR b.place > 1);
+
+-- The one blank-tenant row left moves to the plain key and loses its tenant.
+UPDATE subscription_snapshot s
+  SET key = b.new_key, snapshot = s.snapshot - 'tenantId'
+  FROM blank_tenant_rows b
+  WHERE s.key = b.old_key;
+
+COMMIT;
+```
+
+- Which row is kept: the account's plain row when it has one; otherwise, of its blank-tenant rows (`''` and `' '` are two tenants to the old version), the one with the newest `source_updated_at`, then the newest `fetched_at`, then the greatest key. The others are deleted before the `UPDATE`, because two rows moving to one key would break the primary key and roll the whole transaction back.
+- The key of a tenant is `t<length>:<tenant>:` followed by the account's field, so the new key is what follows the tenant field: the statement reads the length from the key and drops that many characters. It finds a whitespace tenant as well as an empty one, because it selects on the tenant in the snapshot, not on `t0:`.
+- The `btrim` set is the ASCII whitespace. The library trims with JavaScript's `trim()`, which also removes spaces such as U+00A0 and U+2003: list the tenants you hold with `SELECT DISTINCT snapshot ->> 'tenantId' FROM subscription_snapshot WHERE key ~ '^t[0-9]+:'` and add any whose `trim()` is empty. A named tenant is never trimmed and is not touched.
+- If your table has a tenant column of its own, set it to `NULL` in the `UPDATE` as well: the library compares the snapshot's tenant with the account's, and a row that still names the tenant is not accepted for an account with none.
+
+Measured on the in-memory store with a change hook, for an account that only had the blank-tenant row and whose source state did not change:
+
+| What was done                                         | First refresh                | After one source change                         |
+| ----------------------------------------------------- | ---------------------------- | ----------------------------------------------- |
+| Row moved and the tenant removed from the snapshot    | 0 changes delivered          | 1 delivery                                      |
+| Only the key moved, the snapshot still has the tenant | 1 change delivered, repeated | 1 delivery                                      |
+| Nothing moved                                         | 1 change delivered, repeated | 1 delivery under each key while both rows exist |
+
+For an account with both rows, deleting the blank-tenant one leaves one delivery per source change; keeping it delivers each change twice, once per key, until the rows are removed.
+
 ## What the library relies on, and what provides it
 
 Every method may be called concurrently, including for one key and from several instances of the host. Every statement runs in PostgreSQL's default isolation level, `READ COMMITTED`, alone, with no explicit transaction. Each guarantee below holds because of the form of the statement, not because of a stronger isolation level.

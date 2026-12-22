@@ -29,7 +29,6 @@ import {
   isStale,
   toSnapshotView,
   type AgedSnapshot,
-  hasTenant,
   isSnapshotFor
 } from '@bymax-one/nest-subscription/internal'
 import {
@@ -39,6 +38,7 @@ import {
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
+import { withNamedTenant } from './account-tenant'
 import { SnapshotCache } from './cache/snapshot-cache'
 import { entitlementHeld } from './entitlement-held'
 import { logEvent } from './logging/subscription-logger'
@@ -58,7 +58,6 @@ import { resume } from './management/resume'
 import { stopRenewal } from './management/stop-renewal'
 import { ObserverBridge } from './observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from './options/subscription-options.types'
-import { withNamedTenant } from './purchases/purchase-account'
 import { checkPage, checkStart } from './purchases/purchase-requests'
 import {
   Reconciler,
@@ -100,11 +99,11 @@ export class SubscriptionService implements SubscriptionActions {
    * or for a missing tenant when the host is multi-tenant.
    */
   async getSnapshot(account: AccountReference): Promise<AgedSnapshot> {
-    const key = this.#keyOf(account)
-    const stored = await this.#stored(account, key)
+    const { account: named, key } = this.#entry(account)
+    const stored = await this.#stored(named, key)
     const now = this.clock.now()
-    if (stored === undefined) return this.#view(this.#emptyFor(account), now)
-    if (isStale(stored, now, this.options.maxSnapshotAgeMs)) this.#refreshInBackground(account)
+    if (stored === undefined) return this.#view(this.#emptyFor(named), now)
+    if (isStale(stored, now, this.options.maxSnapshotAgeMs)) this.#refreshInBackground(named)
     return this.#view(stored, now)
   }
 
@@ -164,8 +163,8 @@ export class SubscriptionService implements SubscriptionActions {
 
   /** One refresh asked for by a caller: the account as stored, and whether the read was taken. */
   async #refreshReporting(account: AccountReference): Promise<Reported> {
-    this.#keyOf(account)
-    const { current, written, delivery } = await this.refresher.refresh(account, 'request')
+    const { account: named } = this.#entry(account)
+    const { current, written, delivery } = await this.refresher.refresh(named, 'request')
     await delivery
     return { snapshot: this.#view(current, this.clock.now()), isSnapshotWritten: written }
   }
@@ -199,8 +198,8 @@ export class SubscriptionService implements SubscriptionActions {
     account: AccountReference,
     recordRef: string
   ): Promise<SubscriptionCapabilities> {
-    this.#keyOf(account)
-    return describeCapabilities(this.#management(), account, recordRef)
+    const { account: named } = this.#entry(account)
+    return describeCapabilities(this.#management(), named, recordRef)
   }
 
   /**
@@ -233,8 +232,8 @@ export class SubscriptionService implements SubscriptionActions {
    * source, so its effect is unknown: refresh, and read the record, before repeating it.
    */
   async stopRenewal(account: AccountReference, recordRef: string): Promise<StopRenewalOutcome> {
-    this.#keyOf(account)
-    return stopRenewal(this.#management(), account, recordRef)
+    const { account: named } = this.#entry(account)
+    return stopRenewal(this.#management(), named, recordRef)
   }
 
   /**
@@ -247,8 +246,8 @@ export class SubscriptionService implements SubscriptionActions {
    * @throws {SubscriptionError} as {@link SubscriptionService.stopRenewal} does.
    */
   async resume(account: AccountReference, recordRef: string): Promise<ResumeOutcome> {
-    this.#keyOf(account)
-    return resume(this.#management(), account, recordRef)
+    const { account: named } = this.#entry(account)
+    return resume(this.#management(), named, recordRef)
   }
 
   /**
@@ -266,8 +265,8 @@ export class SubscriptionService implements SubscriptionActions {
     recordRef: string,
     productReference: string
   ): Promise<ChangeProductOutcome> {
-    this.#keyOf(account)
-    return changeProduct(this.#management(), account, recordRef, productReference)
+    const { account: named } = this.#entry(account)
+    return changeProduct(this.#management(), named, recordRef, productReference)
   }
 
   /**
@@ -286,8 +285,8 @@ export class SubscriptionService implements SubscriptionActions {
     recordRef: string,
     extension: ExtendRequest
   ): Promise<ExtendOutcome> {
-    this.#keyOf(account)
-    return extend(this.#management(), account, recordRef, extension)
+    const { account: named } = this.#entry(account)
+    return extend(this.#management(), named, recordRef, extension)
   }
 
   /**
@@ -299,8 +298,8 @@ export class SubscriptionService implements SubscriptionActions {
    * @throws {SubscriptionError} as {@link SubscriptionService.stopRenewal} does.
    */
   async refund(account: AccountReference, recordRef: string): Promise<RefundOutcome> {
-    this.#keyOf(account)
-    return refund(this.#management(), account, recordRef)
+    const { account: named } = this.#entry(account)
+    return refund(this.#management(), named, recordRef)
   }
 
   /**
@@ -317,14 +316,14 @@ export class SubscriptionService implements SubscriptionActions {
     page?: PurchasePageRequest
   ): Promise<PurchasePage> {
     const store = this.#purchaseStore()
-    this.#keyOf(account)
+    const { account: named } = this.#entry(account)
     const query = checkPage(page)
     if (query === undefined) {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
         details: { field: 'page' }
       })
     }
-    return store.listPurchases(withNamedTenant(account), query)
+    return store.listPurchases(named, query)
   }
 
   /**
@@ -346,7 +345,7 @@ export class SubscriptionService implements SubscriptionActions {
     request?: PurchaseStartRequest
   ): Promise<PurchaseStart> {
     this.#purchaseStore()
-    this.#keyOf(account)
+    const { account: named } = this.#entry(account)
     if (!checkStart(productReference, request)) {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
         details: { field: 'purchase' }
@@ -355,7 +354,7 @@ export class SubscriptionService implements SubscriptionActions {
     const start = this.source.startPurchase?.bind(this.source)
     if (start === undefined) return { kind: 'unavailable' }
     try {
-      return await start(withNamedTenant(account), productReference, request ?? {})
+      return await start(named, productReference, request ?? {})
     } catch (cause) {
       throw cause instanceof SubscriptionError
         ? cause
@@ -398,12 +397,16 @@ export class SubscriptionService implements SubscriptionActions {
     return isSnapshotFor(snapshot, account) ? snapshot : null
   }
 
-  /** The key of an account, after the tenant rule of this configuration is applied. */
-  #keyOf(account: AccountReference): string {
-    if (this.options.multiTenant && !hasTenant(account.tenantId)) {
+  /**
+   * The account a caller named as every later step sees it, with its key: a blank tenant is none,
+   * and a multi-tenant configuration refuses an account with no tenant.
+   */
+  #entry(asked: AccountReference): { readonly account: AccountReference; readonly key: string } {
+    const account = withNamedTenant(asked)
+    if (this.options.multiTenant && account.tenantId === undefined) {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     }
-    return encodeAccountKey(account)
+    return { account, key: encodeAccountKey(account) }
   }
 
   /** The snapshot of an account nothing is stored for. */
