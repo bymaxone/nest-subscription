@@ -467,7 +467,7 @@ A host that runs `@bymax-one/nest-core` with its capabilities on learns what thi
 | `subscription.sandbox`        | Sandbox purchases are accepted                      | `allowSandbox` is `true`             | no     |
 | `subscription.multiTenant`    | Accounts are separated by tenant                    | `multiTenant` is `true`              | no     |
 
-A hidden name reaches an administrator and never a client: it describes how the package is configured, and a name that revealed a weakened or missing control would help an attacker. A hidden entry carries no `isPublic` flag at all. The webhook controller and the multi-tenant mode refuse each other, so those two are never on together.
+A hidden name reaches an administrator and never a client: it describes how the package is configured, and a name that revealed a weakened or missing control would help an attacker. A hidden entry carries no `isPublic` flag at all.
 
 ---
 
