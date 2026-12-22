@@ -29,7 +29,7 @@ export interface PurchaseStoreConformanceCase {
 }
 
 const ACCOUNT = { accountId: 'acct-1' }
-const OTHER = { accountId: 'acct-2' }
+const OTHER = { accountId: ACCOUNT.accountId + '-other' }
 const TENANT = { accountId: 'acct-1', tenantId: 'tenant-1' }
 const SOURCE = 'conformance'
 /** The pages a listing may take to end before it is judged never to end. */
@@ -577,8 +577,10 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       await store.recordPurchases(TENANT, [first])
       const refusal = { source: SOURCE, purchaseId: 'p1', reason: 'tenant_changed' }
       const answers = [
-        await store.recordPurchases(TENANT, [{ ...first, tenantId: 'tenant-2', quantity: 9 }]),
-        await store.recordPurchases(ACCOUNT, [purchase('p1', at(1), { quantity: 8 })])
+        await store.recordPurchases(TENANT, [
+          { ...first, tenantId: TENANT.tenantId + '-other', quantity: 9 }
+        ]),
+        await store.recordPurchases(ACCOUNT, [purchase('p1', at(1))])
       ]
       assert.deepEqual(answers, [
         { accepted: 0, refused: [refusal] },
@@ -586,6 +588,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       ])
       const page = await store.listPurchases(TENANT, { limit: 10, cursor: null })
       assert.deepEqual(page.purchases, [first])
+      assert.equal(page.purchases[0]?.tenantId, 'tenant-1')
       assert.deepEqual(await owedOf(store), ['purchased:p1:1'])
     }
   },
