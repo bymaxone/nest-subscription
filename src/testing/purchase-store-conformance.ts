@@ -471,13 +471,13 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
     name: 'names the source of a refused purchase when another source reports the same identifier',
     async run(createStore): Promise<void> {
       const store = await createStore()
-      const first = purchase('p1', at(1), { source: 'a' })
-      const second = purchase('p1', at(2))
+      const first = purchase('p1', at(1))
+      const second = purchase('p1', at(2), { source: 'b' })
       await store.recordPurchases(ACCOUNT, [first, second])
       const result = await store.recordPurchases(ACCOUNT, [{ ...first, status: 'pending' }, second])
       assert.deepEqual(result, {
         accepted: 1,
-        refused: [{ source: 'a', purchaseId: 'p1', reason: 'status_regressed' }]
+        refused: [{ source: SOURCE, purchaseId: 'p1', reason: 'status_regressed' }]
       })
     }
   },
