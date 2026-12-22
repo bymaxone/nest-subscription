@@ -28,6 +28,11 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 - `./revenuecat`: `readPurchases` and `startPurchase`. The adapter lists the one-time purchases of an account from the version 2 purchases list, consumables included, as records with the stated quantity, no amount, and a refund as `reversed` with no instant; a status it does not know, or a missing purchase time or quantity, fails the read. `startPurchase` builds a web address from the new `webPurchaseLinkBase` option (HTTPS only), the account and the product, ignores `returnUrl`, and answers `unavailable` without the option. With a `purchaseStore`, a read of an account makes one request more.
 - A webhook whose purchase read ends in `source_error` or `store_error` is answered `failed` and its event identifier is forgotten, so the provider sends the event again, although the snapshot was already stored. A second delivery stores the same state.
 
+### Breaking
+
+- `PurchaseRefusal` carries a required `source`, the source that reported the refused purchase, so a refusal names one purchase and not every purchase that shares its identifier. The purchase read counted a purchase from another source as refused when it only shared the refused one's identifier; it now counts each by source and identifier. This ships in a minor release under the package's compatibility rule for a store written against the purchase port.
+- **Apply to a derived backend:** a host's own `PurchaseStore` must set `source` on every entry of `refused` in `recordPurchases`, copying `source` from the refused record; TypeScript refuses the store until it does, and a JavaScript store that omits it at run time has its refusals match no record, so the read counts a refused purchase as stored. `purchaseStoreConformanceCases` now checks it. `InMemoryPurchaseStore` already sets it.
+
 ### Changed
 
 - The optional `@bymax-one/nest-core` peer floor rises to `^1.8.2`.

@@ -107,6 +107,7 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
         return {
           accepted: 0,
           refused: long.map((one) => ({
+            source: one.source,
             purchaseId: one.purchaseId,
             reason: 'identifier_too_long' as const
           }))
@@ -124,7 +125,11 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
           ...answer,
           refused: purchases
             .filter((one) => one.purchaseId.length > 175)
-            .map((one) => ({ purchaseId: one.purchaseId, reason: 'identifier_too_long' as const }))
+            .map((one) => ({
+              source: one.source,
+              purchaseId: one.purchaseId,
+              reason: 'identifier_too_long' as const
+            }))
         }
       }
     }
@@ -164,6 +169,8 @@ const CASE = {
   longest: 'accepts an identifier of exactly the longest length and refuses one character more',
   perSource: 'computes the longest identifier from the name of the source of each purchase',
   restOfBatch: 'stores the rest of a batch when it refuses one purchase',
+  refusalSource:
+    'names the source of a refused purchase when another source reports the same identifier',
   updates: 'updates the record of a purchase whose state did not change'
 } as const
 
@@ -206,7 +213,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.atBound,
     CASE.pastBound,
     CASE.longest,
-    CASE.restOfBatch
+    CASE.restOfBatch,
+    CASE.refusalSource
   ],
   'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
   'a store that accepts a control character in an identifier': [CASE.restOfBatch],
@@ -216,7 +224,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.pastBound,
     CASE.longest,
     CASE.perSource,
-    CASE.restOfBatch
+    CASE.restOfBatch,
+    CASE.refusalSource
   ],
   'a store that accepts nothing': [
     CASE.readBack,
@@ -238,6 +247,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.longest,
     CASE.perSource,
     CASE.restOfBatch,
+    CASE.refusalSource,
     CASE.updates
   ]
 }
