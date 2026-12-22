@@ -479,6 +479,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
         accepted: 1,
         refused: [{ source: SOURCE, purchaseId: 'p1', reason: 'status_regressed' }]
       })
+      assert.deepEqual(await idsOf(store, 10), ['p1', 'p1'])
     }
   },
   {

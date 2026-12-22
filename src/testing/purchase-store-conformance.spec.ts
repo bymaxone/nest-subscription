@@ -222,6 +222,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.lastPage,
     CASE.longest,
     CASE.restOfBatch,
+    CASE.refusalSource,
     CASE.oneRecord
   ],
   'a store that ignores the limit of a page': [CASE.paging, CASE.moved, CASE.lastPage],
