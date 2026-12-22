@@ -11,6 +11,7 @@ import {
   SUBSCRIPTION_OPTIONS,
   SUBSCRIPTION_SOURCE,
   encodeAccountKey,
+  hasTenant,
   type AccountReference,
   type Clock,
   type PurchaseStore,
@@ -26,6 +27,12 @@ import type { ResolvedSubscriptionOptions } from '../options/subscription-option
 
 /** How a stage ended: an outcome of the read, or `skipped` when there was nothing to read with. */
 export type PurchaseStage = PurchaseReadOutcome | 'skipped'
+
+/** The reference with its tenant only when it names one, so a blank tenant is the same as none. */
+function withNamedTenant(account: AccountReference): AccountReference {
+  const { accountId, tenantId } = account
+  return tenantId !== undefined && hasTenant(tenantId) ? { accountId, tenantId } : { accountId }
+}
 
 /** The instant in UTC, so two stores order the same two purchases the same way. */
 function utc(instant: string): string {
@@ -75,7 +82,8 @@ export class PurchaseReader {
    *
    * @returns How it ended; `skipped` when the host has no purchase store or the source cannot list.
    */
-  async read(account: AccountReference): Promise<PurchaseStage> {
+  async read(asked: AccountReference): Promise<PurchaseStage> {
+    const account = withNamedTenant(asked)
     const store = this.options.purchaseStore
     const readPurchases = this.source.readPurchases?.bind(this.source)
     if (store === null || readPurchases === undefined) return 'skipped'

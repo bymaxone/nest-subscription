@@ -11,6 +11,8 @@ import {
   type RecordPurchasesResult
 } from '@bymax-one/nest-subscription/internal'
 import {
+  SUBSCRIPTION_ERROR_CODES,
+  SubscriptionError,
   SUBSCRIPTION_LOG_CODES,
   type OneTimePurchaseRecord
 } from '@bymax-one/nest-subscription/shared'
@@ -56,8 +58,10 @@ function purchase(overrides: Partial<OneTimePurchaseRecord> = {}): OneTimePurcha
 /** A source whose purchase list fails on demand. */
 class PurchaseSource extends FakeSubscriptionSource {
   failure: unknown = undefined
+  readonly asked: AccountReference[] = []
 
   override readPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
+    this.asked.push(account)
     return this.failure === undefined
       ? super.readPurchases(account)
       : Promise.reject(this.failure instanceof Error ? this.failure : new Error('down'))
@@ -435,4 +439,93 @@ describe('the purchase read stage of a refresh', () => {
     const retried = await processor.process(source.buildRequest(notification))
     expect([failed, retried]).toEqual([{ kind: 'failed' }, { kind: 'processed', accounts: 1 }])
   })
+})
+
+describe('the tenant of a purchase read', () => {
+  const BLANKS: ReadonlyArray<[string, string | undefined]> = [
+    ['an absent tenant', undefined],
+    ['an empty tenant', ''],
+    ['a blank tenant', ' \t']
+  ]
+
+  /** The account as a caller names it: the tenant is left out when `undefined`. */
+  function asked(tenantId: string | undefined): AccountReference {
+    return tenantId === undefined ? ACCOUNT : { accountId: 'acc-1', tenantId }
+  }
+
+  it.each(BLANKS)('reads and stores under no tenant for %s', async (_name, tenantId) => {
+    // Scenario: a single-tenant host refreshes an account whose tenant is absent, empty or blank.
+    const { source, purchases, refresher } = harness()
+    source.setPurchases(ACCOUNT, [purchase()])
+    const result = await refresher.refresh(asked(tenantId))
+    const page = await purchases.listPurchases(ACCOUNT, { limit: 10, cursor: null })
+    expect([
+      result.purchases,
+      source.asked.map((one) => Object.keys(one).sort()),
+      page.purchases.map((one) => [one.accountId, Object.keys(one).includes('tenantId')])
+    ]).toEqual(['written', [['accountId']], [['acc-1', false]]])
+  })
+
+  it.each(BLANKS)('refuses nothing when %s follows a read with none', async (_name, tenantId) => {
+    // Scenario: the same purchase is read under no tenant, then under a blank spelling of it.
+    const { source, purchases, capture, refresher } = harness()
+    source.setPurchases(ACCOUNT, [purchase()])
+    source.setPurchases(asked(tenantId), [purchase()])
+    await refresher.refresh(ACCOUNT)
+    await refresher.refresh(asked(tenantId))
+    const page = await purchases.listPurchases(ACCOUNT, { limit: 10, cursor: null })
+    expect([
+      reads(capture).map((one) => (one as { refused: number }).refused),
+      page.purchases.length
+    ]).toEqual([[0, 0], 1])
+  })
+
+  it.each(BLANKS)('refuses nothing when none follows a read with %s', async (_name, tenantId) => {
+    // Scenario: the same purchase is read under a blank spelling of no tenant, then under none.
+    const { source, purchases, capture, refresher } = harness()
+    source.setPurchases(ACCOUNT, [purchase()])
+    source.setPurchases(asked(tenantId), [purchase()])
+    await refresher.refresh(asked(tenantId))
+    await refresher.refresh(ACCOUNT)
+    const page = await purchases.listPurchases(ACCOUNT, { limit: 10, cursor: null })
+    expect([
+      reads(capture).map((one) => (one as { refused: number }).refused),
+      page.purchases.length
+    ]).toEqual([[0, 0], 1])
+  })
+
+  it('hands a named tenant to the source and the store as given, without trimming it', async () => {
+    // Scenario: a tenant with blanks around its name is a real tenant and is not changed.
+    const account = { accountId: 'acc-1', tenantId: ' ten-1 ' }
+    const { source, purchases, refresher } = harness({ multiTenant: true })
+    source.setPurchases(account, [purchase()])
+    await refresher.refresh(account)
+    const page = await purchases.listPurchases(account, { limit: 10, cursor: null })
+    expect([source.asked, page.purchases.map((one) => one.tenantId)]).toEqual([
+      [account],
+      [' ten-1 ']
+    ])
+  })
+
+  it.each(BLANKS)(
+    'refuses a webhook with %s on a multi-tenant host before any read',
+    async (_name, tenantId) => {
+      // Scenario: a multi-tenant host gets a webhook whose tenant is absent, empty or blank.
+      const { source, processor } = harness({ multiTenant: true })
+      const request = source.buildRequest({
+        eventId: 'evt-3',
+        accountIds: ['acc-1'],
+        kind: 'RENEWAL',
+        eventTime: T0,
+        environment: 'production'
+      })
+      const answer = await processor
+        .process(request, tenantId === undefined ? {} : { tenantId })
+        .catch((error: unknown) => error)
+      expect([answer instanceof SubscriptionError && answer.code, source.asked]).toEqual([
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        []
+      ])
+    }
+  )
 })
