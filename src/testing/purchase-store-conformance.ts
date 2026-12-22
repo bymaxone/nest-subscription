@@ -482,6 +482,21 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
     }
   },
   {
+    name: 'keeps one record for an identifier of one source whichever account reports it',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const other = { accountId: 'acct-2' }
+      await store.recordPurchases(ACCOUNT, [purchase('p1', at(1))])
+      await store.recordPurchases(other, [purchase('p1', at(1), { accountId: 'acct-2' })])
+      assert.deepEqual(await idsOf(store, 10), [])
+      const theirs = await store.listPurchases(other, { limit: 10, cursor: null })
+      assert.deepEqual(
+        theirs.purchases.map((one) => one.purchaseId),
+        ['p1']
+      )
+    }
+  },
+  {
     name: 'updates the record of a purchase whose state did not change',
     async run(createStore): Promise<void> {
       const store = await createStore()

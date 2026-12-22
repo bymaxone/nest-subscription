@@ -171,6 +171,7 @@ const CASE = {
   restOfBatch: 'stores the rest of a batch when it refuses one purchase',
   refusalSource:
     'names the source of a refused purchase when another source reports the same identifier',
+  oneRecord: 'keeps one record for an identifier of one source whichever account reports it',
   updates: 'updates the record of a purchase whose state did not change'
 } as const
 
@@ -184,7 +185,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.accounts,
     CASE.lastPage,
     CASE.longest,
-    CASE.restOfBatch
+    CASE.restOfBatch,
+    CASE.oneRecord
   ],
   'a store that ignores the limit of a page': [CASE.paging, CASE.moved, CASE.lastPage],
   'a store that owes nothing': [
@@ -248,6 +250,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.perSource,
     CASE.restOfBatch,
     CASE.refusalSource,
+    CASE.oneRecord,
     CASE.updates
   ]
 }
