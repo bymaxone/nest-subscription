@@ -472,7 +472,7 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
     async run(createStore): Promise<void> {
       const store = await createStore()
       const first = purchase('p1', at(1), { source: 'a' })
-      const second = purchase('p1', at(2), { source: 'b' })
+      const second = purchase('p1', at(2))
       await store.recordPurchases(ACCOUNT, [first, second])
       const result = await store.recordPurchases(ACCOUNT, [{ ...first, status: 'pending' }, second])
       assert.deepEqual(result, {
