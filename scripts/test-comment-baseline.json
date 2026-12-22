@@ -25,7 +25,6 @@
     "test/e2e/purchase-reads.e2e-spec.ts": 14,
     "test/e2e/purchase-store.e2e-spec.ts": 14,
     "test/e2e/read-and-refresh.e2e-spec.ts": 25,
-    "test/e2e/revenuecat-management.e2e-spec.ts": 2,
     "test/e2e/revenuecat-purchases.e2e-spec.ts": 10
   }
 }

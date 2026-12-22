@@ -629,9 +629,9 @@ describe('revenuecat management: the adapter asked directly', () => {
     expect(writes(stand)).toHaveLength(0)
   })
 
+  // Scenario: the adapter builds with a bare host; no request is made.
   it('derives the version 1 address from a base address that does not end in /v2', async () => {
     running = await boot('app_store')
-    // Scenario: the adapter builds with a bare host; no request is made.
     expect(() =>
       revenueCatSource({
         projectId: 'proj_PLACEHOLDER',
@@ -672,9 +672,9 @@ describe('revenuecat management: without a version 1 key', () => {
     expect(stand.requests.some((request) => request.url.startsWith('/v1/'))).toBe(false)
   })
 
+  // Scenario: the guard that keeps the version 2 key from standing in for a version 1 key.
   it('hands out no version 1 client when none was configured', async () => {
     running = await boot('app_store')
-    // Scenario: the guard that keeps the version 2 key from standing in for a version 1 key.
     const http = new RevenueCatHttp({
       baseUrl: 'http://127.0.0.1:9/v2',
       apiKey: new Secret(KEY),
