@@ -191,8 +191,8 @@ const BAD_ACTORS: readonly unknown[] = [
 ]
 
 describe('SubscriptionAdminActionsService.refreshAccount', () => {
+  // Scenario: the refresh stores a snapshot; the answer is what the reads show for it.
   it('audits around the refresh and answers the stored account', async () => {
-    // Scenario: the refresh stores a snapshot; the answer is what the reads show for it.
     const audit = sinkOf()
     const built = setup(audit)
     built.refresh.mockImplementation(async (account) => {
@@ -229,8 +229,8 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     expect(Object.isFrozen(audit.events[1]?.details)).toBe(true)
   })
 
+  // Scenario: the account is named by tenant and identifier.
   it('hands the tenant of a multi-tenant account to the refresh and the entries', async () => {
-    // Scenario: the account is named by tenant and identifier.
     const audit = sinkOf()
     const built = setup(audit, { host: { multiTenant: true } })
     await built.service.refreshAccount({ tenantId: 't1', accountId: 'a', actor: ACTOR })
@@ -242,8 +242,8 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     expect(audit.events).toHaveLength(2)
   })
 
+  // Scenario: edge 18. Nothing is read, nothing changes and nothing is audited.
   it.each(BAD_ACTORS)('refuses the actor %j before anything, naming the field', async (actor) => {
-    // Scenario: edge 18. Nothing is read, nothing changes and nothing is audited.
     const audit = sinkOf()
     const built = setup(audit)
     for (const name of ['refreshAccount', 'runReconciliation']) {
@@ -260,8 +260,8 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     ])
   })
 
+  // Scenario: both ends of the length, and a call wrong in two ways.
   it('takes an actor at the longest length, and checks it before the parameters', async () => {
-    // Scenario: both ends of the length, and a call wrong in two ways.
     const audit = sinkOf()
     const built = setup(audit)
     const id = 'a'.repeat(200)
@@ -278,8 +278,8 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     expect(audit.events).toHaveLength(2)
   })
 
+  // Scenario: the application configured no audit.
   it('refuses both actions without a sink, and does nothing', async () => {
-    // Scenario: the application configured no audit.
     const built = setup(null)
     const unavailable = { code: SUBSCRIPTION_ERROR_CODES.AUDIT_UNAVAILABLE }
     await expect(
@@ -291,6 +291,7 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     expect([built.refresh.mock.calls, built.reconcile.mock.calls]).toStrictEqual([[], []])
   })
 
+  // Scenario: fail closed. Nothing runs and no outcome entry is written.
   it.each<[string, () => void | Promise<void>]>([
     [
       'throws',
@@ -300,7 +301,6 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     ],
     ['rejects', () => Promise.reject(new Error('sink down'))]
   ])('refuses the action when the sink %s on the request', async (_name, requested) => {
-    // Scenario: fail closed. Nothing runs and no outcome entry is written.
     const audit = sinkOf({ requested })
     const built = setup(audit)
     const failed = built.service.refreshAccount({ accountId: 'a', actor: ACTOR })
@@ -316,8 +316,8 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     expect(built.warnings).toStrictEqual([])
   })
 
+  // Scenario: the sink never answers and the limit ends.
   it('refuses the action when the request entry takes longer than the time limit', async () => {
-    // Scenario: the sink never answers and the limit ends.
     const waited: number[] = []
     const wait: DeadlineWait = (milliseconds) => {
       waited.push(milliseconds)
@@ -334,8 +334,8 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     expect(waited).toStrictEqual([10_000])
   })
 
+  // Scenario: edge 15.
   it('records one failed entry with the code of a source that cannot be read', async () => {
-    // Scenario: edge 15.
     const failure = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     const audit = sinkOf()
     const built = setup(audit)
@@ -351,9 +351,9 @@ describe('SubscriptionAdminActionsService.refreshAccount', () => {
     ])
   })
 
+  // Scenario: the host's store rejects during the refresh. A clock set back gives no negative
+  // duration.
   it('maps a failure that is not the library’s to an unreadable store', async () => {
-    // Scenario: the host's store rejects during the refresh. A clock set back gives no negative
-    // duration.
     const rejection = new Error('connection reset')
     const audit = sinkOf()
     const built = setup(audit)
@@ -386,8 +386,8 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
     ['rejects', () => Promise.reject(new Error('sink secret'))]
   ]
 
+  // Scenario: edge 17. Logged once, not retried.
   it.each(failures)('keeps the result of a refresh when the sink %s', async (_name, fail) => {
-    // Scenario: edge 17. Logged once, not retried.
     const audit = sinkOf({ succeeded: fail })
     const built = setup(audit)
     await expect(
@@ -404,10 +404,10 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
     ])
   })
 
+  // Scenario: the action and then the sink fail; the caller sees the action's error.
   it.each(failures)(
     'keeps the error of a run that failed when the sink %s',
     async (_name, fail) => {
-      // Scenario: the action and then the sink fail; the caller sees the action's error.
       const failure = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
       const audit = sinkOf({ failed: fail })
       const built = setup(audit)
@@ -422,8 +422,8 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
     }
   )
 
+  // Scenario: only the second wait ends.
   it('keeps the result when the sink does not answer within the time limit', async () => {
-    // Scenario: only the second wait ends.
     let waits = 0
     const wait: DeadlineWait = (milliseconds, signal) => {
       waits += 1
@@ -434,6 +434,7 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
     expect(built.warnings).toHaveLength(1)
   })
 
+  // Scenario: the host's logger fails too; no rejection is left unhandled.
   it.each<[string, () => unknown]>([
     [
       'throws',
@@ -443,7 +444,6 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
     ],
     ['rejects', () => Promise.reject(new Error('logger down'))]
   ])('keeps the result when the logger %s', async (_name, warn) => {
-    // Scenario: the host's logger fails too; no rejection is left unhandled.
     const logger = { warn: warn as () => void }
     const audit = sinkOf({ succeeded: () => Promise.reject(new Error('sink down')) })
     const built = setup(audit, { host: { logger } })
@@ -453,8 +453,8 @@ describe('SubscriptionAdminActionsService when the outcome cannot be recorded', 
 })
 
 describe('SubscriptionAdminActionsService.runReconciliation', () => {
+  // Scenario: without a wait a rate limit ends the run; the audit entry says so.
   it('answers a run the source limited, and records that it was', async () => {
-    // Scenario: without a wait a rate limit ends the run; the audit entry says so.
     const audit = sinkOf()
     const built = setup(audit)
     const tally: ReconcileTally = { ...TALLY, rateLimited: true }
@@ -468,8 +468,8 @@ describe('SubscriptionAdminActionsService.runReconciliation', () => {
     })
   })
 
+  // Scenario: edge 20, with a wait and a stray parameter the caller may not set.
   it('hands on only the options of a run and records what it did', async () => {
-    // Scenario: edge 20, with a wait and a stray parameter the caller may not set.
     const audit = sinkOf()
     const built = setup(audit)
     const options = {
@@ -502,8 +502,8 @@ describe('SubscriptionAdminActionsService.runReconciliation', () => {
     ])
   })
 
+  // Scenario: edge 19, across two registrations over one service, then a run that failed.
   it('refuses a run while one is in progress, and runs the next one', async () => {
-    // Scenario: edge 19, across two registrations over one service, then a run that failed.
     const audit = sinkOf()
     const first = setup(audit)
     const second = setup(audit, { port: first.port })
@@ -528,8 +528,8 @@ describe('SubscriptionAdminActionsService.runReconciliation', () => {
     await expect(second.service.runReconciliation({ actor: ACTOR })).resolves.toStrictEqual(TALLY)
   })
 
+  // Scenario: the sink fails once and works again.
   it('releases the run when the request entry is refused', async () => {
-    // Scenario: the sink fails once and works again.
     let isDown = true
     const built = setup(
       sinkOf({
@@ -561,8 +561,8 @@ function deadlineWait(deadlineMs: number): { wait: DeadlineWait; expire(): void;
 }
 
 describe('SubscriptionAdminActionsService.runReconciliation with a deadline', () => {
+  // Scenario: the run is open when the deadline passes, and ends long after.
   it('answers what the run did so far, audits it once and takes the next run', async () => {
-    // Scenario: the run is open when the deadline passes, and ends long after.
     const audit = sinkOf()
     const limit = deadlineWait(500)
     const built = setup(audit, { wait: limit.wait, reconcileDeadlineMs: 500 })
@@ -601,8 +601,8 @@ describe('SubscriptionAdminActionsService.runReconciliation with a deadline', ()
     expect(built.warnings).toStrictEqual([])
   })
 
+  // Scenario: a run abandoned before any page answers the cursors it was given.
   it('starts the run from the caller’s cursor, or from none', async () => {
-    // Scenario: a run abandoned before any page answers the cursors it was given.
     const limit = deadlineWait(500)
     const built = setup(sinkOf(), { wait: limit.wait, reconcileDeadlineMs: 500 })
     built.reconcile.mockImplementation(() => new Promise(() => undefined))
@@ -622,8 +622,8 @@ describe('SubscriptionAdminActionsService.runReconciliation with a deadline', ()
     }
   })
 
+  // Scenario: the run ends first; nothing is abandoned and no flag is added.
   it('answers a run that ends in time as one with no deadline', async () => {
-    // Scenario: the run ends first; nothing is abandoned and no flag is added.
     const audit = sinkOf()
     const limit = deadlineWait(500)
     const built = setup(audit, { wait: limit.wait, reconcileDeadlineMs: 500 })
@@ -632,8 +632,8 @@ describe('SubscriptionAdminActionsService.runReconciliation with a deadline', ()
     expect(audit.events[1]?.details).toStrictEqual({ durationMs: 0, refreshed: 3, failed: 1 })
   })
 
+  // Scenario: the store is down before the deadline.
   it('fails as before when the run rejects in time, and releases it', async () => {
-    // Scenario: the store is down before the deadline.
     const audit = sinkOf()
     const limit = deadlineWait(500)
     const built = setup(audit, { wait: limit.wait, reconcileDeadlineMs: 500 })
@@ -675,8 +675,8 @@ const BAD_RUN_OPTIONS: readonly object[] = [
 const UNPRINTABLE_IDENTIFIERS: readonly string[] = ['a\r\nb', 'a\u0000', 'a​', 'a ', 'a ']
 
 describe('SubscriptionAdminActionsService input', () => {
+  // Scenario: values an HTTP body can carry. Nothing is audited, claimed or handed on.
   it.each(BAD_RUN_OPTIONS)('refuses the run options %j before anything', async (options) => {
-    // Scenario: values an HTTP body can carry. Nothing is audited, claimed or handed on.
     const audit = sinkOf()
     const built = setup(audit)
     const refused = call(built.service, 'runReconciliation', { ...options, actor: ACTOR })
@@ -686,8 +686,8 @@ describe('SubscriptionAdminActionsService input', () => {
     expect([built.reconcile.mock.calls, audit.events]).toStrictEqual([[], []])
   })
 
+  // Scenario: the smallest and largest values, and both cursors as text and as null.
   it('takes run options at the ends of their ranges', async () => {
-    // Scenario: the smallest and largest values, and both cursors as text and as null.
     const built = setup(sinkOf())
     const low = { olderThanMs: 0, batchSize: 1, maxCallsPerSecond: 1, cursor: null }
     const high = { olderThanMs: 8_640_000_000_000_000, pendingCursor: 'p0' }
@@ -696,18 +696,18 @@ describe('SubscriptionAdminActionsService input', () => {
     expect(built.reconcile.mock.calls).toStrictEqual([[low], [high]])
   })
 
+  // Scenario: both cursors at the cap, which is the last length handed to the store.
   it('takes cursors of the longest length', async () => {
-    // Scenario: both cursors at the cap, which is the last length handed to the store.
     const built = setup(sinkOf())
     const longest = { cursor: 'c'.repeat(4096), pendingCursor: 'p'.repeat(4096) }
     await built.service.runReconciliation({ actor: ACTOR, ...longest })
     expect(built.reconcile.mock.calls).toStrictEqual([[longest]])
   })
 
+  // Scenario: the identifier or the tenant would be written raw into the entry's target.
   it.each(UNPRINTABLE_IDENTIFIERS)(
     'refuses a refresh of an identifier holding %j',
     async (value) => {
-      // Scenario: the identifier or the tenant would be written raw into the entry's target.
       const audit = sinkOf()
       const built = setup(audit, { host: { multiTenant: true } })
       for (const account of [

@@ -16,11 +16,11 @@ const cases = storeConformanceCases()
 const listed = cases.filter(({ name }) => /^(listAccounts|countAccounts)/.test(name))
 
 describe('the listing cases', () => {
+  // Scenario: a store author reads the failure message.
   it.each<[string, string]>([
     ['accountListingIgnoresLimit', 'a page holds more rows than the limit'],
     ['accountListingNeverEnds', 'the listing did not end within its page budget']
   ])('say why the %s store fails', async (defect, message) => {
-    // Scenario: a store author reads the failure message.
     const conformance = cases.find(({ name }) =>
       name.startsWith('listAccounts gives every account once')
     )
@@ -28,8 +28,8 @@ describe('the listing cases', () => {
     await expect(conformance?.run(factory)).rejects.toThrow(message)
   })
 
+  // Scenario: a real store refuses a blank identifier or a snapshot that contradicts its key.
   it('write well-formed accounts', async () => {
-    // Scenario: a real store refuses a blank identifier or a snapshot that contradicts its key.
     const writes: Parameters<SubscriptionStore['putSnapshot']>[] = []
     const factory = (): InMemorySubscriptionStore => {
       const store = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -56,9 +56,9 @@ describe('the listing cases', () => {
     expect(changeKeys).toEqual(new Set(['c1', 'c2']))
   })
 
+  // Scenario: on an empty store the variant names every status with zero, where the in-memory
+  // one names none, so its pass proves that the cases accept zeros.
   it('keep the zero-counting variant different from the in-memory store', async () => {
-    // Scenario: on an empty store the variant names every status with zero, where the in-memory
-    // one names none, so its pass proves that the cases accept zeros.
     const create = VALID_VARIANTS['countsEveryStatusWithZeros']
     const variant = create?.() ?? new InMemorySubscriptionStore({ logger: () => undefined })
     expect(await variant.countAccountsByStatus?.()).toStrictEqual(

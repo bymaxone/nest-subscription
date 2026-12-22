@@ -33,14 +33,14 @@ function adapter(): ReturnType<typeof revenueCatSource> {
 const options = { body: BODY, signingSecret: SIGNING, authorization: AUTHORIZATION, now: NOW }
 
 describe('buildRevenueCatWebhookRequest', () => {
+  // Scenario: the valid request carries the signature and the authorization value.
   it('builds a request the adapter accepts when both methods are used', async () => {
-    // Scenario: the valid request carries the signature and the authorization value.
     const result = await adapter().verifyWebhook(buildRevenueCatWebhookRequest(options))
     expect(result).toMatchObject({ accepted: true, notification: { eventId: 'event_1' } })
   })
 
+  // Scenario: an adapter configured for the signature alone accepts a request that has only it.
   it('builds a request the adapter accepts when only the signature is used', async () => {
-    // Scenario: an adapter configured for the signature alone accepts a request that has only it.
     const alone = revenueCatSource({
       projectId: 'p',
       apiKey: 'sentinel-api-key-7f3a',
@@ -55,8 +55,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(await alone.verifyWebhook(built)).toMatchObject({ accepted: true })
   })
 
+  // Scenario: an adapter configured for the header alone accepts a request that has only it.
   it('builds a request the adapter accepts when only the authorization is used', async () => {
-    // Scenario: an adapter configured for the header alone accepts a request that has only it.
     const alone = revenueCatSource({
       projectId: 'p',
       apiKey: 'sentinel-api-key-7f3a',
@@ -72,9 +72,9 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(await alone.verifyWebhook(built)).toMatchObject({ accepted: true })
   })
 
+  // Scenario: a host runs its refusal tests once per entry, so an entry that is dropped, added,
+  // renamed or moved changes what those tests cover.
   it('lists each flaw, in order', () => {
-    // Scenario: a host runs its refusal tests once per entry, so an entry that is dropped, added,
-    // renamed or moved changes what those tests cover.
     expect(REVENUECAT_REQUEST_FLAWS).toStrictEqual([
       'wrong_signature',
       'malformed_signature',
@@ -87,10 +87,10 @@ describe('buildRevenueCatWebhookRequest', () => {
     ])
   })
 
+  // Scenario: each invalid variant is refused, and with the one value every refusal has.
   it.each(REVENUECAT_REQUEST_FLAWS)(
     'builds a request with the flaw %s that the adapter refuses',
     async (flaw) => {
-      // Scenario: each invalid variant is refused, and with the one value every refusal has.
       const result = await adapter().verifyWebhook(
         buildRevenueCatWebhookRequest({ ...options, flaw })
       )
@@ -98,10 +98,10 @@ describe('buildRevenueCatWebhookRequest', () => {
     }
   )
 
+  // Scenario: the other parts of the request stay valid, so a refusal is the flaw's.
   it.each(REVENUECAT_REQUEST_FLAWS)(
     'changes only what the flaw %s names',
     (flaw: RevenueCatRequestFlaw) => {
-      // Scenario: the other parts of the request stay valid, so a refusal is the flaw's.
       const valid = buildRevenueCatWebhookRequest(options)
       const flawed = buildRevenueCatWebhookRequest({ ...options, flaw })
       const changedHeaders = Object.keys({ ...valid.headers, ...flawed.headers }).filter(
@@ -122,8 +122,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     }
   )
 
+  // Scenario: the bytes and the header text of every flaw that has a value of its own.
   it('writes each flaw as its exact value', () => {
-    // Scenario: the bytes and the header text of every flaw that has a value of its own.
     const seconds = NOW.getTime() / 1000
     const plain = new TextEncoder().encode(JSON.stringify(BODY))
     const built = (flaw: RevenueCatRequestFlaw): ReturnType<typeof buildRevenueCatWebhookRequest> =>
@@ -140,8 +140,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(buildRevenueCatWebhookRequest(options).headers['authorization']).toBe(AUTHORIZATION)
   })
 
+  // Scenario: the flaw has nothing to make wrong, so the header stays absent.
   it('adds no authorization header for a wrong authorization when none was given', () => {
-    // Scenario: the flaw has nothing to make wrong, so the header stays absent.
     const request = buildRevenueCatWebhookRequest({
       body: BODY,
       now: NOW,
@@ -150,8 +150,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(Object.keys(request.headers)).toStrictEqual(['content-type'])
   })
 
+  // Scenario: the timestamps of the three signatures.
   it('signs the timestamp of the clock, and moves it by the skew for a stale or a future one', () => {
-    // Scenario: the timestamps of the three signatures.
     const timestampOf = (flaw?: RevenueCatRequestFlaw, skewSeconds?: number): number => {
       const header = buildRevenueCatWebhookRequest({
         ...options,
@@ -168,8 +168,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(timestampOf('future_timestamp', 90)).toBe(seconds + 90)
   })
 
+  // Scenario: the three forms of body.
   it('sends an object as JSON, and text and bytes as they are', () => {
-    // Scenario: the three forms of body.
     const text = '{"already":"text"}'
     const bytes = Uint8Array.from([0xff, 0x7b])
     expect(new TextDecoder().decode(buildRevenueCatWebhookRequest(options).rawBody)).toBe(
@@ -181,8 +181,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     expect(buildRevenueCatWebhookRequest({ ...options, body: bytes }).rawBody).toBe(bytes)
   })
 
+  // Scenario: no secret, no header; the content type is always there.
   it('adds only the headers of the methods it was given secrets for', () => {
-    // Scenario: no secret, no header; the content type is always there.
     expect(
       Object.keys(buildRevenueCatWebhookRequest({ body: BODY, now: NOW }).headers)
     ).toStrictEqual(['content-type'])
@@ -193,8 +193,8 @@ describe('buildRevenueCatWebhookRequest', () => {
     ).toStrictEqual(['content-type'])
   })
 
+  // Scenario: the builder is pure.
   it('does not alter the options it was given', () => {
-    // Scenario: the builder is pure.
     const given = { ...options, flaw: 'altered_body' as const }
     const before = structuredClone(given)
     buildRevenueCatWebhookRequest(given)

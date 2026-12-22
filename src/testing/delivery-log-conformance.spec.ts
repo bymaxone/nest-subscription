@@ -237,17 +237,18 @@ const CASE_BREAKS: readonly (readonly [string, DeliveryLogFactory, string])[] = 
 ]
 
 describe('the delivery log conformance suite', () => {
+  // Scenario: a case name states a guarantee, so two cases never share one.
   it('names each case once', () => {
-    // Scenario: a case name states a guarantee, so two cases never share one.
     const names = webhookDeliveryLogConformanceCases().map((one) => one.name)
     expect(new Set(names).size).toBe(names.length)
   })
 
+  // Scenario: the shipped log holds every guarantee.
   it('passes every case on the bounded log', async () => {
-    // Scenario: the shipped log holds every guarantee.
     await expect(failures(() => createBoundedDeliveryLog())).resolves.toStrictEqual([])
   })
 
+  // Scenario: a log that breaks one guarantee fails the case that states it.
   it.each([
     [
       'a log that lists the oldest first',
@@ -285,26 +286,25 @@ describe('the delivery log conformance suite', () => {
       'reads back a recorded delivery as it was given'
     ]
   ])('fails %s', async (_name, factory, expected) => {
-    // Scenario: a log that breaks one guarantee fails the case that states it.
     expect(await failures(factory)).toContain(expected)
   })
 
+  // Scenario: a log that drops one filter fails the case that states that filter.
   it.each(FILTER_CASES)('fails a log that ignores the %s of a query', async (key, expected) => {
-    // Scenario: a log that drops one filter fails the case that states that filter.
     expect(await failures(broken({ ask: without(key) }))).toContain(expected)
   })
 
+  // Scenario: a log that drops the event filter and caps a page at two answers two deliveries,
+  // one of an event it was not asked for, so a count of two is not enough.
   it('fails a log that ignores the event of a query and caps a page at two', async () => {
-    // Scenario: a log that drops the event filter and caps a page at two answers two deliveries,
-    // one of an event it was not asked for, so a count of two is not enough.
     const failed = await failures(
       broken({ ask: (query) => ({ ...without('eventId')(query), limit: 2 }) })
     )
     expect(failed).toContain('lists only the event asked for')
   })
 
+  // Scenario: the end of an interval is out, so a log that moves it a second later is wrong.
   it('fails a log that includes the end of an interval', async () => {
-    // Scenario: the end of an interval is out, so a log that moves it a second later is wrong.
     const failed = await failures(
       broken({
         ask: (query) => (query.to === undefined ? query : { ...query, to: later(query.to) })
@@ -313,8 +313,8 @@ describe('the delivery log conformance suite', () => {
     expect(failed).toContain('takes the start of an interval in and its end out')
   })
 
+  // Scenario: the start of an interval is in, so a log that moves it a second later is wrong.
   it('fails a log that leaves the start of an interval out', async () => {
-    // Scenario: the start of an interval is in, so a log that moves it a second later is wrong.
     const failed = await failures(
       broken({
         ask: (query) => (query.from === undefined ? query : { ...query, from: later(query.from) })
@@ -323,8 +323,8 @@ describe('the delivery log conformance suite', () => {
     expect(failed).toContain('takes the start of an interval in and its end out')
   })
 
+  // Scenario: a cursor that never reaches null stops at the page budget.
   it('fails a log whose unsatisfiable listing never ends', async () => {
-    // Scenario: a cursor that never reaches null stops at the page budget.
     const failed = await failures(
       broken({ answer: (page) => ({ ...page, nextCursor: page.nextCursor ?? 'again' }) })
     )
@@ -333,33 +333,33 @@ describe('the delivery log conformance suite', () => {
     )
   })
 
+  // Scenario: a log that answers every delivery whatever the limit.
   it('fails a log whose pages are longer than the limit', async () => {
-    // Scenario: a log that answers every delivery whatever the limit.
     const failed = await failures(broken({ ask: (query) => ({ ...query, limit: 100 }) }))
     expect(failed).toContain(
       'pages through deliveries of one instant without skipping or repeating one'
     )
   })
 
+  // Scenario: a host reads a failure by case name, so the names and their order are data.
   it('lists the cases in a fixed order under stable names', () => {
-    // Scenario: a host reads a failure by case name, so the names and their order are data.
     expect(webhookDeliveryLogConformanceCases().map((one) => one.name)).toStrictEqual(CASE_NAMES)
   })
 
+  // Scenario: a log that breaks the one dimension a case checks fails that case by its name.
   it.each(CASE_BREAKS)('fails %s', async (_name, factory, expected) => {
-    // Scenario: a log that breaks the one dimension a case checks fails that case by its name.
     expect(await failures(factory)).toContain(expected)
   })
 
+  // Scenario: the deliveries a case records are fixed data, so a changed fixture is seen.
   it.each(CASE_NAMES)('records for %s the deliveries it lists as data', async (name) => {
-    // Scenario: the deliveries a case records are fixed data, so a changed fixture is seen.
     const { factory, recorded } = recording()
     await caseNamed(name).run(factory)
     expect(recorded.map(brief)).toStrictEqual(FIXTURES[name])
   })
 
+  // Scenario: a case that overrides nothing records the default delivery in full.
   it('records a full delivery with every default field', async () => {
-    // Scenario: a case that overrides nothing records the default delivery in full.
     const { factory, recorded } = recording()
     await caseNamed('accepts a delete with nothing to delete').run(factory)
     expect(recorded).toStrictEqual([
@@ -381,8 +381,8 @@ describe('the delivery log conformance suite', () => {
     ])
   })
 
+  // Scenario: the read-back case gives two account hashes and one change kind.
   it('records the change kinds a read-back case gives', async () => {
-    // Scenario: the read-back case gives two account hashes and one change kind.
     const { factory, recorded } = recording()
     await caseNamed('reads back a recorded delivery as it was given').run(factory)
     expect(recorded.map((one) => [one.accountHashes, one.changeKinds])).toStrictEqual([
@@ -390,21 +390,21 @@ describe('the delivery log conformance suite', () => {
     ])
   })
 
+  // Scenario: the paging case says what went wrong when a page is longer than the limit.
   it('names the page that is longer than its limit when a log answers too many', async () => {
-    // Scenario: the paging case says what went wrong when a page is longer than the limit.
     const factory = broken({ ask: (query) => ({ ...query, limit: 100 }) })
     await expect(caseNamed(PAGING).run(factory)).rejects.toThrow('a page is longer than its limit')
   })
 
+  // Scenario: the paging case says what went wrong when no page ever has a null cursor.
   it('names the page budget when a log never ends its listing', async () => {
-    // Scenario: the paging case says what went wrong when no page ever has a null cursor.
     await expect(caseNamed(PAGING).run(neverEnding(() => undefined))).rejects.toThrow(
       'the listing did not end within its page budget'
     )
   })
 
+  // Scenario: the page budget is fifty list calls, no more and no fewer.
   it('asks a log that never ends its listing for exactly fifty pages', async () => {
-    // Scenario: the page budget is fifty list calls, no more and no fewer.
     let asked = 0
     const never = neverEnding(() => {
       asked += 1

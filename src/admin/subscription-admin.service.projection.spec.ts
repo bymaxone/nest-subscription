@@ -156,16 +156,16 @@ async function detailOf(snapshot: SubscriptionSnapshot) {
 }
 
 describe('SubscriptionAdminService.getAccount, fields of the view', () => {
+  // Scenario: the store puts undeclared fields on everything it answers.
   it('holds the declared fields of the view, its summary and its entitlements only', async () => {
-    // Scenario: the store puts undeclared fields on everything it answers.
     const view = await detailOf(LOADED)
     expect(fieldsOf(view)).toEqual(['entitlements', 'snapshot', 'summary', 'trust'])
     expect(fieldsOf(view.summary)).toEqual(ROW_FIELDS)
     expect(view.entitlements.map(fieldsOf)).toEqual([['active', 'isHeldNow', 'name', 'until']])
   })
 
+  // Scenario: extra fields and the customer identifier on the snapshot object.
   it('holds the declared fields of the snapshot only', async () => {
-    // Scenario: extra fields and the customer identifier on the snapshot object.
     const { snapshot } = await detailOf(LOADED)
     expect(fieldsOf(snapshot)).toEqual(
       [
@@ -190,8 +190,8 @@ describe('SubscriptionAdminService.getAccount, fields of the view', () => {
     })
   })
 
+  // Scenario: extra fields and a management link on each record.
   it('copies every declared field of each record and no other, frozen', async () => {
-    // Scenario: extra fields and a management link on each record.
     const { snapshot } = await detailOf(LOADED)
     expect(snapshot.subscriptions).toStrictEqual([SUBSCRIPTION])
     expect(snapshot.nonRenewingPurchases).toStrictEqual([PURCHASE])
@@ -210,8 +210,8 @@ describe('SubscriptionAdminService.getAccount, fields of the view', () => {
     expect(held.map((value) => Object.isFrozen(value))).toEqual(held.map(() => true))
   })
 
+  // Scenario: a snapshot of a single-tenant shape with no list of purchases.
   it('leaves out a purchase list the stored snapshot does not have', async () => {
-    // Scenario: a snapshot of a single-tenant shape with no list of purchases.
     const { nonRenewingPurchases: _none, ...bare } = SNAPSHOT
     const { snapshot } = await detailOf(bare)
     expect(Object.hasOwn(snapshot, 'nonRenewingPurchases')).toBe(false)
@@ -219,8 +219,8 @@ describe('SubscriptionAdminService.getAccount, fields of the view', () => {
 })
 
 describe('SubscriptionAdminService listings and counts, fields of the view', () => {
+  // Scenario: the store puts undeclared fields on the page, the row and its summary.
   it('holds the declared fields of a listed row only', async () => {
-    // Scenario: the store puts undeclared fields on the page, the row and its summary.
     const { service, store } = setup()
     const summary = { ...summarizeSnapshot(SNAPSHOT, new Date(T0)), ...EXTRA }
     const page = {
@@ -234,8 +234,8 @@ describe('SubscriptionAdminService listings and counts, fields of the view', () 
     expect(view.items.map(fieldsOf)).toEqual([ROW_FIELDS])
   })
 
+  // Scenario: the counts a store answers carry nothing but statuses.
   it('holds the declared fields of the counts only', async () => {
-    // Scenario: the counts a store answers carry nothing but statuses.
     const { service } = setup()
     const view = await service.countByStatus({ tenantId: 'a' })
     expect(fieldsOf(view)).toEqual(['asOf', 'counts', 'total'])

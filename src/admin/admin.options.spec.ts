@@ -6,8 +6,8 @@
 import { auditOf, resolveAdminOptions } from './admin.options'
 
 describe('resolveAdminOptions', () => {
+  // Scenario: nothing is configured.
   it.each([undefined, null, {}, 'none'])('uses the defaults for %s', (options) => {
-    // Scenario: nothing is configured.
     expect(resolveAdminOptions(options)).toStrictEqual({
       defaultPageSize: 50,
       maxPageSize: 200,
@@ -15,8 +15,8 @@ describe('resolveAdminOptions', () => {
     })
   })
 
+  // Scenario: both ends of every range.
   it('accepts each option at its ceiling and at one', () => {
-    // Scenario: both ends of every range.
     const top = { defaultPageSize: 1000, maxPageSize: 1000, timeoutMs: 60_000 }
     const bottom = { defaultPageSize: 1, maxPageSize: 1, timeoutMs: 1 }
     expect(resolveAdminOptions(top)).toStrictEqual(top)
@@ -76,13 +76,14 @@ describe('resolveAdminOptions', () => {
     })
   })
 
+  // Scenario: the module options also say where the module is registered.
   it('returns a frozen copy and keeps only its own options', () => {
-    // Scenario: the module options also say where the module is registered.
     const resolved = resolveAdminOptions({ global: true, timeoutMs: 5 })
     expect(Object.isFrozen(resolved)).toBe(true)
     expect(Object.keys(resolved)).toEqual(['defaultPageSize', 'maxPageSize', 'timeoutMs'])
   })
 
+  // Scenario: one or more options out of range.
   it.each<[string, object, readonly string[]]>([
     ['a default over its ceiling', { defaultPageSize: 1001 }, ['defaultPageSize']],
     ['a page over its ceiling', { maxPageSize: 1001 }, ['maxPageSize']],
@@ -103,7 +104,6 @@ describe('resolveAdminOptions', () => {
     ],
     ['only the value out of range', { maxPageSize: 10, timeoutMs: 0 }, ['timeoutMs']]
   ])('refuses %s', (_name, options, optionPaths) => {
-    // Scenario: one or more options out of range.
     expect(() => resolveAdminOptions(options)).toThrow(
       expect.objectContaining({ code: 'SUBSCRIPTION_CONFIG_INVALID', optionPaths })
     )
@@ -111,8 +111,8 @@ describe('resolveAdminOptions', () => {
 })
 
 describe('the reconciliation deadline', () => {
+  // Scenario: both ends of the range.
   it.each([1, 3_600_000])('keeps %s', (reconcileDeadlineMs) => {
-    // Scenario: both ends of the range.
     expect(resolveAdminOptions({ reconcileDeadlineMs })).toStrictEqual({
       defaultPageSize: 50,
       maxPageSize: 200,
@@ -121,8 +121,8 @@ describe('the reconciliation deadline', () => {
     })
   })
 
+  // Scenario: a deadline that is not a whole number in range.
   it.each([0, -1, 1.5, 3_600_001, '1000', null, Number.NaN])('refuses %s', (value) => {
-    // Scenario: a deadline that is not a whole number in range.
     expect(() => resolveAdminOptions({ reconcileDeadlineMs: value })).toThrow(
       expect.objectContaining({
         code: 'SUBSCRIPTION_CONFIG_INVALID',
@@ -133,6 +133,7 @@ describe('the reconciliation deadline', () => {
 })
 
 describe('the audit option', () => {
+  // Scenario: a sink that cannot record would refuse every action at run time.
   it.each<[string, unknown]>([
     ['null', null],
     ['text', 'log'],
@@ -140,22 +141,21 @@ describe('the audit option', () => {
     ['a record that is no function', { record: true }],
     ['a function itself', () => undefined]
   ])('refuses %s and names it', (_name, audit) => {
-    // Scenario: a sink that cannot record would refuse every action at run time.
     expect(() => resolveAdminOptions({ audit })).toThrow(
       expect.objectContaining({ optionPaths: ['audit'] })
     )
     expect(auditOf({ audit })).toBeNull()
   })
 
+  // Scenario: two mistakes are reported at once.
   it('names it beside the other offending options', () => {
-    // Scenario: two mistakes are reported at once.
     expect(() => resolveAdminOptions({ timeoutMs: 0, audit: null })).toThrow(
       expect.objectContaining({ optionPaths: ['timeoutMs', 'audit'] })
     )
   })
 
+  // Scenario: the bounds are what `describeConfig` reports.
   it('keeps the sink out of the resolved bounds and hands it out on its own', () => {
-    // Scenario: the bounds are what `describeConfig` reports.
     class Sink {
       record(): void {}
     }

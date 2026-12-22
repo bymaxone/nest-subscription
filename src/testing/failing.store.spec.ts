@@ -40,9 +40,9 @@ const CALLS: Readonly<
 const METHODS = Object.keys(CALLS) as FailingStoreMethod[]
 
 describe('createFailingStore', () => {
+  // Scenario: nothing is switched; the wrapped store's method is called once and the wrapper
+  // answers with the very value that call resolved to.
   it.each(METHODS)('delegates %s to the wrapped store until told to fail', async (method) => {
-    // Scenario: nothing is switched; the wrapped store's method is called once and the wrapper
-    // answers with the very value that call resolved to.
     const wrapped = inner()
     const spy = jest.spyOn(wrapped, method)
     const answer = await CALLS[method](createFailingStore(wrapped))
@@ -50,8 +50,8 @@ describe('createFailingStore', () => {
     expect(answer).toBe(await (spy.mock.results[0]?.value as Promise<unknown>))
   })
 
+  // Scenario: the wrapped store answers a known object; the wrapper hands back that object.
   it('returns what the wrapped store returns, not a copy of it', async () => {
-    // Scenario: the wrapped store answers a known object; the wrapper hands back that object.
     const wrapped = inner()
     const answer = { snapshot: SNAPSHOT, pendingChanges: [] }
     jest.spyOn(wrapped, 'getSnapshot').mockResolvedValue(answer)
@@ -59,20 +59,20 @@ describe('createFailingStore', () => {
     await expect(store.getSnapshot(KEY)).resolves.toBe(answer)
   })
 
+  // Scenario: failing with no names fails every method, and the failure is a rejected promise.
   it.each(METHODS)('fails %s with a rejection when no method is named', async (method) => {
-    // Scenario: failing with no names fails every method, and the failure is a rejected promise.
     const store = createFailingStore(inner())
     store.fail()
     const pending = CALLS[method](store)
     await expect(pending).rejects.toThrow('failing store')
   })
 
+  // Scenario: one method of the port is named; it rejects without reaching the wrapped store,
+  // and each other one resolves after the wrapped store's own method is called once. Naming
+  // `putSnapshot` takes `replaceSnapshot` with it, as both are the write.
   it.each(METHODS)(
     'fails only %s when it alone is named, and delegates every other',
     async (named) => {
-      // Scenario: one method of the port is named; it rejects without reaching the wrapped store,
-      // and each other one resolves after the wrapped store's own method is called once. Naming
-      // `putSnapshot` takes `replaceSnapshot` with it, as both are the write.
       const wrapped = inner()
       const spies = new Map(METHODS.map((method) => [method, jest.spyOn(wrapped, method)]))
       const store = createFailingStore(wrapped)
@@ -87,8 +87,8 @@ describe('createFailingStore', () => {
     }
   )
 
+  // Scenario: a test that stops the writes stops the conditional one too.
   it('fails replaceSnapshot when putSnapshot is the method named', async () => {
-    // Scenario: a test that stops the writes stops the conditional one too.
     const wrapped = inner()
     const spy = jest.spyOn(wrapped, 'replaceSnapshot')
     const store = createFailingStore(wrapped)
@@ -97,23 +97,23 @@ describe('createFailingStore', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
+  // Scenario: the wrapper adds no capability to the store it wraps.
   it('offers no replaceSnapshot over a store that has none', () => {
-    // Scenario: the wrapper adds no capability to the store it wraps.
     const wrapped = Object.assign(inner(), { replaceSnapshot: undefined })
     expect(createFailingStore(wrapped).replaceSnapshot).toBeUndefined()
   })
 
+  // Scenario: the wrapper adds no listing to a store without one.
   it.each(['listAccounts', 'countAccountsByStatus'] as const)(
     'offers no %s over a store that has none',
     (method) => {
-      // Scenario: the wrapper adds no listing to a store without one.
       const wrapped = Object.assign(inner(), { [method]: undefined })
       expect(createFailingStore(wrapped)[method]).toBeUndefined()
     }
   )
 
+  // Scenario: both writes carry what the wrapped store needs for its listed columns.
   it('hands the write context to the wrapped store', async () => {
-    // Scenario: both writes carry what the wrapped store needs for its listed columns.
     const wrapped = inner()
     const put = jest.spyOn(wrapped, 'putSnapshot')
     const replace = jest.spyOn(wrapped, 'replaceSnapshot')
@@ -128,9 +128,9 @@ describe('createFailingStore', () => {
     expect(replace).toHaveBeenCalledWith(KEY, AT, SNAPSHOT, [], AT, context)
   })
 
+  // Scenario: only `getSnapshot` is named; a write still lands in the wrapped store, which the
+  // test reads directly.
   it('reaches the wrapped store with a write that is not named', async () => {
-    // Scenario: only `getSnapshot` is named; a write still lands in the wrapped store, which the
-    // test reads directly.
     const wrapped = inner()
     const store = createFailingStore(wrapped)
     store.fail(['getSnapshot'])
@@ -138,9 +138,9 @@ describe('createFailingStore', () => {
     expect((await wrapped.getSnapshot(KEY))?.snapshot).toEqual(SNAPSHOT)
   })
 
+  // Scenario: the message holds the method name and no argument, so a test of a guard's body
+  // can prove no store detail leaks.
   it('names the failing method in the rejection and nothing else', async () => {
-    // Scenario: the message holds the method name and no argument, so a test of a guard's body
-    // can prove no store detail leaks.
     const store = createFailingStore(inner())
     store.fail(['getSnapshot'])
     await expect(store.getSnapshot('acc-secret-9')).rejects.toThrow(
@@ -148,16 +148,16 @@ describe('createFailingStore', () => {
     )
   })
 
+  // Scenario: a test supplies its own error and receives that very object.
   it('rejects with the error it was given', async () => {
-    // Scenario: a test supplies its own error and receives that very object.
     const store = createFailingStore(inner())
     const boom = new Error('boom')
     store.fail(['getSnapshot'], boom)
     await expect(store.getSnapshot(KEY)).rejects.toBe(boom)
   })
 
+  // Scenario: a failing write never reaches the wrapped store's method and leaves it as it was.
   it('does not call the wrapped store while a write is failing', async () => {
-    // Scenario: a failing write never reaches the wrapped store's method and leaves it as it was.
     const wrapped = inner()
     const spy = jest.spyOn(wrapped, 'putSnapshot')
     const store = createFailingStore(wrapped)
@@ -167,8 +167,8 @@ describe('createFailingStore', () => {
     expect(await wrapped.getSnapshot(KEY)).toBeNull()
   })
 
+  // Scenario: a store switched to failing and back reaches the wrapped store's read again.
   it('delegates again after recover', async () => {
-    // Scenario: a store switched to failing and back reaches the wrapped store's read again.
     const wrapped = inner()
     const spy = jest.spyOn(wrapped, 'getSnapshot')
     const store = createFailingStore(wrapped)
@@ -178,8 +178,8 @@ describe('createFailingStore', () => {
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: failing `getSnapshot`, then only `putSnapshot`: the read works again.
   it('replaces the earlier failing set when told to fail again', async () => {
-    // Scenario: failing `getSnapshot`, then only `putSnapshot`: the read works again.
     const store = createFailingStore(inner())
     store.fail(['getSnapshot'])
     store.fail(['putSnapshot'])
@@ -187,9 +187,9 @@ describe('createFailingStore', () => {
     await expect(store.putSnapshot(KEY, SNAPSHOT, [], AT)).rejects.toThrow('failing store')
   })
 
+  // Scenario: the wrapped method throws before returning a promise; the wrapper still hands the
+  // caller a promise, so a caller that awaits and one that attaches a handler behave alike.
   it('rejects even when the wrapped method would throw synchronously', async () => {
-    // Scenario: the wrapped method throws before returning a promise; the wrapper still hands the
-    // caller a promise, so a caller that awaits and one that attaches a handler behave alike.
     const wrapped = inner()
     jest.spyOn(wrapped, 'getSnapshot').mockImplementation(() => {
       throw new Error('sync throw')

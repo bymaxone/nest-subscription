@@ -27,8 +27,8 @@ function snapshot(accountId: string): ReturnType<typeof createEmptySnapshot> {
 }
 
 describe('InMemorySubscriptionStore', () => {
+  // Scenario: the logger is injected, so nothing reaches the console; one call, one message.
   it('warns once at construction, through the logger, that it is not for production', () => {
-    // Scenario: the logger is injected, so nothing reaches the console; one call, one message.
     const messages: string[] = []
     const store = new InMemorySubscriptionStore({ logger: (message) => messages.push(message) })
     void store
@@ -39,8 +39,8 @@ describe('InMemorySubscriptionStore', () => {
     )
   })
 
+  // Scenario: the default logger raises one process warning and writes nothing itself.
   it('warns through a process warning when no logger is given', () => {
-    // Scenario: the default logger raises one process warning and writes nothing itself.
     const emit = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined)
     const store = new InMemorySubscriptionStore()
     void store
@@ -49,8 +49,8 @@ describe('InMemorySubscriptionStore', () => {
     expect(emit.mock.calls[0]?.[1]).toBe('SubscriptionWarning')
   })
 
+  // Scenario: a malformed instant is a caller error with the catalogue code.
   it('refuses a write, a mark and a listing carrying an instant that is not a date', async () => {
-    // Scenario: a malformed instant is a caller error with the catalogue code.
     const store = quiet()
     const code = { code: 'SUBSCRIPTION_INVALID_INPUT' }
     await expect(store.putSnapshot('k', snapshot('a'), [], 'x')).rejects.toMatchObject(code)
@@ -59,9 +59,9 @@ describe('InMemorySubscriptionStore', () => {
     await expect(store.listStaleKeys('x', 5, null)).rejects.toMatchObject(code)
   })
 
+  // Scenario: the write is refused with the catalogue code and leaves the key empty, so a later
+  // listing of stale keys still answers.
   it('refuses a snapshot whose fetch instant is malformed and stores nothing', async () => {
-    // Scenario: the write is refused with the catalogue code and leaves the key empty, so a later
-    // listing of stale keys still answers.
     const store = quiet()
     const malformed = { ...snapshot('bad'), fetchedAt: 'x' }
     await expect(store.putSnapshot('bad', malformed, [], AT)).rejects.toMatchObject({
@@ -75,8 +75,8 @@ describe('InMemorySubscriptionStore', () => {
     })
   })
 
+  // Scenario: a page holds a positive whole number of keys.
   it.each([0, -1, 1.5, Number.NaN])('refuses the page limit %s', async (limit) => {
-    // Scenario: a page holds a positive whole number of keys.
     const store = quiet()
     await expect(store.listStaleKeys(AT, limit, null)).rejects.toBeInstanceOf(SubscriptionError)
     await expect(store.listKeysWithPendingChanges(limit, null)).rejects.toBeInstanceOf(
@@ -84,9 +84,9 @@ describe('InMemorySubscriptionStore', () => {
     )
   })
 
+  // Scenario: the caller mutates the snapshot and the changes it wrote, then the snapshot and
+  // the changes it read; what is stored stays as it was first written.
   it('is not changed by an object the caller passed in or received', async () => {
-    // Scenario: the caller mutates the snapshot and the changes it wrote, then the snapshot and
-    // the changes it read; what is stored stays as it was first written.
     const store = quiet()
     const written = snapshot('a')
     const changes: SubscriptionChange[] = [{ kind: 'started', key: 'c1' }]
@@ -104,9 +104,9 @@ describe('InMemorySubscriptionStore', () => {
     })
   })
 
+  // Scenario: clearing on one key empties that key's pending changes and leaves the other
+  // key's snapshot and pending changes equal to a copy taken before.
   it('clears the changes of one key and leaves the stored state of another key as it was', async () => {
-    // Scenario: clearing on one key empties that key's pending changes and leaves the other
-    // key's snapshot and pending changes equal to a copy taken before.
     const store = quiet()
     await store.putSnapshot('one', snapshot('one'), [{ kind: 'started', key: 'c' }], AT)
     await store.putSnapshot('two', snapshot('two'), [{ kind: 'started', key: 'c' }], AT)
@@ -116,8 +116,8 @@ describe('InMemorySubscriptionStore', () => {
     expect(await store.getSnapshot('two')).toStrictEqual(before)
   })
 
+  // Scenario: five keys read two at a time come back sorted, with the cursor of each page.
   it('pages in key order and ends with a null cursor', async () => {
-    // Scenario: five keys read two at a time come back sorted, with the cursor of each page.
     const store = quiet()
     for (const key of ['e', 'b', 'a', 'd', 'c']) {
       await store.putSnapshot(key, snapshot(key), [], AT)
@@ -133,8 +133,8 @@ describe('InMemorySubscriptionStore', () => {
     ])
   })
 
+  // Scenario: the smallest valid page holds one key and points at the next.
   it('accepts a page limit of exactly one', async () => {
-    // Scenario: the smallest valid page holds one key and points at the next.
     const store = quiet()
     await store.putSnapshot('a', snapshot('a'), [], AT)
     await store.putSnapshot('b', snapshot('b'), [], AT)
@@ -144,8 +144,8 @@ describe('InMemorySubscriptionStore', () => {
     })
   })
 
+  // Scenario: four keys read two at a time; the second page is full and is the last.
   it('ends the listing at a page that is exactly full', async () => {
-    // Scenario: four keys read two at a time; the second page is full and is the last.
     const store = quiet()
     for (const key of ['a', 'b', 'c', 'd']) await store.putSnapshot(key, snapshot(key), [], AT)
     const later = '2026-06-01T00:00:00.000Z'
@@ -156,8 +156,8 @@ describe('InMemorySubscriptionStore', () => {
     })
   })
 
+  // Scenario: keys written out of order come back sorted, so a cursor is a position.
   it('lists the keys with pending changes in key order, whatever the order written', async () => {
-    // Scenario: keys written out of order come back sorted, so a cursor is a position.
     const store = quiet()
     const change = { kind: 'started', key: 'c' } as const
     for (const key of ['c', 'a', 'b']) await store.putSnapshot(key, snapshot(key), [change], AT)

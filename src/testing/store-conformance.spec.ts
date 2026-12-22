@@ -279,23 +279,23 @@ describe('storeConformanceCases', () => {
     cases = storeConformanceCases()
   })
 
+  // Scenario: a failure is reported by name, so the names identify the guarantee uniquely.
   it('gives every case a distinct, non-empty name that this suite knows', () => {
-    // Scenario: a failure is reported by name, so the names identify the guarantee uniquely.
     const names = cases.map((conformance) => conformance.name)
     expect(names.every((name) => name.length > 0)).toBe(true)
     expect(new Set(names).size).toBe(names.length)
     expect([...names].sort()).toEqual(Object.values(CASE).sort())
   })
 
+  // Scenario: the shipped store is the reference implementation of the port.
   it('passes every case with the in-memory store', async () => {
-    // Scenario: the shipped store is the reference implementation of the port.
     const factory = (): InMemorySubscriptionStore =>
       new InMemorySubscriptionStore({ logger: () => undefined })
     expect(await failures(cases, factory)).toEqual([])
   })
 
+  // Scenario: `replaceSnapshot` is optional, so its cases hold nothing against a store without it.
   it('passes every case with a store that offers no conditional write', async () => {
-    // Scenario: `replaceSnapshot` is optional, so its cases hold nothing against a store without it.
     const factory = (): InMemorySubscriptionStore =>
       Object.assign(new InMemorySubscriptionStore({ logger: () => undefined }), {
         replaceSnapshot: undefined
@@ -303,29 +303,29 @@ describe('storeConformanceCases', () => {
     expect(await failures(cases, factory)).toEqual([])
   })
 
+  // Scenario: a broken store added without its expected failures would go unproven.
   it('has an expectation for every broken store and for no other', () => {
-    // Scenario: a broken store added without its expected failures would go unproven.
     expect(Object.keys(EXPECTED).sort()).toEqual(Object.keys(BROKEN_STORES).sort())
   })
 
+  // Scenario: a case no defect can fail would pass whatever the store did.
   it('fails every case with at least one broken store', () => {
-    // Scenario: a case no defect can fail would pass whatever the store did.
     const failed = new Set(Object.values(EXPECTED).flat())
     expect(Object.values(CASE).filter((name) => !failed.has(name))).toEqual([])
   })
 
+  // Scenario: a store that differs from the in-memory one only where the port leaves room,
+  // such as the order of the keys inside a page, passes every case.
   it.each(Object.entries(VALID_VARIANTS))(
     'passes every case with the %s store, which the port allows',
     async (_variant, create) => {
-      // Scenario: a store that differs from the in-memory one only where the port leaves room,
-      // such as the order of the keys inside a page, passes every case.
       expect(await failures(cases, create)).toEqual([])
     }
   )
 
+  // Scenario: five stale keys listed three at a time; the variant's first page holds two keys
+  // and a cursor, where the reference store's holds three.
   it('keeps the short-page variant different from the in-memory store, so its pass proves something', async () => {
-    // Scenario: five stale keys listed three at a time; the variant's first page holds two keys
-    // and a cursor, where the reference store's holds three.
     const create = VALID_VARIANTS['pagesOneKeyShort']
     const variant = create?.() ?? new InMemorySubscriptionStore()
     const reference = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -343,8 +343,8 @@ describe('storeConformanceCases', () => {
     expect(short.nextCursor).not.toBeNull()
   })
 
+  // Scenario: six stale keys, three a page; the cursor is an offset and the last page has none.
   it('pages the offset-cursor store by position and ends its listing with no cursor', async () => {
-    // Scenario: six stale keys, three a page; the cursor is an offset and the last page has none.
     const store =
       BROKEN_STORES['staleListingUsesAnOffsetCursor']?.() ?? new InMemorySubscriptionStore()
     for (const key of ['a', 'b', 'c', 'd', 'e', 'f']) {
@@ -361,8 +361,8 @@ describe('storeConformanceCases', () => {
     })
   })
 
+  // Scenario: six keys with pending changes, three a page; the cursor is an offset.
   it('pages the pending offset-cursor store by position and ends its listing with no cursor', async () => {
-    // Scenario: six keys with pending changes, three a page; the cursor is an offset.
     const store =
       BROKEN_STORES['pendingListingUsesAnOffsetCursor']?.() ?? new InMemorySubscriptionStore()
     const change = { kind: 'renewed', key: 'c1' } as const
@@ -381,8 +381,8 @@ describe('storeConformanceCases', () => {
     })
   })
 
+  // Scenario: the variant lists a page in the opposite order to the reference store.
   it('keeps the variant different from the in-memory store, so its pass proves something', async () => {
-    // Scenario: the variant lists a page in the opposite order to the reference store.
     const create = VALID_VARIANTS['reversesTheKeysOfEachPage']
     const variant = create?.() ?? new InMemorySubscriptionStore()
     const reference = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -406,11 +406,11 @@ describe('storeConformanceCases', () => {
     expect((await variant.listKeysWithPendingChanges(2, null)).keys).toEqual([])
   })
 
+  // Scenario: five keys listed two at a time; the page after the first starts with the key
+  // the first ended with and goes on from there.
   it.each(['pendingListingRepeatsAKey', 'staleListingRepeatsAKey'])(
     'opens the second page of the %s store with the last key of the first',
     async (defect) => {
-      // Scenario: five keys listed two at a time; the page after the first starts with the key
-      // the first ended with and goes on from there.
       const store = BROKEN_STORES[defect]?.() ?? new InMemorySubscriptionStore()
       const fetchedAt = '2026-01-01T00:00:00.000Z'
       for (const key of ['a', 'b', 'c', 'd', 'e']) {
@@ -427,11 +427,11 @@ describe('storeConformanceCases', () => {
     }
   )
 
+  // Scenario: the store has exactly one defect; the cases that state the broken guarantee
+  // fail and every other case passes.
   it.each(Object.entries(BROKEN_STORES))(
     'fails the named cases with the %s store',
     async (defect, create) => {
-      // Scenario: the store has exactly one defect; the cases that state the broken guarantee
-      // fail and every other case passes.
       expect(await failures(cases, create)).toEqual(EXPECTED[defect])
     }
   )
@@ -445,8 +445,8 @@ function caseNamed(name: string): StoreConformanceCase {
 }
 
 describe('what the overlap and conditional-write cases put a store through', () => {
+  // Scenario: a store may lose a change in one order only, so the case has to make both.
   it('overlaps a clear and a write with each of the two started first', async () => {
-    // Scenario: a store may lose a change in one order only, so the case has to make both.
     const calls: string[] = []
     await caseNamed('keeps both a clear and the change of a write that overlaps it').run(() => {
       const store = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -466,12 +466,12 @@ describe('what the overlap and conditional-write cases put a store through', () 
     expect(calls).toStrictEqual(['write', 'clear', 'write', 'write', 'write', 'clear'])
   })
 
+  // Scenario: a store that keeps the changes of a write it refuses is caught only when the
+  // refused write carries one.
   it.each([
     ['replaceSnapshot writes only over the fetch instant it expects', ['c2', 'c2', 'c3']],
     ['replaceSnapshot refuses an older instant', ['c2']]
   ])('hands a change to every write refused by "%s"', async (name, expected) => {
-    // Scenario: a store that keeps the changes of a write it refuses is caught only when the
-    // refused write carries one.
     const refused: string[] = []
     await caseNamed(name).run(() => {
       const store = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -486,8 +486,8 @@ describe('what the overlap and conditional-write cases put a store through', () 
     expect(refused).toStrictEqual(expected)
   })
 
+  // Scenario: the host reads this sentence to know which guarantee its store lacks.
   it('says that two writes replaced one state when a store lets both through', async () => {
-    // Scenario: the host reads this sentence to know which guarantee its store lacks.
     const create = BROKEN_STORES['replaceIgnoresTheExpectation']
     if (create === undefined) throw new Error('the broken store is missing')
     const run = caseNamed(
@@ -508,10 +508,10 @@ async function handed<
 }
 
 describe('the values the cases hand to a store', () => {
+  // Scenario: the second write replaces the first, and a host tells them apart by the source.
   it.each([CASE.equalReplaces, CASE.newerReplaces])(
     'names two sources of snapshots in "%s"',
     async (name) => {
-      // Scenario: the second write replaces the first, and a host tells them apart by the source.
       const calls = await handed(name, 'putSnapshot')
       expect(calls.map((args) => Reflect.get(Object(args[1]), 'source'))).toStrictEqual([
         'conformance',
@@ -520,8 +520,8 @@ describe('the values the cases hand to a store', () => {
     }
   )
 
+  // Scenario: the two marks differ by their source alone.
   it('marks one identifier under two sources', async () => {
-    // Scenario: the two marks differ by their source alone.
     const calls = await handed(CASE.twoSources, 'markEventProcessed')
     expect(calls.map((args) => args.slice(0, 2))).toStrictEqual([
       ['first', 'evt'],
@@ -529,22 +529,22 @@ describe('the values the cases hand to a store', () => {
     ])
   })
 
+  // Scenario: the second call must reach a store with a source it has not seen.
   it('forgets an identifier of the source that marked it and of a source that never did', async () => {
-    // Scenario: the second call must reach a store with a source it has not seen.
     expect(await handed(CASE.forgetOnlyNamed, 'forgetEvent')).toStrictEqual([
       ['src', 'evt'],
       ['never-seen', 'evt']
     ])
   })
 
+  // Scenario: an unknown change key among known ones must be accepted.
   it('clears two pending keys together with one the store does not hold', async () => {
-    // Scenario: an unknown change key among known ones must be accepted.
     const calls = await handed(CASE.clearsNamed, 'clearPendingChanges')
     expect(calls.map((args) => args[1])).toStrictEqual([['c1', 'c3', 'unknown']])
   })
 
+  // Scenario: five identifiers, the last two alike for two hundred characters.
   it('marks identifiers that differ by case, by a trailing space and at their end', async () => {
-    // Scenario: five identifiers, the last two alike for two hundred characters.
     const long = 'x'.repeat(200)
     const calls = await handed(CASE.exactEventIds, 'markEventProcessed')
     expect(calls.map((args) => args[1])).toStrictEqual([
@@ -565,6 +565,7 @@ function broken(defect: string): ReturnType<StoreFactory> {
 }
 
 describe('the sentence a failing case gives', () => {
+  // Scenario: the host reads the sentence to know which guarantee its store lacks.
   it.each([
     ['pendingListingIgnoresLimit', CASE.pendingPaged, 'a page holds more keys than the limit'],
     [
@@ -583,7 +584,6 @@ describe('the sentence a failing case gives', () => {
       'a clear that overlapped another operation was lost or lost a change'
     ]
   ])('with the %s store, says what "%s" found', async (defect, name, sentence) => {
-    // Scenario: the host reads the sentence to know which guarantee its store lacks.
     const run = caseNamed(name).run(() => broken(defect))
     await expect(run).rejects.toThrow(sentence)
   })
@@ -592,29 +592,29 @@ describe('the sentence a failing case gives', () => {
 describe('what the broken stores answer', () => {
   const at = '2026-01-01T00:00:00.000Z'
 
+  // Scenario: none of these stores raises the process warning of a store built without a logger.
   it('stays quiet while it is built', async () => {
-    // Scenario: none of these stores raises the process warning of a store built without a logger.
     const emit = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined)
     for (const create of Object.values(BROKEN_STORES)) await create()
     expect(emit).not.toHaveBeenCalled()
   })
 
+  // Scenario: a write for one account is listed under the shared key.
   it('keeps every account under the one shared key when keys collapse', async () => {
-    // Scenario: a write for one account is listed under the shared key.
     const store = await broken('allKeysCollide')
     const snapshot = createEmptySnapshot({ accountId: 'a', source: 's', fetchedAt: at })
     await store.putSnapshot('a', snapshot, [{ kind: 'started', key: 'c1' }], at)
     expect((await store.listKeysWithPendingChanges(2, null)).keys).toStrictEqual(['shared'])
   })
 
+  // Scenario: an empty listing still asks the reader to go on.
   it('gives a cursor with the first page of a listing that never ends', async () => {
-    // Scenario: an empty listing still asks the reader to go on.
     const store = await broken('pendingListingNeverEnds')
     expect((await store.listKeysWithPendingChanges(2, null)).nextCursor).toBe('more')
   })
 
+  // Scenario: the answer is a snapshot, where the port says null.
   it('invents a whole snapshot for a key nobody wrote', async () => {
-    // Scenario: the answer is a snapshot, where the port says null.
     const store = await broken('inventsAnUnknownSnapshot')
     const fetchedAt = '9999-12-31T00:00:00.000Z'
     expect(await store.getSnapshot('nobody')).toStrictEqual({
@@ -623,8 +623,8 @@ describe('what the broken stores answer', () => {
     })
   })
 
+  // Scenario: the defect is the refusal itself.
   it('fails a clear of a key it holds nothing for, saying the key is unknown', async () => {
-    // Scenario: the defect is the refusal itself.
     const store = await broken('clearingAnUnknownKeyFails')
     await expect(store.clearPendingChanges('nobody', ['c1'])).rejects.toThrow('unknown key')
   })
@@ -679,10 +679,10 @@ describe('a store with one wrong answer', () => {
     return { keys: real.keys, nextCursor: real.nextCursor ?? 'more' }
   }
 
+  // Scenario: the state is right and only the answer is wrong.
   it.each([[CASE.accountsApart], [CASE.overlapKeepsChanges]])(
     'fails "%s" when an accepted write is answered as refused',
     async (name) => {
-      // Scenario: the state is right and only the answer is wrong.
       await expect(caseNamed(name).run(deniesItsWrites)).rejects.toMatchObject({
         code: 'ERR_ASSERTION'
       })
@@ -709,8 +709,8 @@ describe('a store with one wrong answer', () => {
     })
   })
 
+  // Scenario: the first listing is empty and every later one is right.
   it('fails when the pending listing leaves out keys before anything is cleared', async () => {
-    // Scenario: the first listing is empty and every later one is right.
     const store = quiet()
     jest
       .spyOn(store, 'listKeysWithPendingChanges')
@@ -720,8 +720,8 @@ describe('a store with one wrong answer', () => {
     })
   })
 
+  // Scenario: the keys are all right; only the cursor never becomes null.
   it('fails when the pending listing never ends after listing every key', async () => {
-    // Scenario: the keys are all right; only the cursor never becomes null.
     const store = quiet()
     const list = store.listKeysWithPendingChanges.bind(store)
     jest
@@ -733,8 +733,8 @@ describe('a store with one wrong answer', () => {
     })
   })
 
+  // Scenario: the keys are all right; only the cursor never becomes null.
   it('fails when the stale listing never ends after listing every key', async () => {
-    // Scenario: the keys are all right; only the cursor never becomes null.
     const store = quiet()
     const list = store.listStaleKeys.bind(store)
     jest
@@ -748,8 +748,8 @@ describe('a store with one wrong answer', () => {
     })
   })
 
+  // Scenario: the first answer ends the listing early; the paged walk after it is right.
   it('fails when a first page of several gives no cursor', async () => {
-    // Scenario: the first answer ends the listing early; the paged walk after it is right.
     const store = quiet()
     const list = store.listStaleKeys.bind(store)
     jest.spyOn(store, 'listStaleKeys').mockImplementationOnce(async (before, limit, cursor) => ({
@@ -761,8 +761,8 @@ describe('a store with one wrong answer', () => {
     })
   })
 
+  // Scenario: the sixth mark of the case asks about the newest event again.
   it('fails when a recorded event later than the instant is forgotten', async () => {
-    // Scenario: the sixth mark of the case asks about the newest event again.
     const store = quiet()
     const mark = store.markEventProcessed.bind(store)
     let marks = 0
