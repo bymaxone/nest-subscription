@@ -56,6 +56,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { versionDefineProblems } from './package-version-define.mjs'
+
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), '..')
 // Read from the manifest rather than hard-coded: this gate exists to inspect
 // the packed artifact, so a rename must not leave it silently checking a
@@ -119,6 +121,7 @@ const ADMIN_EXPORTS = [
 /** Every runtime name of the root entry point. */
 const ROOT_EXPORTS = [
   'ACCOUNT_STATUSES',
+  'BYMAX_SUBSCRIPTION_CAPABILITIES',
   'EntitlementGuard',
   'MAX_PURCHASE_KEY_LENGTH',
   'MAX_PURCHASE_OCCURRENCES',
@@ -539,6 +542,25 @@ try {
     failed = true
   } else {
     console.log('  ✓ every file the exports map names is in the tarball')
+  }
+
+  const builtFiles = new Map()
+  for (const entry of readdirSync(join(packageDir, 'dist'), { recursive: true })) {
+    if (/\.(?:mjs|cjs|js)$/.test(entry)) {
+      builtFiles.set(`dist/${entry}`, readFileSync(join(packageDir, 'dist', entry), 'utf8'))
+    }
+  }
+  const versionProblems = versionDefineProblems(
+    builtFiles,
+    JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')).version
+  )
+  if (versionProblems.length > 0) {
+    console.error(
+      `  ✗ the build did not replace the package version: ${versionProblems.join('; ')}`
+    )
+    failed = true
+  } else {
+    console.log('  ✓ the build replaced the package version')
   }
 
   writeFileSync(

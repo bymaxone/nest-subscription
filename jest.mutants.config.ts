@@ -10,9 +10,13 @@
  */
 import type { Config } from 'jest'
 
+import manifest from './package.json' with { type: 'json' }
+
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
+  // The build writes the version of the package in; the specs read the same one from the manifest.
+  globals: { __PACKAGE_VERSION__: manifest.version },
   rootDir: 'src',
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
   moduleFileExtensions: ['ts', 'js', 'json'],

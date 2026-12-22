@@ -18,6 +18,7 @@ import { SubscriptionModule } from './subscription.module'
 import { EntitlementGuard } from './guard/entitlement.guard'
 import { RequiresEntitlement } from './guard/requires-entitlement.decorator'
 import { SubscriptionService } from './subscription.service'
+import { BYMAX_SUBSCRIPTION_CAPABILITIES } from './capabilities/subscription.capabilities'
 import { diffSnapshots } from './notifications/diff-snapshots'
 import { toHttpAnswer } from './webhook/webhook-outcome'
 import { SubscriptionWebhookController } from './webhook/webhook.controller'
@@ -61,6 +62,7 @@ describe('core entry point', () => {
     // test would appear here and fail the case.
     expect(Object.keys(entry).sort()).toEqual([
       'ACCOUNT_STATUSES',
+      'BYMAX_SUBSCRIPTION_CAPABILITIES',
       'EntitlementGuard',
       'MAX_PURCHASE_KEY_LENGTH',
       'MAX_PURCHASE_OCCURRENCES',
@@ -115,6 +117,7 @@ describe('core entry point', () => {
     expect(entry.SubscriptionService).toBe(SubscriptionService)
     expect(entry.RequiresEntitlement).toBe(RequiresEntitlement)
     expect(entry.EntitlementGuard).toBe(EntitlementGuard)
+    expect(entry.BYMAX_SUBSCRIPTION_CAPABILITIES).toBe(BYMAX_SUBSCRIPTION_CAPABILITIES)
     expect(entry.diffSnapshots).toBe(diffSnapshots)
     expect(entry.WebhookProcessor).toBe(WebhookProcessor)
     expect(entry.SubscriptionWebhookController).toBe(SubscriptionWebhookController)

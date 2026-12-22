@@ -265,3 +265,41 @@ describe('resolveOptions secret containment (SEC05)', () => {
     expect(Object.isFrozen(input)).toBe(false)
   })
 })
+
+describe('the sandbox admission of the resolved options', () => {
+  const withSource = (admitsSandbox: boolean): SubscriptionOptionsInput => ({
+    ...minimal(),
+    source: Object.assign(new FakeSubscriptionSource(), { admitsSandbox })
+  })
+
+  // Scenario: the module option when it is set, else what the source declares, else off. The
+  // capability document, the admin config and the purchase filter read this value, so none can
+  // describe an access the sandbox rule decides differently.
+  it.each<[string, SubscriptionOptionsInput, boolean]>([
+    ['neither the module nor the source says', minimal(), false],
+    [
+      'the module admits it and the source declares nothing',
+      { ...minimal(), allowSandbox: true },
+      true
+    ],
+    [
+      'the module refuses it and the source declares nothing',
+      { ...minimal(), allowSandbox: false },
+      false
+    ],
+    ['only the source admits it', withSource(true), true],
+    ['only the source refuses it', withSource(false), false],
+    ['both admit it', { ...withSource(true), allowSandbox: true }, true],
+    ['both refuse it', { ...withSource(false), allowSandbox: false }, false]
+  ])('resolves to the one value the access rule reads when %s', (_case, input, expected) => {
+    expect(resolveOptions(input).allowSandbox).toBe(expected)
+  })
+
+  // Scenario: the two settings disagree; the boot is refused, so no resolved value holds the
+  // module's `false` beside the source's `true`.
+  it('refuses a module that refuses sandbox beside a source that admits it', () => {
+    expect(() => resolveOptions({ ...withSource(true), allowSandbox: false })).toThrow(
+      expect.objectContaining({ message: expect.stringContaining('allowSandbox') })
+    )
+  })
+})
