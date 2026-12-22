@@ -128,8 +128,10 @@ describe('the RevenueCat adapter with one-time purchases, through the service', 
     expect(page.purchases).toStrictEqual([])
   })
 
-  it('lists a purchase that names no product with an empty product reference', async () => {
-    // Scenario: the source names no product for a purchase; the record has an empty reference.
+  it('lists no purchase when the list holds one that names no product, and the refresh still resolves', async () => {
+    // Scenario: the source names no product for a purchase. A value the source did not send is never
+    // invented, so the whole purchases read fails and no purchase is stored. The snapshot read keeps
+    // the empty reference, because an entitlement read must not fail over a field it does not use.
     const service = await boot(LINK)
     const lists = fixtureLists('consumable-purchase')
     const items = (lists.purchases as { items: Record<string, unknown>[] }).items
@@ -137,9 +139,9 @@ describe('the RevenueCat adapter with one-time purchases, through the service', 
       ...lists,
       purchases: { ...(lists.purchases as object), items: [{ ...items[0], product_id: null }] }
     })
-    await service.refresh(ACCOUNT)
+    await expect(service.refresh(ACCOUNT)).resolves.toBeDefined()
     const page = await service.listPurchases(ACCOUNT)
-    expect(page.purchases).toMatchObject([{ productReference: '' }])
+    expect(page.purchases).toStrictEqual([])
   })
 
   it('stores the snapshot and no purchase when the second list holds one with no identifier', async () => {
