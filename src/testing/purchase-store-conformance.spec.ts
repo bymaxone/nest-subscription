@@ -4,6 +4,7 @@
  * @layer testing
  */
 import {
+  type AccountReference,
   maxPurchaseIdLength,
   type PendingPurchaseDelivery,
   type PurchasePage,
@@ -51,6 +52,41 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
       }
     }
     return store
+  }
+}
+
+/**
+ * A store whose listings are right but whose deliveries belong to the account that reported the
+ * purchase, so another account reporting it owes `purchased` again.
+ */
+function resetsDeliveriesOnMove(): PurchaseStoreFactory {
+  return () => {
+    const listing = new InMemoryPurchaseStore()
+    const deliveries = new Map<string, InMemoryPurchaseStore>()
+    const of = (account: AccountReference): InMemoryPurchaseStore => {
+      const held = deliveries.get(account.accountId) ?? new InMemoryPurchaseStore()
+      deliveries.set(account.accountId, held)
+      return held
+    }
+    return {
+      recordPurchases: async (account, purchases) => {
+        await of(account).recordPurchases(account, purchases)
+        return listing.recordPurchases(account, purchases)
+      },
+      listPurchases: (account, query) => listing.listPurchases(account, query),
+      listUnacknowledged: async (limit) =>
+        (await Promise.all([...deliveries.values()].map((held) => held.listUnacknowledged(limit))))
+          .flat()
+          .slice(0, limit),
+      acknowledge: async (source, purchaseId, kind, n, when) => {
+        const done = await Promise.all(
+          [...deliveries.values()].map((held) =>
+            held.acknowledge(source, purchaseId, kind, n, when)
+          )
+        )
+        return done.includes(true)
+      }
+    }
   }
 }
 
@@ -196,7 +232,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.firstReversed,
     CASE.inOrder,
     CASE.numbering,
-    CASE.owedOrder
+    CASE.owedOrder,
+    CASE.oneRecord
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -205,7 +242,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.firstReversed,
     CASE.inOrder,
     CASE.numbering,
-    CASE.owedOrder
+    CASE.owedOrder,
+    CASE.oneRecord
   ],
   'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder],
   'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
@@ -271,6 +309,11 @@ describe('the purchase store conformance cases', () => {
       })
       expect({ name: one.name, built }).toEqual({ name: one.name, built: 1 })
     }
+  })
+
+  it('are failed by a store that owes a purchase again when another account reports it', async () => {
+    // Scenario: a purchase is one record with one set of deliveries whichever account reports it.
+    expect(await failures(resetsDeliveriesOnMove())).toEqual([CASE.oneRecord])
   })
 
   it.each(BREAKAGES)(

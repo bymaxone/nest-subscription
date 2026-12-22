@@ -487,7 +487,9 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       const store = await createStore()
       const other = { accountId: 'acct-2' }
       await store.recordPurchases(ACCOUNT, [purchase('p1', at(1))])
+      assert.equal(await acknowledgeNext(store), true)
       await store.recordPurchases(other, [purchase('p1', at(1), { accountId: 'acct-2' })])
+      assert.deepEqual(await owedOf(store), [])
       assert.deepEqual(await idsOf(store, 10), [])
       const theirs = await store.listPurchases(other, { limit: 10, cursor: null })
       assert.deepEqual(

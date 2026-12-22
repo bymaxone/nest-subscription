@@ -52,9 +52,9 @@ export type PurchaseRefusalReason =
 
 /** A purchase the store refused, with the reason; the store keeps what it held before. */
 export interface PurchaseRefusal {
-  /** The source that reported the purchase; two sources may report the same identifier. */
+  /** The source that reported the purchase, exactly as received; two sources may report the same identifier. */
   readonly source: string
-  /** The identifier of the purchase the source reported. */
+  /** The identifier of the purchase the source reported, exactly as received. */
   readonly purchaseId: string
   /** Why it was refused. */
   readonly reason: PurchaseRefusalReason
