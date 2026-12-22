@@ -139,8 +139,8 @@ function advancing(clock: ManualClock): (ms: number) => Promise<void> {
 }
 
 describe('Reconciler', () => {
+  // Scenario: three accounts a day and a half old, two an hour old; a threshold of a day.
   it('refreshes only the accounts older than the threshold', async () => {
-    // Scenario: three accounts a day and a half old, two an hour old; a threshold of a day.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 3, T0)
     clock.advance(DAY + DAY / 2)
@@ -151,8 +151,8 @@ describe('Reconciler', () => {
     expect([4, 5].map((n) => source.readCount(account(n)))).toEqual([0, 0])
   })
 
+  // Scenario: a host that set a one-hour maximum age; accounts two hours and ten minutes old.
   it('uses the maximum snapshot age as the threshold when none is given', async () => {
-    // Scenario: a host that set a one-hour maximum age; accounts two hours and ten minutes old.
     const { source, store, clock, reconciler } = setup({ maxSnapshotAgeMs: 3_600_000 })
     await seed(store, 1, T0)
     await seed(store, 1, new Date(Date.parse(T0) + 2 * 3_600_000).toISOString(), 2)
@@ -163,8 +163,8 @@ describe('Reconciler', () => {
     expect(source.readCount(account(2))).toBe(0)
   })
 
+  // Scenario: ten stale accounts, a batch of four; two more runs finish the rest, each account once.
   it('stops at the batch bound and reports how many remain and where to go on', async () => {
-    // Scenario: ten stale accounts, a batch of four; two more runs finish the rest, each account once.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 10)
     clock.advance(2 * DAY)
@@ -181,8 +181,8 @@ describe('Reconciler', () => {
     )
   })
 
+  // Scenario: refreshed accounts are fresh, so a second run from the start meets the others only.
   it('refreshes an account at most once in a run, so the next run without a cursor sees only the rest', async () => {
-    // Scenario: refreshed accounts are fresh, so a second run from the start meets the others only.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 6)
     clock.advance(2 * DAY)
@@ -193,9 +193,9 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(6)
   })
 
+  // Scenario: two hundred and fifty stale accounts and a large batch; three pages are read and
+  // every account is refreshed once.
   it('pages through the store to the end when the batch is larger than a page', async () => {
-    // Scenario: two hundred and fifty stale accounts and a large batch; three pages are read and
-    // every account is refreshed once.
     const { source, store, clock } = setup()
     await seed(store, 250)
     clock.advance(2 * DAY)
@@ -234,8 +234,8 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(250)
   })
 
+  // Scenario: the store returns one key fewer than asked, which its port allows.
   it('follows a store whose pages are smaller than the limit it was asked for', async () => {
-    // Scenario: the store returns one key fewer than asked, which its port allows.
     const { source, store, clock } = setup()
     await seed(store, 30)
     clock.advance(2 * DAY)
@@ -269,9 +269,9 @@ describe('Reconciler', () => {
     expect(result).toEqual({ refreshed: 30, failed: 0, cursor: null, pendingCursor: null })
   })
 
+  // Scenario: two thousand five hundred stale accounts and a batch of one; the store is asked
+  // for one key, once.
   it('lists no more pages than its batch needs, and never the rest of the backlog', async () => {
-    // Scenario: two thousand five hundred stale accounts and a batch of one; the store is asked
-    // for one key, once.
     const { source, store, clock } = setup()
     await seed(store, 2500)
     clock.advance(2 * DAY)
@@ -309,9 +309,9 @@ describe('Reconciler', () => {
     expect(listed).toEqual([1])
   })
 
+  // Scenario: twelve stale accounts at three a second, with a wait that advances the clock; any
+  // four consecutive source reads span at least a second.
   it('never starts more refreshes in a window than the rate allows, measured on the clock', async () => {
-    // Scenario: twelve stale accounts at three a second, with a wait that advances the clock; any
-    // four consecutive source reads span at least a second.
     const { store, clock, reconciler, reads } = setup()
     await seed(store, 12)
     clock.advance(2 * DAY)
@@ -328,9 +328,9 @@ describe('Reconciler', () => {
     expect((reads[11] ?? 0) - (reads[0] ?? 0)).toBe(3000)
   })
 
+  // Scenario: ten stale accounts at four a second with no wait; the run ends after four, says six
+  // remain, and a run after the clock moves a second does the next four.
   it('stops when the rate is spent and no wait is given, and the next run carries on', async () => {
-    // Scenario: ten stale accounts at four a second with no wait; the run ends after four, says six
-    // remain, and a run after the clock moves a second does the next four.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 10)
     clock.advance(2 * DAY)
@@ -347,8 +347,8 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(8)
   })
 
+  // Scenario: two hundred and fifty stale accounts and four slots; one listing of four keys.
   it('asks the store for no more keys than the rate has slots when it has no wait function', async () => {
-    // Scenario: two hundred and fifty stale accounts and four slots; one listing of four keys.
     const { source, store, clock } = setup()
     await seed(store, 250)
     clock.advance(2 * DAY)
@@ -385,8 +385,8 @@ describe('Reconciler', () => {
     expect(listed).toEqual([4])
   })
 
+  // Scenario: a zero threshold is valid; an account fetched a millisecond ago is older than now.
   it('accepts a threshold of zero and refreshes everything fetched before now', async () => {
-    // Scenario: a zero threshold is valid; an account fetched a millisecond ago is older than now.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 2)
     clock.advance(1)
@@ -395,9 +395,9 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(2)
   })
 
+  // Scenario: ten stale accounts at four a second; the first four reads always fail. The second
+  // run, from the cursor, meets the next four and not the failed ones.
   it('resumes after the accounts a rate-limited run attempted, even when they all failed', async () => {
-    // Scenario: ten stale accounts at four a second; the first four reads always fail. The second
-    // run, from the cursor, meets the next four and not the failed ones.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 10)
     clock.advance(2 * DAY)
@@ -416,8 +416,8 @@ describe('Reconciler', () => {
     expect([9, 10].map((n) => source.readCount(account(n)))).toEqual([0, 0])
   })
 
+  // Scenario: ten stale accounts, two slots, no wait function; keys remain.
   it('returns a cursor, not null, when the rate ends a run inside the first page', async () => {
-    // Scenario: ten stale accounts, two slots, no wait function; keys remain.
     const { store, clock, reconciler } = setup()
     await seed(store, 10)
     clock.advance(2 * DAY)
@@ -426,9 +426,9 @@ describe('Reconciler', () => {
     expect(result.cursor).not.toBeNull()
   })
 
+  // Scenario: a run that reaches the end of the listing, one that ends exactly at its batch bound
+  // with keys left, and one whose batch is the last key.
   it('returns a null cursor only when the listing is exhausted', async () => {
-    // Scenario: a run that reaches the end of the listing, one that ends exactly at its batch bound
-    // with keys left, and one whose batch is the last key.
     const { store, clock, reconciler } = setup()
     await seed(store, 4)
     clock.advance(2 * DAY)
@@ -444,9 +444,9 @@ describe('Reconciler', () => {
     expect(last).toEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
   })
 
+  // Scenario: the first of five reads fails; the other four are refreshed, the failed account
+  // keeps its stored snapshot, and the source was asked about all five.
   it('does not stop the run for an account whose source read fails', async () => {
-    // Scenario: the first of five reads fails; the other four are refreshed, the failed account
-    // keeps its stored snapshot, and the source was asked about all five.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 5)
     clock.advance(2 * DAY)
@@ -459,8 +459,8 @@ describe('Reconciler', () => {
     expect(await store.getSnapshot(key)).toEqual(before)
   })
 
+  // Scenario: every read fails; every account is failed, none is changed, all are still stale.
   it('leaves the stored snapshot of an account whose read failed as it was and keeps it stale', async () => {
-    // Scenario: every read fails; every account is failed, none is changed, all are still stale.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 3)
     clock.advance(2 * DAY)
@@ -475,8 +475,8 @@ describe('Reconciler', () => {
     expect(stale.keys).toHaveLength(3)
   })
 
+  // Scenario: the stored snapshot is as of a later source instant than the source now reports.
   it('keeps the stored snapshot when the source reports an older state', async () => {
-    // Scenario: the stored snapshot is as of a later source instant than the source now reports.
     const { source, store, clock, reconciler } = setup()
     const reference = account(1)
     const key = encodeAccountKey(reference)
@@ -494,8 +494,8 @@ describe('Reconciler', () => {
     expect(await store.getSnapshot(key)).toEqual(before)
   })
 
+  // Scenario: the source reports the state that is stored; only the fetch instant moves.
   it('changes nothing but the fetch instant when the source reports the same state', async () => {
-    // Scenario: the source reports the state that is stored; only the fetch instant moves.
     const { source, store, clock, reconciler } = setup()
     const reference = account(1)
     const key = encodeAccountKey(reference)
@@ -508,8 +508,8 @@ describe('Reconciler', () => {
     expect(after).toEqual({ ...fetchedAt(reference, clock.now().toISOString(), sourceInstant) })
   })
 
+  // Scenario: a store that lists a foreign key beside a real one.
   it('fails a key the library did not write, without calling the source', async () => {
-    // Scenario: a store that lists a foreign key beside a real one.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 1)
     await store.putSnapshot('foreign-key', fetchedAt(account(9), T0), [], T0)
@@ -519,8 +519,8 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(1)
   })
 
+  // Scenario: a multi-tenant host whose store holds an account stored with no tenant.
   it('fails an account with no tenant, without calling the source, when the host is multi-tenant', async () => {
-    // Scenario: a multi-tenant host whose store holds an account stored with no tenant.
     const { source, store, clock, reconciler } = setup({ multiTenant: true })
     const withTenant: AccountReference = { tenantId: 'one', accountId: 'acc-1' }
     await store.putSnapshot(encodeAccountKey(withTenant), fetchedAt(withTenant, T0), [], T0)
@@ -532,8 +532,8 @@ describe('Reconciler', () => {
     expect(source.readCount(account(1))).toBe(0)
   })
 
+  // Scenario: an empty store.
   it('reports nothing to do when no account is stale', async () => {
-    // Scenario: an empty store.
     const { source, reconciler } = setup()
     expect(await reconciler.run({})).toEqual({
       refreshed: 0,
@@ -544,8 +544,8 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(0)
   })
 
+  // Scenario: the store cannot list; the run has nothing to go on and says so.
   it('lets a failure of the store listing reject the run', async () => {
-    // Scenario: the store cannot list; the run has nothing to go on and says so.
     const { source, store, clock } = setup()
     const failure = new Error('store down')
     const broken = delegating(store, { listStaleKeys: () => Promise.reject(failure) })
@@ -571,6 +571,7 @@ describe('Reconciler', () => {
     ).rejects.toBe(failure)
   })
 
+  // Scenario: an option outside its range stops the run at once.
   it.each([
     ['a batch of zero', { batchSize: 0 }],
     ['a batch that is not whole', { batchSize: 1.5 }],
@@ -581,7 +582,6 @@ describe('Reconciler', () => {
     ['a threshold that is not finite', { olderThanMs: Number.POSITIVE_INFINITY }],
     ['a threshold older than any instant', { olderThanMs: Number.MAX_VALUE }]
   ])('refuses %s as invalid input before listing or reading anything', async (_name, options) => {
-    // Scenario: an option outside its range stops the run at once.
     const { source, store, reconciler } = setup()
     const listing = jest.spyOn(store, 'listStaleKeys')
     const error = await reconciler.run(options).catch((e: unknown) => e)
@@ -591,9 +591,9 @@ describe('Reconciler', () => {
     expect(source.totalReads).toBe(0)
   })
 
+  // Scenario: a run that stops at its rate, and one that waits through a function it was given;
+  // neither calls the runtime's timer functions.
   it('starts no timer of its own while it runs', async () => {
-    // Scenario: a run that stops at its rate, and one that waits through a function it was given;
-    // neither calls the runtime's timer functions.
     const { store, clock, reconciler } = setup()
     const timeout = jest.spyOn(globalThis, 'setTimeout')
     const interval = jest.spyOn(globalThis, 'setInterval')
@@ -605,8 +605,8 @@ describe('Reconciler', () => {
     expect(interval).not.toHaveBeenCalled()
   })
 
+  // Scenario: the result of a run with a failed account holds counts and cursors only.
   it('names no account in a failure it counts', async () => {
-    // Scenario: the result of a run with a failed account holds counts and cursors only.
     const { source, store, clock, reconciler } = setup()
     await seed(store, 1)
     clock.advance(2 * DAY)
@@ -657,8 +657,8 @@ describe('Reconciler when the source limits the rate', () => {
     return built
   }
 
+  // Scenario: the second account is limited once; nothing is skipped or counted failed.
   it('pauses for what the source asks and reads the same account again', async () => {
-    // Scenario: the second account is limited once; nothing is skipped or counted failed.
     const built = await later(3)
     const asked = failReads(built.source, null, limit(5000))
     const timer = waiting(built.clock)
@@ -668,8 +668,8 @@ describe('Reconciler when the source limits the rate', () => {
     expect(asked).toStrictEqual(['acc-00001', 'acc-00002', 'acc-00002', 'acc-00003'])
   })
 
+  // Scenario: two limits in a row on one account, then the read succeeds.
   it('pauses one and then two seconds when the source names no wait', async () => {
-    // Scenario: two limits in a row on one account, then the read succeeds.
     const built = await later(1)
     failReads(built.source, limit(null), limit(null))
     const timer = waiting(built.clock)
@@ -680,8 +680,8 @@ describe('Reconciler when the source limits the rate', () => {
     expect(timer.waits).toStrictEqual([1000, 2000])
   })
 
+  // Scenario: page 1 is limited for good, so the cursor is null and does not mean exhausted.
   it('ends after the second pause, returning the cursor of the page', async () => {
-    // Scenario: page 1 is limited for good, so the cursor is null and does not mean exhausted.
     const built = await later(3)
     const asked = failReads(built.source, null, limit(1), limit(1), limit(1))
     const timer = waiting(built.clock)
@@ -696,8 +696,8 @@ describe('Reconciler when the source limits the rate', () => {
     expect(asked).toStrictEqual(['acc-00001', 'acc-00002', 'acc-00002', 'acc-00002'])
   })
 
+  // Scenario: 101 accounts; the first account of the second page is limited and nothing waits.
   it('returns the cursor of the later page that is limited, and resumes from it', async () => {
-    // Scenario: 101 accounts; the first account of the second page is limited and nothing waits.
     const built = await later(101)
     const clean = Array.from({ length: 100 }, () => null)
     failReads(built.source, ...clean, limit(1000))
@@ -708,8 +708,8 @@ describe('Reconciler when the source limits the rate', () => {
     expect(next).toStrictEqual({ refreshed: 1, failed: 0, cursor: null, pendingCursor: null })
   })
 
+  // Scenario: the returned null is passed back and no account is lost.
   it('refreshes what was left when a run limited on the first page is resumed', async () => {
-    // Scenario: the returned null is passed back and no account is lost.
     const built = await later(3)
     failReads(built.source, null, limit(1000))
     const first = await built.reconciler.run({})
@@ -724,11 +724,11 @@ describe('Reconciler when the source limits the rate', () => {
     expect(next).toStrictEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
   })
 
+  // Scenario: the longest pause is taken; a longer one ends the run.
   it.each([
     ['a minute', 60_000, [60_000], undefined],
     ['more than a minute', 60_001, [], true]
   ])('pauses at most a minute: asked %s', async (_name, asked, waits, rateLimited) => {
-    // Scenario: the longest pause is taken; a longer one ends the run.
     const built = await later(1)
     failReads(built.source, limit(asked))
     const timer = waiting(built.clock)
@@ -737,8 +737,8 @@ describe('Reconciler when the source limits the rate', () => {
     expect(result.rateLimited).toBe(rateLimited)
   })
 
+  // Scenario: one slot a second, and a pause shorter than the window: the run waits for the slot.
   it('takes a slot of the rate for the read it makes again', async () => {
-    // Scenario: one slot a second, and a pause shorter than the window: the run waits for the slot.
     const built = await later(1)
     failReads(built.source, limit(10))
     const timer = waiting(built.clock)
@@ -746,9 +746,9 @@ describe('Reconciler when the source limits the rate', () => {
     expect(timer.waits).toStrictEqual([10, 990])
   })
 
+  // Scenario: an admin deadline passes while the run is paused. The exact result also pins that
+  // an abandoned run is never reported as rate limited, whatever the account step answered.
   it('reads nothing again once the run is abandoned during a pause', async () => {
-    // Scenario: an admin deadline passes while the run is paused. The exact result also pins that
-    // an abandoned run is never reported as rate limited, whatever the account step answered.
     const built = await later(2)
     const asked = failReads(built.source, limit(5))
     const run: RunControl = {
@@ -769,8 +769,8 @@ describe('Reconciler when the source limits the rate', () => {
     expect(asked).toStrictEqual(['acc-00001'])
   })
 
+  // Scenario: only the typed error pauses a run.
   it('counts another failure and does not pause for it', async () => {
-    // Scenario: only the typed error pauses a run.
     const built = await later(2)
     failReads(built.source, new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE))
     const timer = waiting(built.clock)

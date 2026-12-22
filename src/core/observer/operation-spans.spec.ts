@@ -81,8 +81,8 @@ function settle(): Promise<void> {
 }
 
 describe('operation spans', () => {
+  // Scenario: a first refresh of an account.
   it('traces a refresh that writes and reads the source inside the span', async () => {
-    // Scenario: a first refresh of an account.
     const { service, spans, readsIn, module } = await traced()
     await service.refresh(ACCOUNT)
     await settle()
@@ -91,8 +91,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: the second read of the source carries an older source instant.
   it('traces a refresh the stored state is newer than as superseded', async () => {
-    // Scenario: the second read of the source carries an older source instant.
     const { service, source, spans, module } = await traced()
     const state = createEmptySnapshot({ ...ACCOUNT, source: 'fake', fetchedAt: T0 })
     source.setAccount(ACCOUNT, { ...state, sourceUpdatedAt: '2026-01-01T00:00:10.000Z' })
@@ -104,8 +104,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: the source cannot be read.
   it('traces a failed read of the source by its code', async () => {
-    // Scenario: the source cannot be read.
     const { service, source, spans, module } = await traced()
     source.failNextRead(new Error('down'))
     await expect(service.refresh(ACCOUNT)).rejects.toThrow()
@@ -116,8 +116,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: the source answers and the store refuses the write.
   it('traces a failed write as a store error with no code', async () => {
-    // Scenario: the source answers and the store refuses the write.
     const { service, store, spans, module } = await traced()
     store.fail(['putSnapshot'])
     await expect(service.refresh(ACCOUNT)).rejects.toThrow()
@@ -126,8 +126,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: the injected clock answers an invalid date after the source was read.
   it('reports a store error when the instant of the read cannot be written', async () => {
-    // Scenario: the injected clock answers an invalid date after the source was read.
     const onStoreError = jest.fn()
     const { service, spans, module } = await traced({
       clock: { now: () => new Date(Number.NaN) },
@@ -140,8 +140,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: a verified notification, its repetition and a request that is not verified.
   it('traces a webhook request with the refresh it causes inside it', async () => {
-    // Scenario: a verified notification, its repetition and a request that is not verified.
     const { source, spans, readsIn, module } = await traced()
     const processor = module.get(WebhookProcessor)
     const request = source.buildRequest({
@@ -165,8 +165,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: the store cannot record the event.
   it('traces a webhook request that fails', async () => {
-    // Scenario: the store cannot record the event.
     const { source, store, spans, module } = await traced()
     store.fail(['markEventProcessed'])
     await module.get(WebhookProcessor).process(
@@ -183,8 +183,8 @@ describe('operation spans', () => {
     await module.close()
   })
 
+  // Scenario: a run over an empty store, then one whose listing fails.
   it('traces a completed reconciliation and a failed one', async () => {
-    // Scenario: a run over an empty store, then one whose listing fails.
     const { service, store, spans, module } = await traced()
     await service.reconcile({})
     store.fail(['listStaleKeys'])

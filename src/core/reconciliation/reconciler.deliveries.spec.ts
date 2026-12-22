@@ -88,8 +88,8 @@ function setup(
 }
 
 describe('Reconciler delivery purge', () => {
+  // Scenario: one delivery either side of the cut-off; only the older is forgotten.
   it('forgets the deliveries older than the default retention of 7 days', async () => {
-    // Scenario: one delivery either side of the cut-off; only the older is forgotten.
     const log = createBoundedDeliveryLog()
     await log.record(deliveryAt('2026-01-02T00:00:00.000Z', 'old'))
     await log.record(deliveryAt('2026-01-08T00:00:00.000Z', 'young'))
@@ -99,8 +99,8 @@ describe('Reconciler delivery purge', () => {
     expect(page.deliveries.map((one) => one.eventId)).toStrictEqual(['young'])
   })
 
+  // Scenario: a retention of one day moves the cut-off to one day before now.
   it('purges at the cut-off of the retention the host set', async () => {
-    // Scenario: a retention of one day moves the cut-off to one day before now.
     const purge = jest.fn(() => Promise.resolve())
     const log: WebhookDeliveryLog = { ...createBoundedDeliveryLog(), deleteOlderThan: purge }
     const { reconciler } = setup(log, DAY)
@@ -108,15 +108,15 @@ describe('Reconciler delivery purge', () => {
     expect(purge).toHaveBeenCalledWith('2026-01-09T00:00:00.000Z')
   })
 
+  // Scenario: no log; the run writes nothing to the host's log.
   it('does nothing when the host keeps no delivery log', async () => {
-    // Scenario: no log; the run writes nothing to the host's log.
     const { reconciler, lines } = setup(undefined)
     await expect(reconciler.run({})).resolves.toMatchObject({ failed: 0 })
     expect(lines).toStrictEqual([])
   })
 
+  // Scenario: a retention longer than any date can represent leaves nothing older to purge.
   it('skips the purge when the retention reaches before the earliest instant', async () => {
-    // Scenario: a retention longer than any date can represent leaves nothing older to purge.
     const purge = jest.fn(() => Promise.resolve())
     const log: WebhookDeliveryLog = { ...createBoundedDeliveryLog(), deleteOlderThan: purge }
     const { reconciler } = setup(log, Number.MAX_SAFE_INTEGER)
@@ -124,8 +124,8 @@ describe('Reconciler delivery purge', () => {
     expect(purge).toHaveBeenCalledTimes(0)
   })
 
+  // Scenario: the log cannot purge; the run goes on and the line holds a code and no text.
   it('logs a failed purge by its code and still runs', async () => {
-    // Scenario: the log cannot purge; the run goes on and the line holds a code and no text.
     const log: WebhookDeliveryLog = {
       ...createBoundedDeliveryLog(),
       deleteOlderThan: () =>
@@ -138,8 +138,8 @@ describe('Reconciler delivery purge', () => {
     ])
   })
 
+  // Scenario: the log's own error text never reaches the line.
   it("logs a purge failure that is not the library's as unclassified", async () => {
-    // Scenario: the log's own error text never reaches the line.
     const log: WebhookDeliveryLog = {
       ...createBoundedDeliveryLog(),
       deleteOlderThan: () => Promise.reject(new Error('connection string secret'))
