@@ -660,9 +660,13 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
         refused: [{ source: SOURCE, purchaseId, reason: 'tenant_changed' }]
       })
       await record(store, purchase('none', at(1)))
-      await store.recordPurchases(EMPTY_TENANT, [purchase('empty', at(2), { tenantId: '' })])
+      await store.recordPurchases(EMPTY_TENANT, [
+        purchase('empty', at(2), { tenantId: EMPTY_TENANT.tenantId })
+      ])
       assert.deepEqual(
-        await store.recordPurchases(EMPTY_TENANT, [purchase('none', at(1), { tenantId: '' })]),
+        await store.recordPurchases(EMPTY_TENANT, [
+          purchase('none', at(1), { tenantId: EMPTY_TENANT.tenantId })
+        ]),
         refusal('none')
       )
       assert.deepEqual(
