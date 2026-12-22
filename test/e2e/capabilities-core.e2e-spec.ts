@@ -171,7 +171,8 @@ describe.each(WIRINGS)('the capability contribution through %s', (_label, wire) 
 
 describe('the sandbox capability of a host that enables sandbox on its source alone', () => {
   // Scenario: the source admits sandbox purchases and the module option is unset; the access rule
-  // grants it, so the administrator's document reports it on and a module that refuses stays off.
+  // grants it, so the administrator's document reports it on. A module that refuses sandbox beside
+  // a source that admits it does not boot; resolve-options.spec.ts holds that refusal.
   it.each([
     [
       'the source alone admits it',
