@@ -135,8 +135,8 @@ async function refusalOf(
 }
 
 describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
+  // Scenario: a valid purge; the log is asked once for the normalized instant and both entries name it.
   it('purges before the cutoff and carries the cutoff on every audit entry', async () => {
-    // Scenario: a valid purge; the log is asked once for the normalized instant and both entries name it.
     const { sink, events } = sinkOf()
     const built = setup(sink)
 
@@ -154,8 +154,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(events[1]?.details).toStrictEqual({ durationMs: 0 })
   })
 
+  // Scenario: the cutoff may be the present moment but never later than it.
   it('accepts a cutoff of now and refuses one a millisecond after it', async () => {
-    // Scenario: the cutoff may be the present moment but never later than it.
     const built = setup(sinkOf().sink)
 
     await built.service.purgeDeliveries({ before: NOW, actor: ACTOR })
@@ -169,10 +169,10 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(error.details).toStrictEqual({ field: 'before' })
   })
 
+  // Scenario: a cutoff that is not an instant; no entry is written and nothing is deleted.
   it.each([undefined, null, 5, '', 'yesterday', '2026-13-01T00:00:00Z', {}])(
     'refuses the cutoff %p before it writes anything',
     async (before) => {
-      // Scenario: a cutoff that is not an instant; no entry is written and nothing is deleted.
       const { sink, events } = sinkOf()
       const built = setup(sink)
 
@@ -185,8 +185,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     }
   )
 
+  // Scenario: no actor; the refusal names the actor field.
   it('refuses an actor before it writes anything', async () => {
-    // Scenario: no actor; the refusal names the actor field.
     const { sink, events } = sinkOf()
     const built = setup(sink)
 
@@ -197,8 +197,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(built.purge).not.toHaveBeenCalled()
   })
 
+  // Scenario: no sink is configured; nothing is deleted.
   it('is refused without an audit sink', async () => {
-    // Scenario: no sink is configured; nothing is deleted.
     const built = setup(null)
 
     const error = await refusalOf(built.service, { before: NOW, actor: ACTOR })
@@ -207,8 +207,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(built.purge).not.toHaveBeenCalled()
   })
 
+  // Scenario: no log; the refusal comes before the request is recorded.
   it('is not possible when the host keeps no delivery log, and writes no entry', async () => {
-    // Scenario: no log; the refusal comes before the request is recorded.
     const { sink, events } = sinkOf()
     const built = setup(sink, { hasLog: false })
 
@@ -219,8 +219,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(built.purge).not.toHaveBeenCalled()
   })
 
+  // Scenario: the sink rejects the `requested` entry.
   it('deletes nothing when the request cannot be recorded', async () => {
-    // Scenario: the sink rejects the `requested` entry.
     const { sink } = sinkOf(['requested'])
     const built = setup(sink)
 
@@ -230,8 +230,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(built.purge).not.toHaveBeenCalled()
   })
 
+  // Scenario: the log rejects; a `failed` entry follows `requested` and the caller gets the store error.
   it('closes a failed purge with the error code and the cutoff', async () => {
-    // Scenario: the log rejects; a `failed` entry follows `requested` and the caller gets the store error.
     const { sink, events } = sinkOf()
     const built = setup(sink, { purge: () => Promise.reject(new Error('log down')) })
 
@@ -246,8 +246,8 @@ describe('SubscriptionAdminActionsService.purgeDeliveries', () => {
     expect(events[1]?.parameters).toStrictEqual({ before: NOW })
   })
 
+  // Scenario: the deletion cannot be undone, so the caller is told it happened, as a refresh is; the gap is logged.
   it('answers as done when the purge ran and its closing entry was not recorded', async () => {
-    // Scenario: the deletion cannot be undone, so the caller is told it happened, as a refresh is; the gap is logged.
     const { sink, events } = sinkOf(['succeeded'])
     const built = setup(sink)
 

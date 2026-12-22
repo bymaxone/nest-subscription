@@ -156,8 +156,8 @@ async function codeOf(work: Promise<unknown>): Promise<string> {
 const { INVALID_INPUT, OPERATION_NOT_POSSIBLE, STORE_UNAVAILABLE } = SUBSCRIPTION_ERROR_CODES
 
 describe('SubscriptionAdminService.listAccounts', () => {
+  // Scenario: one account with a subscription written by a webhook, one with nothing bought.
   it('shows each account with its columns, in key order', async () => {
-    // Scenario: one account with a subscription written by a webhook, one with nothing bought.
     const { service, store } = setup()
     await put(
       store,
@@ -197,16 +197,16 @@ describe('SubscriptionAdminService.listAccounts', () => {
     expect(page.items[0]?.trigger).toBeNull()
   })
 
+  // Scenario: two accounts and a page of two.
   it('returns no cursor after a last page of exactly the limit', async () => {
-    // Scenario: two accounts and a page of two.
     const { service, store } = setup()
     await put(store, snapshotOf('acc-1'))
     await put(store, snapshotOf('acc-2'))
     await expect(service.listAccounts({ limit: 2 })).resolves.toMatchObject({ nextCursor: null })
   })
 
+  // Scenario: the first account is written again, with a later instant, between two pages.
   it('returns a row refreshed while paging exactly once', async () => {
-    // Scenario: the first account is written again, with a later instant, between two pages.
     const { service, store } = setup()
     for (const id of ['acc-1', 'acc-2', 'acc-3']) await put(store, snapshotOf(id))
     const first = await service.listAccounts({ limit: 1 })
@@ -219,8 +219,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     ])
   })
 
+  // Scenario: a cursor of the unfiltered listing, replayed with a status filter, then edited.
   it('refuses a cursor used with another filter or changed, and reads nothing', async () => {
-    // Scenario: a cursor of the unfiltered listing, replayed with a status filter, then edited.
     const { service, store } = setup()
     await put(store, snapshotOf('acc-1'))
     await put(store, snapshotOf('acc-2'))
@@ -236,8 +236,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     expect(list).not.toHaveBeenCalled()
   })
 
+  // Scenario: every filter at once, statuses given out of catalogue order.
   it('hands the store the filter, the default page size and a null cursor', async () => {
-    // Scenario: every filter at once, statuses given out of catalogue order.
     const { service, store } = setup({ bounds: { defaultPageSize: 7 } })
     const list = jest.spyOn(store, 'listAccounts')
     await service.listAccounts({
@@ -256,16 +256,16 @@ describe('SubscriptionAdminService.listAccounts', () => {
     })
   })
 
+  // Scenario: a listing of everything; no key is present with no value.
   it('hands the store no filter when none is given', async () => {
-    // Scenario: a listing of everything; no key is present with no value.
     const { service, store } = setup()
     const list = jest.spyOn(store, 'listAccounts')
     await service.listAccounts()
     expect(list.mock.calls[0]?.[0]).toStrictEqual({ limit: 50, cursor: null })
   })
 
+  // Scenario: a store that ignores the account filter.
   it('drops a row of another account than the one asked for', async () => {
-    // Scenario: a store that ignores the account filter.
     const row = (accountId: string): StoredAccountRow => ({
       summary: summarizeSnapshot(snapshotOf(accountId), new Date(T0)),
       trigger: null,
@@ -282,8 +282,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     expect(page.items.map((item) => item.accountId)).toEqual(['acc-2'])
   })
 
+  // Scenario: a database answers an empty column as null.
   it('reads a row whose tenant is null as one of no tenant', async () => {
-    // Scenario: a database answers an empty column as null.
     const summary = { ...summarizeSnapshot(snapshotOf('acc-1'), new Date(T0)), tenantId: null }
     const row = { summary, trigger: null, pendingChangeCount: 0 } as unknown as StoredAccountRow
     const { service } = setup({
@@ -296,8 +296,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     expect(item?.tenantId).toBeNull()
   })
 
+  // Scenario: a store that answers the listing of one tenant with another tenant's row too.
   it('requires a tenant in a multi-tenant host and drops a row of another tenant', async () => {
-    // Scenario: a store that answers the listing of one tenant with another tenant's row too.
     const row = (tenantId: string): StoredAccountRow => ({
       summary: summarizeSnapshot(snapshotOf(`acc-${tenantId}`, { tenantId }), new Date(T0)),
       trigger: null,
@@ -316,6 +316,7 @@ describe('SubscriptionAdminService.listAccounts', () => {
     expect(page.items.map((item) => item.tenantId)).toEqual(['a'])
   })
 
+  // Scenario: one invalid parameter at a time.
   it.each<[string, unknown]>([
     ['parameters that are not an object', 'acc'],
     ['null parameters', null],
@@ -337,19 +338,19 @@ describe('SubscriptionAdminService.listAccounts', () => {
     ['a cursor that is not text', { cursor: 4 }],
     ['a signal that is not one', { signal: {} }]
   ])('refuses %s', async (_name, params) => {
-    // Scenario: one invalid parameter at a time.
     const { service } = setup()
     await expect(codeOf(service.listAccounts(params as never))).resolves.toBe(INVALID_INPUT)
   })
 
+  // Scenario: both values exactly at their limits.
   it('accepts the largest page and the longest identifier', async () => {
-    // Scenario: both values exactly at their limits.
     const { service } = setup()
     await expect(service.listAccounts({ limit: 200, accountId: 'a'.repeat(256) })).resolves.toEqual(
       { items: [], nextCursor: null }
     )
   })
 
+  // Scenario: the answer does not follow the port.
   it.each<[string, unknown]>([
     ['rows that are not a list', { rows: {}, nextCursor: null }],
     ['no next cursor', { rows: [] }],
@@ -358,7 +359,6 @@ describe('SubscriptionAdminService.listAccounts', () => {
     ['a row with no summary', { rows: [{}], nextCursor: null }],
     ['nothing', null]
   ])('reports a store that answers %s as unavailable', async (_name, page) => {
-    // Scenario: the answer does not follow the port.
     const { service } = setup({
       store: (store) =>
         Object.assign(store, { listAccounts: () => Promise.resolve(page as AccountPage) })
@@ -366,8 +366,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     await expect(codeOf(service.listAccounts())).resolves.toBe(STORE_UNAVAILABLE)
   })
 
+  // Scenario: the store ignores the limit.
   it('refuses a page with more rows than asked for', async () => {
-    // Scenario: the store ignores the limit.
     const { service, store } = setup()
     await put(store, snapshotOf('acc-1'))
     await put(store, snapshotOf('acc-2'))
@@ -378,6 +378,7 @@ describe('SubscriptionAdminService.listAccounts', () => {
     expect(Object.hasOwn(failure as object, 'cause')).toBe(false)
   })
 
+  // Scenario: one field of a stored summary is wrong.
   it.each<[string, Record<string, unknown>]>([
     ['an account that is not text', { accountId: 1 }],
     ['a status that does not exist', { status: 'gone' }],
@@ -392,7 +393,6 @@ describe('SubscriptionAdminService.listAccounts', () => {
     ['a lifetime flag that is not a boolean', { hasLifetimeAccess: 'yes' }],
     ['an entitlement that is not text', { entitlements: [{ extra: 'cus_1' }] }]
   ])('reports a row with %s as unavailable', async (_name, change) => {
-    // Scenario: one field of a stored summary is wrong.
     const summary = { ...summarizeSnapshot(snapshotOf('acc-1'), new Date(T0)), ...change }
     const row = { summary, trigger: null, pendingChangeCount: 0 } as StoredAccountRow
     const { service } = setup({
@@ -404,8 +404,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     await expect(codeOf(service.listAccounts())).resolves.toBe(STORE_UNAVAILABLE)
   })
 
+  // Scenario: a count that is not a whole number of changes.
   it.each([-1, 1.5, '1'])('reports a pending count of %s as unavailable', async (count) => {
-    // Scenario: a count that is not a whole number of changes.
     const summary = summarizeSnapshot(snapshotOf('acc-1'), new Date(T0))
     const row = { summary, trigger: null, pendingChangeCount: count } as StoredAccountRow
     const { service } = setup({
@@ -417,8 +417,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
     await expect(codeOf(service.listAccounts())).resolves.toBe(STORE_UNAVAILABLE)
   })
 
+  // Scenario: the store kept something that is not a trigger.
   it.each(['nonsense', 'toString', 7])('shows a trigger of %s as none', async (trigger) => {
-    // Scenario: the store kept something that is not a trigger.
     const summary = summarizeSnapshot(snapshotOf('acc-1'), new Date(T0))
     const row = { summary, trigger, pendingChangeCount: 2 } as unknown as StoredAccountRow
     const { service } = setup({
@@ -433,8 +433,8 @@ describe('SubscriptionAdminService.listAccounts', () => {
 })
 
 describe('SubscriptionAdminService.countByStatus', () => {
+  // Scenario: two accounts with nothing bought and one active.
   it('counts every status, zero included, as of the read', async () => {
-    // Scenario: two accounts with nothing bought and one active.
     const { service, store, clock } = setup()
     await put(store, snapshotOf('acc-1'))
     await put(store, snapshotOf('acc-2'))
@@ -447,8 +447,8 @@ describe('SubscriptionAdminService.countByStatus', () => {
     expect(view.asOf).toBe('2026-01-01T00:00:00.005Z')
   })
 
+  // Scenario: a multi-tenant host.
   it('counts the tenant named, which a multi-tenant host has to name', async () => {
-    // Scenario: a multi-tenant host.
     const { service, store } = setup({ host: { multiTenant: true } })
     const count = jest.spyOn(store, 'countAccountsByStatus')
     await expect(codeOf(service.countByStatus())).resolves.toBe(INVALID_INPUT)
@@ -456,6 +456,7 @@ describe('SubscriptionAdminService.countByStatus', () => {
     expect(count.mock.calls).toEqual([['a']])
   })
 
+  // Scenario: the answer does not follow the port.
   it.each<[string, unknown]>([
     ['nothing', null],
     ['text', 'many'],
@@ -463,7 +464,6 @@ describe('SubscriptionAdminService.countByStatus', () => {
     ['a negative count', { active: -1 }],
     ['a count that is not a number', { active: '1' }]
   ])('reports a store that answers %s as unavailable', async (_name, answer) => {
-    // Scenario: the answer does not follow the port.
     const { service } = setup({
       store: (store) =>
         Object.assign(store, { countAccountsByStatus: () => Promise.resolve(answer as object) })
@@ -484,8 +484,8 @@ describe('SubscriptionAdminService with a store that cannot list or count', () =
     deleteEventsOlderThan: (...args) => store.deleteEventsOlderThan(...args)
   })
 
+  // Scenario: a store with the required methods only.
   it('refuses the listing and the count and keeps the other reads', async () => {
-    // Scenario: a store with the required methods only.
     const { service } = setup({ store: bare })
     await expect(codeOf(service.listAccounts())).resolves.toBe(OPERATION_NOT_POSSIBLE)
     await expect(codeOf(service.countByStatus())).resolves.toBe(OPERATION_NOT_POSSIBLE)
@@ -501,8 +501,8 @@ describe('SubscriptionAdminService with a store that cannot list or count', () =
 })
 
 describe('SubscriptionAdminService.getAccount', () => {
+  // Scenario: an account the store has never seen.
   it('shows nothing stored as an absent account, reading no source', async () => {
-    // Scenario: an account the store has never seen.
     const { service, source } = setup()
     const read = jest.spyOn(source, 'readAccount')
     const view = await service.getAccount({ accountId: 'acc-1' })
@@ -518,8 +518,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  // Scenario: access that was held at the write and has ended by the time of the read.
   it('recomputes the summary at the instant of the read, from one store read', async () => {
-    // Scenario: access that was held at the write and has ended by the time of the read.
     const { service, store, source, clock } = setup()
     await put(
       store,
@@ -558,6 +558,7 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  // Scenario: the limits of the guard, at and just past each.
   it.each<[number, AdminHostOptions['failPolicy'], string]>([
     [1000, 'refuse', 'current'],
     [1001, 'refuse', 'stale_untrusted'],
@@ -565,15 +566,14 @@ describe('SubscriptionAdminService.getAccount', () => {
     [9999, 'last_known_state', 'stale_trusted'],
     [10_000, 'last_known_state', 'stale_untrusted']
   ])('at an age of %i ms under %s is %s', async (age, failPolicy, trust) => {
-    // Scenario: the limits of the guard, at and just past each.
     const { service, store, clock } = setup({ host: { failPolicy } })
     await put(store, snapshotOf('acc-1'))
     clock.advance(age)
     await expect(service.getAccount({ accountId: 'acc-1' })).resolves.toMatchObject({ trust })
   })
 
+  // Scenario: the store answers without the field.
   it('reads a row stored before triggers were kept as one with no trigger', async () => {
-    // Scenario: the store answers without the field.
     const { service, store } = setup()
     jest
       .spyOn(store, 'getSnapshot')
@@ -582,8 +582,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect(view.summary.trigger).toBeNull()
   })
 
+  // Scenario: a stored account with two changes not yet delivered.
   it('counts the pending changes of the account', async () => {
-    // Scenario: a stored account with two changes not yet delivered.
     const { service, store } = setup()
     const snapshot = snapshotOf('acc-1')
     jest
@@ -593,8 +593,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect(view.summary.pendingChangeCount).toBe(2)
   })
 
+  // Scenario: the store answers the key with somebody else's snapshot.
   it('treats a snapshot of another account or tenant as none', async () => {
-    // Scenario: the store answers the key with somebody else's snapshot.
     const { service, store } = setup({ host: { multiTenant: true } })
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({
       snapshot: snapshotOf('acc-1', { tenantId: 'b' }),
@@ -604,8 +604,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect([view.trust, view.summary.tenantId]).toEqual(['absent', 'a'])
   })
 
+  // Scenario: the answer does not follow the port.
   it('reports a stored account with no list of pending changes as unavailable', async () => {
-    // Scenario: the answer does not follow the port.
     const { service, store } = setup()
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({ snapshot: snapshotOf('acc-1') } as never)
     await expect(codeOf(service.getAccount({ accountId: 'acc-1' }))).resolves.toBe(
@@ -613,8 +613,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     )
   })
 
+  // Scenario: a stored subscription with a link that may sign its holder in.
   it('never returns a management link of the provider', async () => {
-    // Scenario: a stored subscription with a link that may sign its holder in.
     const { service, store } = setup()
     const managementReference = 'https://billing.example.invalid/portal/session-token'
     await put(
@@ -628,8 +628,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect(Object.isFrozen(view.snapshot.subscriptions[0])).toBe(true)
   })
 
+  // Scenario: the stored value was corrupted; the caller is not blamed for it.
   it('treats a stored snapshot with a corrupt fetch instant as none, as the guard does', async () => {
-    // Scenario: the stored value was corrupted; the caller is not blamed for it.
     const { service, store } = setup()
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({
       snapshot: {
@@ -642,8 +642,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     expect(view.snapshot).toMatchObject({ subscriptions: [], fetchedAt: T0, ageMs: 0 })
   })
 
+  // Scenario: the store answers text, which has a length and is no list.
   it('reports pending changes that are not a list as unavailable', async () => {
-    // Scenario: the store answers text, which has a length and is no list.
     const { service, store } = setup()
     jest
       .spyOn(store, 'getSnapshot')
@@ -653,8 +653,8 @@ describe('SubscriptionAdminService.getAccount', () => {
     )
   })
 
+  // Scenario: reading the stored value throws.
   it('reports an answer that cannot be read as unavailable', async () => {
-    // Scenario: reading the stored value throws.
     const { service, store } = setup()
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({
       get snapshot(): never {
@@ -667,6 +667,7 @@ describe('SubscriptionAdminService.getAccount', () => {
     )
   })
 
+  // Scenario: one invalid parameter at a time.
   it.each<[string, unknown]>([
     ['no parameters', undefined],
     ['no account', {}],
@@ -675,7 +676,6 @@ describe('SubscriptionAdminService.getAccount', () => {
     ['a tenant with a lone surrogate', { accountId: 'acc-1', tenantId: 't\ud800' }],
     ['a signal that is not one', { accountId: 'acc-1', signal: 1 }]
   ])('refuses %s', async (_name, params) => {
-    // Scenario: one invalid parameter at a time.
     const { service } = setup()
     await expect(codeOf(service.getAccount(params as never))).resolves.toBe(INVALID_INPUT)
   })
@@ -688,8 +688,8 @@ describe('SubscriptionAdminService when the store fails', () => {
     ['getAccount', (service) => service.getAccount({ accountId: 'acc-1' })]
   ]
 
+  // Scenario: every read of the store rejects.
   it.each(reads)('keeps the store error of %s as the cause only', async (_name, read) => {
-    // Scenario: every read of the store rejects.
     const broken = new Error('connection refused')
     const fail = (): Promise<never> => Promise.reject(broken)
     const { service } = setup({
@@ -703,8 +703,8 @@ describe('SubscriptionAdminService when the store fails', () => {
     await expect(read(service)).rejects.toMatchObject({ code: STORE_UNAVAILABLE, cause: broken })
   })
 
+  // Scenario: the store never answers and the wait ends.
   it.each(reads)('gives up %s after the time limit', async (_name, read) => {
-    // Scenario: the store never answers and the wait ends.
     const waited: number[] = []
     const elapsed: DeadlineWait = (milliseconds) => {
       waited.push(milliseconds)
@@ -725,8 +725,8 @@ describe('SubscriptionAdminService when the store fails', () => {
     expect(waited).toEqual([25])
   })
 
+  // Scenario: the signal aborts after the read has started.
   it('rejects when the caller aborts while the store is working', async () => {
-    // Scenario: the signal aborts after the read has started.
     const controller = new AbortController()
     const { service, store } = setup()
     jest.spyOn(store, 'getSnapshot').mockImplementation(() => new Promise<never>(() => undefined))
@@ -735,8 +735,8 @@ describe('SubscriptionAdminService when the store fails', () => {
     await expect(read).rejects.toMatchObject({ code: STORE_UNAVAILABLE, cause: 'left' })
   })
 
+  // Scenario: the caller gave up before the call.
   it('does not call the store when the signal has already aborted', async () => {
-    // Scenario: the caller gave up before the call.
     const { service, store } = setup()
     const get = jest.spyOn(store, 'getSnapshot')
     const signal = AbortSignal.abort('gone')
@@ -747,8 +747,8 @@ describe('SubscriptionAdminService when the store fails', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
+  // Scenario: a signal that never aborts.
   it('answers a read that finishes while the signal is still open', async () => {
-    // Scenario: a signal that never aborts.
     const { service } = setup()
     const { signal } = new AbortController()
     await expect(service.countByStatus({ signal })).resolves.toMatchObject({ total: 0 })

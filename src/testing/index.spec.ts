@@ -15,9 +15,9 @@ import { purchaseStoreConformanceCases } from './purchase-store-conformance'
 import { storeConformanceCases } from './store-conformance'
 
 describe('testing entry point', () => {
+  // Scenario: the entry point is loaded by its relative path; a name exported without its own
+  // test would appear here and fail the case, and a re-export must be the module's own value.
   it('exports exactly the names it promises', () => {
-    // Scenario: the entry point is loaded by its relative path; a name exported without its own
-    // test would appear here and fail the case, and a re-export must be the module's own value.
     expect(Object.keys(entry).sort()).toEqual([
       'FakeSubscriptionSource',
       'InMemoryPurchaseStore',
@@ -46,8 +46,8 @@ describe('testing entry point', () => {
     expect(entry.webhookDeliveryLogConformanceCases).toBe(webhookDeliveryLogConformanceCases)
   })
 
+  // Scenario: the deliberately broken stores are test fixtures and never part of the subpath.
   it('does not export the broken stores', () => {
-    // Scenario: the deliberately broken stores are test fixtures and never part of the subpath.
     expect(Object.keys(entry).some((name) => /broken/i.test(name))).toBe(false)
   })
 })

@@ -26,15 +26,15 @@ function cursorOfLength(length: number): { cursor: string; store: string } {
 }
 
 describe('the listing cursor', () => {
+  // Scenario: a store cursor with characters that need encoding.
   it('gives back the store cursor under the same filter', () => {
-    // Scenario: a store cursor with characters that need encoding.
     const cursor = issueCursor(FILTER, 'key/ção')
     expect(readCursor(FILTER, cursor)).toBe('key/ção')
   })
 
+  // Scenario: the digest and the encoding go through JSON, which writes a lone surrogate as an
+  // escape, so no two cursors collapse to the replacement character.
   it('keeps two store cursors that differ only by a lone surrogate apart', () => {
-    // Scenario: the digest and the encoding go through JSON, which writes a lone surrogate as an
-    // escape, so no two cursors collapse to the replacement character.
     const high = issueCursor(FILTER, 'k\ud800')
     const low = issueCursor(FILTER, 'k\udfff')
     expect(high).not.toBe(low)
@@ -43,11 +43,12 @@ describe('the listing cursor', () => {
     expect(() => readCursor(FILTER, `${high.split('.')[0]}.${low.split('.')[1]}`)).toThrow(invalid)
   })
 
+  // Scenario: the first page.
   it('starts a listing when there is none', () => {
-    // Scenario: the first page.
     expect(readCursor(FILTER, undefined)).toBeNull()
   })
 
+  // Scenario: one part of the filter differs from the one the cursor was issued for.
   it.each<[string, AccountFilter]>([
     ['tenant', { ...FILTER, tenantId: 'b' }],
     ['statuses', { ...FILTER, statuses: ['expired'] }],
@@ -55,12 +56,11 @@ describe('the listing cursor', () => {
     ['environment', { ...FILTER, environment: 'sandbox' }],
     ['account', { ...FILTER, accountId: 'acc' }]
   ])('is refused under another %s', (_name, other) => {
-    // Scenario: one part of the filter differs from the one the cursor was issued for.
     expect(() => readCursor(other, issueCursor(FILTER, 'k'))).toThrow(invalid)
   })
 
+  // Scenario: a changed body, a changed digest, a missing part and an extra one.
   it('is refused when changed in any part', () => {
-    // Scenario: a changed body, a changed digest, a missing part and an extra one.
     const cursor = issueCursor(FILTER, 'k')
     const [body = '', digest = ''] = cursor.split('.')
     const other = issueCursor(FILTER, 'j').split('.')[0] as string
@@ -77,8 +77,8 @@ describe('the listing cursor', () => {
     for (const value of forged) expect(() => readCursor(FILTER, value)).toThrow(invalid)
   })
 
+  // Scenario: the longest cursor there is, and a store cursor one step longer.
   it('is issued up to the longest length and no further', () => {
-    // Scenario: the longest cursor there is, and a store cursor one step longer.
     const length = MAX_CURSOR_LENGTH - ((MAX_CURSOR_LENGTH - 65) % 4 === 1 ? 1 : 0)
     const { cursor, store } = cursorOfLength(length)
     expect(readCursor(FILTER, cursor)).toBe(store)

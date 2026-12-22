@@ -63,8 +63,8 @@ async function settle(): Promise<void> {
 }
 
 describe('FakeSubscriptionSource reads', () => {
+  // Scenario: the empty snapshot carries the source name and the injected clock's instant.
   it('reads an account nobody set as an account the source does not know', async () => {
-    // Scenario: the empty snapshot carries the source name and the injected clock's instant.
     const source = new FakeSubscriptionSource({ name: 'scripted', clock })
     const snapshot = await source.readAccount({ accountId: 'acc_1' })
     expect(snapshot).toEqual(
@@ -76,15 +76,15 @@ describe('FakeSubscriptionSource reads', () => {
     )
   })
 
+  // Scenario: a multi-tenant host reads an account the source does not know.
   it('carries the tenant of an unknown account when there is one', async () => {
-    // Scenario: a multi-tenant host reads an account the source does not know.
     const source = new FakeSubscriptionSource({ clock })
     const snapshot = await source.readAccount({ accountId: 'acc_1', tenantId: 't1' })
     expect(snapshot.tenantId).toBe('t1')
   })
 
+  // Scenario: no options; the name is the default and the instant is the present.
   it('names itself fake and reads the system clock by default', async () => {
-    // Scenario: no options; the name is the default and the instant is the present.
     const before = Date.now()
     const source = new FakeSubscriptionSource()
     const snapshot = await source.readAccount({ accountId: 'acc_1' })
@@ -93,8 +93,8 @@ describe('FakeSubscriptionSource reads', () => {
     expect(Date.parse(snapshot.fetchedAt)).toBeGreaterThanOrEqual(before)
   })
 
+  // Scenario: the same account identifier under two tenants and with none are three accounts.
   it('returns the state a test set, for that account and tenant only', async () => {
-    // Scenario: the same account identifier under two tenants and with none are three accounts.
     const source = new FakeSubscriptionSource({ clock })
     const plain = snapshotFor('acc_1')
     const tenant = snapshotFor('acc_1', 't1')
@@ -107,8 +107,8 @@ describe('FakeSubscriptionSource reads', () => {
     ).toEqual([])
   })
 
+  // Scenario: purchases are scripted per account like state, and an account nobody set has none.
   it('returns the purchases a test set, for that account only, and none for an unknown one', async () => {
-    // Scenario: purchases are scripted per account like state, and an account nobody set has none.
     const source = new FakeSubscriptionSource({ clock })
     const purchases = [
       {
@@ -130,8 +130,8 @@ describe('FakeSubscriptionSource reads', () => {
     expect(await source.readPurchases({ accountId: 'acc_2' })).toEqual([])
   })
 
+  // Scenario: later phases assert zero source calls; the counters say how many there were.
   it('counts reads per account and in all', async () => {
-    // Scenario: later phases assert zero source calls; the counters say how many there were.
     const source = new FakeSubscriptionSource({ clock })
     expect(source.totalReads).toBe(0)
     await source.readAccount({ accountId: 'a' })
@@ -143,8 +143,8 @@ describe('FakeSubscriptionSource reads', () => {
     expect(source.totalReads).toBe(3)
   })
 
+  // Scenario: one failure is scripted; the read after it succeeds.
   it('fails the next read once, with the error given, and still counts it', async () => {
-    // Scenario: one failure is scripted; the read after it succeeds.
     const source = new FakeSubscriptionSource({ clock })
     const failure = new Error('source down')
     source.failNextRead(failure)
@@ -153,8 +153,8 @@ describe('FakeSubscriptionSource reads', () => {
     expect(source.readCount({ accountId: 'a' })).toBe(2)
   })
 
+  // Scenario: two failures queue; the third read succeeds.
   it('fails as many reads as failures were scripted, in order', async () => {
-    // Scenario: two failures queue; the third read succeeds.
     const source = new FakeSubscriptionSource({ clock })
     source.failNextRead('first')
     source.failNextRead('second')
@@ -163,8 +163,8 @@ describe('FakeSubscriptionSource reads', () => {
     await expect(source.readAccount({ accountId: 'a' })).resolves.toBeDefined()
   })
 
+  // Scenario: the read is pending until the release function is called.
   it('holds a read until the test releases it, with no timer', async () => {
-    // Scenario: the read is pending until the release function is called.
     const source = new FakeSubscriptionSource({ clock })
     const release = source.delayNextRead()
     let settled = false
@@ -178,8 +178,8 @@ describe('FakeSubscriptionSource reads', () => {
     expect(settled).toBe(true)
   })
 
+  // Scenario: two delays queue; releasing the second first leaves the first read pending.
   it('holds several reads, each by its own release', async () => {
-    // Scenario: two delays queue; releasing the second first leaves the first read pending.
     const source = new FakeSubscriptionSource({ clock })
     const releaseFirst = source.delayNextRead()
     const releaseSecond = source.delayNextRead()
@@ -197,9 +197,9 @@ describe('FakeSubscriptionSource reads', () => {
     expect(done).toEqual(['second', 'first'])
   })
 
+  // Scenario: a delay and a failure are scripted for one read; a later read starts and ends
+  // while the first is held. The later read succeeds and the held read fails once released.
   it('gives a scripted failure to the read that was next when it was scripted', async () => {
-    // Scenario: a delay and a failure are scripted for one read; a later read starts and ends
-    // while the first is held. The later read succeeds and the held read fails once released.
     const source = new FakeSubscriptionSource({ clock })
     const release = source.delayNextRead()
     const failure = new Error('scripted')
@@ -213,8 +213,8 @@ describe('FakeSubscriptionSource reads', () => {
     expect(await held).toBe(failure)
   })
 
+  // Scenario: the failure only surfaces after the release.
   it('delays before it fails when both are scripted for one read', async () => {
-    // Scenario: the failure only surfaces after the release.
     const source = new FakeSubscriptionSource({ clock })
     const release = source.delayNextRead()
     source.failNextRead('late')
@@ -234,23 +234,23 @@ describe('FakeSubscriptionSource webhooks', () => {
     source = new FakeSubscriptionSource({ clock })
   })
 
+  // Scenario: the round trip of a notification through its own signed request.
   it('accepts a request it built and returns the notification', async () => {
-    // Scenario: the round trip of a notification through its own signed request.
     expect(await source.verifyWebhook(source.buildRequest(notification))).toEqual({
       accepted: true,
       notification
     })
   })
 
+  // Scenario: a host that forwards the headers of a built request needs the name of this one.
   it('puts one header on a request it builds, named x-fake-signature', () => {
-    // Scenario: a host that forwards the headers of a built request needs the name of this one.
     expect(Object.keys(source.buildRequest(notification).headers)).toStrictEqual([
       'x-fake-signature'
     ])
   })
 
+  // Scenario: one byte of the body differs from the signed one.
   it('refuses a request whose body changed after it was signed', async () => {
-    // Scenario: one byte of the body differs from the signed one.
     const request = source.buildRequest(notification)
     const tampered = new Uint8Array(request.rawBody)
     tampered[0] = 32
@@ -259,8 +259,8 @@ describe('FakeSubscriptionSource webhooks', () => {
     })
   })
 
+  // Scenario: the header is absent, then present with a value that signs nothing.
   it('refuses a request with no signature or a wrong one', async () => {
-    // Scenario: the header is absent, then present with a value that signs nothing.
     const { rawBody } = source.buildRequest(notification)
     expect(await source.verifyWebhook({ rawBody, headers: {} })).toEqual({ accepted: false })
     expect(
@@ -268,8 +268,8 @@ describe('FakeSubscriptionSource webhooks', () => {
     ).toEqual({ accepted: false })
   })
 
+  // Scenario: the signature is right, the body is not JSON, or JSON of the wrong shape.
   it('refuses a body that is not a notification, even when it is signed', async () => {
-    // Scenario: the signature is right, the body is not JSON, or JSON of the wrong shape.
     const bodies = [
       'not json',
       'null',
@@ -290,8 +290,8 @@ describe('FakeSubscriptionSource webhooks', () => {
     }
   })
 
+  // Scenario: two notifications are queued; the third take finds the queue empty.
   it('hands queued requests out oldest first and then none', () => {
-    // Scenario: two notifications are queued; the third take finds the queue empty.
     const queued = new FakeSubscriptionSource({ clock })
     const first = queued.queueNotification(notification)
     const second = queued.queueNotification({ ...notification, eventId: 'evt_2' })
@@ -319,8 +319,8 @@ describe('FakeSubscriptionSource management', () => {
     }
   }
 
+  // Scenario: the origin of the record picks the answer, for a subscription and a purchase.
   it('declares no capabilities until a test scripts them, per origin', async () => {
-    // Scenario: the origin of the record picks the answer, for a subscription and a purchase.
     const source = new FakeSubscriptionSource({ clock })
     expect(await source.capabilities(account, target)).toEqual({
       operations: [],
@@ -342,8 +342,8 @@ describe('FakeSubscriptionSource management', () => {
     ).toEqual([])
   })
 
+  // Scenario: nothing scripted; each of the five operations is counted on its own.
   it('answers that the person must act, with the management reference, by default', async () => {
-    // Scenario: nothing scripted; each of the five operations is counted on its own.
     const source = new FakeSubscriptionSource({ clock })
     expect(source.stopRenewalCalls).toBe(0)
     const expected = {
@@ -365,9 +365,9 @@ describe('FakeSubscriptionSource management', () => {
     expect(source.totalOperationCalls).toBe(6)
   })
 
+  // Scenario: an accepted request for one operation and origin; another origin and another
+  // operation keep the default.
   it('answers with the result scripted for the operation and the origin', async () => {
-    // Scenario: an accepted request for one operation and origin; another origin and another
-    // operation keep the default.
     const source = new FakeSubscriptionSource({ clock })
     source.setOperationResult('stop_renewal', 'play_store', { outcome: 'accepted' })
     expect(await source.stopRenewal(account, record)).toEqual({ outcome: 'accepted' })
@@ -377,8 +377,8 @@ describe('FakeSubscriptionSource management', () => {
     expect((await source.resume(account, record)).outcome).toBe('customer_action_required')
   })
 
+  // Scenario: the effect is the state change a real source makes at the write.
   it('runs the scripted effect when the operation is asked, for that origin only, and no more once cleared', async () => {
-    // Scenario: the effect is the state change a real source makes at the write.
     const source = new FakeSubscriptionSource({ clock })
     const ran: string[] = []
     source.setOperationResult('extend', 'play_store', { outcome: 'accepted' }, () => ran.push('a'))
@@ -391,8 +391,8 @@ describe('FakeSubscriptionSource management', () => {
     expect(ran).toStrictEqual(['a'])
   })
 
+  // Scenario: a held read and a state change after it started.
   it('returns the state it saw when the read began, not the state set while it was held', async () => {
-    // Scenario: a held read and a state change after it started.
     const source = new FakeSubscriptionSource({ clock })
     source.setAccount(account, snapshotFor('a'))
     const release = source.delayNextRead()
@@ -403,8 +403,8 @@ describe('FakeSubscriptionSource management', () => {
     expect((await source.readAccount(account)).sourceUpdatedAt).toBe('2030-01-01T00:00:00.000Z')
   })
 
+  // Scenario: the class is passed as the port, with no private member needed.
   it('is usable wherever the source port is expected', async () => {
-    // Scenario: the class is passed as the port, with no private member needed.
     const port: SubscriptionSource = new FakeSubscriptionSource({ clock })
     expect((await port.readAccount({ accountId: 'a' })).accountId).toBe('a')
   })
