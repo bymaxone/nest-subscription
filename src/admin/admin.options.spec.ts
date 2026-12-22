@@ -65,6 +65,11 @@ describe('resolveAdminOptions', () => {
       { defaultPageSize: 60, maxPageSize: 50 },
       ['defaultPageSize']
     ],
+    [
+      'an invalid default under a lower maximum',
+      { defaultPageSize: 1001, maxPageSize: 10 },
+      ['defaultPageSize']
+    ],
     ['only the value out of range', { maxPageSize: 10, timeoutMs: 0 }, ['timeoutMs']]
   ])('refuses %s', (_name, options, optionPaths) => {
     // Scenario: one or more options out of range.
