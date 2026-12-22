@@ -83,10 +83,10 @@ async function ready(
 }
 
 describe('performOperation: a read-back that fails after an accepted write', () => {
+  // Scenario: the source accepted the request and the read that should confirm it rejects.
   it.each(OPERATIONS)(
     'returns unconfirmed with no snapshot, and no error, for $name',
     async (operation) => {
-      // Scenario: the source accepted the request and the read that should confirm it rejects.
       const { source, service } = await ready()
       accepting(source, operation.method, () => source.failNextRead(new Error('read-back down')))
       const result = await operation.call(service, ACCOUNT)
@@ -99,9 +99,9 @@ describe('performOperation: a stored snapshot ordered after the read', () => {
   const FUTURE = '2027-01-01T00:00:00.000Z'
   const extended = subscriptionOf({ currentPeriodEnd: '2026-02-08T00:00:00.000Z' })
 
+  // Scenario: the stored snapshot is stamped later than anything this process reads, as one
+  // written by an instance whose clock is ahead; the source applies the write.
   it('judges the operation on what was read from the source, not on the stored snapshot', async () => {
-    // Scenario: the stored snapshot is stamped later than anything this process reads, as one
-    // written by an instance whose clock is ahead; the source applies the write.
     const { source, service, store } = await ready(subscriptionOf())
     accepting(source, 'extend', () =>
       source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, [extended], [purchaseOf()], null))
@@ -114,8 +114,8 @@ describe('performOperation: a stored snapshot ordered after the read', () => {
     expect(result).toMatchObject({ outcome: 'extended', snapshot: { subscriptions: [extended] } })
   })
 
+  // Scenario: the source holds a later period end than the superseding stored snapshot.
   it('asks the source about the record it read, not about the stored one', async () => {
-    // Scenario: the source holds a later period end than the superseding stored snapshot.
     const { source, service, store } = await ready(subscriptionOf())
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, [extended], [purchaseOf()], null))
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({
@@ -129,8 +129,8 @@ describe('performOperation: a stored snapshot ordered after the read', () => {
 })
 
 describe('performOperation: the record is asked about from a fresh read', () => {
+  // Scenario: a renewal the stored snapshot has not seen; the write changes nothing further.
   it('reports not extended when a fresh read before the write already shows the later period end', async () => {
-    // Scenario: a renewal the stored snapshot has not seen; the write changes nothing further.
     const { source, service } = await ready(subscriptionOf())
     const renewed = subscriptionOf({ currentPeriodEnd: '2026-03-03T00:00:00.000Z' })
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, [renewed], [purchaseOf()], LATER))
@@ -138,8 +138,8 @@ describe('performOperation: the record is asked about from a fresh read', () => 
     expect((await service.extend(ACCOUNT, 'sub-1', { days: 7 })).outcome).toBe('not_extended')
   })
 
+  // Scenario: the subscription expired since the last read; the refund changes nothing further.
   it('reports not refunded when a fresh read before the write already shows no access', async () => {
-    // Scenario: the subscription expired since the last read; the refund changes nothing further.
     const { source, service } = await ready(subscriptionOf())
     const expired = subscriptionOf({ givesAccess: false, status: 'expired' })
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, [expired], [purchaseOf()], LATER))
@@ -147,8 +147,8 @@ describe('performOperation: the record is asked about from a fresh read', () => 
     expect((await service.refund(ACCOUNT, 'sub-1')).outcome).toBe('not_refunded')
   })
 
+  // Scenario: the record is gone at the source between the stored read and the fresh one.
   it('refuses a record missing from the fresh read as an unknown account and writes nothing', async () => {
-    // Scenario: the record is gone at the source between the stored read and the fresh one.
     const { source, service } = await ready(subscriptionOf())
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, [], [], LATER))
     accepting(source, 'extend')
@@ -158,8 +158,8 @@ describe('performOperation: the record is asked about from a fresh read', () => 
     expect(jest.mocked(source.extend)).not.toHaveBeenCalled()
   })
 
+  // Scenario: the read that precedes the write rejects.
   it('fails as source-unavailable and writes nothing when the fresh read fails', async () => {
-    // Scenario: the read that precedes the write rejects.
     const { source, service } = await ready(subscriptionOf())
     accepting(source, 'extend')
     source.failNextRead(new Error('fresh read down'))
@@ -171,9 +171,9 @@ describe('performOperation: the record is asked about from a fresh read', () => 
 })
 
 describe('performOperation: a source that declines the request', () => {
+  // Scenario: the adapter lists the operation, and the call answers customer action required
+  // with no reference of its own.
   it('falls back to the capability reference when the declining answer carries none', async () => {
-    // Scenario: the adapter lists the operation, and the call answers customer action required
-    // with no reference of its own.
     const { source, service } = await ready(subscriptionOf())
     source.setOperationResult('refund', 'play_store', {
       outcome: 'customer_action_required',
@@ -187,8 +187,8 @@ describe('performOperation: a source that declines the request', () => {
 })
 
 describe('performOperation: an operation a server cannot do', () => {
+  // Scenario: the capability answer lacks the operation; the person acts, and nothing is read.
   it.each(OPERATIONS)('makes no read and no write for $name', async (operation) => {
-    // Scenario: the capability answer lacks the operation; the person acts, and nothing is read.
     const { source, service } = await ready(subscriptionOf())
     source.setCapabilities('play_store', {
       operations: [],
@@ -222,10 +222,10 @@ describe('the operation specs', () => {
     { operation: 'refund', build: () => REFUND }
   ] as const
 
+  // Scenario: the fallback answer is the person's, with no reference, and `applies` agrees.
   it.each(specs)(
     'answers that $operation does not apply to a record or an adapter it lacks',
     async ({ build }) => {
-      // Scenario: the fallback answer is the person's, with no reference, and `applies` agrees.
       const spec = build()
       const lacking = spec.operation === 'stop_renewal' ? purchase : subscription
       expect(await spec.ask(minimal, ACCOUNT, lacking)).toStrictEqual({
@@ -236,8 +236,8 @@ describe('the operation specs', () => {
     }
   )
 
+  // Scenario: the kinds each operation accepts.
   it('applies stop renewal to a subscription only, and refund to either kind, when the adapter has it', () => {
-    // Scenario: the kinds each operation accepts.
     expect(STOP_RENEWAL.applies(minimal, 'subscription')).toBe(true)
     expect(STOP_RENEWAL.applies(minimal, 'purchase')).toBe(false)
     const full = new FakeSubscriptionSource()

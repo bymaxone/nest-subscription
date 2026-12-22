@@ -256,35 +256,35 @@ const ROWS: readonly Row[] = [
 ]
 
 describe('validateOptions', () => {
+  // Scenario: a source, a store and a resolver are all a host has to pass.
   it('accepts the three required options alone', () => {
-    // Scenario: a source, a store and a resolver are all a host has to pass.
     expect(() => validateOptions(valid())).not.toThrow()
   })
 
+  // Scenario: keys the validator has no rule for do not stop the boot and are never named.
   it('ignores a key that is not an option, so an unknown key is neither accepted nor refused', () => {
-    // Scenario: keys the validator has no rule for do not stop the boot and are never named.
     expect(() => validateOptions({ ...valid(), signingSecret: SENTINEL, extra: 1 })).not.toThrow()
   })
 
+  // Scenario: the row's valid value is added to the minimal options.
   it.each(ROWS)('accepts a valid $path', ({ good }) => {
-    // Scenario: the row's valid value is added to the minimal options.
     expect(() => validateOptions({ ...valid(), ...good })).not.toThrow()
   })
 
+  // Scenario: a current salt alone, and a current salt with a previous one.
   it.each([{ current: 'a' }, { current: 'a', previous: 'b' }])(
     'accepts the salt rotation pair %j',
     (accountHashSalt) => {
-      // Scenario: a current salt alone, and a current salt with a previous one.
       expect(() => validateOptions({ ...valid(), accountHashSalt })).not.toThrow()
     }
   )
 
   describe.each(ROWS)('the rule for $path', ({ path, bad }) => {
+    // Scenario: the option is set to a value the rule refuses; the error names this option
+    // and no other.
     it.each(bad.map((value, index) => [index, value] as const))(
       'refuses invalid value #%i and names only this option',
       (_index, value) => {
-        // Scenario: the option is set to a value the rule refuses; the error names this option
-        // and no other.
         const options = { ...valid(), [path]: value }
         if (value === undefined) delete options[path]
         const error = problems(options)
@@ -295,17 +295,17 @@ describe('validateOptions', () => {
     )
   })
 
+  // Scenario: the whole options value has the wrong type; the error names the options as such.
   it.each([undefined, null, SENTINEL, 7, Symbol(SENTINEL)])(
     'refuses options that are not an object (%s)',
     (value) => {
-      // Scenario: the whole options value has the wrong type; the error names the options as such.
       const error = problems(value)
       expect(error.optionPaths).toEqual(['options'])
     }
   )
 
+  // Scenario: five rules fail at once; the order is the order of the rules, not of the input.
   it('names every offending option once, in a stable order', () => {
-    // Scenario: five rules fail at once; the order is the order of the rules, not of the input.
     const error = problems({
       multiTenant: SENTINEL,
       clock: SENTINEL,
@@ -325,8 +325,8 @@ describe('validateOptions', () => {
     )
   })
 
+  // Scenario: the policy is last known state and the tolerance is zero or negative.
   it('refuses the last-known-state policy with a tolerance that is not positive', () => {
-    // Scenario: the policy is last known state and the tolerance is zero or negative.
     for (const tolerance of [0, -5]) {
       const error = problems({
         ...valid(),
@@ -337,21 +337,21 @@ describe('validateOptions', () => {
     }
   })
 
+  // Scenario: a negative duration is refused whatever the policy.
   it('refuses a negative tolerance under the refuse policy too', () => {
-    // Scenario: a negative duration is refused whatever the policy.
     const error = problems({ ...valid(), failPolicy: 'refuse', lastKnownStateToleranceMs: -1 })
     expect(error.optionPaths).toEqual(['lastKnownStateToleranceMs'])
   })
 
   describe('sandbox access in production (SEC07)', () => {
+    // Scenario: sandbox is allowed in an environment the host says is production.
     it('refuses it without the confirming option', () => {
-      // Scenario: sandbox is allowed in an environment the host says is production.
       const error = problems({ ...valid(), allowSandbox: true, isProduction: true })
       expect(error.optionPaths).toEqual(['confirmSandboxInProduction'])
     })
 
+    // Scenario: the confirming option is present but not true.
     it('refuses it when the confirming option is false', () => {
-      // Scenario: the confirming option is present but not true.
       const error = problems({
         ...valid(),
         allowSandbox: true,
@@ -361,8 +361,8 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['confirmSandboxInProduction'])
     })
 
+    // Scenario: the per-option shape rule and the sandbox rule both refuse the same option.
     it('names the confirming option once when it is not a boolean', () => {
-      // Scenario: the per-option shape rule and the sandbox rule both refuse the same option.
       const error = problems({
         ...valid(),
         allowSandbox: true,
@@ -376,8 +376,8 @@ describe('validateOptions', () => {
       )
     })
 
+    // Scenario: the host confirms the combination explicitly.
     it('accepts it with the confirming option', () => {
-      // Scenario: the host confirms the combination explicitly.
       expect(() =>
         validateOptions({
           ...valid(),
@@ -388,12 +388,12 @@ describe('validateOptions', () => {
       ).not.toThrow()
     })
 
+    // Scenario: only the combination of sandbox access and production needs the confirmation.
     it.each([
       ['outside production', { allowSandbox: true, isProduction: false }],
       ['with sandbox access off', { allowSandbox: false, isProduction: true }],
       ['with neither set', {}]
     ])('accepts sandbox access %s without the confirming option', (_name, extra) => {
-      // Scenario: only the combination of sandbox access and production needs the confirmation.
       expect(() => validateOptions({ ...valid(), ...extra })).not.toThrow()
     })
   })
@@ -406,29 +406,29 @@ describe('validateOptions', () => {
       source: Object.assign(new FakeSubscriptionSource(), { admitsSandbox })
     })
 
+    // Scenario: only the source enables sandbox, and the module says it is production.
     it('refuses a source that admits sandbox when the module sets no allowSandbox', () => {
-      // Scenario: only the source enables sandbox, and the module says it is production.
       const error = problems(production(true))
       expect(error.optionPaths).toEqual(['confirmSandboxInProduction'])
     })
 
+    // Scenario: the host confirms on the module what the source admits.
     it('accepts it with the confirming option', () => {
-      // Scenario: the host confirms on the module what the source admits.
       expect(() =>
         validateOptions({ ...production(true), confirmSandboxInProduction: true })
       ).not.toThrow()
     })
 
+    // Scenario: only a declaration of true counts as sandbox access.
     it.each([false, 'yes', undefined])(
       'asks for no confirmation when the source declares %s',
       (admits) => {
-        // Scenario: only a declaration of true counts as sandbox access.
         expect(() => validateOptions(production(admits))).not.toThrow()
       }
     )
 
+    // Scenario: the module's own value decides, and the disagreement is the problem.
     it('names allowSandbox alone when the module refuses what the source admits', () => {
-      // Scenario: the module's own value decides, and the disagreement is the problem.
       const error = problems({ ...production(true), allowSandbox: false })
       expect(error.optionPaths).toEqual(['allowSandbox'])
     })
@@ -441,68 +441,68 @@ describe('validateOptions', () => {
       source: Object.assign(new FakeSubscriptionSource(), { admitsSandbox })
     })
 
+    // Scenario: the host set the module option and the source says the opposite.
     it.each([
       ['the module allows and the source does not', true, false],
       ['the module refuses and the source allows', false, true]
     ])('refuses it when %s, naming allowSandbox and no value', (_name, module, admits) => {
-      // Scenario: the host set the module option and the source says the opposite.
       const error = problems({ ...declaring(admits), allowSandbox: module })
       expect(error.optionPaths).toEqual(['allowSandbox'])
       expect(error.message).toBe('An option is invalid. Offending options: allowSandbox.')
       expect(String(error)).not.toMatch(/true|false/)
     })
 
+    // Scenario: the module and the source say the same.
     it.each([true, false])('accepts equal values (%s)', (value) => {
-      // Scenario: the module and the source say the same.
       expect(() => validateOptions({ ...declaring(value), allowSandbox: value })).not.toThrow()
     })
 
+    // Scenario: the README tells a host to set the option on the adapter alone.
     it.each([true, false])(
       'accepts a module that sets nothing beside a source that admits %s',
       (value) => {
-        // Scenario: the README tells a host to set the option on the adapter alone.
         expect(() => validateOptions(declaring(value))).not.toThrow()
       }
     )
 
+    // Scenario: a custom source is never compared.
     it.each([true, false])(
       'accepts a source that declares nothing beside allowSandbox %s',
       (value) => {
-        // Scenario: a custom source is never compared.
         expect(() => validateOptions({ ...valid(), allowSandbox: value })).not.toThrow()
       }
     )
 
+    // Scenario: only a boolean is a declaration.
     it('does not compare a declaration that is not a boolean', () => {
-      // Scenario: only a boolean is a declaration.
       expect(() => validateOptions({ ...declaring('yes'), allowSandbox: true })).not.toThrow()
     })
 
+    // Scenario: the shape rule and the agreement rule both refuse the same option.
     it('names allowSandbox once when its own shape is also wrong', () => {
-      // Scenario: the shape rule and the agreement rule both refuse the same option.
       const error = problems({ ...declaring(true), allowSandbox: 'true' })
       expect(error.optionPaths).toEqual(['allowSandbox'])
     })
   })
 
   describe('the controller switch', () => {
+    // Scenario: there is no default route, so the controller needs one the host chose.
     it.each([
       ['no route', {}],
       ['a route that is not valid', { webhookPath: 'a b' }]
     ])('refuses the controller with %s and names webhookPath', (_name, extra) => {
-      // Scenario: there is no default route, so the controller needs one the host chose.
       const error = problems({ ...valid(), webhookController: true, ...extra })
       expect(error.optionPaths).toEqual(['webhookPath'])
     })
 
+    // Scenario: the hook is fed from the store, so alone it would never be called.
     it('refuses a purchase hook with no purchase store and names onPurchase', () => {
-      // Scenario: the hook is fed from the store, so alone it would never be called.
       const error = problems({ ...valid(), onPurchase: () => undefined })
       expect(error.optionPaths).toEqual(['onPurchase'])
     })
 
+    // Scenario: nothing would ever fill the store.
     it('refuses a purchase store with a source that cannot read purchases and names purchaseStore', () => {
-      // Scenario: nothing would ever fill the store.
       const source = {
         name: 'bare',
         readAccount: () => undefined,
@@ -518,13 +518,15 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['purchaseStore'])
     })
 
+    // Scenario: both halves are present.
     it('accepts a purchase store with a source that reads purchases', () => {
-      // Scenario: both halves are present.
       expect(() =>
         validateOptions({ ...valid(), purchaseStore: new InMemoryPurchaseStore() })
       ).not.toThrow()
     })
 
+    // Scenario: the delivery key joins the name and the identifier with `:`, so a name that
+    // holds one could make two purchases of two sources share a key.
     it.each([
       ['a colon', 'a:b'],
       ['a NUL', 'a\u0000b'],
@@ -532,8 +534,6 @@ describe('validateOptions', () => {
       ['a DEL', 'a\u007fb'],
       ['a lone surrogate', 'a\ud800b']
     ])('refuses a source name with %s and names source', (_label, name) => {
-      // Scenario: the delivery key joins the name and the identifier with `:`, so a name that
-      // holds one could make two purchases of two sources share a key.
       const error = problems({
         ...valid(),
         source: new FakeSubscriptionSource({ name }),
@@ -542,8 +542,8 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['source'])
     })
 
+    // Scenario: a source that is not an object has no name to check, and is reported once.
     it('names source once for a non-object source set with a purchase store', () => {
-      // Scenario: a source that is not an object has no name to check, and is reported once.
       const error = problems({
         ...valid(),
         source: 'bare',
@@ -552,8 +552,8 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['source'])
     })
 
+    // Scenario: a host on 1.3.0 never keyed a delivery by the name, so upgrading changes nothing.
     it('keeps a source name with a colon bootable for a host with no purchase store', () => {
-      // Scenario: a host on 1.3.0 never keyed a delivery by the name, so upgrading changes nothing.
       expect(() =>
         validateOptions({
           ...valid(),
@@ -562,8 +562,8 @@ describe('validateOptions', () => {
       ).not.toThrow()
     })
 
+    // Scenario: the names a host really uses keep booting.
     it('accepts a source name made of letters, digits, dashes and dots', () => {
-      // Scenario: the names a host really uses keep booting.
       expect(() =>
         validateOptions({
           ...valid(),
@@ -572,8 +572,8 @@ describe('validateOptions', () => {
       ).not.toThrow()
     })
 
+    // Scenario: the controller has no authenticated tenant to give (SEC08).
     it('refuses the controller in a multi-tenant host and names webhookController', () => {
-      // Scenario: the controller has no authenticated tenant to give (SEC08).
       const error = problems({
         ...valid(),
         webhookController: true,
@@ -583,20 +583,20 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['webhookController'])
     })
 
+    // Scenario: only the combination of the switch with a missing route or tenancy is refused.
     it.each([
       ['a route with the switch off', { webhookPath: 'hooks/billing' }],
       ['multi-tenant with the switch off', { multiTenant: true }],
       ['the switch off with no route', { webhookController: false }]
     ])('accepts %s', (_name, extra) => {
-      // Scenario: only the combination of the switch with a missing route or tenancy is refused.
       expect(() => validateOptions({ ...valid(), ...extra })).not.toThrow()
     })
   })
 
   describe('values never reach the error', () => {
+    // Scenario: every option is given a sentinel in the wrong shape; the error that names them
+    // all contains the sentinel nowhere it can be read from.
     it('keeps every supplied sentinel out of the message, the serialized form, the cause and the inspection', () => {
-      // Scenario: every option is given a sentinel in the wrong shape; the error that names them
-      // all contains the sentinel nowhere it can be read from.
       const everyWrong = {
         ...Object.fromEntries(ROWS.map((row) => [row.path, SENTINEL])),
         webhookPath: `${SENTINEL}?`,
@@ -613,8 +613,8 @@ describe('validateOptions', () => {
       expect(inspect(error, { showHidden: true, depth: null })).not.toContain(SENTINEL)
     })
 
+    // Scenario: the combination rule names an option, never the supplied flags.
     it('keeps the sentinel of a rejected sandbox combination out of the error', () => {
-      // Scenario: the combination rule names an option, never the supplied flags.
       const error = problems({
         ...valid(),
         allowSandbox: true,
@@ -627,8 +627,8 @@ describe('validateOptions', () => {
   })
 
   describe('shape checks', () => {
+    // Scenario: a source whose methods all throw if invoked is refused by shape alone.
     it('does not call a source it refuses', () => {
-      // Scenario: a source whose methods all throw if invoked is refused by shape alone.
       const trap = (): never => {
         throw new Error(SENTINEL)
       }
@@ -637,9 +637,9 @@ describe('validateOptions', () => {
       expect(error.optionPaths).toEqual(['source'])
     })
 
+    // Scenario: the options object, the cache and the source and store are frozen, so a write
+    // would throw, and the entries and the cache are compared with a copy taken before.
     it('leaves the options it reads equal to what they were', () => {
-      // Scenario: the options object, the cache and the source and store are frozen, so a write
-      // would throw, and the entries and the cache are compared with a copy taken before.
       const base = valid()
       const options = Object.freeze({
         ...base,
@@ -657,8 +657,8 @@ describe('validateOptions', () => {
 })
 
 describe('the method tables a port is recognised by', () => {
+  // Scenario: a purchase store is recognised by these four names.
   it('lists each method of the purchase store, in order', () => {
-    // Scenario: a purchase store is recognised by these four names.
     expect(PURCHASE_STORE_METHODS).toStrictEqual([
       'recordPurchases',
       'listPurchases',
@@ -667,9 +667,9 @@ describe('the method tables a port is recognised by', () => {
     ])
   })
 
+  // Scenario: a source is recognised by these names, so one that is dropped, added, renamed or
+  // moved changes which objects pass for a source.
   it('lists each method of the source port, in order', () => {
-    // Scenario: a source is recognised by these names, so one that is dropped, added, renamed or
-    // moved changes which objects pass for a source.
     expect(SOURCE_METHODS).toStrictEqual([
       'readAccount',
       'verifyWebhook',
@@ -678,8 +678,8 @@ describe('the method tables a port is recognised by', () => {
     ])
   })
 
+  // Scenario: the same for the store port, whose eight methods a store must all have.
   it('lists each method of the store port, in order', () => {
-    // Scenario: the same for the store port, whose eight methods a store must all have.
     expect(STORE_METHODS).toStrictEqual([
       'getSnapshot',
       'putSnapshot',
@@ -692,8 +692,8 @@ describe('the method tables a port is recognised by', () => {
     ])
   })
 
+  // Scenario: the same for the optional cache.
   it('lists each method of the cache, in order', () => {
-    // Scenario: the same for the optional cache.
     expect(CACHE_METHODS).toStrictEqual(['get', 'set', 'delete'])
   })
 })

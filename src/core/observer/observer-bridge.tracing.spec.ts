@@ -78,8 +78,8 @@ const BROKEN: ReadonlyArray<readonly [string, SubscriptionTracer['trace']]> = [
 ]
 
 describe('ObserverBridge tracing', () => {
+  // Scenario: the host set no tracer.
   it('runs the work and returns its value with no tracer', async () => {
-    // Scenario: the host set no tracer.
     const bridge = new ObserverBridge(null, new ManualClock('2026-01-01T00:00:00.000Z'))
     const { work, runs } = counted(() => Promise.resolve('value'))
     await expect(
@@ -93,8 +93,8 @@ describe('ObserverBridge tracing', () => {
     expect(runs()).toBe(1)
   })
 
+  // Scenario: the work resolves.
   it('ends a span with the outcome the value gives and no code', async () => {
-    // Scenario: the work resolves.
     const { tracer, spans } = recording()
     const value = await bridgeWith(tracer).trace(
       'subscription.reconcile',
@@ -109,6 +109,7 @@ describe('ObserverBridge tracing', () => {
     ])
   })
 
+  // Scenario: the work rejects.
   it.each([
     [
       'a library error',
@@ -117,7 +118,6 @@ describe('ObserverBridge tracing', () => {
     ],
     ['any other error', new Error('secret text'), null]
   ])('rejects with %s itself and ends the span by its code', async (_label, error, code) => {
-    // Scenario: the work rejects.
     const { tracer, spans } = recording()
     const traced = bridgeWith(tracer).trace(
       'subscription.refresh',
@@ -130,8 +130,8 @@ describe('ObserverBridge tracing', () => {
     expect(spans).toStrictEqual([{ name: 'subscription.refresh', outcome: 'store_error', code }])
   })
 
+  // Scenario: a faulty tracer and work that resolves.
   it.each(BROKEN)('keeps the value when the tracer %s', async (_label, trace) => {
-    // Scenario: a faulty tracer and work that resolves.
     const { work, runs } = counted(() => Promise.resolve('value'))
     const traced = bridgeWith({ trace }).trace(
       'subscription.webhook',
@@ -143,8 +143,8 @@ describe('ObserverBridge tracing', () => {
     expect(runs()).toBe(1)
   })
 
+  // Scenario: a faulty tracer and work that rejects.
   it.each(BROKEN)('keeps the error when the tracer %s', async (_label, trace) => {
-    // Scenario: a faulty tracer and work that rejects.
     const error = new Error('boom')
     const { work, runs } = counted(() => Promise.reject(error))
     const traced = bridgeWith({ trace }).trace(
@@ -157,8 +157,8 @@ describe('ObserverBridge tracing', () => {
     expect(runs()).toBe(1)
   })
 
+  // Scenario: a tracer that is a class instance reading its own field.
   it('calls the tracer on its own object', async () => {
-    // Scenario: a tracer that is a class instance reading its own field.
     class Counting implements SubscriptionTracer {
       calls = 0
       async trace(_name: string, run: () => Promise<SubscriptionSpanResult>): Promise<void> {
@@ -176,8 +176,8 @@ describe('ObserverBridge tracing', () => {
     expect(tracer.calls).toBe(1)
   })
 
+  // Scenario: a webhook request or a reconciliation that rejects.
   it('calls a rejected operation failed when the call site names nothing else', async () => {
-    // Scenario: a webhook request or a reconciliation that rejects.
     const { tracer, spans } = recording()
     const traced = bridgeWith(tracer).trace(
       'subscription.reconcile',

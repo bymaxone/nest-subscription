@@ -106,8 +106,8 @@ function countingClock(): { clock: ManualClock; readings: () => number } {
 }
 
 describe('ObserverBridge without an observer', () => {
+  // Scenario: every event is reported to a bridge with no observer; the clock is never read.
   it('reads no clock for any event', () => {
-    // Scenario: every event is reported to a bridge with no observer; the clock is never read.
     const { clock, readings } = countingClock()
     const bridge = new ObserverBridge(null, clock)
     const startedAt = bridge.mark()
@@ -115,15 +115,15 @@ describe('ObserverBridge without an observer', () => {
     expect(readings()).toBe(0)
   })
 
+  // Scenario: with no observer there is nothing to measure from.
   it('marks zero', () => {
-    // Scenario: with no observer there is nothing to measure from.
     expect(new ObserverBridge(null, new ManualClock(T0)).mark()).toBe(0)
   })
 })
 
 describe('ObserverBridge with an observer', () => {
+  // Scenario: the clock moves 40 ms between the mark and the report, so the duration is 40.
   it.each(EVENTS)('delivers the closed payload of $name', ({ name, report, payload }) => {
-    // Scenario: the clock moves 40 ms between the mark and the report, so the duration is 40.
     const received = jest.fn()
     const { clock } = countingClock()
     const bridge = new ObserverBridge({ [name]: received }, clock)
@@ -132,10 +132,10 @@ describe('ObserverBridge with an observer', () => {
     expect(received).toHaveBeenCalledWith(payload)
   })
 
+  // Scenario: the observer implements every method except this one, so nothing is built or timed.
   it.each(EVENTS)(
     'reads no clock for $name when the observer lacks that method',
     ({ name, report }) => {
-      // Scenario: the observer implements every method except this one, so nothing is built or timed.
       const others = Object.fromEntries(
         EVENTS.filter((event) => event.name !== name).map((event) => [event.name, jest.fn()])
       )
@@ -146,8 +146,8 @@ describe('ObserverBridge with an observer', () => {
     }
   )
 
+  // Scenario: an observer written as a class reads its own state, so `this` must be preserved.
   it('calls the method on the observer itself', () => {
-    // Scenario: an observer written as a class reads its own state, so `this` must be preserved.
     const seen: unknown[] = []
     class Counting implements SubscriptionObserver {
       readonly label = 'mine'
@@ -159,8 +159,8 @@ describe('ObserverBridge with an observer', () => {
     expect(seen).toStrictEqual(['mine'])
   })
 
+  // Scenario: the injected clock is still, so the duration is zero and never negative.
   it('measures a duration of zero when the clock has not moved', () => {
-    // Scenario: the injected clock is still, so the duration is zero and never negative.
     const received = jest.fn()
     const clock = new ManualClock(T0)
     const bridge = new ObserverBridge({ onWebhook: received }, clock)
@@ -169,8 +169,8 @@ describe('ObserverBridge with an observer', () => {
     expect(received).toHaveBeenCalledWith({ outcome: 'processed', durationMs: 0, retained: false })
   })
 
+  // Scenario: a clock that moves backwards between the mark and the report.
   it('never reports a negative duration when the clock goes back', () => {
-    // Scenario: a clock that moves backwards between the mark and the report.
     const received = jest.fn()
     const clock = new ManualClock(T0)
     const bridge = new ObserverBridge({ onWebhook: received }, clock)
@@ -182,8 +182,8 @@ describe('ObserverBridge with an observer', () => {
 })
 
 describe('ObserverBridge containment', () => {
+  // Scenario: the observer throws synchronously; the report returns normally.
   it('contains a method that throws', () => {
-    // Scenario: the observer throws synchronously; the report returns normally.
     const bridge = new ObserverBridge(
       {
         onCacheLookup: () => {
@@ -195,9 +195,9 @@ describe('ObserverBridge containment', () => {
     expect(() => bridge.cacheLookup('hit')).not.toThrow()
   })
 
+  // Scenario: the observer returns a rejected promise; the bridge attaches a handler to it, so
+  // the rejection cannot go unhandled.
   it('handles the rejection of a promise a method returns', () => {
-    // Scenario: the observer returns a rejected promise; the bridge attaches a handler to it, so
-    // the rejection cannot go unhandled.
     const rejected = Promise.reject(new Error('observer rejected'))
     const handled = jest.spyOn(rejected, 'catch')
     const bridge = new ObserverBridge({ onCacheLookup: () => rejected }, new ManualClock(T0))
@@ -205,8 +205,8 @@ describe('ObserverBridge containment', () => {
     expect(handled).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: the observer returns a promise whose `then` raises when the bridge attaches to it.
   it('contains a returned promise whose then throws', () => {
-    // Scenario: the observer returns a promise whose `then` raises when the bridge attaches to it.
     const broken = Object.assign(Promise.resolve(), {
       then(): never {
         throw new Error('then broke')
@@ -216,8 +216,8 @@ describe('ObserverBridge containment', () => {
     expect(() => bridge.cacheLookup('hit')).not.toThrow()
   })
 
+  // Scenario: a getter on the observer raises; the report returns normally and delivers nothing.
   it('contains an observer whose method property throws when read', () => {
-    // Scenario: a getter on the observer raises; the report returns normally and delivers nothing.
     const observer: SubscriptionObserver = Object.defineProperty({}, 'onCacheLookup', {
       get(): never {
         throw new Error('getter broke')
@@ -228,9 +228,9 @@ describe('ObserverBridge containment', () => {
 })
 
 describe('ObserverBridge webhook report after the answer', () => {
+  // Scenario: the answer is read when it is given and the report is made later; the clock moving
+  // between the two does not change the duration.
   it('measures the duration to the answer, not to the report', () => {
-    // Scenario: the answer is read when it is given and the report is made later; the clock moving
-    // between the two does not change the duration.
     const received = jest.fn()
     const clock = new ManualClock(T0)
     const bridge = new ObserverBridge({ onWebhook: received }, clock)

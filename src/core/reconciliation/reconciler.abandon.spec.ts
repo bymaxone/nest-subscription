@@ -170,6 +170,7 @@ async function abandonAtHold(built: Built, run: RunControl): Promise<void> {
 }
 
 describe('Reconciler when its caller abandons the run', () => {
+  // Scenario: five accounts, stale and pending, over pages of two.
   it.each<[string, Holds, Partial<Record<keyof Holds, number>>]>([
     ['the purge', { purge: 1 }, { pending: 0, stale: 0, read: 0, hook: 0 }],
     ['a pending listing', { pending: 1 }, { pending: 1, stale: 0, read: 0, hook: 0 }],
@@ -179,15 +180,14 @@ describe('Reconciler when its caller abandons the run', () => {
     ['a source read', { read: 1 }, { pending: 3, stale: 1, read: 1, hook: 5 }],
     ['the last read of a page', { read: 2 }, { pending: 3, stale: 1, read: 2, hook: 5 }]
   ])('starts nothing further after %s', async (_name, holds, expected) => {
-    // Scenario: five accounts, stale and pending, over pages of two.
     const built = setup(holds)
     await seed(built.store, 5, true)
     await abandonAtHold(built, control())
     expect(built.calls).toMatchObject(expected)
   })
 
+  // Scenario: the run is abandoned while the read that ends in a rate limit is open.
   it('takes no pause for a rate limit that arrives after the run is abandoned', async () => {
-    // Scenario: the run is abandoned while the read that ends in a rate limit is open.
     const built = setup({})
     await seed(built.store, 1)
     const run = control()
@@ -208,8 +208,8 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(waits).toStrictEqual([])
   })
 
+  // Scenario: the third read, the first of the second page, is open when the run is abandoned.
   it('keeps the counts so far and the cursor of the last finished page', async () => {
-    // Scenario: the third read, the first of the second page, is open when the run is abandoned.
     const built = setup({ read: 3 })
     await seed(built.store, 5)
     const run = control()
@@ -228,9 +228,9 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(first.keys).toHaveLength(2)
   })
 
+  // Scenario: the first key of a page is being read at the abandonment; the second, listed after
+  // it because its key sorts later, is one the library did not write.
   it('counts no key it meets after the run is abandoned', async () => {
-    // Scenario: the first key of a page is being read at the abandonment; the second, listed after
-    // it because its key sorts later, is one the library did not write.
     const built = setup({ read: 1 })
     await seed(built.store, 1)
     const later = '2026-01-01T00:00:00.001Z'
@@ -242,8 +242,8 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(run).toMatchObject({ refreshed: 1, failed: 0 })
   })
 
+  // Scenario: the third redelivery, the first of the second page, is open.
   it('keeps the pending cursor of the last finished page of redeliveries', async () => {
-    // Scenario: the third redelivery, the first of the second page, is open.
     const built = setup({ hook: 3 })
     await seed(built.store, 5, true)
     const run = { ...control(), cursor: 'from-before' }
@@ -253,8 +253,8 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(built.calls).toMatchObject({ pending: 2, stale: 0, hook: 3 })
   })
 
+  // Scenario: run 1 is abandoned, run 2 completes, then run 1's open read settles.
   it('leaves the record of a newer run in place when it settles late', async () => {
-    // Scenario: run 1 is abandoned, run 2 completes, then run 1's open read settles.
     const built = setup({ read: 1 })
     await seed(built.store, 1)
     const run = control()
@@ -272,16 +272,16 @@ describe('Reconciler when its caller abandons the run', () => {
     expect(built.log.last()).toStrictEqual(second)
   })
 
+  // Scenario: nothing else ran, so this is still the last run that ended.
   it('records an abandoned run that settles with no newer record', async () => {
-    // Scenario: nothing else ran, so this is still the last run that ended.
     const built = setup({ read: 1 })
     await seed(built.store, 1)
     await abandonAtHold(built, control())
     expect(built.log.last()).toMatchObject({ outcome: 'completed', refreshed: 1 })
   })
 
+  // Scenario: two runs overlap, as a host's scheduler may start them; the last to end stands.
   it('records a run nobody abandoned that ends after a newer one', async () => {
-    // Scenario: two runs overlap, as a host's scheduler may start them; the last to end stands.
     const built = setup({ read: 1 })
     await seed(built.store, 1)
     built.clock.advance(1)

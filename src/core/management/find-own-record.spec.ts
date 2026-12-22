@@ -17,9 +17,9 @@ import {
 import { findOwnRecord, locateRecord } from './find-own-record'
 
 describe('findOwnRecord', () => {
+  // Scenario: the stored snapshot holds a subscription and a purchase; the subscription's
+  // reference answers the subscription.
   it('finds a subscription of the account, tagged with its kind', async () => {
-    // Scenario: the stored snapshot holds a subscription and a purchase; the subscription's
-    // reference answers the subscription.
     const { store, seed } = harness()
     await seed(ACCOUNT, snapshotOf(ACCOUNT, [subscriptionOf()], [purchaseOf()]))
     expect(await findOwnRecord(store, ACCOUNT, 'sub-1')).toStrictEqual({
@@ -28,8 +28,8 @@ describe('findOwnRecord', () => {
     })
   })
 
+  // Scenario: the purchase's reference answers the purchase (D31).
   it('finds a non-renewing purchase of the account, tagged with its kind', async () => {
-    // Scenario: the purchase's reference answers the purchase (D31).
     const { store, seed } = harness()
     await seed(ACCOUNT, snapshotOf(ACCOUNT, [subscriptionOf()], [purchaseOf()]))
     expect(await findOwnRecord(store, ACCOUNT, 'pur-1')).toStrictEqual({
@@ -38,12 +38,12 @@ describe('findOwnRecord', () => {
     })
   })
 
+  // Scenario: acc-1 of tenant-a holds both kinds; the caller is someone else and names them.
   it.each([
     ['another account', { accountId: 'acc-2', tenantId: 'tenant-a' }],
     ['another tenant', { accountId: 'acc-1', tenantId: 'tenant-b' }],
     ['no tenant', { accountId: 'acc-1' }]
   ])('refuses a reference held by %s, as an unknown account', async (_label, other) => {
-    // Scenario: acc-1 of tenant-a holds both kinds; the caller is someone else and names them.
     const { store, seed } = harness()
     const owner = { accountId: 'acc-1', tenantId: 'tenant-a' }
     await seed(owner, snapshotOf(owner, [subscriptionOf()], [purchaseOf()]))
@@ -54,8 +54,8 @@ describe('findOwnRecord', () => {
     }
   })
 
+  // Scenario: an unknown reference, then an account the store has never seen.
   it('refuses a reference the account does not hold and an account with nothing stored', async () => {
-    // Scenario: an unknown reference, then an account the store has never seen.
     const { store, seed } = harness()
     await seed(ACCOUNT, snapshotOf(ACCOUNT, [subscriptionOf()], [purchaseOf()]))
     await expect(findOwnRecord(store, ACCOUNT, 'sub-9')).rejects.toBeInstanceOf(SubscriptionError)
@@ -65,8 +65,8 @@ describe('findOwnRecord', () => {
     })
   })
 
+  // Scenario: a blank reference never reaches the store.
   it.each([[''], ['   ']])('refuses the blank reference %j as invalid input', async (reference) => {
-    // Scenario: a blank reference never reaches the store.
     const { store } = harness()
     const read = jest.spyOn(store, 'getSnapshot')
     await expect(findOwnRecord(store, ACCOUNT, reference)).rejects.toMatchObject({
@@ -75,8 +75,8 @@ describe('findOwnRecord', () => {
     expect(read).not.toHaveBeenCalled()
   })
 
+  // Scenario: a caller passes a number through a loose type.
   it('refuses a reference that is not a string as invalid input', async () => {
-    // Scenario: a caller passes a number through a loose type.
     const { store } = harness()
     const holder: object = { value: 7 }
     const loose: string = Reflect.get(holder, 'value')
@@ -87,14 +87,14 @@ describe('findOwnRecord', () => {
 })
 
 describe('locateRecord', () => {
+  // Scenario: a snapshot without `nonRenewingPurchases` holds none.
   it('finds nothing in a snapshot that holds no purchases list', () => {
-    // Scenario: a snapshot without `nonRenewingPurchases` holds none.
     const { nonRenewingPurchases: _none, ...bare } = snapshotOf(ACCOUNT, [subscriptionOf()])
     expect(locateRecord(bare, 'pur-1')).toBeUndefined()
   })
 
+  // Scenario: a clash is answered the same way every time.
   it('prefers the subscription when both kinds carry one reference', () => {
-    // Scenario: a clash is answered the same way every time.
     const snapshot = snapshotOf(
       ACCOUNT,
       [subscriptionOf({ subscriptionReference: 'x' })],

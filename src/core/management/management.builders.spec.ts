@@ -162,16 +162,16 @@ export function harness(multiTenant = false): Harness {
 const own = expect.getState().testPath === __filename ? describe : (): void => undefined
 
 own('management builders', () => {
+  // Scenario: a seeded snapshot is what the store holds afterwards, tenant included.
   it('seeds an account through the refresher so the service reads it back', async () => {
-    // Scenario: a seeded snapshot is what the store holds afterwards, tenant included.
     const { service, seed } = harness(true)
     const account = { accountId: 'a', tenantId: 't' }
     await seed(account, snapshotOf(account, [subscriptionOf()], [purchaseOf()]))
     expect((await service.getSnapshot(account)).subscriptions).toStrictEqual([subscriptionOf()])
   })
 
+  // Scenario: the tenant key is absent, not undefined.
   it('builds a snapshot without a tenant when the account names none', () => {
-    // Scenario: the tenant key is absent, not undefined.
     expect('tenantId' in snapshotOf(ACCOUNT, [])).toBe(false)
   })
 })

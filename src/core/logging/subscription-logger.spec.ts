@@ -48,10 +48,10 @@ const ACCOUNTLESS: readonly LogEvent[] = [
 const KEY = 'a24:sentinel-account-key'
 
 describe('logEvent', () => {
+  // Scenario: the hash and a catalogue code are the only variable parts of the line.
   it.each(EVENTS)(
     'writes one line for %s that names the account by hash and ends with the code',
     (event) => {
-      // Scenario: the hash and a catalogue code are the only variable parts of the line.
       const warn = jest.fn()
       logEvent({ warn }, event, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, KEY)
       expect(warn).toHaveBeenCalledTimes(1)
@@ -61,8 +61,8 @@ describe('logEvent', () => {
     }
   )
 
+  // Scenario: a recognizable key does not appear in any event's line.
   it('never writes the account key', () => {
-    // Scenario: a recognizable key does not appear in any event's line.
     const warn = jest.fn()
     for (const event of EVENTS) {
       logEvent({ warn }, event, null, KEY)
@@ -70,13 +70,13 @@ describe('logEvent', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/sentinel/)
   })
 
+  // Scenario: four events, four different sentences.
   it('gives each event its own sentence', () => {
-    // Scenario: four events, four different sentences.
     expect(new Set(messagesOf(EVENTS, KEY)).size).toBe(EVENTS.length)
   })
 
+  // Scenario: an event that concerns no account is written without the account part.
   it.each(ACCOUNTLESS)('writes one line for %s with the code and no account', (event) => {
-    // Scenario: an event that concerns no account is written without the account part.
     const warn = jest.fn()
     logEvent({ warn }, event, SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, null)
     expect(warn).toHaveBeenCalledTimes(1)
@@ -85,14 +85,14 @@ describe('logEvent', () => {
     expect(line).toMatch(/: SUBSCRIPTION_SOURCE_UNAVAILABLE\.$/)
   })
 
+  // Scenario: the two accountless events read differently from each other and from the rest.
   it('gives the accountless events sentences of their own', () => {
-    // Scenario: the two accountless events read differently from each other and from the rest.
     const lines = messagesOf([...EVENTS, ...ACCOUNTLESS], null)
     expect(new Set(lines).size).toBe(EVENTS.length + ACCOUNTLESS.length)
   })
 
+  // Scenario: no code is known.
   it("writes unclassified for an error that is not the library's", () => {
-    // Scenario: no code is known.
     const warn = jest.fn()
     logEvent({ warn }, 'background_refresh_failed', null, KEY)
     expect(warn.mock.calls).toStrictEqual([
@@ -105,6 +105,7 @@ describe('logEvent', () => {
     ])
   })
 
+  // Scenario: the entry holds these three properties and no other.
   it.each<[LogEvent, string, string]>([
     [
       'background_refresh_failed',
@@ -157,7 +158,6 @@ describe('logEvent', () => {
       'The one-time purchases of an account could not be read or stored, or one was refused'
     ]
   ])('writes %s as one entry with its code, sentence and error code', (event, code, sentence) => {
-    // Scenario: the entry holds these three properties and no other.
     const warn = jest.fn()
     logEvent({ warn }, event, SUBSCRIPTION_ERROR_CODES.NO_ACCESS, null)
     expect(warn.mock.calls).toStrictEqual([
@@ -171,8 +171,8 @@ describe('logEvent', () => {
     ])
   })
 
+  // Scenario: a structured logger behind the framework's reads the fields, not a string.
   it("hands the entry to NestJS's Logger as the object it is", () => {
-    // Scenario: a structured logger behind the framework's reads the fields, not a string.
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
     logEvent(new Logger('Subscription'), 'event_purge_failed', null, null)
     expect(warn.mock.calls).toStrictEqual([
@@ -185,9 +185,9 @@ describe('logEvent', () => {
     ])
   })
 
+  // Scenario: an async `warn` fits the `void` signature; an unhandled rejection would end the
+  // process. The thenable records that someone listened to it.
   it('handles the rejection of a logger that returns a promise', async () => {
-    // Scenario: an async `warn` fits the `void` signature; an unhandled rejection would end the
-    // process. The thenable records that someone listened to it.
     const then = jest.fn((_resolve: unknown, reject: (reason: Error) => void) => {
       reject(new Error('logger rejected'))
     })
@@ -196,17 +196,17 @@ describe('logEvent', () => {
     expect(then).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: such a logger would receive the entry object, so the type checker has to say so;
+  // the framework's `Logger`, which takes any value, still fits.
   it('refuses at compile time a logger typed for a string alone', () => {
-    // Scenario: such a logger would receive the entry object, so the type checker has to say so;
-    // the framework's `Logger`, which takes any value, still fits.
     type Fits<T> = T extends SubscriptionLogger ? true : false
     const stringOnly: Fits<{ warn(line: string): void }> = false
     const framework: Fits<Logger> = true
     expect([stringOnly, framework]).toStrictEqual([false, true])
   })
 
+  // Scenario: the host's logger raises; the caller's operation goes on.
   it('contains a logger that throws', () => {
-    // Scenario: the host's logger raises; the caller's operation goes on.
     expect(() =>
       logEvent(
         {
@@ -223,19 +223,19 @@ describe('logEvent', () => {
 })
 
 describe('errorCodeOf', () => {
+  // Scenario: a SubscriptionError carries its catalogue code.
   it("gives the code of the library's own error", () => {
-    // Scenario: a SubscriptionError carries its catalogue code.
     expect(errorCodeOf(new SubscriptionError(SUBSCRIPTION_ERROR_CODES.NO_ACCESS))).toBe(
       SUBSCRIPTION_ERROR_CODES.NO_ACCESS
     )
   })
 
+  // Scenario: anything that is not the library's error has no code.
   it.each([
     ['an Error', new Error('x')],
     ['a string', 'x'],
     ['null', null]
   ])('gives null for %s', (_name, error) => {
-    // Scenario: anything that is not the library's error has no code.
     expect(errorCodeOf(error)).toBeNull()
   })
 })
