@@ -216,7 +216,8 @@ describe('SubscriptionMetrics events', () => {
       recorded: 4,
       pending: 2,
       reversed: 1,
-      sandboxSkipped: 5
+      sandboxSkipped: 5,
+      refused: 2
     })
     await metrics.observer.onPurchaseRead?.({
       outcome: 'source_error',
@@ -225,7 +226,8 @@ describe('SubscriptionMetrics events', () => {
       recorded: 0,
       pending: 0,
       reversed: 0,
-      sandboxSkipped: 0
+      sandboxSkipped: 0,
+      refused: 0
     })
     const lines = await samples(registry)
     expect(

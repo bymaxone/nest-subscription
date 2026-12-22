@@ -13,10 +13,35 @@ import {
 } from './purchase-key'
 import type { PurchaseEvent, PurchaseRefusalReason } from './purchase.port'
 
-/** The outcome of planning one record: the events the purchase now owes, or why it is refused. */
+/** What a store holds about a purchase before a read is judged. */
+export interface HeldPurchase {
+  /** The deliveries the purchase owes and has had so far. */
+  readonly events: readonly PurchaseEvent[]
+  /** The tenant of the record held, or `undefined` for none. */
+  readonly tenantId: string | undefined
+  /** The account the deliveries are credited to, or `null` while the purchase is pending. */
+  readonly creditedAccountId: string | null
+}
+
+/**
+ * The outcome of planning one record: the events the purchase now owes and the account to credit
+ * them to, or why it is refused.
+ */
 export type PurchasePlan =
-  | { readonly accepted: true; readonly events: readonly PurchaseEvent[] }
+  | {
+      readonly accepted: true
+      readonly events: readonly PurchaseEvent[]
+      readonly creditedAccountId: string | null
+    }
   | { readonly accepted: false; readonly reason: PurchaseRefusalReason }
+
+/** Why the identifiers of a record cannot be stored, or `null` when they can. */
+function identifierRefusal(incoming: OneTimePurchaseRecord): PurchaseRefusalReason | null {
+  if (!isSourceName(incoming.source) || !isPurchaseIdPrintable(incoming.purchaseId)) {
+    return 'identifier_invalid'
+  }
+  return isPurchaseIdWithinKey(incoming.source, incoming.purchaseId) ? null : 'identifier_too_long'
+}
 
 /** A delivery owed and not yet acknowledged. */
 function owed(kind: PurchaseEvent['kind'], n: number): PurchaseEvent {
@@ -58,38 +83,47 @@ function complete(events: readonly PurchaseEvent[]): readonly PurchaseEvent[] {
 }
 
 /**
- * Plans what a purchase owes after the source reported `incoming`, given the events it held.
+ * Plans what a purchase owes after the source reported `incoming`, given what the store held.
  *
  * - A `pending` purchase owes nothing yet; one that was already delivered cannot go back to it.
  * - The first `completed` read owes `purchased`; the first `reversed` read owes `purchased` and
  *   then `reversed`, so a ledger that credits and debits by key ends at zero.
  * - A reversal after a completion owes the next `reversed`; a completion after a reversal owes the
  *   next `reinstated`. Reading the same state again owes nothing.
+ * - The account to credit is the one that held the purchase in the read that made `purchased`
+ *   owed, and it never changes afterwards. A `pending` purchase has none yet.
+ * - A purchase never changes tenant: a read from another tenant, or from none against a stored
+ *   one, is refused as `tenant_changed`.
  * - A source name or an identifier that is empty, holds `:` (a name), a control character or a lone
  *   surrogate, an identifier that would push a key past 200 characters, and a 21st `reversed`, are
  *   refused,
  *   and the store keeps what it held. No `reinstated` can be the 21st: each follows a reversal.
+ * - The refusals apply in that order: identifiers, then the tenant, then the state.
  *
- * @param held The events the store already holds for the purchase; empty for a new one.
+ * @param held What the store holds for the purchase, or `null` for a new one.
  * @param incoming The record the source reported.
  */
 export function planPurchaseEvents(
-  held: readonly PurchaseEvent[],
+  held: HeldPurchase | null,
   incoming: OneTimePurchaseRecord
 ): PurchasePlan {
-  if (!isSourceName(incoming.source) || !isPurchaseIdPrintable(incoming.purchaseId)) {
-    return { accepted: false, reason: 'identifier_invalid' }
+  const identifiers = identifierRefusal(incoming)
+  if (identifiers !== null) return { accepted: false, reason: identifiers }
+  if (held !== null && held.tenantId !== incoming.tenantId) {
+    return { accepted: false, reason: 'tenant_changed' }
   }
-  if (!isPurchaseIdWithinKey(incoming.source, incoming.purchaseId)) {
-    return { accepted: false, reason: 'identifier_too_long' }
-  }
+  const events = held?.events ?? []
   if (incoming.status === 'pending') {
-    return held.length === 0
-      ? { accepted: true, events: held }
+    return events.length === 0
+      ? { accepted: true, events, creditedAccountId: null }
       : { accepted: false, reason: 'status_regressed' }
   }
-  const added = incoming.status === 'reversed' ? reverse(held) : complete(held)
+  const added = incoming.status === 'reversed' ? reverse(events) : complete(events)
   return added === null
     ? { accepted: false, reason: 'occurrence_limit' }
-    : { accepted: true, events: [...held, ...added] }
+    : {
+        accepted: true,
+        events: [...events, ...added],
+        creditedAccountId: held?.creditedAccountId ?? incoming.accountId
+      }
 }

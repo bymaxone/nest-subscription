@@ -28,7 +28,7 @@ export {
   purchaseIdempotencyKey
 } from './purchase-key'
 export { planPurchaseEvents } from './purchase-events'
-export type { PurchasePlan } from './purchase-events'
+export type { HeldPurchase, PurchasePlan } from './purchase-events'
 export type {
   PendingPurchaseDelivery,
   PurchaseEvent,

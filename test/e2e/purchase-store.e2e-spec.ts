@@ -66,10 +66,15 @@ describe('the purchase key and the planner through the root', () => {
 
   it('plans purchased for a first completed read and nothing for a repeat', () => {
     // Scenario: a purchase read for the first time owes one delivery; read again it owes none.
-    const first = planPurchaseEvents([], PURCHASE)
+    const first = planPurchaseEvents(null, PURCHASE)
     expect(first).toMatchObject({ accepted: true })
-    const held = [{ kind: 'purchased' as const, n: 1, acknowledgedAt: null }]
-    expect(planPurchaseEvents(held, PURCHASE)).toEqual({ accepted: true, events: held })
+    const events = [{ kind: 'purchased' as const, n: 1, acknowledgedAt: null }]
+    const held = { events, tenantId: undefined, creditedAccountId: PURCHASE.accountId }
+    expect(planPurchaseEvents(held, PURCHASE)).toEqual({
+      accepted: true,
+      events,
+      creditedAccountId: PURCHASE.accountId
+    })
   })
 })
 
@@ -194,10 +199,15 @@ describe('the in-memory purchase store through the testing subpath', () => {
   it('plans no new delivery when a reversed purchase is read as reversed again', () => {
     // Scenario: the reversal was already owed, so reading it again changes nothing.
     const reversed = { ...PURCHASE, status: 'reversed' as const }
-    const first = planPurchaseEvents([], reversed)
+    const first = planPurchaseEvents(null, reversed)
     expect(first).toMatchObject({ accepted: true })
     const events = first.accepted ? first.events : []
-    expect(planPurchaseEvents(events, reversed)).toEqual({ accepted: true, events })
+    const held = { events, tenantId: undefined, creditedAccountId: PURCHASE.accountId }
+    expect(planPurchaseEvents(held, reversed)).toEqual({
+      accepted: true,
+      events,
+      creditedAccountId: PURCHASE.accountId
+    })
   })
 
   it('fails the suite for a store whose listing never ends', async () => {

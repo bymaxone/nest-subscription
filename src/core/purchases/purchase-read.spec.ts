@@ -184,7 +184,8 @@ describe('the purchase read stage of a refresh', () => {
           recorded: 1,
           pending: 1,
           reversed: 2,
-          sandboxSkipped: 1
+          sandboxSkipped: 1,
+          refused: 0
         }
       ]
     ])
@@ -306,17 +307,14 @@ describe('the purchase read stage of a refresh', () => {
   })
 
   it.each([
-    ['nothing refused', [], 2, false],
-    ['a purchase that went back to pending', ['status_regressed'], 1, false],
-    [
-      'a regression and a purchase past the limit',
-      ['status_regressed', 'occurrence_limit'],
-      0,
-      true
-    ]
+    ['nothing refused', [], 2, 0],
+    ['a purchase that went back to pending', ['status_regressed'], 1, 0],
+    ['a purchase from another tenant', ['tenant_changed'], 1, 1],
+    ['a regression and a purchase past the limit', ['status_regressed', 'occurrence_limit'], 0, 1],
+    ['two purchases from another tenant', ['tenant_changed', 'tenant_changed'], 0, 2]
   ] as const)(
-    'counts only what the store took and logs only a refusal that is no regression: %s',
-    async (_name, reasons, recorded, logged) => {
+    'counts only what the store took and counts and logs only a refusal that is no regression: %s',
+    async (_name, reasons, recorded, refused) => {
       // Scenario: two purchases, the first `reasons.length` of them refused for the reasons given.
       const refusing = delegating({
         recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
@@ -333,8 +331,8 @@ describe('the purchase read stage of a refresh', () => {
       source.setPurchases(ACCOUNT, [purchase({ purchaseId: 'p1' }), purchase({ purchaseId: 'p2' })])
       await refresher.refresh(ACCOUNT)
       expect([reads(capture), capture.entries.map((entry) => entry.event)]).toEqual([
-        [expect.objectContaining({ outcome: 'written', recorded })],
-        logged ? [SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED] : []
+        [expect.objectContaining({ outcome: 'written', recorded, refused })],
+        refused > 0 ? [SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED] : []
       ])
     }
   )
@@ -355,6 +353,53 @@ describe('the purchase read stage of a refresh', () => {
     ])
     await refresher.refresh(ACCOUNT)
     expect(reads(capture)).toEqual([expect.objectContaining({ outcome: 'written', recorded: 1 })])
+  })
+
+  // Scenario: a source hands a purchase whose identifier is a BigInt; the read must not throw on it.
+  it.each([
+    ['refuses it', 1],
+    ['takes it', 2]
+  ] as const)(
+    'counts a purchase whose identifier is not a string when the store %s',
+    async (_name, recorded) => {
+      const odd = purchase({ purchaseId: 'x' })
+      Object.defineProperty(odd, 'purchaseId', { value: 10n })
+      const refusing = delegating({
+        recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
+          Promise.resolve(
+            recorded === 1
+              ? {
+                  accepted: 1,
+                  refused: [
+                    {
+                      source: 'fake',
+                      purchaseId: purchases[0]?.purchaseId ?? '',
+                      reason: 'identifier_invalid'
+                    }
+                  ]
+                }
+              : { accepted: 2, refused: [] }
+          )
+      })
+      const { source, capture, refresher } = harness({ purchaseStore: refusing })
+      source.setPurchases(ACCOUNT, [odd, purchase({ purchaseId: 'p2' })])
+      await refresher.refresh(ACCOUNT)
+      expect(reads(capture)).toEqual([expect.objectContaining({ outcome: 'written', recorded })])
+    }
+  )
+
+  // Scenario: one read holds a purchase twice, completed and then reversed; the store keeps the last.
+  it('counts a purchase once when one read holds it twice, by the copy the store kept last', async () => {
+    const { source, capture, refresher } = harness()
+    const first = purchase({ purchaseId: 'p1' })
+    source.setPurchases(ACCOUNT, [
+      first,
+      { ...first, status: 'reversed', reversal: { kind: 'refunded', at: T0 } }
+    ])
+    await refresher.refresh(ACCOUNT)
+    expect(reads(capture)).toEqual([
+      expect.objectContaining({ outcome: 'written', recorded: 0, reversed: 1 })
+    ])
   })
 
   it('answers a webhook as failed when the purchase store failed', async () => {
