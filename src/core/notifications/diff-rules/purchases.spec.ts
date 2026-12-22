@@ -46,8 +46,8 @@ function snapshotOf(
 }
 
 describe('purchasesOf', () => {
+  // Scenario: absent and null both read as none.
   it('gives the purchases a snapshot holds, and none for a snapshot with no list or none at all', () => {
-    // Scenario: absent and null both read as none.
     const held = [purchase()]
     expect(purchasesOf(snapshotOf(held))).toBe(held)
     expect(purchasesOf(snapshotOf(undefined))).toStrictEqual([])
@@ -56,8 +56,8 @@ describe('purchasesOf', () => {
 })
 
 describe('purchaseStartedChanges', () => {
+  // Scenario: an account met for the first time holds two purchases.
   it('reports one start for each purchase on first contact, told apart by when it was purchased', () => {
-    // Scenario: an account met for the first time holds two purchases.
     expect(
       purchaseStartedChanges(
         null,
@@ -69,14 +69,14 @@ describe('purchaseStartedChanges', () => {
     ])
   })
 
+  // Scenario: the previous snapshot is empty, not absent.
   it('reports a start for the first purchase of an account that held nothing', () => {
-    // Scenario: the previous snapshot is empty, not absent.
     expect(purchaseStartedChanges(snapshotOf([]), snapshotOf([purchase()]))).toHaveLength(1)
     expect(purchaseStartedChanges(snapshotOf(undefined), snapshotOf([purchase()]))).toHaveLength(1)
   })
 
+  // Scenario: a second purchase is not a start, and neither is one after a subscription.
   it('reports no start for a purchase beside an earlier purchase or an earlier subscription', () => {
-    // Scenario: a second purchase is not a start, and neither is one after a subscription.
     const two = snapshotOf([purchase(), purchase({ purchaseReference: 'p2' })])
     expect(purchaseStartedChanges(snapshotOf([purchase()]), two)).toStrictEqual([])
     const subscribed = snapshotOf([], {
@@ -103,15 +103,15 @@ describe('purchaseStartedChanges', () => {
     expect(purchaseStartedChanges(subscribed, snapshotOf([purchase()]))).toStrictEqual([])
   })
 
+  // Scenario: nothing to start.
   it('reports nothing for an account with no purchase', () => {
-    // Scenario: nothing to start.
     expect(purchaseStartedChanges(null, snapshotOf(undefined))).toStrictEqual([])
   })
 })
 
 describe('purchaseChanges', () => {
+  // Scenario: the purchase stops giving access and gains a refund instant on the same read.
   it('reports a refund told apart by the refund instant, and the expiry that comes with it', () => {
-    // Scenario: the purchase stops giving access and gains a refund instant on the same read.
     const before = snapshotOf([purchase()])
     const after = snapshotOf([purchase({ givesAccess: false, refundedAt: REFUNDED })])
     expect(purchaseChanges(before, after)).toStrictEqual([
@@ -120,8 +120,8 @@ describe('purchaseChanges', () => {
     ])
   })
 
+  // Scenario: a purchase with an end stops giving access, with no refund.
   it('reports an expiry alone, told apart by the end it reports', () => {
-    // Scenario: a purchase with an end stops giving access, with no refund.
     const before = snapshotOf([purchase({ accessUntil: REFUNDED })])
     const after = snapshotOf([purchase({ givesAccess: false, accessUntil: REFUNDED })])
     expect(purchaseChanges(before, after)).toStrictEqual([
@@ -129,6 +129,7 @@ describe('purchaseChanges', () => {
     ])
   })
 
+  // Scenario: only a refund appearing or access going away is a change.
   it.each([
     ['no change', purchase(), purchase()],
     [
@@ -143,12 +144,11 @@ describe('purchaseChanges', () => {
     ],
     ['access gained', purchase({ givesAccess: false }), purchase({ givesAccess: true })]
   ])('reports nothing for %s', (_label, was, is) => {
-    // Scenario: only a refund appearing or access going away is a change.
     expect(purchaseChanges(snapshotOf([was]), snapshotOf([is]))).toStrictEqual([])
   })
 
+  // Scenario: a new purchase is the start rule's business, not this one's.
   it('reports nothing for a purchase the previous snapshot did not hold, or on first contact', () => {
-    // Scenario: a new purchase is the start rule's business, not this one's.
     expect(purchaseChanges(null, snapshotOf([purchase({ givesAccess: false })]))).toStrictEqual([])
     expect(
       purchaseChanges(snapshotOf([]), snapshotOf([purchase({ refundedAt: REFUNDED })]))
@@ -158,23 +158,23 @@ describe('purchaseChanges', () => {
 })
 
 describe('transferChanges with purchases', () => {
+  // Scenario: the purchase moved to another customer of the source.
   it('reports a transfer when a purchase the previous snapshot held is gone, with its reference', () => {
-    // Scenario: the purchase moved to another customer of the source.
     expect(transferChanges(snapshotOf([purchase()]), snapshotOf([]))).toStrictEqual([
       { kind: 'transferred', subscriptionReference: null, facts: ['cust-1', 'p1'] }
     ])
   })
 
+  // Scenario: only a loss is a transfer.
   it('reports no transfer when a purchase is added or kept', () => {
-    // Scenario: only a loss is a transfer.
     expect(transferChanges(snapshotOf([]), snapshotOf([purchase()]))).toStrictEqual([])
     expect(transferChanges(snapshotOf([purchase()]), snapshotOf([purchase()]))).toStrictEqual([])
   })
 })
 
 describe('diffSnapshots of a purchase', () => {
+  // Scenario: D31: a lifetime grant is a start, and its refund is a refund and an expiry.
   it('reports the grant of a first purchase and its refund through the existing kinds', () => {
-    // Scenario: D31: a lifetime grant is a start, and its refund is a refund and an expiry.
     const granted = diffSnapshots(null, snapshotOf([purchase()]))
     expect(granted.map((change) => change.kind)).toStrictEqual(['started'])
     const removed = diffSnapshots(
@@ -184,8 +184,8 @@ describe('diffSnapshots of a purchase', () => {
     expect(removed.map((change) => change.kind)).toStrictEqual(['expired', 'refunded'])
   })
 
+  // Scenario: keys are stable, and a purchase's key differs from another purchase's.
   it('gives the same key to the same change however often it is computed', () => {
-    // Scenario: keys are stable, and a purchase's key differs from another purchase's.
     const first = diffSnapshots(null, snapshotOf([purchase()]))
     expect(diffSnapshots(null, snapshotOf([purchase()]))).toStrictEqual(first)
     expect(
@@ -193,8 +193,8 @@ describe('diffSnapshots of a purchase', () => {
     ).not.toBe(first[0]?.key)
   })
 
+  // Scenario: the grantors the snapshot records decide; a purchase counts as a grantor.
   it('reports an overlap when a purchase and a subscription grant one entitlement', () => {
-    // Scenario: the grantors the snapshot records decide; a purchase counts as a grantor.
     const entitlement = (
       grantors: readonly string[]
     ): SubscriptionSnapshot['entitlements'][number] => ({

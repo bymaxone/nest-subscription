@@ -77,8 +77,8 @@ const entitlementOf = (snapshot: SubscriptionSnapshot): unknown =>
   }))
 
 describe('readRevenueCatAccount of a one-time purchase', () => {
+  // Scenario: the purchase is owned and its entitlement is active with no expiry (D31).
   it('gives the entitlement of a lifetime purchase, with no end', async () => {
-    // Scenario: the purchase is owned and its entitlement is active with no expiry (D31).
     const snapshot = await read('lifetime-purchase')
     expect(snapshot.nonRenewingPurchases).toStrictEqual([purchase()])
     expect(snapshot.subscriptions).toStrictEqual([])
@@ -88,8 +88,8 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
     expect(snapshot.entitlements[0]?.grantingSubscriptionReference).toBe('purchase_PLACEHOLDER_1')
   })
 
+  // Scenario: a year pass: the active entitlement has an expiry, which is the purchase's end.
   it('gives the entitlement of a purchase until the instant the source reports', async () => {
-    // Scenario: a year pass: the active entitlement has an expiry, which is the purchase's end.
     const snapshot = await read('non-renewing-purchase')
     expect(snapshot.nonRenewingPurchases).toStrictEqual([
       purchase({
@@ -103,8 +103,8 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
     ])
   })
 
+  // Scenario: the purchase grants nothing; there is nothing to look up in the active list.
   it('holds no purchase and no entitlement for a consumable, and does not read the active list', async () => {
-    // Scenario: the purchase grants nothing; there is nothing to look up in the active list.
     const calls: FetchCall[] = []
     const snapshot = await read('consumable-purchase', calls)
     expect(snapshot.nonRenewingPurchases).toStrictEqual([])
@@ -115,8 +115,8 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
     ])
   })
 
+  // Scenario: status refunded and no active entitlement: the entitlement is inactive on the next read.
   it('removes the access a refunded purchase granted and marks it refunded', async () => {
-    // Scenario: status refunded and no active entitlement: the entitlement is inactive on the next read.
     const snapshot = await read('refunded-purchase')
     expect(snapshot.nonRenewingPurchases).toStrictEqual([
       purchase({ givesAccess: false, refundedAt: PURCHASED })
@@ -126,8 +126,8 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
     ])
   })
 
+  // Scenario: AC06 for purchases: the sandbox purchase is kept for the host to see, with nothing granted.
   it('gives no access and grants no entitlement for a sandbox purchase RevenueCat reports as active', async () => {
-    // Scenario: AC06 for purchases: the sandbox purchase is kept for the host to see, with nothing granted.
     const snapshot = await read('sandbox-purchase')
     expect(snapshot.nonRenewingPurchases).toStrictEqual([
       purchase({
@@ -140,8 +140,8 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
     expect(snapshot.entitlements).toStrictEqual([])
   })
 
+  // Scenario: the host turned sandbox access on.
   it('grants the entitlement of a sandbox purchase when sandbox access is enabled', async () => {
-    // Scenario: the host turned sandbox access on.
     const snapshot = await read('sandbox-purchase', undefined, { allowSandbox: true })
     expect(snapshot.nonRenewingPurchases?.[0]).toMatchObject({
       givesAccess: true,
@@ -150,8 +150,8 @@ describe('readRevenueCatAccount of a one-time purchase', () => {
     expect(snapshot.entitlements[0]).toMatchObject({ name: 'premium', active: true })
   })
 
+  // Scenario: the lists asked for, in order, with the cursor field of the active list.
   it('reads the active entitlements once a purchase grants something, by the entitlement identifier', async () => {
-    // Scenario: the lists asked for, in order, with the cursor field of the active list.
     const calls: FetchCall[] = []
     await read('lifetime-purchase', calls)
     const customer =
@@ -176,8 +176,8 @@ describe('readRevenueCatAccount with a subscription and a purchase', () => {
       ? subscriptions(url, init)
       : purchases(url, init)
 
+  // Scenario: a subscription and a lifetime purchase grant the same entitlement.
   it('gives one active entitlement with no end and names both grantors, sorted', async () => {
-    // Scenario: a subscription and a lifetime purchase grant the same entitlement.
     const snapshot = await readRevenueCatAccount(contextFor(mixed), { accountId: 'c' })
     expect(entitlementOf(snapshot)).toStrictEqual([
       {
@@ -236,8 +236,8 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     return 'resolved'
   }
 
+  // Scenario: no nested list; the per-purchase endpoint is the authority.
   it('reads the entitlements of a purchase from its own endpoint when the nested list is absent', async () => {
-    // Scenario: no nested list; the per-purchase endpoint is the authority.
     const stub = served(
       list([owned({ entitlements: undefined })]),
       active([{ entitlement_id: 'entl_1', expires_at: null }]),
@@ -250,8 +250,8 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     })
   })
 
+  // Scenario: the per-purchase list has two pages; the second request carries the last id.
   it('reads every page of the entitlements of a purchase, following the last entitlement id', async () => {
-    // Scenario: the per-purchase list has two pages; the second request carries the last id.
     const cursors: Array<string | null> = []
     const stub: RevenueCatFetch = (url) => {
       const parsed = new URL(url)
@@ -283,8 +283,8 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     expect(snapshot.nonRenewingPurchases?.[0]?.entitlementNames).toStrictEqual(['premium'])
   })
 
+  // Scenario: owned, but the source does not list its entitlement as active: the term ended.
   it('gives no access for a purchase whose entitlement is not in the active list', async () => {
-    // Scenario: owned, but the source does not list its entitlement as active: the term ended.
     const snapshot = await readRevenueCatAccount(contextFor(served(list([owned()]), active([]))), {
       accountId: 'c'
     })
@@ -295,13 +295,13 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     expect(snapshot.entitlements[0]).toMatchObject({ name: 'premium', active: false })
   })
 
+  // Scenario: only `owned` can give access.
   it.each([
     ['a status the API does not define', { status: 'pending' }],
     ['no status', { status: undefined }]
   ])(
     'gives no access for a purchase with %s even though its entitlement is active',
     async (_label, extra) => {
-      // Scenario: only `owned` can give access.
       const stub = served(
         list([owned(extra)]),
         active([{ entitlement_id: 'entl_1', expires_at: null }])
@@ -311,8 +311,8 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     }
   )
 
+  // Scenario: fail closed on an expiry that is not a number or null.
   it('treats an active entitlement with a malformed end as not active, never as a lifetime grant', async () => {
-    // Scenario: fail closed on an expiry that is not a number or null.
     const stub = served(
       list([owned()]),
       active([{ entitlement_id: 'entl_1', expires_at: 'never' }])
@@ -321,8 +321,8 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     expect(snapshot.nonRenewingPurchases?.[0]?.givesAccess).toBe(false)
   })
 
+  // Scenario: both lists are longer than a page; the cursors are the last id and the last entitlement id.
   it('reads the pages of the purchases list and the active list to their end', async () => {
-    // Scenario: both lists are longer than a page; the cursors are the last id and the last entitlement id.
     const urls: string[] = []
     const stub: RevenueCatFetch = (url) => {
       urls.push(url)
@@ -369,13 +369,13 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     ).toStrictEqual(['p1', 'entl_1'])
   })
 
+  // Scenario: a purchase that cannot be named cannot be trusted.
   it.each([
     ['an item that is not an object', list(['x'])],
     ['an item with no id', list([{ status: 'owned' }])]
   ])(
     'rejects with the source-unavailable code for a purchases list with %s',
     async (_label, purchases) => {
-      // Scenario: a purchase that cannot be named cannot be trusted.
       expect(
         await codeOf(
           readRevenueCatAccount(contextFor(served(purchases, active([]))), { accountId: 'c' })
@@ -384,9 +384,9 @@ describe('readRevenueCatAccount of purchases the API reports unusually', () => {
     }
   )
 
+  // Scenario: the customer was found by the first request, so a later 404 is a read that cannot be
+  // completed, not an unknown customer.
   it('fails the read when the purchases list answers 404 after an empty subscriptions list', async () => {
-    // Scenario: the customer was found by the first request, so a later 404 is a read that cannot be
-    // completed, not an unknown customer.
     const stub: RevenueCatFetch = (url) =>
       Promise.resolve(
         new URL(url).pathname.endsWith('/purchases')

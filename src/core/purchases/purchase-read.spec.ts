@@ -129,8 +129,8 @@ function reads(capture: { payloads: readonly { method: string; payload: unknown 
 }
 
 describe('the purchase read stage of a refresh', () => {
+  // Scenario: the source reports a purchase naming a stranger's account and tenant.
   it('stores each purchase for the account asked for, whoever the source names', async () => {
-    // Scenario: the source reports a purchase naming a stranger's account and tenant.
     const { source, purchases, refresher } = harness({ multiTenant: true })
     source.setPurchases(TENANT_ACCOUNT, [purchase()])
     const result = await refresher.refresh(TENANT_ACCOUNT)
@@ -141,8 +141,8 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: the source states its instants with an offset.
   it('stores every instant in UTC', async () => {
-    // Scenario: the source states its instants with an offset.
     const { source, purchases, refresher } = harness()
     source.setPurchases(ACCOUNT, [
       purchase({
@@ -158,8 +158,8 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: five purchases, a sandbox one and states in unequal numbers, with sandbox not admitted.
   it('leaves a sandbox purchase out unless the host admits it, and counts each state', async () => {
-    // Scenario: five purchases, a sandbox one and states in unequal numbers, with sandbox not admitted.
     const { source, purchases, capture, refresher } = harness()
     source.setPurchases(ACCOUNT, [
       purchase({ purchaseId: 'done' }),
@@ -195,8 +195,8 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: a sandbox purchase is reported and the host admits sandbox purchases; the store holds it.
   it('stores a sandbox purchase when the host admits them', async () => {
-    // Scenario: a sandbox purchase is reported and the host admits sandbox purchases; the store holds it.
     const { source, purchases, refresher } = harness({ allowSandbox: true })
     source.setPurchases(ACCOUNT, [purchase({ environment: 'sandbox' })])
     await refresher.refresh(ACCOUNT)
@@ -205,8 +205,8 @@ describe('the purchase read stage of a refresh', () => {
     ).toHaveLength(1)
   })
 
+  // Scenario: a purchase is read and stored; the change observer is not called, since a purchase is not a change.
   it('delivers no change for a purchase', async () => {
-    // Scenario: a purchase is read and stored; the change observer is not called, since a purchase is not a change.
     const { source, capture, refresher } = harness()
     source.setPurchases(ACCOUNT, [purchase()])
     const result = await refresher.refresh(ACCOUNT)
@@ -216,16 +216,16 @@ describe('the purchase read stage of a refresh', () => {
     ]).toEqual([[], false])
   })
 
+  // Scenario: the host has no purchase store; the read does nothing and the source is not asked.
   it('reads nothing and says so when the host has no purchase store', async () => {
-    // Scenario: the host has no purchase store; the read does nothing and the source is not asked.
     const { source, capture, refresher } = harness({ purchaseStore: null })
     const spy = jest.spyOn(source, 'readPurchases')
     const result = await refresher.refresh(ACCOUNT)
     expect([result.purchases, spy.mock.calls.length, reads(capture)]).toEqual(['skipped', 0, []])
   })
 
+  // Scenario: a read with tracing on; the span ends with the outcome of the read.
   it('reports the read as a span of its own, named by how the read ended', async () => {
-    // Scenario: a read with tracing on; the span ends with the outcome of the read.
     const { source, refresher, spans } = harness({ traced: true })
     source.setPurchases(ACCOUNT, [purchase()])
     await refresher.refresh(ACCOUNT)
@@ -234,14 +234,15 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: one refresh of the account; the source is asked for its purchases once.
   it('reads the list of purchases once per read of the account', async () => {
-    // Scenario: one refresh of the account; the source is asked for its purchases once.
     const { source, refresher } = harness()
     const spy = jest.spyOn(source, 'readPurchases')
     await Promise.all([refresher.refresh(ACCOUNT), refresher.refresh(ACCOUNT)])
     expect(spy).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: only the purchase read fails; the snapshot read beside it succeeds.
   it.each([
     ['the source fails', 'source_error'],
     ['the source reports an instant it cannot read', 'source_error'],
@@ -249,7 +250,6 @@ describe('the purchase read stage of a refresh', () => {
   ])(
     'reports a failed read when %s, and the snapshot is stored all the same',
     async (name, outcome) => {
-      // Scenario: only the purchase read fails; the snapshot read beside it succeeds.
       const failing = delegating({ recordPurchases: () => Promise.reject(new Error('store down')) })
       const { source, store, capture, refresher } = harness(
         name === 'the store fails' ? { purchaseStore: failing } : {}
@@ -275,8 +275,8 @@ describe('the purchase read stage of a refresh', () => {
     }
   )
 
+  // Scenario: the store refuses a purchase past its limit; the refusal is logged and the read still counts as written.
   it('logs a purchase the store refused past its limit, and still reports the read written', async () => {
-    // Scenario: the store refuses a purchase past its limit; the refusal is logged and the read still counts as written.
     const refusing = delegating({
       recordPurchases: (): Promise<RecordPurchasesResult> =>
         Promise.resolve({
@@ -293,8 +293,8 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: the source names a tenant for an account that has none.
   it('hands the store a record without a tenant when the account has none', async () => {
-    // Scenario: the source names a tenant for an account that has none.
     const seen: OneTimePurchaseRecord[][] = []
     const recording = delegating({
       recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> => {
@@ -310,6 +310,7 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: two purchases, the first `reasons.length` of them refused for the reasons given.
   it.each([
     ['nothing refused', [], 2, 0],
     ['a purchase that went back to pending', ['status_regressed'], 1, 0],
@@ -319,7 +320,6 @@ describe('the purchase read stage of a refresh', () => {
   ] as const)(
     'counts only what the store took and counts and logs only a refusal that is no regression: %s',
     async (_name, reasons, recorded, refused) => {
-      // Scenario: two purchases, the first `reasons.length` of them refused for the reasons given.
       const refusing = delegating({
         recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
           Promise.resolve({
@@ -406,8 +406,8 @@ describe('the purchase read stage of a refresh', () => {
     ])
   })
 
+  // Scenario: the purchase store throws while a webhook is processed; the webhook is answered as failed.
   it('answers a webhook as failed when the purchase store failed', async () => {
-    // Scenario: the purchase store throws while a webhook is processed; the webhook is answered as failed.
     const failing = delegating({ recordPurchases: () => Promise.reject(new Error('store down')) })
     const { source, processor } = harness({ purchaseStore: failing })
     source.setPurchases(ACCOUNT, [purchase()])
@@ -423,8 +423,8 @@ describe('the purchase read stage of a refresh', () => {
     expect(answer).toEqual({ kind: 'failed' })
   })
 
+  // Scenario: a webhook whose purchase read fails, then one whose read does not; failed first, then processed.
   it('answers a webhook as failed when the purchase read failed, and processed when it did not', async () => {
-    // Scenario: a webhook whose purchase read fails, then one whose read does not; failed first, then processed.
     const { source, processor } = harness()
     const notification = {
       eventId: 'evt-1',
