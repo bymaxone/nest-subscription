@@ -454,7 +454,7 @@ An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, 
 
 A host that runs `@bymax-one/nest-core` with its capabilities on learns what this package offers without a line of host code: `SubscriptionModule` registers a contributor of its own, `forRoot` and `forRootAsync` alike. The contributor is synchronous and never throws, and it reports whether each feature is on, read from the resolved options. It carries no option value, no route and no secret. A feature that is off is reported as off, never left out.
 
-`BYMAX_SUBSCRIPTION_CAPABILITIES` is the closed, frozen list of names, exported from the root. The first segment, `subscription`, belongs to this package. The package imports nothing from `@bymax-one/nest-core` at run time, so the optional peer stays optional. Contributions reach a host only on `@bymax-one/nest-core` 1.8.2 or newer, the first release with the capability contract.
+`BYMAX_SUBSCRIPTION_CAPABILITIES` is the closed, frozen list of names, exported from the root. The first segment, `subscription`, belongs to this package. The package imports nothing from `@bymax-one/nest-core` at run time, so the optional peer stays optional. Contributions reach a host only on `@bymax-one/nest-core` 1.8.2 or newer.
 
 | Name                          | Meaning                                             | Enabled when                         | Public |
 | ----------------------------- | --------------------------------------------------- | ------------------------------------ | ------ |

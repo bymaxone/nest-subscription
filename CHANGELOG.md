@@ -30,7 +30,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Changed
 
-- The optional `@bymax-one/nest-core` peer floor rises to `^1.8.2`, the first core release with the capability contract.
+- The optional `@bymax-one/nest-core` peer floor rises to `^1.8.2`.
 - **Apply to a derived backend:** a host that installs `@bymax-one/nest-core` and stays on 1.8.0 or 1.8.1 moves to 1.8.2 or newer; a host without it needs nothing.
 - A page size above the largest page is refused with `SUBSCRIPTION_INVALID_INPUT` whose `details` name the `field` and the ceiling `max`; `SubscriptionErrorDetails.field` is now a `string` and gains `max`. `SUBSCRIPTION_STORE_UNAVAILABLE` now reads "The subscription store or the delivery log could not be read."
 - **Apply to a derived backend:** an identifier that holds a lone surrogate is now refused where it was accepted. If your backend can receive one, handle `SUBSCRIPTION_INVALID_INPUT` there; nothing else moves.
