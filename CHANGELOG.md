@@ -30,7 +30,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Changed
 
-- `SubscriptionAdminModule.forRoot({ maxPageSize })` with a `maxPageSize` below 50 now boots, and a `defaultPageSize` that was not set resolves to the lower of 50 and `maxPageSize`, where it was refused naming `defaultPageSize`, an option the host never set. A `defaultPageSize` set above `maxPageSize` is still refused, naming `defaultPageSize`, unless another option is out of range, in which case the refusal names only that option. `forRootAsync` resolves its options the same way.
+- `SubscriptionAdminModule.forRoot({ maxPageSize })` with a `maxPageSize` below 50 now boots, and a `defaultPageSize` that was not set resolves to the lower of 50 and `maxPageSize`, where it was refused naming `defaultPageSize`, an option the host never set. A `defaultPageSize` set above `maxPageSize` is still refused, naming `defaultPageSize`; the two are compared only when every numeric option is within its own range. `forRootAsync` resolves its options the same way.
 - A one-time purchase without a product (no `product_id`, a null one or an empty one) now fails `readOneTimePurchases` as `SUBSCRIPTION_SOURCE_UNAVAILABLE`, like a missing status, instant or quantity, where it was stored with an empty `productReference`. The snapshot read keeps the empty reference on purpose, because an entitlement read must not fail over a field it does not use.
 - The optional `@bymax-one/nest-core` peer floor rises to `^1.8.2`.
 - **Apply to a derived backend:** a host that installs `@bymax-one/nest-core` and stays on 1.8.0 or 1.8.1 moves to 1.8.2 or newer; a host without it needs nothing.
