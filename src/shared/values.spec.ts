@@ -85,20 +85,20 @@ describe('value sets', () => {
     ]
   ]
 
+  // Scenario: each set is compared with the members the specification fixes; an added, removed
+  // or renamed member fails the case.
   it.each(sets)('%s lists exactly the specified members, in order', (_name, actual, expected) => {
-    // Scenario: each set is compared with the members the specification fixes; an added, removed
-    // or renamed member fails the case.
     expect(actual).toStrictEqual(expected)
   })
 
+  // Scenario: a host holding the set cannot add or replace a member for every other caller.
   it.each(sets)('%s is frozen', (_name, actual) => {
-    // Scenario: a host holding the set cannot add or replace a member for every other caller.
     expect(Object.isFrozen(actual)).toBe(true)
   })
 
+  // Scenario: the derived unions accept a member and are the type of reading one back; a
+  // renamed member fails to compile here.
   it('types each member as the union', () => {
-    // Scenario: the derived unions accept a member and are the type of reading one back; a
-    // renamed member fails to compile here.
     const environment: SubscriptionEnvironment = SUBSCRIPTION_ENVIRONMENTS[1]
     const status: SubscriptionStatus = SUBSCRIPTION_STATUSES[0]
     expect(environment).toBe('sandbox')
@@ -107,9 +107,9 @@ describe('value sets', () => {
 })
 
 describe('status and access', () => {
+  // Scenario: the only functions the entry point exports are the ones listed; none is named for
+  // a status, and the behaviour below shows the resolution follows the flag for every status.
   it('exports no function that takes a status and returns access', () => {
-    // Scenario: the only functions the entry point exports are the ones listed; none is named for
-    // a status, and the behaviour below shows the resolution follows the flag for every status.
     const functions = Object.entries(entry)
       .filter(([, value]) => typeof value === 'function')
       .map(([name]) => name)
@@ -125,11 +125,11 @@ describe('status and access', () => {
     ])
   })
 
+  // Scenario: every status with either flag value; the entitlement is active exactly when the
+  // flag is set, so the status name never decides.
   it.each(STATUS_NAMES.flatMap((status) => [[status, true] as const, [status, false] as const]))(
     'resolves status %s with the access flag %s to the flag, not to the name',
     (status, givesAccess) => {
-      // Scenario: every status with either flag value; the entitlement is active exactly when the
-      // flag is set, so the status name never decides.
       const record: SubscriptionRecord = {
         subscriptionReference: 's1',
         status,

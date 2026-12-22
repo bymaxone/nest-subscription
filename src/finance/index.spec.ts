@@ -5,9 +5,9 @@
 import * as entry from './index'
 
 describe('finance entry point', () => {
+  // Scenario: the entry point is loaded by its relative path; a name exported without its own
+  // test would appear here and fail the case.
   it('exports no name', () => {
-    // Scenario: the entry point is loaded by its relative path; a name exported without its own
-    // test would appear here and fail the case.
     expect(Object.keys(entry)).toEqual([])
   })
 })

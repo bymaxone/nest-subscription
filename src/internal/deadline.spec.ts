@@ -73,8 +73,8 @@ function heardPromise<T>(
 }
 
 describe('withDeadline', () => {
+  // Scenario: the work wins the race, so the value comes back and the wait was told to stop.
   it('returns the value of work that finishes before the wait', async () => {
-    // Scenario: the work wins the race, so the value comes back and the wait was told to stop.
     const { wait, signals, durations } = manualWait()
     const result = await withDeadline(Promise.resolve('done'), 250, wait)
     expect(result).toStrictEqual({ timedOut: false, value: 'done' })
@@ -82,8 +82,8 @@ describe('withDeadline', () => {
     expect(signals[0]?.aborted).toBe(true)
   })
 
+  // Scenario: the work is held; the wait expires; the answer is the timeout.
   it('reports a timeout when the wait finishes first, and stops the wait', async () => {
-    // Scenario: the work is held; the wait expires; the answer is the timeout.
     const { wait, expire, signals } = manualWait()
     let release = (): void => undefined
     const slow = new Promise<string>((resolve) => {
@@ -96,8 +96,8 @@ describe('withDeadline', () => {
     release()
   })
 
+  // Scenario: the work is not cancelled; it completes after the answer and its value is intact.
   it('lets slow work settle after the timeout', async () => {
-    // Scenario: the work is not cancelled; it completes after the answer and its value is intact.
     const { wait, expire } = manualWait()
     const effects: string[] = []
     let release = (): void => undefined
@@ -115,9 +115,9 @@ describe('withDeadline', () => {
     expect(effects).toStrictEqual(['written'])
   })
 
+  // Scenario: late failure of abandoned work must not become an unhandled rejection: every promise
+  // the race derives from the work has a handler by the time the work rejects.
   it('handles the rejection of work that fails after the timeout', async () => {
-    // Scenario: late failure of abandoned work must not become an unhandled rejection: every promise
-    // the race derives from the work has a handler by the time the work rejects.
     const { wait, expire } = manualWait()
     let fail = (_reason: Error): void => undefined
     const slow = heardPromise<void>((_resolve, reject) => {
@@ -131,8 +131,8 @@ describe('withDeadline', () => {
     expect(slow.unheard()).toBe(0)
   })
 
+  // Scenario: work that fails first is the caller's to handle, and the wait is stopped.
   it('rejects when the work fails before the wait', async () => {
-    // Scenario: work that fails first is the caller's to handle, and the wait is stopped.
     const { wait, signals } = manualWait()
     await expect(withDeadline(Promise.reject(new Error('read failed')), 10, wait)).rejects.toThrow(
       'read failed'
@@ -150,8 +150,8 @@ describe('timerWait', () => {
     jest.useRealTimers()
   })
 
+  // Scenario: the work is held for longer than the deadline, so the timer fires.
   it('resolves when its time has passed and leaves no timer behind', async () => {
-    // Scenario: the work is held for longer than the deadline, so the timer fires.
     const slow = new Promise<void>(() => undefined)
     const racing = withDeadline(slow, 1000, timerWait)
     expect(jest.getTimerCount()).toBe(1)
@@ -162,24 +162,24 @@ describe('timerWait', () => {
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  // Scenario: work that finishes at once; no timer is pending after the answer.
   it('clears its timer when the work wins', async () => {
-    // Scenario: work that finishes at once; no timer is pending after the answer.
     const result = await withDeadline(Promise.resolve(1), 60_000, timerWait)
     expect(result).toStrictEqual({ timedOut: false, value: 1 })
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  // Scenario: work that rejects; the timer is cleared on that path too.
   it('clears its timer when the work fails first', async () => {
-    // Scenario: work that rejects; the timer is cleared on that path too.
     await expect(withDeadline(Promise.reject(new Error('x')), 60_000, timerWait)).rejects.toThrow(
       'x'
     )
     expect(jest.getTimerCount()).toBe(0)
   })
 
+  // Scenario: the listener is registered for the abort event, once, and removed under the same
+  // name with the same function when the timer fires, so nothing stays attached to the signal.
   it('listens once for the abort and stops listening when it finishes', async () => {
-    // Scenario: the listener is registered for the abort event, once, and removed under the same
-    // name with the same function when the timer fires, so nothing stays attached to the signal.
     const controller = new AbortController()
     const add = jest.spyOn(controller.signal, 'addEventListener')
     const remove = jest.spyOn(controller.signal, 'removeEventListener')
@@ -192,8 +192,8 @@ describe('timerWait', () => {
     expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0]?.[1])
   })
 
+  // Scenario: a wait that has been started and not aborted stays pending.
   it('does not resolve before the time has passed', async () => {
-    // Scenario: a wait that has been started and not aborted stays pending.
     const controller = new AbortController()
     const settled = jest.fn()
     void timerWait(500, controller.signal).then(settled)

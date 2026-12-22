@@ -21,8 +21,8 @@ async function report(
 }
 
 describe('combineSubscriptionObservers', () => {
+  // Scenario: two observers have the method and a third has none.
   it.each(METHODS)('passes %s to every observer that has it', async (method) => {
-    // Scenario: two observers have the method and a third has none.
     const first = jest.fn()
     const second = jest.fn()
     const payload = { marker: method }
@@ -32,8 +32,8 @@ describe('combineSubscriptionObservers', () => {
     expect(second.mock.calls).toStrictEqual([[payload]])
   })
 
+  // Scenario: an observer written as a class reads its own state.
   it('calls each method on its own observer', async () => {
-    // Scenario: an observer written as a class reads its own state.
     const seen: string[] = []
     class Named implements SubscriptionObserver {
       constructor(private readonly label: string) {}
@@ -46,8 +46,8 @@ describe('combineSubscriptionObservers', () => {
     expect(seen).toStrictEqual(['a', 'b'])
   })
 
+  // Scenario: the first throws, the second rejects, the third must still be told.
   it('contains an observer that throws or rejects and still calls the others', async () => {
-    // Scenario: the first throws, the second rejects, the third must still be told.
     const last = jest.fn()
     const combined = combineSubscriptionObservers(
       {
@@ -62,8 +62,8 @@ describe('combineSubscriptionObservers', () => {
     expect(last).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: a synchronous observer has run by the time the library moves on.
   it('calls every observer before it returns', () => {
-    // Scenario: a synchronous observer has run by the time the library moves on.
     const last = jest.fn()
     const combined = combineSubscriptionObservers(
       { onCacheLookup: jest.fn() },

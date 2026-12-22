@@ -261,28 +261,28 @@ const rows: readonly Row[] = [
 ]
 
 describe('resolveEntitlements', () => {
+  // Scenario: the rows above; each states the rule it protects and its expected resolution.
   it.each(rows)('$rule', ({ subscriptions, grants, entitlements, overlapping }) => {
-    // Scenario: the rows above; each states the rule it protects and its expected resolution.
     expect(resolveEntitlements(subscriptions, grants)).toEqual({ entitlements, overlapping })
   })
 
+  // Scenario: a caller passes a subscription whose end is not a date.
   it('refuses a malformed instant on a subscription that gives access', () => {
-    // Scenario: a caller passes a subscription whose end is not a date.
     expect(() =>
       resolveEntitlements([sub('s1', { accessUntil: 'not-a-date' })], new Map([['s1', ['pro']]]))
     ).toThrow(SubscriptionError)
   })
 
+  // Scenario: a day-first date reads as a date to `Date.parse`; the rule refuses it.
   it('refuses an instant that is not ISO 8601, though a lenient reader would accept it', () => {
-    // Scenario: a day-first date reads as a date to `Date.parse`; the rule refuses it.
     expect(() =>
       resolveEntitlements([sub('s1', { accessUntil: '01/02/2026' })], new Map([['s1', ['pro']]]))
     ).toThrow(SubscriptionError)
   })
 
+  // Scenario: a lifetime grant outranks the dated one without parsing it; the malformed date is
+  // still a caller error.
   it('refuses a malformed instant that the ranking would never compare', () => {
-    // Scenario: a lifetime grant outranks the dated one without parsing it; the malformed date is
-    // still a caller error.
     expect(() =>
       resolveEntitlements(
         [sub('s1', { accessUntil: null }), sub('s2', { accessUntil: 'not-a-date' })],
@@ -294,15 +294,15 @@ describe('resolveEntitlements', () => {
     ).toThrow(SubscriptionError)
   })
 
+  // Scenario: the subscription has no grant entry, yet its date is checked.
   it('refuses a malformed instant on a subscription that grants nothing', () => {
-    // Scenario: the subscription has no grant entry, yet its date is checked.
     expect(() =>
       resolveEntitlements([sub('s1', { accessUntil: 'not-a-date' })], new Map())
     ).toThrow(SubscriptionError)
   })
 
+  // Scenario: the failure is typed by code; the message is fixed, so it cannot leak the input.
   it('raises an error with the catalogue code and a message that holds no value', () => {
-    // Scenario: the failure is typed by code; the message is fixed, so it cannot leak the input.
     const failure = (() => {
       try {
         resolveEntitlements([sub('s1', { accessUntil: 'secret-looking-text' })], new Map())
@@ -319,9 +319,9 @@ describe('resolveEntitlements', () => {
     expect((failure as SubscriptionError).message).not.toContain('secret-looking-text')
   })
 
+  // Scenario: the rule is pure; each record and each list is frozen so a write would throw,
+  // the arguments are compared with a copy taken before, and the result repeats.
   it('leaves its arguments equal to a copy taken before and returns the same result twice', () => {
-    // Scenario: the rule is pure; each record and each list is frozen so a write would throw,
-    // the arguments are compared with a copy taken before, and the result repeats.
     const subscriptions = Object.freeze([
       Object.freeze(sub('s1')),
       Object.freeze(sub('s2', { accessUntil: MAR }))

@@ -43,16 +43,16 @@ function query(
 }
 
 describe('createBoundedDeliveryLog', () => {
+  // Scenario: the ring is filled to capacity plus one.
   it('never holds more than its capacity, dropping the oldest', async () => {
-    // Scenario: the ring is filled to capacity plus one.
     const log = createBoundedDeliveryLog({ capacity: 3 })
     for (const id of ['e1', 'e2', 'e3', 'e4']) await log.record(delivery({ eventId: id }))
     const page = await log.list(query())
     expect(page.deliveries.map((one) => one.eventId)).toEqual(['e4', 'e3', 'e2'])
   })
 
+  // Scenario: a later receivedAt first; at one instant the later record first.
   it('lists newest first by instant, then by the order recorded in', async () => {
-    // Scenario: a later receivedAt first; at one instant the later record first.
     const log = createBoundedDeliveryLog()
     await log.record(delivery({ eventId: 'old', receivedAt: '2026-12-20T09:00:00.000Z' }))
     await log.record(delivery({ eventId: 'tie-1' }))
@@ -61,8 +61,8 @@ describe('createBoundedDeliveryLog', () => {
     expect(page.deliveries.map((one) => one.eventId)).toEqual(['tie-2', 'tie-1', 'old'])
   })
 
+  // Scenario: five deliveries at one instant, read two at a time.
   it('neither skips nor repeats deliveries that share an instant across pages', async () => {
-    // Scenario: five deliveries at one instant, read two at a time.
     const log = createBoundedDeliveryLog()
     for (let index = 1; index <= 5; index += 1) await log.record(delivery({ eventId: `e${index}` }))
     const seen: (string | null)[] = []
@@ -75,22 +75,22 @@ describe('createBoundedDeliveryLog', () => {
     expect(seen).toEqual(['e5', 'e4', 'e3', 'e2', 'e1'])
   })
 
+  // Scenario: exactly as many deliveries as the limit.
   it('ends the listing with no cursor when the last page is full', async () => {
-    // Scenario: exactly as many deliveries as the limit.
     const log = createBoundedDeliveryLog()
     await log.record(delivery())
     await log.record(delivery({ eventId: 'e2' }))
     expect((await log.list(query({ limit: 2 }))).nextCursor).toBeNull()
   })
 
+  // Scenario: nothing recorded.
   it('returns an empty page for an empty log', async () => {
-    // Scenario: nothing recorded.
     const page = await createBoundedDeliveryLog().list(query())
     expect(page).toEqual({ deliveries: [], nextCursor: null })
   })
 
+  // Scenario: a tenant query sees only its own; includeRefused adds the refused ones.
   it('hides refused deliveries unless asked, whatever the tenant', async () => {
-    // Scenario: a tenant query sees only its own; includeRefused adds the refused ones.
     const log = createBoundedDeliveryLog()
     await log.record(delivery({ eventId: 'mine', tenantId: 't1' }))
     await log.record(delivery({ eventId: 'theirs', tenantId: 't2' }))
@@ -101,8 +101,8 @@ describe('createBoundedDeliveryLog', () => {
     expect(withRefused.deliveries.map((one) => one.outcome)).toEqual(['refused', 'processed'])
   })
 
+  // Scenario: each filter alone narrows the page; `from` is inclusive and `to` exclusive.
   it('filters by outcome, event, account hash and time window', async () => {
-    // Scenario: each filter alone narrows the page; `from` is inclusive and `to` exclusive.
     const log = createBoundedDeliveryLog()
     await log.record(delivery({ eventId: 'a', receivedAt: '2026-12-20T08:00:00.000Z' }))
     await log.record(
@@ -118,8 +118,8 @@ describe('createBoundedDeliveryLog', () => {
     expect(await ids({ to: '2026-12-20T10:00:00.000Z' })).toEqual(['a'])
   })
 
+  // Scenario: retention purge; the boundary instant stays.
   it('forgets what was received before an instant and keeps the rest', async () => {
-    // Scenario: retention purge; the boundary instant stays.
     const log = createBoundedDeliveryLog()
     await log.record(delivery({ eventId: 'old', receivedAt: '2026-12-19T10:00:00.000Z' }))
     await log.record(delivery({ eventId: 'edge' }))
@@ -127,8 +127,8 @@ describe('createBoundedDeliveryLog', () => {
     expect((await log.list(query())).deliveries.map((one) => one.eventId)).toEqual(['edge'])
   })
 
+  // Scenario: the caller mutates the arrays it handed over.
   it('keeps a copy that a later change of the caller cannot reach', async () => {
-    // Scenario: the caller mutates the arrays it handed over.
     const log = createBoundedDeliveryLog()
     const hashes = ['aaaaaaaaaaaa']
     await log.record(delivery({ accountHashes: hashes }))
@@ -138,6 +138,7 @@ describe('createBoundedDeliveryLog', () => {
     expect(Object.isFrozen(stored)).toBe(true)
   })
 
+  // Scenario: a cursor that is not one this log issued.
   it.each([
     'no-separator',
     '#5',
@@ -148,7 +149,6 @@ describe('createBoundedDeliveryLog', () => {
     '2026#1234567890123456',
     '2026#-1'
   ])('refuses the cursor %s', async (cursor) => {
-    // Scenario: a cursor that is not one this log issued.
     const log = createBoundedDeliveryLog()
     await log.record(delivery())
     await expect(log.list(query({ cursor }))).rejects.toMatchObject({
@@ -156,15 +156,15 @@ describe('createBoundedDeliveryLog', () => {
     })
   })
 
+  // Scenario: a one-character instant and a position of one, two or fifteen digits.
   it.each(['x#5', 'x#10', 'x#123456789012345'])('reads the cursor %s', async (cursor) => {
-    // Scenario: a one-character instant and a position of one, two or fifteen digits.
     const log = createBoundedDeliveryLog()
     await log.record(delivery())
     await expect(log.list(query({ cursor }))).resolves.toMatchObject({ nextCursor: null })
   })
 
+  // Scenario: an invalid capacity; the error names exactly the capacity option.
   it('refuses a capacity naming only the capacity option', () => {
-    // Scenario: an invalid capacity; the error names exactly the capacity option.
     expect(() => createBoundedDeliveryLog({ capacity: 0 })).toThrow(
       expect.objectContaining({
         code: SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID,
@@ -173,8 +173,8 @@ describe('createBoundedDeliveryLog', () => {
     )
   })
 
+  // Scenario: the smallest capacity is valid and holds exactly one delivery.
   it('keeps one delivery with a capacity of one, dropping the older', async () => {
-    // Scenario: the smallest capacity is valid and holds exactly one delivery.
     const log = createBoundedDeliveryLog({ capacity: 1 })
     await log.record(delivery({ eventId: 'first' }))
     await log.record(delivery({ eventId: 'second' }))
@@ -182,16 +182,16 @@ describe('createBoundedDeliveryLog', () => {
     expect(page.deliveries.map((one) => one.eventId)).toEqual(['second'])
   })
 
+  // Scenario: the capacity is outside 1 to 10 000 or not a whole number.
   it.each([0, -1, 1.5, MAX_DELIVERY_LOG_CAPACITY + 1, Number.NaN])(
     'refuses a capacity of %s',
     (capacity) => {
-      // Scenario: the capacity is outside 1 to 10 000 or not a whole number.
       expect(() => createBoundedDeliveryLog({ capacity })).toThrow(SubscriptionError)
     }
   )
 
+  // Scenario: the largest capacity is valid, and a log made with none holds 1 000.
   it('accepts the largest capacity and defaults to 1 000', async () => {
-    // Scenario: the largest capacity is valid, and a log made with none holds 1 000.
     expect(() => createBoundedDeliveryLog({ capacity: MAX_DELIVERY_LOG_CAPACITY })).not.toThrow()
     const log = createBoundedDeliveryLog()
     for (let index = 0; index <= DEFAULT_DELIVERY_LOG_CAPACITY; index += 1) {
@@ -202,9 +202,9 @@ describe('createBoundedDeliveryLog', () => {
     )
   })
 
+  // Scenario: an older delivery is recorded after a newer one; one page at a time lists both
+  // newest first, the cursor passing from one instant to the next and the place after the older one, recorded last, lists nothing.
   it('pages across instants for a newer delivery recorded before an older one', async () => {
-    // Scenario: an older delivery is recorded after a newer one; one page at a time lists both
-    // newest first, the cursor passing from one instant to the next and the place after the older one, recorded last, lists nothing.
     const log = createBoundedDeliveryLog()
     await log.record(delivery({ eventId: 'new', receivedAt: '2026-12-20T11:00:00.000Z' }))
     await log.record(delivery({ eventId: 'old', receivedAt: '2026-12-20T09:00:00.000Z' }))
@@ -221,8 +221,8 @@ describe('createBoundedDeliveryLog', () => {
     const idsOf = (page: { deliveries: readonly WebhookDelivery[] }): (string | null)[] =>
       page.deliveries.map((one) => one.eventId)
 
+    // Scenario: one accepted delivery, then 150 refusals; the refusals fill their own small ring.
     it('keeps an accepted delivery readable after more refusals than the log holds', async () => {
-      // Scenario: one accepted delivery, then 150 refusals; the refusals fill their own small ring.
       const log = createBoundedDeliveryLog()
       await log.record(delivery({ eventId: 'accepted' }))
       for (let index = 1; index <= 150; index += 1) {
@@ -237,8 +237,8 @@ describe('createBoundedDeliveryLog', () => {
       expect(idsOf(await log.list(query()))).toEqual(['accepted'])
     })
 
+    // Scenario: a capacity of 2 keeps the two newest refusals and the two newest accepted.
     it('holds as many refusals as the capacity when that is below 100', async () => {
-      // Scenario: a capacity of 2 keeps the two newest refusals and the two newest accepted.
       const log = createBoundedDeliveryLog({ capacity: 2 })
       for (const id of ['r1', 'r2', 'r3']) {
         await log.record(delivery({ eventId: id, outcome: 'refused' }))
@@ -248,8 +248,8 @@ describe('createBoundedDeliveryLog', () => {
       expect(idsOf(page)).toEqual(['a3', 'a2', 'r3', 'r2'])
     })
 
+    // Scenario: alternating records at one instant, read one at a time; none is skipped or repeated.
     it('orders an accepted and a refused delivery of one instant by when they were recorded', async () => {
-      // Scenario: alternating records at one instant, read one at a time; none is skipped or repeated.
       const log = createBoundedDeliveryLog()
       const kinds = ['accepted-1', 'refused-1', 'accepted-2', 'refused-2', 'accepted-3']
       for (const id of kinds) {
@@ -266,8 +266,8 @@ describe('createBoundedDeliveryLog', () => {
       expect(seen).toEqual([...kinds].reverse())
     })
 
+    // Scenario: both rings hold a delivery before the instant and one after it.
     it('forgets old refusals and old accepted deliveries alike', async () => {
-      // Scenario: both rings hold a delivery before the instant and one after it.
       const log = createBoundedDeliveryLog()
       const old = '2026-12-20T08:00:00.000Z'
       await log.record(delivery({ eventId: 'old-a', receivedAt: old }))
@@ -279,8 +279,8 @@ describe('createBoundedDeliveryLog', () => {
       expect(idsOf(page)).toEqual(['new-r', 'new-a'])
     })
 
+    // Scenario: the cutoff is exclusive of what it names, for accepted and refused rows alike.
     it('keeps a delivery received exactly at the instant in both rings', async () => {
-      // Scenario: the cutoff is exclusive of what it names, for accepted and refused rows alike.
       const log = createBoundedDeliveryLog()
       const at = '2026-12-20T09:00:00.000Z'
       await log.record(delivery({ eventId: 'at-a', receivedAt: at }))
@@ -299,18 +299,18 @@ describe('createBoundedDeliveryLog', () => {
     const early = '2026-12-20T09:00:00.000Z'
     const late = '2026-12-20T10:00:00.000Z'
 
+    // Scenario: both argument orders are asked, so no mutant can hide behind the order a sort passes.
     it.each([
       ['a later instant', entry(late, 1), entry(early, 2), -1],
       ['an earlier instant', entry(early, 2), entry(late, 1), 1],
       ['the same instant, recorded later', entry(late, 5), entry(late, 2), -3],
       ['the same instant, recorded earlier', entry(late, 2), entry(late, 5), 3]
     ])('answers %s with the sign that puts the newer first', (_name, a, b, expected) => {
-      // Scenario: both argument orders are asked, so no mutant can hide behind the order a sort passes.
       expect(Math.sign(newestFirst(a, b))).toBe(Math.sign(expected))
     })
 
+    // Scenario: one entry has no place before or after itself.
     it('answers zero for an entry against itself', () => {
-      // Scenario: one entry has no place before or after itself.
       expect(newestFirst(entry(late, 3), entry(late, 3))).toBe(0)
     })
   })
