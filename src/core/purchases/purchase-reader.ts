@@ -23,6 +23,7 @@ import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { PurchaseReadOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
+import { withNamedTenant } from './purchase-account'
 
 /** How a stage ended: an outcome of the read, or `skipped` when there was nothing to read with. */
 export type PurchaseStage = PurchaseReadOutcome | 'skipped'
@@ -75,7 +76,8 @@ export class PurchaseReader {
    *
    * @returns How it ended; `skipped` when the host has no purchase store or the source cannot list.
    */
-  async read(account: AccountReference): Promise<PurchaseStage> {
+  async read(asked: AccountReference): Promise<PurchaseStage> {
+    const account = withNamedTenant(asked)
     const store = this.options.purchaseStore
     const readPurchases = this.source.readPurchases?.bind(this.source)
     if (store === null || readPurchases === undefined) return 'skipped'

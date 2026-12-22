@@ -58,6 +58,7 @@ import { resume } from './management/resume'
 import { stopRenewal } from './management/stop-renewal'
 import { ObserverBridge } from './observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from './options/subscription-options.types'
+import { withNamedTenant } from './purchases/purchase-account'
 import { checkPage, checkStart } from './purchases/purchase-requests'
 import {
   Reconciler,
@@ -323,7 +324,7 @@ export class SubscriptionService implements SubscriptionActions {
         details: { field: 'page' }
       })
     }
-    return store.listPurchases(account, query)
+    return store.listPurchases(withNamedTenant(account), query)
   }
 
   /**
@@ -354,7 +355,7 @@ export class SubscriptionService implements SubscriptionActions {
     const start = this.source.startPurchase?.bind(this.source)
     if (start === undefined) return { kind: 'unavailable' }
     try {
-      return await start(account, productReference, request ?? {})
+      return await start(withNamedTenant(account), productReference, request ?? {})
     } catch (cause) {
       throw cause instanceof SubscriptionError
         ? cause
