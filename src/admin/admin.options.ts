@@ -18,7 +18,7 @@ export const ADMIN_WAIT = Symbol('SUBSCRIPTION_ADMIN_WAIT')
 
 /** The options of the admin services. */
 export interface SubscriptionAdminOptions {
-  /** The page size of a listing that names none. Defaults to 50. */
+  /** The page size of a listing that names none. Defaults to the lower of 50 and `maxPageSize`. */
   readonly defaultPageSize?: number
   /** The largest page a caller may ask for. Defaults to 200; at most 1000. */
   readonly maxPageSize?: number
