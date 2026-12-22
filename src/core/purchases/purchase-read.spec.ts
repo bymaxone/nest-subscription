@@ -453,8 +453,8 @@ describe('the tenant of a purchase read', () => {
     return tenantId === undefined ? ACCOUNT : { accountId: 'acc-1', tenantId }
   }
 
+  // Scenario: a single-tenant host refreshes an account whose tenant is absent, empty or blank.
   it.each(BLANKS)('reads and stores under no tenant for %s', async (_name, tenantId) => {
-    // Scenario: a single-tenant host refreshes an account whose tenant is absent, empty or blank.
     const { source, purchases, refresher } = harness()
     source.setPurchases(ACCOUNT, [purchase()])
     const result = await refresher.refresh(asked(tenantId))
@@ -466,8 +466,8 @@ describe('the tenant of a purchase read', () => {
     ]).toEqual(['written', [['accountId']], [['acc-1', false]]])
   })
 
+  // Scenario: the same purchase is read under no tenant, then under a blank spelling of it.
   it.each(BLANKS)('refuses nothing when %s follows a read with none', async (_name, tenantId) => {
-    // Scenario: the same purchase is read under no tenant, then under a blank spelling of it.
     const { source, purchases, capture, refresher } = harness()
     source.setPurchases(ACCOUNT, [purchase()])
     source.setPurchases(asked(tenantId), [purchase()])
@@ -480,8 +480,8 @@ describe('the tenant of a purchase read', () => {
     ]).toEqual([[0, 0], 1])
   })
 
+  // Scenario: the same purchase is read under a blank spelling of no tenant, then under none.
   it.each(BLANKS)('refuses nothing when none follows a read with %s', async (_name, tenantId) => {
-    // Scenario: the same purchase is read under a blank spelling of no tenant, then under none.
     const { source, purchases, capture, refresher } = harness()
     source.setPurchases(ACCOUNT, [purchase()])
     source.setPurchases(asked(tenantId), [purchase()])
@@ -494,8 +494,8 @@ describe('the tenant of a purchase read', () => {
     ]).toEqual([[0, 0], 1])
   })
 
+  // Scenario: a tenant with blanks around its name is a real tenant and is not changed.
   it('hands a named tenant to the source and the store as given, without trimming it', async () => {
-    // Scenario: a tenant with blanks around its name is a real tenant and is not changed.
     const account = { accountId: 'acc-1', tenantId: ' ten-1 ' }
     const { source, purchases, refresher } = harness({ multiTenant: true })
     source.setPurchases(account, [purchase()])
@@ -507,10 +507,10 @@ describe('the tenant of a purchase read', () => {
     ])
   })
 
+  // Scenario: a multi-tenant host gets a webhook whose tenant is absent, empty or blank.
   it.each(BLANKS)(
     'refuses a webhook with %s on a multi-tenant host before any read',
     async (_name, tenantId) => {
-      // Scenario: a multi-tenant host gets a webhook whose tenant is absent, empty or blank.
       const { source, processor } = harness({ multiTenant: true })
       const request = source.buildRequest({
         eventId: 'evt-3',
