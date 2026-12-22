@@ -113,9 +113,9 @@ function setup(multiTenant = false) {
 }
 
 describe('the tenant of an account at the entry of the service', () => {
+  // Scenario: the webhook of a single-tenant host stores an account whose tenant is blank under
+  // the key of an account with none, so the service read of the same account must find it.
   it.each(BLANK_SPELLINGS)(
-    // Scenario: the webhook of a single-tenant host stores an account whose tenant is blank under
-    // the key of an account with none, so the service read of the same account must find it.
     'reads what the webhook stored when the tenant is %s',
     async (_name, blank) => {
       const { source, service, processor } = setup()
@@ -135,9 +135,9 @@ describe('the tenant of an account at the entry of the service', () => {
     }
   )
 
+  // Scenario: an on-demand refresh of a blank-tenant account writes the row of an account with
+  // no tenant and never a second row under the blank tenant's own key.
   it.each(BLANK_SPELLINGS)(
-    // Scenario: an on-demand refresh of a blank-tenant account writes the row of an account with
-    // no tenant and never a second row under the blank tenant's own key.
     'refreshes under no tenant when the tenant is %s',
     async (_name, blank) => {
       const { source, store, service } = setup()
@@ -151,9 +151,9 @@ describe('the tenant of an account at the entry of the service', () => {
     }
   )
 
+  // Scenario: an entitlement check, and the lookup of a record for a management answer, of a
+  // blank-tenant account use the row of the account with no tenant.
   it.each(BLANK_SPELLINGS)(
-    // Scenario: an entitlement check, and the lookup of a record for a management answer, of a
-    // blank-tenant account use the row of the account with no tenant.
     'answers an entitlement and a capability lookup from the row under no tenant when the tenant is %s',
     async (_name, blank) => {
       const { source, service } = setup()
@@ -165,9 +165,9 @@ describe('the tenant of an account at the entry of the service', () => {
     }
   )
 
+  // Scenario: two callers refresh the same account at once, one spelling its tenant as empty
+  // and one leaving it out; the refresh de-duplication sees one account and reads the source once.
   it('shares one source read between a refresh of an empty tenant and one of none', async () => {
-    // Scenario: two callers refresh the same account at once, one spelling its tenant as empty
-    // and one leaving it out; the refresh de-duplication sees one account and reads the source once.
     const { source, service } = setup()
     const release = source.delayNextRead()
     const both = Promise.all([
@@ -179,41 +179,38 @@ describe('the tenant of an account at the entry of the service', () => {
     expect(source.totalReads).toBe(1)
   })
 
+  // Scenario: a loose caller passes a tenant that is not a string, on a host of either kind.
   it.each([
     ['an array', ['t-1']],
     ['null', null],
     ['a number', 3],
     ['an object', { id: 't-1' }]
-  ])(
-    // Scenario: a loose caller passes a tenant that is not a string, on a host of either kind.
-    'refuses %s as a tenant before anything is read or stored',
-    async (_name, tenantId) => {
-      for (const multiTenant of [false, true]) {
-        const { source, store, service } = setup(multiTenant)
-        const account = looseTenant(tenantId)
-        const calls = [
-          () => service.getSnapshot(account),
-          () => service.refresh(account),
-          () => service.hasEntitlement(account, 'pro'),
-          () => service.getCapabilities(account, 'sub-1'),
-          () => service.listPurchases(account)
-        ]
-        for (const call of calls) {
-          const error: unknown = await call().then(
-            () => undefined,
-            (cause: unknown) => cause
-          )
-          expect(error).toBeInstanceOf(SubscriptionError)
-          expect(error).toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
-        }
-        expect(source.totalReads).toBe(0)
-        expect(await store.getSnapshot(encodeAccountKey(NONE))).toBeNull()
+  ])('refuses %s as a tenant before anything is read or stored', async (_name, tenantId) => {
+    for (const multiTenant of [false, true]) {
+      const { source, store, service } = setup(multiTenant)
+      const account = looseTenant(tenantId)
+      const calls = [
+        () => service.getSnapshot(account),
+        () => service.refresh(account),
+        () => service.hasEntitlement(account, 'pro'),
+        () => service.getCapabilities(account, 'sub-1'),
+        () => service.listPurchases(account)
+      ]
+      for (const call of calls) {
+        const error: unknown = await call().then(
+          () => undefined,
+          (cause: unknown) => cause
+        )
+        expect(error).toBeInstanceOf(SubscriptionError)
+        expect(error).toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
       }
+      expect(source.totalReads).toBe(0)
+      expect(await store.getSnapshot(encodeAccountKey(NONE))).toBeNull()
     }
-  )
+  })
 
+  // Scenario: a multi-tenant host still refuses a blank tenant as a missing one.
   it.each(BLANK_SPELLINGS)(
-    // Scenario: a multi-tenant host still refuses a blank tenant as a missing one.
     'refuses %s on a multi-tenant host before anything is read',
     async (_name, blank) => {
       const { source, service } = setup(true)
@@ -227,10 +224,10 @@ describe('the tenant of an account at the entry of the service', () => {
     }
   )
 
+  // Scenario: a host upgraded with a row under the key of an empty tenant. Reconciliation
+  // decodes the key it lists and refreshes that account as it was stored, so the row stays
+  // under its own key and no row appears under the key of no tenant.
   it('keeps refreshing a row stored under a blank-tenant key under its own key', async () => {
-    // Scenario: a host upgraded with a row under the key of an empty tenant. Reconciliation
-    // decodes the key it lists and refreshes that account as it was stored, so the row stays
-    // under its own key and no row appears under the key of no tenant.
     const { source, store, clock, service } = setup()
     const stored: AccountReference = { accountId: 'acc-1', tenantId: '' }
     await store.putSnapshot(encodeAccountKey(stored), reported(stored, 'old'), [], T0)
