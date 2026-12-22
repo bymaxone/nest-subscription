@@ -23,8 +23,8 @@ function held(reference: string, environment: 'production' | 'sandbox'): NonRene
 }
 
 describe('filterSandboxPurchases', () => {
+  // Scenario: the default configuration; RevenueCat reports both as giving access.
   it('removes the access and the grants of a sandbox purchase and keeps the production purchase', () => {
-    // Scenario: the default configuration; RevenueCat reports both as giving access.
     const given = [held('prod', 'production'), held('sbx', 'sandbox')]
     expect(filterSandboxPurchases(given, false)).toStrictEqual([
       held('prod', 'production'),
@@ -32,14 +32,14 @@ describe('filterSandboxPurchases', () => {
     ])
   })
 
+  // Scenario: the host turned sandbox access on.
   it('returns the purchases as they are when sandbox access is enabled', () => {
-    // Scenario: the host turned sandbox access on.
     const given = [held('sbx', 'sandbox')]
     expect(filterSandboxPurchases(given, true)).toBe(given)
   })
 
+  // Scenario: the filter is pure.
   it('changes none of the purchases it was given', () => {
-    // Scenario: the filter is pure.
     const given = [held('sbx', 'sandbox')]
     const before = structuredClone(given)
     filterSandboxPurchases(given, false)

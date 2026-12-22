@@ -489,13 +489,13 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
 }
 
 describe('the purchase store conformance cases', () => {
+  // Scenario: the reference store keeps every guarantee.
   it('are all passed by the in-memory store', async () => {
-    // Scenario: the reference store keeps every guarantee.
     expect(await failures(() => new InMemoryPurchaseStore())).toEqual([])
   })
 
+  // Scenario: a case that never asks the factory for a store checks nothing.
   it('each build a store to run against', async () => {
-    // Scenario: a case that never asks the factory for a store checks nothing.
     for (const one of purchaseStoreConformanceCases()) {
       let built = 0
       await one.run(() => {
@@ -520,10 +520,10 @@ describe('the purchase store conformance cases', () => {
     expect(await failures(creditsTheFirstReporter())).toEqual([CASE.pendingMove])
   })
 
+  // Scenario: a store that breaks a guarantee fails the cases that state it, and no others.
   it.each(BREAKAGES)(
     'are failed by %s, and by exactly the cases that state what it breaks',
     async (name, breakage) => {
-      // Scenario: a store that breaks a guarantee fails the cases that state it, and no others.
       expect({ name, failed: await failures(broken(breakage)) }).toEqual({
         name,
         failed: EXPECTED[name]

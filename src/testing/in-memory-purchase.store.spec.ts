@@ -43,19 +43,19 @@ function base(overrides: Partial<OneTimePurchaseRecord>): OneTimePurchaseRecord 
 
 describe('InMemoryPurchaseStore', () => {
   for (const { name, run } of purchaseStoreConformanceCases()) {
+    // Scenario: the store keeps the guarantee the case names.
     it(name, async () => {
-      // Scenario: the store keeps the guarantee the case names.
       await run(() => new InMemoryPurchaseStore())
     })
   }
 
+  // Scenario: the whole suite at once.
   it('fails no case', async () => {
-    // Scenario: the whole suite at once.
     expect(await failures(() => new InMemoryPurchaseStore())).toEqual([])
   })
 
+  // Scenario: such identifiers are refused, so no two purchases can share a cursor.
   it('pages past purchases whose identifiers differ only by a lone surrogate', async () => {
-    // Scenario: such identifiers are refused, so no two purchases can share a cursor.
     const store = new InMemoryPurchaseStore()
     const account = { accountId: 'acc_1' }
     const ids = ['\ud800', '\ud801', '\ud802']
@@ -73,9 +73,9 @@ describe('InMemoryPurchaseStore', () => {
     })
   })
 
+  // Scenario: "é" and "e" with a combining accent are different identifiers, so a page of one
+  // leaves the other for the next page.
   it('pages past purchases whose identifiers differ only by a canonical equivalent', async () => {
-    // Scenario: "é" and "e" with a combining accent are different identifiers, so a page of one
-    // leaves the other for the next page.
     const store = new InMemoryPurchaseStore()
     const account = { accountId: 'acc_1' }
     await store.recordPurchases(
@@ -90,8 +90,8 @@ describe('InMemoryPurchaseStore', () => {
     ])
   })
 
+  // Scenario: changing the record after recording it, or the record listed, changes nothing stored.
   it('keeps what it was given apart from the caller and what it lists apart from the store', async () => {
-    // Scenario: changing the record after recording it, or the record listed, changes nothing stored.
     const store = new InMemoryPurchaseStore()
     const account = { accountId: 'acc_1' }
     const given = { ...base({ purchaseId: 'p1' }), amount: { value: '1.00', currency: 'USD' } }
@@ -115,8 +115,8 @@ describe('InMemoryPurchaseStore', () => {
     })
   })
 
+  // Scenario: a cursor past the last purchase, and one the store did not make; the first gives an empty page and the second the first page.
   it('answers an empty page for a cursor past the last purchase, and the first page for one it did not make', async () => {
-    // Scenario: a cursor past the last purchase, and one the store did not make; the first gives an empty page and the second the first page.
     const store = new InMemoryPurchaseStore()
     await store.recordPurchases({ accountId: 'acc_1' }, [base({ purchaseId: 'a' })])
     const past = Buffer.from(['0001-01-01T00:00:00.000Z', 's', 'a'].join('\u0000')).toString(
@@ -133,16 +133,16 @@ describe('InMemoryPurchaseStore', () => {
     ])
   })
 
+  // Scenario: acknowledging what was never recorded changes nothing.
   it('answers false for a delivery of a purchase it does not hold', async () => {
-    // Scenario: acknowledging what was never recorded changes nothing.
     const store: PurchaseStore = new InMemoryPurchaseStore()
     expect(await store.acknowledge('s', 'nope', 'purchased', 1, '2026-01-01T00:00:00.000Z')).toBe(
       false
     )
   })
 
+  // Scenario: ties on the instant are broken by the greater source and then the greater id.
   it('lists purchases of one instant by source, then by identifier, newest first', async () => {
-    // Scenario: ties on the instant are broken by the greater source and then the greater id.
     const store = new InMemoryPurchaseStore()
     const account = { accountId: 'acc' }
     const make = (source: string, purchaseId: string): OneTimePurchaseRecord => ({

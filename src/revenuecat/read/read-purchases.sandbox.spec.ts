@@ -127,6 +127,8 @@ const activeNoEnd = { entitlement_id: 'entl_1', expires_at: null }
 const prod = production([premium])
 
 describe('a production purchase beside sandbox activity of the same entitlement', () => {
+  // Scenario: an owned production purchase whose entitlement the active list shows as active
+  // with no end; a sandbox grantor that gives access also grants it.
   it.each([
     [
       'a sandbox subscription that gives access',
@@ -176,14 +178,14 @@ describe('a production purchase beside sandbox activity of the same entitlement'
   ])(
     'gives the production purchase no access and no end, with %s and sandbox access off',
     async (_label, lists) => {
-      // Scenario: an owned production purchase whose entitlement the active list shows as active
-      // with no end; a sandbox grantor that gives access also grants it.
       const snapshot = await read({ ...lists, active: [activeNoEnd] })
       expect(productionOf(snapshot)).toMatchObject({ givesAccess: false, accessUntil: null })
       expect(snapshot.entitlements.some((held) => held.active)).toBe(false)
     }
   )
 
+  // Scenario: the grantor beside it gives no access, is in production or grants another
+  // entitlement, so it is not what keeps the entitlement in the active list.
   it.each([
     [
       'a sandbox subscription whose flag is false',
@@ -229,16 +231,14 @@ describe('a production purchase beside sandbox activity of the same entitlement'
   ])(
     'keeps the production purchase active with no end, with %s and sandbox access off',
     async (_label, lists) => {
-      // Scenario: the grantor beside it gives no access, is in production or grants another
-      // entitlement, so it is not what keeps the entitlement in the active list.
       const snapshot = await read({ ...lists, active: [activeNoEnd] })
       expect(productionOf(snapshot)).toMatchObject({ givesAccess: true, accessUntil: null })
       expect(snapshot.entitlements).toMatchObject([{ name: 'premium', active: true }])
     }
   )
 
+  // Scenario: the term of the production purchase ended, so only the sandbox grant is listed active.
   it('keeps the entitlement of an expired owned production purchase inactive when a sandbox purchase grants it', async () => {
-    // Scenario: the term of the production purchase ended, so only the sandbox grant is listed active.
     const snapshot = await read({
       purchases: [production([premium]), sandboxPurchase([premium])],
       active: [{ entitlement_id: 'entl_1', expires_at: TERM_END + 86_400_000 }]
@@ -246,8 +246,8 @@ describe('a production purchase beside sandbox activity of the same entitlement'
     expect(snapshot.entitlements).toMatchObject([{ name: 'premium', active: false }])
   })
 
+  // Scenario: the same lists with the option on: nothing is contested, as before.
   it('gives the production purchase access again when sandbox access is allowed', async () => {
-    // Scenario: the same lists with the option on: nothing is contested, as before.
     const snapshot = await read(
       { purchases: [production([premium]), sandboxPurchase([premium])], active: [activeNoEnd] },
       true
@@ -256,8 +256,8 @@ describe('a production purchase beside sandbox activity of the same entitlement'
     expect(snapshot.entitlements).toMatchObject([{ name: 'premium', active: true }])
   })
 
+  // Scenario: the subscription variant with the option on.
   it('gives the production purchase access again when a sandbox subscription grants it and sandbox access is allowed', async () => {
-    // Scenario: the subscription variant with the option on.
     const snapshot = await read(
       {
         subscriptions: [sandboxSubscription([premium])],
@@ -269,8 +269,8 @@ describe('a production purchase beside sandbox activity of the same entitlement'
     expect(productionOf(snapshot)).toMatchObject({ givesAccess: true })
   })
 
+  // Scenario: one purchase grants two entitlements; a sandbox purchase grants only the first.
   it('keeps access through the entitlement no sandbox grantor shares, with its end', async () => {
-    // Scenario: one purchase grants two entitlements; a sandbox purchase grants only the first.
     const snapshot = await read({
       purchases: [production([premium, extra]), sandboxPurchase([premium])],
       active: [activeNoEnd, { entitlement_id: 'entl_2', expires_at: TERM_END }]
@@ -285,8 +285,8 @@ describe('a production purchase beside sandbox activity of the same entitlement'
     ])
   })
 
+  // Scenario: the control: only production grants, so nothing is contested.
   it('leaves a production purchase as it was when no sandbox grantor exists', async () => {
-    // Scenario: the control: only production grants, so nothing is contested.
     const snapshot = await read({ purchases: [production([premium])], active: [activeNoEnd] })
     expect(productionOf(snapshot)).toMatchObject({ givesAccess: true, accessUntil: null })
   })

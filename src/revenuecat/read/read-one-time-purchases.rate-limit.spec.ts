@@ -56,9 +56,9 @@ function storm(maxWaitMs: number): {
 }
 
 describe('readOneTimePurchases under a rate limit', () => {
+  // Scenario: the account read spends the whole total of pauses; the purchases read after it
+  // still pauses once for the limited request and succeeds.
   it('has a total of pauses of its own, apart from the account read before it', async () => {
-    // Scenario: the account read spends the whole total of pauses; the purchases read after it
-    // still pauses once for the limited request and succeeds.
     const dry = storm(60_000)
     await readRevenueCatAccount(dry.context, ACCOUNT)
     const spent = dry.waits.reduce((sum, wait) => sum + wait, 0)
@@ -71,8 +71,8 @@ describe('readOneTimePurchases under a rate limit', () => {
     expect(run.waits.length - before).toBe(1)
   })
 
+  // Scenario: an account read, then a purchases read; the purchases path is requested by both.
   it('asks for the purchases list again in its own read', async () => {
-    // Scenario: an account read, then a purchases read; the purchases path is requested by both.
     const run = storm(60_000)
     await readRevenueCatAccount(run.context, ACCOUNT)
     const accountReads = run.paths.filter((path) => path.endsWith('/purchases')).length

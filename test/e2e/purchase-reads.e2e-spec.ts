@@ -83,9 +83,9 @@ function scripted(source: FakeSubscriptionSource): void {
 }
 
 describe('purchase reads in a running application', () => {
+  // Scenario: the source names another account on the record and a local-offset instant; the
+  // store holds the record for the account asked for, in UTC, and the service lists it.
   it('stores the purchases of a refresh for the account asked for and lists them', async () => {
-    // Scenario: the source names another account on the record and a local-offset instant; the
-    // store holds the record for the account asked for, in UTC, and the service lists it.
     const source = startingSource()
     scripted(source)
     source.setPurchases(ACCOUNT, [PURCHASE])
@@ -100,8 +100,8 @@ describe('purchase reads in a running application', () => {
     })
   })
 
+  // Scenario: a limit of 0 and an http return link are refused as invalid input.
   it('refuses a page and a purchase request that are out of range', async () => {
-    // Scenario: a limit of 0 and an http return link are refused as invalid input.
     const { app } = await boot(startingSource())
     const service = app.get(SubscriptionService)
     await expect(service.listPurchases(ACCOUNT, { limit: 0 })).rejects.toMatchObject({
@@ -112,8 +112,8 @@ describe('purchase reads in a running application', () => {
     ).rejects.toMatchObject({ details: { field: 'purchase' } })
   })
 
+  // Scenario: a source with a start method gives its link; one without it answers unavailable.
   it('starts a purchase through the source and answers unavailable without a start method', async () => {
-    // Scenario: a source with a start method gives its link; one without it answers unavailable.
     const withStart = await boot(startingSource())
     await expect(
       withStart.app.get(SubscriptionService).startPurchase(ACCOUNT, 'pack')
@@ -124,8 +124,8 @@ describe('purchase reads in a running application', () => {
     ).resolves.toEqual({ kind: 'unavailable' })
   })
 
+  // Scenario: a start that throws a plain error is reported as SOURCE_UNAVAILABLE.
   it('maps a failing source start to the source-unavailable error', async () => {
-    // Scenario: a start that throws a plain error is reported as SOURCE_UNAVAILABLE.
     const source = Object.assign(new FakeSubscriptionSource(), {
       startPurchase: () => Promise.reject(new Error('down'))
     })
@@ -135,9 +135,9 @@ describe('purchase reads in a running application', () => {
     )
   })
 
+  // Scenario: a source that cannot list purchases fails the read stage only; the refresh stands
+  // and the read is counted as a source error.
   it('counts the read in the metrics and keeps the snapshot when the source read fails', async () => {
-    // Scenario: a source that cannot list purchases fails the read stage only; the refresh stands
-    // and the read is counted as a source error.
     const metrics = new SubscriptionMetrics()
     const source = startingSource()
     scripted(source)
@@ -153,8 +153,8 @@ describe('purchase reads in a running application', () => {
     expect(scrape).toContain('bymax_subscription_purchase_reads_total{outcome="source_error"} 1\n')
   })
 
+  // Scenario: one stored purchase is counted as recorded.
   it('counts the purchases a read recorded', async () => {
-    // Scenario: one stored purchase is counted as recorded.
     const metrics = new SubscriptionMetrics()
     const source = startingSource()
     scripted(source)
@@ -167,10 +167,10 @@ describe('purchase reads in a running application', () => {
     expect(scrape).toContain('bymax_subscription_purchases_total{outcome="recorded"} 1\n')
   })
 
+  // Scenario: two purchases list one per page; a cursor taken from the first page, used on an
+  // account whose purchases are all newer, lists nothing; a cursor this store never made
+  // starts at the newest.
   it('pages through the purchases and answers an empty page for a cursor past them', async () => {
-    // Scenario: two purchases list one per page; a cursor taken from the first page, used on an
-    // account whose purchases are all newer, lists nothing; a cursor this store never made
-    // starts at the newest.
     const other: AccountReference = { accountId: 'acc_2' }
     const source = startingSource()
     scripted(source)
@@ -203,8 +203,8 @@ describe('purchase reads in a running application', () => {
     expect(foreign.purchases.map((one) => one.purchaseId)).toEqual(['p2', 'p1'])
   })
 
+  // Scenario: a tracer is told the span name and the outcome the read ends with.
   it('traces the purchase read as a span of its own', async () => {
-    // Scenario: a tracer is told the span name and the outcome the read ends with.
     const seen: string[] = []
     const tracer = {
       trace: async (name: string, run: () => Promise<{ outcome: string }>): Promise<void> => {
@@ -220,9 +220,9 @@ describe('purchase reads in a running application', () => {
     expect(seen).toContain('subscription.purchases written')
   })
 
+  // Scenario: four purchases of every state are counted; a sandbox one is stored only when the
+  // host allows it.
   it('counts pending, reversed and sandbox purchases and admits sandbox on request', async () => {
-    // Scenario: four purchases of every state are counted; a sandbox one is stored only when the
-    // host allows it.
     const reversal = { at: '2026-01-03T00:00:00.000Z', kind: 'refunded' as const }
     const set: OneTimePurchaseRecord[] = [
       { ...PURCHASE, purchaseId: 'a', status: 'pending' as const },
@@ -258,9 +258,9 @@ describe('purchase reads in a running application', () => {
     expect(admitted).toContain('bymax_subscription_purchases_total{outcome="recorded"} 1\n')
   })
 
+  // Scenario: a store that throws is a store error; one that refuses a purchase for a reason
+  // other than a regressed status is logged and the read still counts as written.
   it('counts a throwing purchase store as a store error and a refused purchase as a written read', async () => {
-    // Scenario: a store that throws is a store error; one that refuses a purchase for a reason
-    // other than a regressed status is logged and the read still counts as written.
     const failing = new InMemoryPurchaseStore()
     failing.recordPurchases = () => Promise.reject(new Error('down'))
     const refusing = new InMemoryPurchaseStore()
@@ -289,8 +289,8 @@ describe('purchase reads in a running application', () => {
     expect(outcomes[1]).toContain('purchase_reads_total{outcome="written"} 1\n')
   })
 
+  // Scenario: each malformed input is refused as invalid input before the store or source is asked.
   it('refuses every malformed page and purchase request', async () => {
-    // Scenario: each malformed input is refused as invalid input before the store or source is asked.
     const { app } = await boot(startingSource())
     const service = app.get(SubscriptionService)
     for (const page of [{ limit: 1.5 }, { limit: 101 }, { cursor: '' }, { cursor: 'a\u0000b' }]) {
@@ -317,8 +317,8 @@ describe('purchase reads in a running application', () => {
     ).resolves.toMatchObject({ kind: 'web' })
   })
 
+  // Scenario: a start that already throws a library error is not wrapped a second time.
   it('passes a source error of the library through unchanged', async () => {
-    // Scenario: a start that already throws a library error is not wrapped a second time.
     const source = Object.assign(new FakeSubscriptionSource(), {
       startPurchase: () => Promise.reject(new SubscriptionError('SUBSCRIPTION_ACCOUNT_UNKNOWN'))
     })
@@ -328,8 +328,8 @@ describe('purchase reads in a running application', () => {
     )
   })
 
+  // Scenario: the record takes the tenant of the account asked for, not one the source names.
   it('stores and lists a purchase under the tenant of a multi-tenant host', async () => {
-    // Scenario: the record takes the tenant of the account asked for, not one the source names.
     const tenant: AccountReference = { accountId: 'acc_1', tenantId: 't1' }
     const source = startingSource()
     source.setAccount(
@@ -349,8 +349,8 @@ describe('purchase reads in a running application', () => {
     expect(page.purchases[0]).toMatchObject({ accountId: 'acc_1', tenantId: 't1' })
   })
 
+  // Scenario: no store means the read stage is skipped and the purchase methods are refused.
   it('reads without a purchase store and refuses the purchase methods', async () => {
-    // Scenario: no store means the read stage is skipped and the purchase methods are refused.
     const source = startingSource()
     scripted(source)
     const app = await Test.createTestingModule({

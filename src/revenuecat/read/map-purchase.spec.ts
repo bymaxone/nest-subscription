@@ -37,13 +37,13 @@ const premium: ParsedEntitlement = { id: 'e1', name: 'premium' }
 const extra: ParsedEntitlement = { id: 'e2', name: 'extra' }
 
 describe('mapPurchase', () => {
+  // Scenario: D31: a consumable grants nothing and is not held.
   it('holds nothing for a purchase that grants no entitlement', () => {
-    // Scenario: D31: a consumable grants nothing and is not held.
     expect(mapPurchase(parsed(), [], new Map(), NOTHING_CONTESTED, NOW)).toBeNull()
   })
 
+  // Scenario: a lifetime grant.
   it('gives access with no end to an owned purchase whose entitlement is active with no expiry', () => {
-    // Scenario: a lifetime grant.
     expect(
       mapPurchase(parsed(), [premium], new Map([['e1', null]]), NOTHING_CONTESTED, NOW)
     ).toStrictEqual({
@@ -59,16 +59,16 @@ describe('mapPurchase', () => {
     })
   })
 
+  // Scenario: a term pass.
   it('ends access when the active entitlement ends', () => {
-    // Scenario: a term pass.
     const end = NOW_MS + 30 * DAY
     expect(
       mapPurchase(parsed(), [premium], new Map([['e1', end]]), NOTHING_CONTESTED, NOW)?.accessUntil
     ).toBe(new Date(end).toISOString())
   })
 
+  // Scenario: one purchase that grants two entitlements with different ends.
   it('ends access at the latest of several active entitlements, and never ends it when one has no end', () => {
-    // Scenario: one purchase that grants two entitlements with different ends.
     const both = [premium, extra]
     expect(
       mapPurchase(
@@ -108,8 +108,8 @@ describe('mapPurchase', () => {
     ).toBe(new Date(NOW_MS + 3 * DAY).toISOString())
   })
 
+  // Scenario: one of the two entitlements is not active; it is not granted.
   it('names only the entitlements that are active while it gives access, sorted and once each', () => {
-    // Scenario: one of the two entitlements is not active; it is not granted.
     const duplicated = [extra, premium, { id: 'e1', name: 'premium' }]
     const record = mapPurchase(
       parsed(),
@@ -133,8 +133,8 @@ describe('mapPurchase', () => {
     ).toStrictEqual(['extra', 'premium'])
   })
 
+  // Scenario: the host can still see what the purchase would grant.
   it('names every entitlement, sorted, when it gives no access', () => {
-    // Scenario: the host can still see what the purchase would grant.
     const record = mapPurchase(
       parsed({ status: 'refunded' }),
       [premium, extra],
@@ -149,6 +149,7 @@ describe('mapPurchase', () => {
     })
   })
 
+  // Scenario: only an owned purchase gives access.
   it.each([
     ['refunded', 'refunded'],
     ['pending', 'owned'],
@@ -156,7 +157,6 @@ describe('mapPurchase', () => {
   ])(
     'gives no access to a purchase with status %j even though its entitlement is active',
     (status, _control) => {
-      // Scenario: only an owned purchase gives access.
       expect(
         mapPurchase(parsed({ status }), [premium], new Map([['e1', null]]), NOTHING_CONTESTED, NOW)
           ?.givesAccess
@@ -164,16 +164,16 @@ describe('mapPurchase', () => {
     }
   )
 
+  // Scenario: the term ended; the source no longer lists it.
   it('gives no access to an owned purchase none of whose entitlements is active', () => {
-    // Scenario: the term ended; the source no longer lists it.
     expect(
       mapPurchase(parsed(), [premium], new Map([['other', null]]), NOTHING_CONTESTED, NOW)
         ?.givesAccess
     ).toBe(false)
   })
 
+  // Scenario: without an id there is nothing to look up.
   it('does not match an entitlement that has no identifier against the active list', () => {
-    // Scenario: without an id there is nothing to look up.
     expect(
       mapPurchase(
         parsed(),
@@ -185,8 +185,8 @@ describe('mapPurchase', () => {
     ).toBe(false)
   })
 
+  // Scenario: the API states no refund instant; the value must not change between reads.
   it('reads a refund as the purchase instant, the same on every read', () => {
-    // Scenario: the API states no refund instant; the value must not change between reads.
     const first = mapPurchase(
       parsed({ status: 'refunded' }),
       [premium],
@@ -209,8 +209,8 @@ describe('mapPurchase', () => {
     ).toBeNull()
   })
 
+  // Scenario: no `purchased_at`.
   it('stands the instant of the read in for a purchase instant the source did not send', () => {
-    // Scenario: no `purchased_at`.
     const record = mapPurchase(
       parsed({ purchasedAt: null, status: 'refunded' }),
       [premium],
@@ -221,8 +221,8 @@ describe('mapPurchase', () => {
     expect(record).toMatchObject({ purchasedAt: NOW, refundedAt: NOW })
   })
 
+  // Scenario: the fields read straight from the source.
   it('maps the store, the environment and the product as the source gave them', () => {
-    // Scenario: the fields read straight from the source.
     expect(
       mapPurchase(
         parsed({ store: 'play_store', environment: 'sandbox', productId: null }),
@@ -241,8 +241,8 @@ describe('mapPurchase', () => {
       ['e2', NOW_MS + DAY]
     ])
 
+    // Scenario: the active list shows it, but a sandbox grantor shares it.
     it('gives no access and no end when the only entitlement is contested by identifier', () => {
-      // Scenario: the active list shows it, but a sandbox grantor shares it.
       const record = mapPurchase(
         parsed(),
         [premium],
@@ -257,8 +257,8 @@ describe('mapPurchase', () => {
       })
     })
 
+    // Scenario: the match is by name, since the grantor gave no identifier.
     it('gives no access when the sandbox grantor names the entitlement without an identifier', () => {
-      // Scenario: the match is by name, since the grantor gave no identifier.
       const record = mapPurchase(
         parsed(),
         [premium],
@@ -269,8 +269,8 @@ describe('mapPurchase', () => {
       expect(record?.givesAccess).toBe(false)
     })
 
+    // Scenario: the name is only a fallback for a grantor without an identifier.
     it('does not match by name a grantor that gave another identifier', () => {
-      // Scenario: the name is only a fallback for a grantor without an identifier.
       const record = mapPurchase(
         parsed(),
         [premium],
@@ -281,8 +281,8 @@ describe('mapPurchase', () => {
       expect(record?.givesAccess).toBe(true)
     })
 
+    // Scenario: one of two entitlements is contested; the other alone gives access and ends it.
     it('keeps access through the entitlement that is not contested, with the end of that one', () => {
-      // Scenario: one of two entitlements is contested; the other alone gives access and ends it.
       const record = mapPurchase(
         parsed(),
         both,
@@ -297,8 +297,8 @@ describe('mapPurchase', () => {
       })
     })
 
+    // Scenario: nothing is left to keep it active.
     it('gives no access when both entitlements are contested, and still names both', () => {
-      // Scenario: nothing is left to keep it active.
       const record = mapPurchase(
         parsed(),
         both,

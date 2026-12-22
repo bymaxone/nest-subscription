@@ -206,16 +206,16 @@ const ROWS: readonly Row[] = [
 ]
 
 describe('resolveEntitlements with non-renewing purchases', () => {
+  // Scenario: one row per rule; the whole resolution is compared.
   it.each(ROWS)('$rule', ({ subscriptions, grants, purchases, entitlements, overlapping }) => {
-    // Scenario: one row per rule; the whole resolution is compared.
     expect(resolveEntitlements(subscriptions, grants, purchases)).toStrictEqual({
       entitlements,
       overlapping
     })
   })
 
+  // Scenario: the third argument is optional, and an empty list is the same as none.
   it('resolves the same as before when no purchases are given', () => {
-    // Scenario: the third argument is optional, and an empty list is the same as none.
     const subscriptions = [sub('s1')]
     const grants = new Map([['s1', ['pro']]])
     expect(resolveEntitlements(subscriptions, grants)).toStrictEqual(
@@ -223,15 +223,15 @@ describe('resolveEntitlements with non-renewing purchases', () => {
     )
   })
 
+  // Scenario: the up-front check covers the purchases too.
   it('refuses a malformed instant on a purchase, as it does on a subscription', () => {
-    // Scenario: the up-front check covers the purchases too.
     expect(() =>
       resolveEntitlements([], NONE, [purchase('p1', ['pro'], { accessUntil: 'soon' })])
     ).toThrow(SubscriptionError)
   })
 
+  // Scenario: the rule is pure; frozen inputs would throw on a write.
   it('changes none of its arguments', () => {
-    // Scenario: the rule is pure; frozen inputs would throw on a write.
     const purchases = Object.freeze([purchase('p1', Object.freeze(['pro']))])
     const subscriptions = Object.freeze([sub('s1')])
     const grants = new Map([['s1', Object.freeze(['pro'])]])

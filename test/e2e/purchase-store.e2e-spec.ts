@@ -37,25 +37,25 @@ const PURCHASE: OneTimePurchaseRecord = {
 }
 
 describe('purchase store conformance through the testing subpath', () => {
+  // Scenario: a host runs each case against the shipped store; none fails.
   it.each(purchaseStoreConformanceCases().map((one) => [one.name, one] as const))(
     'passes %s with the in-memory store',
     async (_name, one) => {
-      // Scenario: a host runs each case against the shipped store; none fails.
       await expect(one.run(() => new InMemoryPurchaseStore())).resolves.toBeUndefined()
     }
   )
 })
 
 describe('the purchase key and the planner through the root', () => {
+  // Scenario: the numbers a host reads when it sizes its own table.
   it('fixes the key length, the occurrence bound and the longest identifier', () => {
-    // Scenario: the numbers a host reads when it sizes its own table.
     expect(MAX_PURCHASE_KEY_LENGTH).toBe(200)
     expect(MAX_PURCHASE_OCCURRENCES).toBe(20)
     expect(maxPurchaseIdLength('revenuecat')).toBe(175)
   })
 
+  // Scenario: one key per delivery, so a retry of one delivery is the same delivery.
   it('writes the first delivery without a suffix and the later ones with their number', () => {
-    // Scenario: one key per delivery, so a retry of one delivery is the same delivery.
     expect(purchaseIdempotencyKey('purchased', 'revenuecat', 'p1', 1)).toBe(
       'purchased:revenuecat:p1'
     )
@@ -64,8 +64,8 @@ describe('the purchase key and the planner through the root', () => {
     )
   })
 
+  // Scenario: a purchase read for the first time owes one delivery; read again it owes none.
   it('plans purchased for a first completed read and nothing for a repeat', () => {
-    // Scenario: a purchase read for the first time owes one delivery; read again it owes none.
     const first = planPurchaseEvents(null, PURCHASE)
     expect(first).toMatchObject({ accepted: true })
     const events = [{ kind: 'purchased' as const, n: 1, acknowledgedAt: null }]
@@ -79,8 +79,8 @@ describe('the purchase key and the planner through the root', () => {
 })
 
 describe('the fake source through the testing subpath', () => {
+  // Scenario: the purchases are scripted per account and an unknown account has none.
   it('hands the purchases a test set for an account', async () => {
-    // Scenario: the purchases are scripted per account and an unknown account has none.
     const source = new FakeSubscriptionSource()
     source.setPurchases({ accountId: 'acc_1' }, [PURCHASE])
     expect(await source.readPurchases({ accountId: 'acc_1' })).toEqual([PURCHASE])
@@ -99,8 +99,8 @@ function options(extra: Record<string, unknown>): Parameters<typeof Subscription
 }
 
 describe('the purchase options through the module', () => {
+  // Scenario: the source reads purchases, so the pair is accepted.
   it('boots with a purchase store and a hook', async () => {
-    // Scenario: the source reads purchases, so the pair is accepted.
     const app = await Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot(
@@ -111,8 +111,8 @@ describe('the purchase options through the module', () => {
     await app.close()
   })
 
+  // Scenario: a source that is not an object cannot be asked for purchases, so only it is named.
   it('names only the source when it is no source and a purchase store is given', async () => {
-    // Scenario: a source that is not an object cannot be asked for purchases, so only it is named.
     const refused = Test.createTestingModule({
       imports: [
         SubscriptionModule.forRoot(
@@ -123,8 +123,8 @@ describe('the purchase options through the module', () => {
     await expect(refused).rejects.toMatchObject({ optionPaths: ['source'] })
   })
 
+  // Scenario: with a purchase store a name holding a colon is named at the source option.
   it('refuses a source name that could split a purchase key', async () => {
-    // Scenario: with a purchase store a name holding a colon is named at the source option.
     const split = Object.assign(new FakeSubscriptionSource(), { name: 'rc:sandbox' })
     const refused = Test.createTestingModule({
       imports: [
@@ -136,8 +136,8 @@ describe('the purchase options through the module', () => {
     await expect(refused).rejects.toMatchObject({ optionPaths: ['source'] })
   })
 
+  // Scenario: nothing would ever fill the store, so purchaseStore is named.
   it('refuses a purchase store with a source that cannot read purchases', async () => {
-    // Scenario: nothing would ever fill the store, so purchaseStore is named.
     const bare = {
       name: 'bare',
       readAccount: () => undefined,
@@ -155,8 +155,8 @@ describe('the purchase options through the module', () => {
     await expect(refused).rejects.toMatchObject({ optionPaths: ['purchaseStore'] })
   })
 
+  // Scenario: the hook is fed from the store, so alone it would never be called.
   it('refuses a hook with no purchase store and names onPurchase', async () => {
-    // Scenario: the hook is fed from the store, so alone it would never be called.
     const refused = Test.createTestingModule({
       imports: [SubscriptionModule.forRoot(options({ onPurchase: () => undefined }))]
     }).compile()
@@ -173,8 +173,8 @@ describe('the in-memory purchase store through the testing subpath', () => {
     purchaseId
   })
 
+  // Scenario: three purchases at one instant list in the reverse of their source and id order.
   it('breaks a tie of the instant by source and then by identifier, newest first', async () => {
-    // Scenario: three purchases at one instant list in the reverse of their source and id order.
     const store = new InMemoryPurchaseStore()
     await store.recordPurchases(account, [make('a', '1'), make('b', '1'), make('a', '2')])
     const page = await store.listPurchases(account, { limit: 10, cursor: null })
@@ -185,8 +185,8 @@ describe('the in-memory purchase store through the testing subpath', () => {
     ])
   })
 
+  // Scenario: only the delivery that is owed can be acknowledged.
   it('refuses an acknowledgement of the wrong delivery and of an unknown purchase', async () => {
-    // Scenario: only the delivery that is owed can be acknowledged.
     const store = new InMemoryPurchaseStore()
     await store.recordPurchases(account, [make('a', '1')])
     const at = '2026-01-02T00:00:00.000Z'
@@ -196,8 +196,8 @@ describe('the in-memory purchase store through the testing subpath', () => {
     expect(await store.acknowledge('a', '1', 'purchased', 1, at)).toBe(true)
   })
 
+  // Scenario: the reversal was already owed, so reading it again changes nothing.
   it('plans no new delivery when a reversed purchase is read as reversed again', () => {
-    // Scenario: the reversal was already owed, so reading it again changes nothing.
     const reversed = { ...PURCHASE, status: 'reversed' as const }
     const first = planPurchaseEvents(null, reversed)
     expect(first).toMatchObject({ accepted: true })
@@ -210,8 +210,8 @@ describe('the in-memory purchase store through the testing subpath', () => {
     })
   })
 
+  // Scenario: the paging case gives up on a store that always answers a cursor.
   it('fails the suite for a store whose listing never ends', async () => {
-    // Scenario: the paging case gives up on a store that always answers a cursor.
     const never = (): InMemoryPurchaseStore => {
       const store = new InMemoryPurchaseStore()
       store.listPurchases = () => Promise.resolve({ purchases: [], nextCursor: 'again' })

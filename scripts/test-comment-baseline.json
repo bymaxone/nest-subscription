@@ -1,30 +1,12 @@
 {
   "files": {
-    "src/core/notifications/diff-rules/purchases.spec.ts": 14,
-    "src/core/purchases/purchase-read.spec.ts": 14,
-    "src/core/purchases/purchase-requests.spec.ts": 9,
     "src/core/subscription.service.management.spec.ts": 16,
     "src/core/subscription.service.operations.spec.ts": 20,
     "src/core/subscription.service.purchases.spec.ts": 17,
     "src/core/subscription.service.purge.spec.ts": 2,
     "src/core/subscription.service.spec.ts": 44,
     "src/core/subscription.service.untrusted.spec.ts": 6,
-    "src/internal/purchase-events.spec.ts": 15,
-    "src/internal/purchase-key.spec.ts": 12,
-    "src/revenuecat/read/map-purchase.spec.ts": 17,
-    "src/revenuecat/read/parse-purchases.spec.ts": 7,
-    "src/revenuecat/read/read-one-time-purchases.rate-limit.spec.ts": 2,
-    "src/revenuecat/read/read-one-time-purchases.spec.ts": 13,
-    "src/revenuecat/read/read-purchases.sandbox.spec.ts": 7,
-    "src/revenuecat/read/read-purchases.spec.ts": 16,
-    "src/revenuecat/read/sandbox-filter.purchases.spec.ts": 3,
-    "src/revenuecat/start/start-purchase.spec.ts": 8,
-    "src/shared/entitlements.purchases.spec.ts": 4,
-    "src/testing/in-memory-purchase.store.spec.ts": 8,
-    "src/testing/purchase-store-conformance.spec.ts": 3,
-    "test/e2e/purchase-reads.e2e-spec.ts": 14,
-    "test/e2e/purchase-store.e2e-spec.ts": 14,
-    "test/e2e/read-and-refresh.e2e-spec.ts": 25,
-    "test/e2e/revenuecat-purchases.e2e-spec.ts": 10
+    "src/internal/purchase-key.spec.ts": 2,
+    "test/e2e/read-and-refresh.e2e-spec.ts": 25
   }
 }
