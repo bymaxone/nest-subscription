@@ -34,10 +34,10 @@ jobs:
     uses: bymaxone/.github/.github/workflows/mutation-full.yml@v1
     with:
       node-version: '26'
-      # The ceiling is per job. A single job took 6.1 hours from start to finish (run 50769119132) and
-      # the next two, 50797592844 and 50880750692, hit this ceiling and were cancelled, which leaves
-      # no score and no baseline for the week. The cold run grows with the source, so it is
-      # split across runners instead of given a longer ceiling.
+      # The ceiling applies to each shard job, and a run it cancels leaves no score and no baseline
+      # for the week. One job for the whole tree took 6.1 hours, and the time grows with the source,
+      # so the way to stay under the ceiling is more shards, not a longer ceiling: keep the slowest
+      # shard well below it.
       timeout-minutes: 350
       # A unit test the cold run did not run fails the job. A spec that judges no mutant belongs
       # outside the unit suite of jest.config.ts, not in scripts/mutation-inventory.exempt.json.
