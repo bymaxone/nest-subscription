@@ -217,10 +217,10 @@ async function snapshotOf(
 }
 
 describe('readRevenueCatAccount of a recorded fixture', () => {
+  // Scenario: one fixture per state; the whole snapshot is compared, field by field.
   it.each(ROWS)(
     'yields the expected snapshot for $fixture',
     async ({ fixture, customer, records, entitlements }) => {
-      // Scenario: one fixture per state; the whole snapshot is compared, field by field.
       expect(await snapshotOf(fixture, customer)).toStrictEqual({
         accountId: customer,
         entitlements,
@@ -234,8 +234,8 @@ describe('readRevenueCatAccount of a recorded fixture', () => {
     }
   )
 
+  // Scenario: a cancellation is not an expiry and a scheduled pause is not a pause (FR14).
   it('keeps a cancelled subscription active with will renew no, and a scheduled pause with access', async () => {
-    // Scenario: a cancellation is not an expiry and a scheduled pause is not a pause (FR14).
     const cancelled = await snapshotOf('cancelled-active-subscription', 'c')
     expect(cancelled.subscriptions[0]).toMatchObject({
       status: 'active',
@@ -251,15 +251,15 @@ describe('readRevenueCatAccount of a recorded fixture', () => {
     expect(scheduled.entitlements[0]?.active).toBe(true)
   })
 
+  // Scenario: the subscription ended before its paid period did, with no access (AC05 reading).
   it('sets refunded-at and removes access for a refund of the current period', async () => {
-    // Scenario: the subscription ended before its paid period did, with no access (AC05 reading).
     const refunded = (await snapshotOf('refunded-subscription', 'c')).subscriptions[0]
     expect(refunded?.refundedAt).toBe('2026-11-19T14:53:20.000Z')
     expect(refunded?.givesAccess).toBe(false)
   })
 
+  // Scenario: one customer holds two grants; each entitlement names its own grantor.
   it('reads two subscriptions of two entitlements into two active entitlements', async () => {
-    // Scenario: one customer holds two grants; each entitlement names its own grantor.
     const snapshot = await snapshotOf('two-subscriptions', 'customer_PLACEHOLDER_b')
     expect(snapshot.subscriptions.map((s) => s.subscriptionReference)).toStrictEqual([
       'sub_PLACEHOLDER_1',
@@ -273,8 +273,8 @@ describe('readRevenueCatAccount of a recorded fixture', () => {
     ])
   })
 
+  // Scenario: RevenueCat knows the customer and lists nothing; the source customer is recorded.
   it('yields a snapshot with the customer and nothing else for a customer with no subscription', async () => {
-    // Scenario: RevenueCat knows the customer and lists nothing; the source customer is recorded.
     expect(await snapshotOf('empty-customer', 'customer_PLACEHOLDER_empty')).toStrictEqual({
       accountId: 'customer_PLACEHOLDER_empty',
       entitlements: [],
@@ -287,8 +287,8 @@ describe('readRevenueCatAccount of a recorded fixture', () => {
     })
   })
 
+  // Scenario: the API answers 404; FR04 says no subscription is a value.
   it('yields the empty snapshot, not an error, for a customer RevenueCat does not know', async () => {
-    // Scenario: the API answers 404; FR04 says no subscription is a value.
     expect(await snapshotOf('unknown-customer', 'customer_PLACEHOLDER_unknown')).toStrictEqual({
       accountId: 'customer_PLACEHOLDER_unknown',
       entitlements: [],
@@ -300,8 +300,8 @@ describe('readRevenueCatAccount of a recorded fixture', () => {
     })
   })
 
+  // Scenario: a multi-tenant host; the tenant key is absent for a single-tenant one.
   it('carries the tenant into the snapshot and into the empty snapshot, and only when given', async () => {
-    // Scenario: a multi-tenant host; the tenant key is absent for a single-tenant one.
     const known = await readRevenueCatAccount(contextFor(fixtureFetch('active-subscription')), {
       accountId: 'a',
       tenantId: 't1'
@@ -317,9 +317,9 @@ describe('readRevenueCatAccount of a recorded fixture', () => {
 })
 
 describe('readRevenueCatAccount and the sandbox', () => {
+  // Scenario: AC06 at unit level: the fixture has gives_access true and an active entitlement,
+  // as RevenueCat reports sandbox purchases by default; the default configuration removes both.
   it('gives no access and grants no entitlement for a sandbox subscription RevenueCat reports as active', async () => {
-    // Scenario: AC06 at unit level: the fixture has gives_access true and an active entitlement,
-    // as RevenueCat reports sandbox purchases by default; the default configuration removes both.
     const snapshot = await snapshotOf('sandbox-subscription', 'customer_PLACEHOLDER_sandbox')
     expect(loadFixture('sandbox-subscription')).toMatchObject({
       subscriptions: { items: [{ gives_access: true, environment: 'sandbox' }] }
@@ -336,8 +336,8 @@ describe('readRevenueCatAccount and the sandbox', () => {
     expect(snapshot.entitlements).toStrictEqual([])
   })
 
+  // Scenario: the host turned sandbox access on; the flag of the source stands.
   it('grants the entitlement of a sandbox subscription when sandbox access is enabled', async () => {
-    // Scenario: the host turned sandbox access on; the flag of the source stands.
     const snapshot = await readRevenueCatAccount(
       contextFor(fixtureFetch('sandbox-subscription'), { allowSandbox: true }),
       { accountId: 'c' }
@@ -369,8 +369,8 @@ function cutSubscriptions(): unknown {
 }
 
 describe('readRevenueCatAccount requests', () => {
+  // Scenario: the identifier is free text; nothing in it can change the path.
   it('asks for the customer subscriptions with an encoded identifier, a page size and the key', async () => {
-    // Scenario: the identifier is free text; nothing in it can change the path.
     const calls: FetchCall[] = []
     await readRevenueCatAccount(contextFor(fixtureFetch('active-subscription', calls)), {
       accountId: '$RCAnonymousID:a/b?c'
@@ -384,8 +384,8 @@ describe('readRevenueCatAccount requests', () => {
     expect(calls[0]?.init.method).toBe('GET')
   })
 
+  // Scenario: the active entitlements are looked up only when some purchase grants something.
   it('reads the purchases but not the active entitlements for a customer with no purchase', async () => {
-    // Scenario: the active entitlements are looked up only when some purchase grants something.
     const calls: FetchCall[] = []
     await snapshotOf('two-subscriptions', 'c', calls)
     expect(calls.map((call) => new URL(call.url).pathname.split('/').at(-1))).toStrictEqual([
@@ -394,9 +394,9 @@ describe('readRevenueCatAccount requests', () => {
     ])
   })
 
+  // Scenario: the nested list has a next page; the per-subscription list is read to its end and
+  // replaces it, with the cursor built from the last item.
   it('reads the entitlements of a subscription from its own endpoint when the nested list is cut', async () => {
-    // Scenario: the nested list has a next page; the per-subscription list is read to its end and
-    // replaces it, with the cursor built from the last item.
     const calls: string[] = []
     const cut = cutSubscriptions()
     const stub: RevenueCatFetch = (url) => {
@@ -433,8 +433,8 @@ describe('readRevenueCatAccount requests', () => {
     expect(calls.some((url) => url.includes('elsewhere.invalid'))).toBe(false)
   })
 
+  // Scenario: two pages of subscriptions; the second request carries the id of the last item.
   it('reads every page of a long subscription list, following the last id and never the next-page address', async () => {
-    // Scenario: two pages of subscriptions; the second request carries the id of the last item.
     const item = (id: string): unknown => ({
       id,
       status: 'active',
@@ -492,6 +492,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     next_page: next
   })
 
+  // Scenario: a subscription that cannot be named cannot be trusted, and neither can a list that
+  // cannot be read to its end; the fail policy decides, not a partial snapshot.
   it.each([
     ['a response that is not a list', 'oops'],
     ['a list with no items', { object: 'list' }],
@@ -504,15 +506,13 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       list([{ id: 's1', entitlements: list([]) }, {}], 'next')
     ]
   ])('rejects with the source-unavailable code for %s', async (_label, body) => {
-    // Scenario: a subscription that cannot be named cannot be trusted, and neither can a list that
-    // cannot be read to its end; the fail policy decides, not a partial snapshot.
     expect(await codeOf(readRevenueCatAccount(contextFor(json(body)), { accountId: 'c' }))).toBe(
       SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
     )
   })
 
+  // Scenario: the last item has no id to use as the cursor, so the read fails without asking again.
   it('stops at once, with one request, when a next page cannot be asked for', async () => {
-    // Scenario: the last item has no id to use as the cursor, so the read fails without asking again.
     let requests = 0
     const stub: RevenueCatFetch = () => {
       requests += 1
@@ -526,8 +526,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     expect(requests).toBe(1)
   })
 
+  // Scenario: every page says another follows; the read stops at the bound, and fails.
   it('rejects when a list never ends, after the page bound', async () => {
-    // Scenario: every page says another follows; the read stops at the bound, and fails.
     let requests = 0
     const stub: RevenueCatFetch = () => {
       requests += 1
@@ -543,8 +543,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     expect(requests).toBe(MAX_PAGES)
   })
 
+  // Scenario: every field but the id is missing; nothing is invented and nothing grants access.
   it('yields unknown status, the flag as given and no entitlement for an item with only an id', async () => {
-    // Scenario: every field but the id is missing; nothing is invented and nothing grants access.
     const snapshot = await readRevenueCatAccount(contextFor(json(list([{ id: 's1' }]))), {
       accountId: 'c'
     })
@@ -566,8 +566,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     expect(snapshot.entitlements).toStrictEqual([])
   })
 
+  // Scenario: an unlisted status with gives_access true is `unknown` and still gives access.
   it('passes the access flag through for a status it does not know', async () => {
-    // Scenario: an unlisted status with gives_access true is `unknown` and still gives access.
     const body = list([
       {
         id: 's1',
@@ -582,8 +582,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     expect(snapshot.entitlements[0]).toMatchObject({ name: 'premium', active: true })
   })
 
+  // Scenario: SEC07: only the exact value `production` is production.
   it('treats a missing or unknown environment as sandbox, so it grants nothing by default', async () => {
-    // Scenario: SEC07: only the exact value `production` is production.
     for (const environment of [undefined, '', 'PRODUCTION', 'staging', 7]) {
       const body = list([
         {
@@ -603,8 +603,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     }
   })
 
+  // Scenario: the nested list is absent; the per-subscription endpoint is the authority.
   it('reads the entitlements of a subscription with no nested list from its own endpoint', async () => {
-    // Scenario: the nested list is absent; the per-subscription endpoint is the authority.
     const stub: RevenueCatFetch = (url) =>
       Promise.resolve(
         new Response(
@@ -656,8 +656,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       }
     }
 
+    // Scenario: the control for the table below: every request of the read is answered.
     it('reads the whole customer when no request is missing', async () => {
-      // Scenario: the control for the table below: every request of the read is answered.
       const snapshot = await readRevenueCatAccount(contextFor(missingOn(null)), { accountId: 'c' })
       expect(snapshot.subscriptions.map((record) => record.subscriptionReference)).toStrictEqual([
         's1',
@@ -666,8 +666,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       expect(snapshot.nonRenewingPurchases).toHaveLength(1)
     })
 
+    // Scenario: the customer is unknown; only the first page of the subscriptions decides it.
     it('yields the empty snapshot when the first request is the one that is missing', async () => {
-      // Scenario: the customer is unknown; only the first page of the subscriptions decides it.
       const snapshot = await readRevenueCatAccount(
         contextFor(missingOn('subscriptions-first-page')),
         {
@@ -677,8 +677,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       expect(snapshot).toMatchObject({ sourceCustomer: null, subscriptions: [], entitlements: [] })
     })
 
+    // Scenario: a wrong address; reading it as an unknown customer would empty the snapshot.
     it('rejects when the first request answers a 404 that is not about the customer', async () => {
-      // Scenario: a wrong address; reading it as an unknown customer would empty the snapshot.
       const stub: RevenueCatFetch = () =>
         Promise.resolve(new Response('<html></html>', { status: 404 }))
       expect(await codeOf(readRevenueCatAccount(contextFor(stub), { accountId: 'c' }))).toBe(
@@ -686,6 +686,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       )
     })
 
+    // Scenario: a resource removed between two requests of one read: the read cannot be
+    // completed, so the stored snapshot of a customer the source knows stays as it is.
     it.each([
       'subscriptions-second-page',
       'subscription-entitlements',
@@ -693,15 +695,13 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       'purchase-entitlements',
       'active-entitlements'
     ])('rejects with the source-unavailable code when the request %s is missing', async (name) => {
-      // Scenario: a resource removed between two requests of one read: the read cannot be
-      // completed, so the stored snapshot of a customer the source knows stays as it is.
       expect(
         await codeOf(readRevenueCatAccount(contextFor(missingOn(name)), { accountId: 'c' }))
       ).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
     })
 
+    // Scenario: a dot segment as a subscription identifier is refused after the first request.
     it('rejects with the source-unavailable code for a subscription whose identifier cannot be sent', async () => {
-      // Scenario: a dot segment as a subscription identifier is refused after the first request.
       const stub: RevenueCatFetch = () =>
         Promise.resolve(new Response(JSON.stringify(list([{ id: '..' }]))))
       expect(await codeOf(readRevenueCatAccount(contextFor(stub), { accountId: 'c' }))).toBe(
@@ -709,8 +709,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
       )
     })
 
+    // Scenario: a 404 then a 200 for the same request: the failure left nothing behind.
     it('reads the customer on a retry after a read that failed on a missing request', async () => {
-      // Scenario: a 404 then a 200 for the same request: the failure left nothing behind.
       let calls = 0
       const flaky: RevenueCatFetch = (url, init) => {
         calls += 1
@@ -726,10 +726,10 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     })
   })
 
+  // Scenario: a path step as an identifier is an account RevenueCat cannot have; no request is made.
   it.each(['.', '..'])(
     'yields the empty snapshot for the identifier %j, which cannot be sent',
     async (accountId) => {
-      // Scenario: a path step as an identifier is an account RevenueCat cannot have; no request is made.
       const calls: FetchCall[] = []
       const snapshot = await readRevenueCatAccount(
         contextFor(fixtureFetch('active-subscription', calls)),
@@ -740,8 +740,8 @@ describe('readRevenueCatAccount with a response that is not what the API documen
     }
   )
 
+  // Scenario: a network failure surfaces as the library's error, whose message holds nothing.
   it('rejects with the source-unavailable code when RevenueCat cannot be reached, with no identifier in the error', async () => {
-    // Scenario: a network failure surfaces as the library's error, whose message holds nothing.
     const stub: RevenueCatFetch = () => Promise.reject(new TypeError('sentinel-account-identifier'))
     const error = await readRevenueCatAccount(contextFor(stub), {
       accountId: 'sentinel-account-identifier'

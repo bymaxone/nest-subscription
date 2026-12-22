@@ -16,8 +16,8 @@ const grantor = (overrides: Partial<Grantor> = {}): Grantor => ({
 })
 
 describe('contestedBy', () => {
+  // Scenario: one entitlement of each kind, from sandbox grantors that give access.
   it('holds the identifiers of the grantors that have one and the names of those that have none', () => {
-    // Scenario: one entitlement of each kind, from sandbox grantors that give access.
     const contested = contestedBy([
       grantor({ entitlements: [premium, { id: null, name: 'extra' }] })
     ])
@@ -25,28 +25,28 @@ describe('contestedBy', () => {
     expect([...contested.names]).toStrictEqual(['extra'])
   })
 
+  // Scenario: no sandbox activity.
   it('holds nothing for no grantor', () => {
-    // Scenario: no sandbox activity.
     expect(contestedBy([])).toStrictEqual(NOTHING_CONTESTED)
   })
 
+  // Scenario: a sandbox subscription whose flag is true, or an owned sandbox purchase.
   it('holds the entitlements of a sandbox grantor that gives access', () => {
-    // Scenario: a sandbox subscription whose flag is true, or an owned sandbox purchase.
     expect([...contestedBy([grantor()]).ids]).toStrictEqual(['e1'])
   })
 
+  // Scenario: a subscription whose flag is false, or a refunded purchase: it grants nothing.
   it('holds nothing for a sandbox grantor that gives no access', () => {
-    // Scenario: a subscription whose flag is false, or a refunded purchase: it grants nothing.
     expect(contestedBy([grantor({ givesAccess: false })])).toStrictEqual(NOTHING_CONTESTED)
   })
 
+  // Scenario: only sandbox activity contests.
   it('holds nothing for a production grantor that gives access', () => {
-    // Scenario: only sandbox activity contests.
     expect(contestedBy([grantor({ environment: 'production' })])).toStrictEqual(NOTHING_CONTESTED)
   })
 
+  // Scenario: a mix of the four combinations of environment and access.
   it('holds the entitlements of each grantor that counts and none of those that do not', () => {
-    // Scenario: a mix of the four combinations of environment and access.
     const contested = contestedBy([
       grantor(),
       grantor({ givesAccess: false, entitlements: [extra] }),
@@ -62,6 +62,7 @@ describe('isContested', () => {
     contested = contestedBy([grantor({ entitlements: [premium, { id: null, name: 'extra' }] })])
   })
 
+  // Scenario: each way a match can and cannot be made.
   it.each([
     ['an identifier a grantor names', { id: 'e1', name: 'something' }, true],
     ['a name a grantor gave without an identifier', { id: 'e9', name: 'extra' }, true],
@@ -78,12 +79,11 @@ describe('isContested', () => {
     ],
     ['an entitlement no grantor names', { id: 'e9', name: 'other' }, false]
   ])('says %s is contested: %s', (_label, entitlement, expected) => {
-    // Scenario: each way a match can and cannot be made.
     expect(isContested(contested, entitlement)).toBe(expected)
   })
 
+  // Scenario: sandbox access allowed.
   it('contests nothing when nothing is contested', () => {
-    // Scenario: sandbox access allowed.
     expect(isContested(NOTHING_CONTESTED, premium)).toBe(false)
   })
 })

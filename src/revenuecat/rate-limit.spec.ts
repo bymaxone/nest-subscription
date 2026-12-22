@@ -7,6 +7,7 @@ import { backoffMs, parseRetryAfter } from './rate-limit'
 const NOW = new Date('2026-11-25T12:00:00.000Z')
 
 describe('parseRetryAfter', () => {
+  // Scenario: each form a server may send, measured from the injected instant.
   it.each([
     ['whole seconds', '7', 7000],
     ['zero seconds', '0', 0],
@@ -18,10 +19,10 @@ describe('parseRetryAfter', () => {
     ['a number too large to hold', '9'.repeat(400), Number.MAX_SAFE_INTEGER],
     ['a large number', '86400000000000000000', Number.MAX_SAFE_INTEGER]
   ])('reads %s', (_name, header, expected) => {
-    // Scenario: each form a server may send, measured from the injected instant.
     expect(parseRetryAfter(header, NOW)).toBe(expected)
   })
 
+  // Scenario: anything but the two documented forms leaves the backoff to decide.
   it.each([
     ['no header', null],
     ['an empty value', ''],
@@ -42,12 +43,11 @@ describe('parseRetryAfter', () => {
     ['text before the zoneless form', 'on Wed Nov 25 12:00:09 2026'],
     ['text after the zoneless form', 'Wed Nov 25 12:00:09 2026 now']
   ])('treats %s as no header', (_name, header) => {
-    // Scenario: anything but the two documented forms leaves the backoff to decide.
     expect(parseRetryAfter(header, NOW)).toBeNull()
   })
 
+  // Scenario: a host clock that returns an invalid date must not make a wait of NaN.
   it('treats a date as no header when the clock gives no instant', () => {
-    // Scenario: a host clock that returns an invalid date must not make a wait of NaN.
     expect(parseRetryAfter('Wed, 25 Nov 2026 12:00:30 GMT', new Date(Number.NaN))).toBeNull()
   })
 })
@@ -57,6 +57,7 @@ describe('backoffMs', () => {
     jest.restoreAllMocks()
   })
 
+  // Scenario: 500 ms doubling per request, the upper half drawn at random.
   it.each([
     [1, 0, 250],
     [1, 1, 500],
@@ -65,7 +66,6 @@ describe('backoffMs', () => {
     [2, 0.5, 750],
     [4, 1, 4000]
   ])('waits half of the doubling step plus a random part: attempt %s, draw %s', (n, draw, ms) => {
-    // Scenario: 500 ms doubling per request, the upper half drawn at random.
     jest.spyOn(Math, 'random').mockReturnValue(draw)
     expect(backoffMs(n)).toBe(ms)
   })

@@ -16,6 +16,7 @@ const bytes = (value: unknown): Uint8Array => new TextEncoder().encode(JSON.stri
 const fixtureBytes = (name: string): Uint8Array => bytes(loadFixture(name))
 
 describe('parseEvent of a recorded event', () => {
+  // Scenario: the recorded bodies, one per kind the adapter distinguishes.
   it.each([
     ['webhook-initial-purchase', 'initial_purchase', ['user_PLACEHOLDER_a']],
     ['webhook-renewal', 'renewal', ['user_PLACEHOLDER_a']],
@@ -34,7 +35,6 @@ describe('parseEvent of a recorded event', () => {
     ['webhook-test', 'changes_nothing', []],
     ['webhook-anonymous-only', 'initial_purchase', []]
   ])('turns %s into a %s notification naming %j', (name, kind, accountIds) => {
-    // Scenario: the recorded bodies, one per kind the adapter distinguishes.
     const { notification } = parseEvent(fixtureBytes(name), NOW)
     expect(notification).toStrictEqual({
       eventId: `event_PLACEHOLDER_${name.replace('webhook-', '')}`,
@@ -45,23 +45,23 @@ describe('parseEvent of a recorded event', () => {
     })
   })
 
+  // Scenario: SANDBOX is carried; the adapter does not drop sandbox events.
   it('carries a sandbox environment into the notification', () => {
-    // Scenario: SANDBOX is carried; the adapter does not drop sandbox events.
     expect(parseEvent(fixtureBytes('webhook-sandbox-purchase'), NOW).notification.environment).toBe(
       'sandbox'
     )
   })
 
+  // Scenario: retries reuse the id; the transaction id identifies nothing.
   it('uses the id of the event, not the transaction, as the event identifier', () => {
-    // Scenario: retries reuse the id; the transaction id identifies nothing.
     const body = bytes({
       event: { id: 'event_1', transaction_id: 'transaction_1', type: 'RENEWAL', app_user_id: 'a' }
     })
     expect(parseEvent(body, NOW).notification.eventId).toBe('event_1')
   })
 
+  // Scenario: it is flagged for the host and the log, and no account is named.
   it('reports only an event that names nothing but anonymous identifiers', () => {
-    // Scenario: it is flagged for the host and the log, and no account is named.
     expect(parseEvent(fixtureBytes('webhook-anonymous-only'), NOW)).toMatchObject({
       unidentified: true,
       notification: { accountIds: [] }
@@ -70,8 +70,8 @@ describe('parseEvent of a recorded event', () => {
     expect(parseEvent(fixtureBytes('webhook-initial-purchase'), NOW).unidentified).toBe(false)
   })
 
+  // Scenario: viewing a paywall changes no subscription, so nothing is read for it.
   it('names no account for an experiment exposure, though the event identifies a customer', () => {
-    // Scenario: viewing a paywall changes no subscription, so nothing is read for it.
     const body = bytes({
       event: { id: 'e', type: 'EXPERIMENT_EXPOSURE', app_user_id: 'a', aliases: ['a'] }
     })
@@ -81,14 +81,14 @@ describe('parseEvent of a recorded event', () => {
     })
   })
 
+  // Scenario: an event that changes nothing is not a lost purchase.
   it('does not report a test event that names only an anonymous identifier', () => {
-    // Scenario: an event that changes nothing is not a lost purchase.
     const body = bytes({ event: { id: 'e', type: 'TEST', app_user_id: '$RCAnonymousID:x' } })
     expect(parseEvent(body, NOW).unidentified).toBe(false)
   })
 
+  // Scenario: SEC01: nothing but identifiers, kind, time and environment leaves the parser.
   it('takes nothing but the identifier, the accounts, the kind, the time and the environment from the payload', () => {
-    // Scenario: SEC01: nothing but identifiers, kind, time and environment leaves the parser.
     const body = bytes({
       event: {
         id: 'e',
@@ -120,6 +120,7 @@ describe('parseEvent of a body that is not the expected shape', () => {
     environment: 'sandbox'
   })
 
+  // Scenario: verification passed, the shape did not; no error, and a stable id for the retries.
   it.each([
     ['bytes that are not UTF-8', Uint8Array.from([0xff, 0xfe, 0x7b])],
     ['text that is not JSON', new TextEncoder().encode('not json')],
@@ -130,21 +131,20 @@ describe('parseEvent of a body that is not the expected shape', () => {
     ['an event that is not an object', bytes({ event: 'x' })],
     ['an event with no fields', bytes({ event: {} })]
   ])('yields the unknown kind, no account and a digest for the id, for %s', (_label, raw) => {
-    // Scenario: verification passed, the shape did not; no error, and a stable id for the retries.
     expect(parseEvent(raw, NOW)).toStrictEqual({ notification: empty(raw), unidentified: false })
   })
 
+  // Scenario: a byte that is not UTF-8 would decode to a replacement character and name a
+  // mangled account; the body is refused as not readable instead.
   it('does not repair invalid UTF-8 inside otherwise valid JSON into an identifier', () => {
-    // Scenario: a byte that is not UTF-8 would decode to a replacement character and name a
-    // mangled account; the body is refused as not readable instead.
     const head = new TextEncoder().encode('{"event":{"id":"e","type":"RENEWAL","app_user_id":"a')
     const tail = new TextEncoder().encode('"}}')
     const raw = Uint8Array.from([...head, 0xff, ...tail])
     expect(parseEvent(raw, NOW)).toStrictEqual({ notification: empty(raw), unidentified: false })
   })
 
+  // Scenario: a type that is not a string, an id that is a number and a time that is text.
   it('reads whatever fields are usable and falls back for the rest', () => {
-    // Scenario: a type that is not a string, an id that is a number and a time that is text.
     const raw = bytes({
       event: {
         id: 5,
@@ -163,17 +163,17 @@ describe('parseEvent of a body that is not the expected shape', () => {
     })
   })
 
+  // Scenario: only the exact value PRODUCTION is production.
   it.each([undefined, null, '', 'production', 'Production', 'STAGING', 7])(
     'reads the environment %j as sandbox',
     (environment) => {
-      // Scenario: only the exact value PRODUCTION is production.
       const raw = bytes({ event: { id: 'e', type: 'RENEWAL', app_user_id: 'a', environment } })
       expect(parseEvent(raw, NOW).notification.environment).toBe('sandbox')
     }
   )
 
+  // Scenario: a retry of a body with no id is recognised; another body is not mistaken for it.
   it('gives the same identifier to the same bytes and a different one to different bytes', () => {
-    // Scenario: a retry of a body with no id is recognised; another body is not mistaken for it.
     const a = new TextEncoder().encode('{"x":1}')
     const b = new TextEncoder().encode('{"x":2}')
     expect(parseEvent(a, NOW).notification.eventId).toBe(parseEvent(a, NOW).notification.eventId)

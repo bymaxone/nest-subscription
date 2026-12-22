@@ -48,24 +48,24 @@ function check(
 const valid = `t=${String(T)},v1=${digestOf(SECRET, String(T), BODY)}`
 
 describe('verifySignature', () => {
+  // Scenario: a header built independently with the documented construction passes.
   it('accepts the signature RevenueCat documents, computed over the raw bytes', () => {
-    // Scenario: a header built independently with the documented construction passes.
     expect(check(valid)).toBe(true)
   })
 
+  // Scenario: frameworks hand header names over in different cases.
   it('accepts the header under any capitalisation of its name', () => {
-    // Scenario: frameworks hand header names over in different cases.
     expect(check(valid, { name: 'X-RevenueCat-Webhook-Signature' })).toBe(true)
   })
 
+  // Scenario: hexadecimal is case-insensitive and a key beside v1 is ignored.
   it('accepts an upper-case digest and a key it does not know', () => {
-    // Scenario: hexadecimal is case-insensitive and a key beside v1 is ignored.
     const digest = digestOf(SECRET, String(T), BODY).toUpperCase()
     expect(check(`t=${String(T)},v1=${digest},v0=anything`)).toBe(true)
   })
 
+  // Scenario: decoding and re-encoding would change these bytes; the signature covers them as received.
   it('verifies a body that is not valid UTF-8 over its bytes', () => {
-    // Scenario: decoding and re-encoding would change these bytes; the signature covers them as received.
     const body = Uint8Array.from([0x7b, 0xff, 0xfe, 0x7d])
     const header = `t=${String(T)},v1=${digestOf(SECRET, String(T), body)}`
     expect(check(header, { body })).toBe(true)
@@ -74,6 +74,7 @@ describe('verifySignature', () => {
     )
   })
 
+  // Scenario: each way a signature can be wrong yields a refusal and no exception.
   it.each([
     ['a wrong secret', valid, () => ({ secret: new Secret('another-secret') })],
     [
@@ -96,11 +97,11 @@ describe('verifySignature', () => {
     ],
     ['no header at all', undefined, () => ({})]
   ])('refuses %s', (_label, header, options) => {
-    // Scenario: each way a signature can be wrong yields a refusal and no exception.
     expect(check(header, options())).toBe(false)
   })
 
   describe('the timestamp', () => {
+    // Scenario: the tolerance is symmetric and inclusive, and a replay long after is refused.
     it.each([
       ['exactly at the tolerance in the past', NOW_MS + TOLERANCE, true],
       ['one millisecond past the tolerance in the past', NOW_MS + TOLERANCE + 1, false],
@@ -109,13 +110,13 @@ describe('verifySignature', () => {
       ['at the instant of the signature', NOW_MS, true],
       ['the full retry window of about 80 minutes later', NOW_MS + 80 * 60_000, false]
     ])('with the clock %s the signature is accepted: %s', (_label, nowMs, accepted) => {
-      // Scenario: the tolerance is symmetric and inclusive, and a replay long after is refused.
       expect(check(valid, { nowMs })).toBe(accepted)
     })
   })
 
   describe('a header that does not parse', () => {
     const digest = digestOf(SECRET, String(T), BODY)
+    // Scenario: AC02: a malformed header is a refusal, never an exception.
     it.each([
       ['an empty header', ''],
       ['a header with no equals sign', 'garbage'],
@@ -134,7 +135,6 @@ describe('verifySignature', () => {
       ['a part with no key', `=x,t=${String(T)},v1=${digest}`],
       ['a key with a space', `t=${String(T)}, v1=${digest}`]
     ])('refuses %s without throwing', (_label, header) => {
-      // Scenario: AC02: a malformed header is a refusal, never an exception.
       expect(() => check(header)).not.toThrow()
       expect(check(header)).toBe(false)
     })
@@ -146,6 +146,7 @@ describe('verifySignature', () => {
       pair = new Secret(SECRET, PREVIOUS)
     })
 
+    // Scenario: SEC09: during a rotation either configured secret signs a valid request.
     it.each([
       ['the current secret', SECRET, true],
       ['the previous secret', PREVIOUS, true],
@@ -153,7 +154,6 @@ describe('verifySignature', () => {
     ])(
       'with two secrets configured, a signature by %s is accepted: %s',
       (_label, signer, accepted) => {
-        // Scenario: SEC09: during a rotation either configured secret signs a valid request.
         const header = `t=${String(T)},v1=${digestOf(signer, String(T), BODY)}`
         expect(check(header, { secret: pair })).toBe(accepted)
       }
@@ -161,9 +161,9 @@ describe('verifySignature', () => {
   })
 
   describe('the comparison', () => {
+    // Scenario: constant-time by construction: the primitive is called for every secret, whether
+    // or not the first matched, with buffers of the digest length on both sides.
     it('is timingSafeEqual over equal-length buffers, once for each configured secret', () => {
-      // Scenario: constant-time by construction: the primitive is called for every secret, whether
-      // or not the first matched, with buffers of the digest length on both sides.
       const spy = jest.spyOn(nodeCrypto, 'timingSafeEqual')
       const header = `t=${String(T)},v1=${digestOf(SECRET, String(T), BODY)}`
       expect(check(header, { secret: new Secret(SECRET, PREVIOUS) })).toBe(true)
@@ -174,15 +174,15 @@ describe('verifySignature', () => {
       }
     })
 
+    // Scenario: a stale request does not skip the comparison.
     it('still compares the digest when the timestamp is stale, so the two refusals look alike', () => {
-      // Scenario: a stale request does not skip the comparison.
       const spy = jest.spyOn(nodeCrypto, 'timingSafeEqual')
       expect(check(valid, { nowMs: NOW_MS + 10 * TOLERANCE })).toBe(false)
       expect(spy).toHaveBeenCalledTimes(1)
     })
 
+    // Scenario: nothing to compare, so the primitive is not reached.
     it('does not compare when the header cannot be parsed', () => {
-      // Scenario: nothing to compare, so the primitive is not reached.
       const spy = jest.spyOn(nodeCrypto, 'timingSafeEqual')
       expect(check('garbage')).toBe(false)
       expect(spy).toHaveBeenCalledTimes(0)
@@ -191,20 +191,20 @@ describe('verifySignature', () => {
 })
 
 describe('parseSignature', () => {
+  // Scenario: the signed string holds the header's own text for the timestamp.
   it('keeps the timestamp as written and decodes the digest to 32 bytes', () => {
-    // Scenario: the signed string holds the header's own text for the timestamp.
     const digest = digestOf(SECRET, '0001795000000', BODY)
     const parsed = parseSignature(`t=0001795000000,v1=${digest}`)
     expect(parsed?.timestamp).toBe('0001795000000')
     expect(parsed?.digest.toString('hex')).toBe(digest)
   })
 
+  // Scenario: the timestamp is one to fifteen digits and nothing else; the digest is well formed.
   it.each([
     ['a letter before its digits', 'x1795000000'],
     ['a letter after its digits', '1795000000x'],
     ['sixteen digits', '1'.repeat(16)]
   ])('reads no signature from a timestamp with %s', (_label, timestamp) => {
-    // Scenario: the timestamp is one to fifteen digits and nothing else; the digest is well formed.
     expect(parseSignature(`t=${timestamp},v1=${digestOf(SECRET, timestamp, BODY)}`)).toBeNull()
   })
 })

@@ -47,8 +47,8 @@ function jsonResponse(status: number, body: unknown): Response {
 }
 
 describe('RevenueCatHttp', () => {
+  // Scenario: a read of a path with a query; the call carries the credential and nothing else.
   it('sends the bearer key, the accept header and the path under the base address', async () => {
-    // Scenario: a read of a path with a query; the call carries the credential and nothing else.
     const stub = jest.fn<Promise<Response>, [string, RequestInit]>(() =>
       Promise.resolve(jsonResponse(200, { ok: true }))
     )
@@ -70,8 +70,8 @@ describe('RevenueCatHttp', () => {
     expect(init?.body).toBeUndefined()
   })
 
+  // Scenario: no query object means no question mark.
   it('sends a request without a query as the bare path', async () => {
-    // Scenario: no query object means no question mark.
     const stub = jest.fn<Promise<Response>, [string, RequestInit]>(() =>
       Promise.resolve(jsonResponse(200, {}))
     )
@@ -79,8 +79,8 @@ describe('RevenueCatHttp', () => {
     expect(stub.mock.calls[0]?.[0]).toBe('http://127.0.0.1:9/v2/projects/p')
   })
 
+  // Scenario: a post carries the body as JSON and declares it.
   it('sends a JSON body and its content type on a post', async () => {
-    // Scenario: a post carries the body as JSON and declares it.
     const stub = jest.fn<Promise<Response>, [string, RequestInit]>(() =>
       Promise.resolve(jsonResponse(200, { done: 1 }))
     )
@@ -96,8 +96,8 @@ describe('RevenueCatHttp', () => {
     })
   })
 
+  // Scenario: an operation that takes no body is posted bare.
   it('sends no body and no content type on a post without one', async () => {
-    // Scenario: an operation that takes no body is posted bare.
     const stub = jest.fn<Promise<Response>, [string, RequestInit]>(() =>
       Promise.resolve(jsonResponse(200, {}))
     )
@@ -111,9 +111,9 @@ describe('RevenueCatHttp', () => {
     })
   })
 
+  // Scenario: the credential must never follow a redirect to another host, and no request may
+  // hang; the signal comes from the runtime's timeout for the configured number of milliseconds.
   it('refuses redirects and bounds each request with the configured time limit', async () => {
-    // Scenario: the credential must never follow a redirect to another host, and no request may
-    // hang; the signal comes from the runtime's timeout for the configured number of milliseconds.
     const timeout = jest.spyOn(AbortSignal, 'timeout')
     const stub = jest.fn<Promise<Response>, [string, RequestInit]>(() =>
       Promise.resolve(jsonResponse(200, {}))
@@ -126,8 +126,8 @@ describe('RevenueCatHttp', () => {
     expect(init?.signal).toBeInstanceOf(AbortSignal)
   })
 
+  // Scenario: RevenueCat has no record of the customer; the read turns this into an empty snapshot.
   it('maps a 404 of type resource_missing to the account-unknown code', async () => {
-    // Scenario: RevenueCat has no record of the customer; the read turns this into an empty snapshot.
     const body = { type: 'resource_missing', message: BODY_SENTINEL }
     const error = await rejection(
       clientWith(() => Promise.resolve(jsonResponse(404, body))).get('/x')
@@ -135,6 +135,7 @@ describe('RevenueCatHttp', () => {
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.ACCOUNT_UNKNOWN)
   })
 
+  // Scenario: a 404 that does not say the customer is unknown, as a wrong address would give.
   it.each([
     ['a page that is not JSON', () => new Response('<html>not found</html>', { status: 404 })],
     ['no body', () => new Response(null, { status: 404 })],
@@ -143,15 +144,14 @@ describe('RevenueCatHttp', () => {
     ['JSON that is not an object', () => jsonResponse(404, ['resource_missing'])],
     ['null', () => jsonResponse(404, null)]
   ])('maps a 404 with %s to the source-unavailable code', async (_name, answer) => {
-    // Scenario: a 404 that does not say the customer is unknown, as a wrong address would give.
     const error = await rejection(clientWith(() => Promise.resolve(answer())).get('/x'))
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
   })
 
+  // Scenario: any failure that is not "no such customer" means the source could not be read.
   it.each([400, 401, 403, 409, 422, 429, 500, 502, 503, 504])(
     'maps status %s to the source-unavailable code',
     async (status) => {
-      // Scenario: any failure that is not "no such customer" means the source could not be read.
       const error = await rejection(
         clientWith(() => Promise.resolve(jsonResponse(status, { message: BODY_SENTINEL }))).get(
           '/x'
@@ -161,8 +161,8 @@ describe('RevenueCatHttp', () => {
     }
   )
 
+  // Scenario: the stub rejects the way fetch does for each; the cause is dropped.
   it('maps a network error, a timeout and a redirect to the source-unavailable code', async () => {
-    // Scenario: the stub rejects the way fetch does for each; the cause is dropped.
     for (const failure of [
       new TypeError('fetch failed'),
       new DOMException('timed out', 'TimeoutError'),
@@ -174,16 +174,16 @@ describe('RevenueCatHttp', () => {
     }
   })
 
+  // Scenario: an HTML error page behind a gateway answers 200.
   it('maps a success whose body is not JSON to the source-unavailable code', async () => {
-    // Scenario: an HTML error page behind a gateway answers 200.
     const error = await rejection(
       clientWith(() => Promise.resolve(new Response('<html>'))).get('/x')
     )
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
   })
 
+  // Scenario: the body of an error answer is never parsed or shown, only cancelled.
   it('releases the body of a failed response without reading it', async () => {
-    // Scenario: the body of an error answer is never parsed or shown, only cancelled.
     const stream = new ReadableStream<Uint8Array>()
     const cancel = jest.spyOn(stream, 'cancel')
     const response = new Response(stream, { status: 500 })
@@ -193,8 +193,8 @@ describe('RevenueCatHttp', () => {
     expect(json).toHaveBeenCalledTimes(0)
   })
 
+  // Scenario: the cancellation of the body of a failed answer rejects; the status still decides.
   it('maps the status even when releasing the body fails', async () => {
-    // Scenario: the cancellation of the body of a failed answer rejects; the status still decides.
     const stream = new ReadableStream<Uint8Array>()
     jest.spyOn(stream, 'cancel').mockRejectedValue(new Error('cancel failed'))
     const error = await rejection(
@@ -203,17 +203,17 @@ describe('RevenueCatHttp', () => {
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
   })
 
+  // Scenario: a 500 with a null body has nothing to cancel.
   it('survives a response with no body to release', async () => {
-    // Scenario: a 500 with a null body has nothing to cancel.
     const error = await rejection(
       clientWith(() => Promise.resolve(new Response(null, { status: 500 }))).get('/x')
     )
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
   })
 
+  // Scenario: every failure kind, with sentinels in the path, the key and the response body;
+  // the message, the serialized form and the cause show none of them.
   it('puts no key, identifier, address or body into the error of a 404, a 500, a body that is not JSON or a network failure', async () => {
-    // Scenario: every failure kind, with sentinels in the path, the key and the response body;
-    // the message, the serialized form and the cause show none of them.
     const stubs: RevenueCatFetch[] = [
       () => Promise.resolve(jsonResponse(404, { message: BODY_SENTINEL })),
       () => Promise.resolve(jsonResponse(500, { message: BODY_SENTINEL })),
@@ -229,8 +229,8 @@ describe('RevenueCatHttp', () => {
     }
   })
 
+  // Scenario: a 503 is surfaced at once; the caller decides whether to ask again.
   it('makes one request for a call that answers 503, and does not retry it', async () => {
-    // Scenario: a 503 is surfaced at once; the caller decides whether to ask again.
     const stub = jest.fn<Promise<Response>, [string, RequestInit]>(() =>
       Promise.resolve(jsonResponse(503, {}))
     )
@@ -240,6 +240,7 @@ describe('RevenueCatHttp', () => {
 })
 
 describe('encodeSegment', () => {
+  // Scenario: App User IDs are free text; the encoded form has no separator in it.
   it.each([
     ['a plain identifier', 'user_1', 'user_1'],
     ['a slash', 'a/b', 'a%2Fb'],
@@ -247,17 +248,16 @@ describe('encodeSegment', () => {
     ['a dollar sign and a colon', '$RCAnonymousID:x', '%24RCAnonymousID%3Ax'],
     ['a space and a percent sign', 'a b%', 'a%20b%25']
   ])('encodes %s so it cannot add or end a segment', (_label, given, encoded) => {
-    // Scenario: App User IDs are free text; the encoded form has no separator in it.
     expect(encodeSegment(given)).toBe(encoded)
   })
 })
 
 describe('encodeSegment of an ill-formed identifier', () => {
+  // Scenario: an identifier with a lone surrogate has no UTF-8 form, so no request is built;
+  // the platform alone would fail with a bare URIError, which is why the typed refusal exists.
   it.each(['x\ud800', '\udfff', 'a\udc00b'])(
     'refuses %j with a typed invalid-input failure and no URIError',
     (given) => {
-      // Scenario: an identifier with a lone surrogate has no UTF-8 form, so no request is built;
-      // the platform alone would fail with a bare URIError, which is why the typed refusal exists.
       expect(() => encodeURIComponent(given)).toThrow(URIError)
       expect(() => encodeSegment(given)).toThrow(SubscriptionError)
       expect(() => encodeSegment(given)).toThrow(
@@ -266,22 +266,22 @@ describe('encodeSegment of an ill-formed identifier', () => {
     }
   )
 
+  // Scenario: a well-formed astral character is an ordinary identifier.
   it('encodes a valid pair as its UTF-8 percent form', () => {
-    // Scenario: a well-formed astral character is an ordinary identifier.
     expect(encodeSegment('😀')).toBe('%F0%9F%98%80')
   })
 })
 
 describe('encodeSegment of a dot segment', () => {
+  // Scenario: the premise of the refusal below, asserted: encoding cannot make `..` safe.
   it('is needed because the runtime resolves a dot segment even when it is percent-encoded', () => {
-    // Scenario: the premise of the refusal below, asserted: encoding cannot make `..` safe.
     expect(new URL('http://host/a/%2E%2E/b').pathname).toBe('/b')
     expect(new URL('http://host/a/%2e/b').pathname).toBe('/a/b')
   })
 
+  // Scenario: an identifier of dots would be read as a path step, even percent-encoded, so it
+  // is an account RevenueCat cannot have: unknown.
   it.each(['.', '..'])('refuses %j, which a URL would resolve instead of send', (given) => {
-    // Scenario: an identifier of dots would be read as a path step, even percent-encoded, so it
-    // is an account RevenueCat cannot have: unknown.
     expect(() => encodeSegment(given)).toThrow(
       expect.objectContaining({ code: SUBSCRIPTION_ERROR_CODES.ACCOUNT_UNKNOWN })
     )
@@ -352,8 +352,8 @@ describe('RevenueCatHttp when RevenueCat limits the rate', () => {
     jest.restoreAllMocks()
   })
 
+  // Scenario: one limited answer, then the resource.
   it('waits what Retry-After asks and reads again, saying nothing', async () => {
-    // Scenario: one limited answer, then the resource.
     const run = scripted([limited('2'), jsonResponse(200, { ok: true })])
     await expect(run.http.get('/x', { limit: '1' })).resolves.toStrictEqual({ ok: true })
     expect(run.waits).toStrictEqual([2000])
@@ -362,23 +362,23 @@ describe('RevenueCatHttp when RevenueCat limits the rate', () => {
     expect(run.warnings).toStrictEqual([])
   })
 
+  // Scenario: the wait is the distance between now and the date.
   it('reads an HTTP-date from the injected clock', async () => {
-    // Scenario: the wait is the distance between now and the date.
     const run = scripted([limited('Wed, 25 Nov 2026 12:00:03 GMT'), jsonResponse(200, {})])
     await run.http.get('/x')
     expect(run.waits).toStrictEqual([3000])
   })
 
+  // Scenario: a retried request does not share the signal of the one before it.
   it('gives each request its own time limit', async () => {
-    // Scenario: a retried request does not share the signal of the one before it.
     const run = scripted([limited('0'), jsonResponse(200, {})])
     await run.http.get('/x')
     expect(run.waits).toStrictEqual([0])
     expect(run.fetch.mock.calls[1]?.[1].signal).not.toBe(run.fetch.mock.calls[0]?.[1].signal)
   })
 
+  // Scenario: three requests, all limited; two doubling waits, one warning, one typed error.
   it('backs off without a header and gives up after the last request', async () => {
-    // Scenario: three requests, all limited; two doubling waits, one warning, one typed error.
     const run = scripted([limited(), limited(), limited()])
     const error = await givenUp(run.http.get('/x'))
     expect(error.code).toBe(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE)
@@ -394,25 +394,25 @@ describe('RevenueCatHttp when RevenueCat limits the rate', () => {
     ])
   })
 
+  // Scenario: a cap below the backoff shortens it and keeps the retries.
   it('cuts a backoff to the longest wait', async () => {
-    // Scenario: a cap below the backoff shortens it and keeps the retries.
     const run = scripted([limited(), limited(), jsonResponse(200, {})], { maxWaitMs: 300 })
     await run.http.get('/x')
     expect(run.waits).toStrictEqual([300, 300])
   })
 
+  // Scenario: the cap itself is still a wait that is taken.
   it('waits a Retry-After equal to the cap', async () => {
-    // Scenario: the cap itself is still a wait that is taken.
     const run = scripted([limited('10'), jsonResponse(200, {})])
     await run.http.get('/x')
     expect(run.waits).toStrictEqual([10_000])
   })
 
+  // Scenario: no wait and no second request.
   it.each([
     ['above the cap', '11', 11_000],
     ['too large to hold', '9'.repeat(400), Number.MAX_SAFE_INTEGER]
   ])('gives up at once on a Retry-After %s, carrying it', async (_name, header, asked) => {
-    // Scenario: no wait and no second request.
     const run = scripted([limited(header)])
     const error = await givenUp(run.http.get('/x'))
     expect(error.retryAfterMs).toBe(asked)
@@ -421,8 +421,8 @@ describe('RevenueCatHttp when RevenueCat limits the rate', () => {
     expect(run.warnings).toHaveLength(1)
   })
 
+  // Scenario: the option that turns retrying off.
   it('never retries when one request is allowed', async () => {
-    // Scenario: the option that turns retrying off.
     const run = scripted([limited('1')], { attempts: 1 })
     const error = await givenUp(run.http.get('/x'))
     expect(error.retryAfterMs).toBe(1000)
@@ -430,8 +430,8 @@ describe('RevenueCatHttp when RevenueCat limits the rate', () => {
     expect(run.fetch).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: a grant, revoke or cancel that is limited fails at once with the typed error.
   it('never sends a request that changes something twice', async () => {
-    // Scenario: a grant, revoke or cancel that is limited fails at once with the typed error.
     const run = scripted([limited('1'), jsonResponse(200, {})])
     const error = await givenUp(run.http.post('/x', { a: 1 }))
     expect(error.retryAfterMs).toBe(1000)
@@ -440,24 +440,24 @@ describe('RevenueCatHttp when RevenueCat limits the rate', () => {
     expect(run.warnings).toHaveLength(1)
   })
 
+  // Scenario: the limited answer has a body; none of it is read or written.
   it('keeps the response body out of the error and the warning', async () => {
-    // Scenario: the limited answer has a body; none of it is read or written.
     const run = scripted([limited()], { attempts: 1 })
     const error = await givenUp(run.http.get('/x'))
     expect(JSON.stringify([error, error.message, run.warnings])).not.toContain(BODY_SENTINEL)
     expect(error.cause).toBeUndefined()
   })
 
+  // Scenario: releasing the body fails; the status still decides.
   it('carries on when the limited body cannot be released', async () => {
-    // Scenario: releasing the body fails; the status still decides.
     const answer = limited('0')
     jest.spyOn(answer.body as ReadableStream, 'cancel').mockRejectedValue(new Error('gone'))
     const run = scripted([answer, jsonResponse(200, { ok: 1 })])
     await expect(run.http.get('/x')).resolves.toStrictEqual({ ok: 1 })
   })
 
+  // Scenario: the retried read fails for another reason; that failure is the answer.
   it('answers what the next request says after a wait', async () => {
-    // Scenario: the retried read fails for another reason; that failure is the answer.
     const run = scripted([limited('0'), new Response('', { status: 500 })])
     const error = await rejection(run.http.get('/x'))
     expect(error).not.toBeInstanceOf(SubscriptionRateLimitError)

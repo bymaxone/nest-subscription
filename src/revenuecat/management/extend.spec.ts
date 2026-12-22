@@ -13,6 +13,7 @@ import { KEY, ok, stubbed, subscriptionOf } from './management.builders.spec'
 const EXTEND_PATH = 'https://rc.test/v2/projects/proj_1/subscriptions/sub_1/actions/extend'
 
 describe('extendAt', () => {
+  // Scenario: the request body carries whole days, and the reason only where it was given.
   it.each([
     ['Google Play', 'play_store', 'play_store', 0, { extend_by_days: 7 }],
     [
@@ -26,7 +27,6 @@ describe('extendAt', () => {
   ] as const)(
     'makes exactly one version 2 write for %s, with the documented body',
     async (_label, origin, store, reads, body) => {
-      // Scenario: the request body carries whole days, and the reason only where it was given.
       const { context, calls, writes } = stubbed(() => ok({ store }))
       const reason = origin === 'app_store' ? ('other' as const) : undefined
       expect(
@@ -41,6 +41,7 @@ describe('extendAt', () => {
     }
   )
 
+  // Scenario: not documented as extendable; at most the store is read.
   it.each([
     ['Stripe tracked by RevenueCat', 'web', 'stripe', 1],
     ['a promotional grant', 'promotional', 'promotional', 0],
@@ -48,7 +49,6 @@ describe('extendAt', () => {
   ] as const)(
     'makes no write for %s and returns the management reference',
     async (_label, origin, store, reads) => {
-      // Scenario: not documented as extendable; at most the store is read.
       const { context, calls, writes } = stubbed(() => ok({ store }))
       expect(await extendAt(context, subscriptionOf({ origin }), { days: 3 })).toStrictEqual({
         outcome: 'customer_action_required',
@@ -59,11 +59,11 @@ describe('extendAt', () => {
     }
   )
 
+  // Scenario: Apple needs a reason and allows 90 days at most.
   it.each([
     ['no reason', { days: 7 }],
     ['91 days', { days: 91, reason: 'other' as const }]
   ])('refuses an App Store extension with %s before any request', async (_label, extension) => {
-    // Scenario: Apple needs a reason and allows 90 days at most.
     const { context, calls } = stubbed(() => ok({}))
     await expect(
       extendAt(context, subscriptionOf({ origin: 'app_store' }), extension)
@@ -71,22 +71,22 @@ describe('extendAt', () => {
     expect(calls).toHaveLength(0)
   })
 
+  // Scenario: the limit is inclusive.
   it('accepts exactly 90 days for the App Store', async () => {
-    // Scenario: the limit is inclusive.
     const { context, writes } = stubbed(() => ok({}))
     await extendAt(context, subscriptionOf({ origin: 'app_store' }), { days: 90, reason: 'other' })
     expect(writes()).toHaveLength(1)
   })
 
+  // Scenario: only Apple's cap is documented.
   it('does not limit the days of a Google Play extension to 90', async () => {
-    // Scenario: only Apple's cap is documented.
     const { context, writes } = stubbed(() => ok({}))
     await extendAt(context, subscriptionOf(), { days: 200 })
     expect(writes()[0]?.body).toBe('{"extend_by_days":200}')
   })
 
+  // Scenario: the operation is refused; the failure is the fixed one.
   it('turns a 4xx into a typed failure with no body, key or identifier', async () => {
-    // Scenario: the operation is refused; the failure is the fixed one.
     const { context } = stubbed(() => ({ status: 422, body: { message: 'sentinel-body-ext-2e' } }))
     const failure: unknown = await extendAt(context, subscriptionOf(), { days: 3 }).catch(
       (error: unknown) => error

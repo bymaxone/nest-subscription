@@ -46,8 +46,8 @@ function written(calls: { method: string; url: string }[]): string[] {
 }
 
 describe('refundAt', () => {
+  // Scenario: the transactions are listed newest first, one, and the newest is refunded.
   it('refunds a Google Play subscription through its latest transaction, in one write', async () => {
-    // Scenario: the transactions are listed newest first, one, and the newest is refunded.
     const { context, calls } = stubbed(source('play_store'))
     expect(await refundAt(context, ACCOUNT, sub('play_store'))).toStrictEqual({
       outcome: 'accepted'
@@ -60,8 +60,8 @@ describe('refundAt', () => {
     ])
   })
 
+  // Scenario: the store decides; web billing refunds the subscription itself.
   it('refunds a web billing subscription in one version 2 write', async () => {
-    // Scenario: the store decides; web billing refunds the subscription itself.
     const { context, calls } = stubbed(source('rc_billing'))
     await refundAt(context, ACCOUNT, sub('web'))
     expect(written(calls)).toStrictEqual([
@@ -69,8 +69,8 @@ describe('refundAt', () => {
     ])
   })
 
+  // Scenario: the purchase's own refund action.
   it('refunds a web billing purchase in one version 2 write', async () => {
-    // Scenario: the purchase's own refund action.
     const { context, calls } = stubbed(source('rc_billing'))
     await refundAt(context, ACCOUNT, pur('web'))
     expect(written(calls)).toStrictEqual([
@@ -78,9 +78,9 @@ describe('refundAt', () => {
     ])
   })
 
+  // Scenario: the one-time purchase exists only in version 1; its path names the App User ID
+  // and the identifier the store gave the purchase.
   it('refunds a Google Play purchase in one version 1 write, with the store identifier', async () => {
-    // Scenario: the one-time purchase exists only in version 1; its path names the App User ID
-    // and the identifier the store gave the purchase.
     const { context, calls } = stubbed(source('play_store'))
     await refundAt(context, ACCOUNT, pur('play_store'))
     expect(written(calls)).toStrictEqual([
@@ -88,6 +88,7 @@ describe('refundAt', () => {
     ])
   })
 
+  // Scenario: not possible from a server; at most the store is read.
   it.each([
     ['an App Store subscription', sub('app_store'), 'app_store', 0],
     ['an App Store purchase', pur('app_store'), 'app_store', 0],
@@ -97,7 +98,6 @@ describe('refundAt', () => {
   ] as const)(
     'makes no write for %s and returns the management reference',
     async (_label, target, store, reads) => {
-      // Scenario: not possible from a server; at most the store is read.
       const { context, calls } = stubbed(source(store))
       expect(await refundAt(context, ACCOUNT, target)).toStrictEqual({
         outcome: 'customer_action_required',
@@ -108,6 +108,7 @@ describe('refundAt', () => {
     }
   )
 
+  // Scenario: what the next request needs is not in the response.
   it.each([
     [
       'a Google Play purchase with no store identifier',
@@ -142,7 +143,6 @@ describe('refundAt', () => {
       (call: { method: string }) => ok(call.method === 'GET' ? { items: [7] } : {})
     ]
   ])('fails as unavailable, without a write, for %s', async (_label, target, respond) => {
-    // Scenario: what the next request needs is not in the response.
     const { context, calls } = stubbed(respond)
     await expect(refundAt(context, ACCOUNT, target)).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
@@ -150,6 +150,7 @@ describe('refundAt', () => {
     expect(written(calls)).toHaveLength(0)
   })
 
+  // Scenario: the refund is refused; the failure is the fixed one.
   it.each([
     ['a version 1 refund', pur('play_store')],
     ['a version 2 subscription refund', sub('web')],
@@ -157,7 +158,6 @@ describe('refundAt', () => {
   ])(
     'turns a 4xx of %s into a typed failure with no body, key or identifier',
     async (_label, target) => {
-      // Scenario: the refund is refused; the failure is the fixed one.
       const reading = source(target.kind === 'purchase' ? 'play_store' : 'rc_billing')
       const { context } = stubbed((call) =>
         call.method === 'GET'
@@ -180,8 +180,8 @@ describe('refundAt', () => {
 })
 
 describe('refundAt without a version 1 key', () => {
+  // Scenario: the one-time purchase refund exists only in version 1.
   it('makes no request for a Google Play purchase and returns no management reference', async () => {
-    // Scenario: the one-time purchase refund exists only in version 1.
     const { context, calls } = stubbed(source('play_store'), false)
     expect(await refundAt(context, ACCOUNT, pur('play_store'))).toStrictEqual({
       outcome: 'customer_action_required',
@@ -190,8 +190,8 @@ describe('refundAt without a version 1 key', () => {
     expect(calls).toHaveLength(0)
   })
 
+  // Scenario: the subscription refund goes by its transaction, in version 2.
   it('still refunds a Google Play subscription through version 2', async () => {
-    // Scenario: the subscription refund goes by its transaction, in version 2.
     const { context, calls } = stubbed(source('play_store'), false)
     await refundAt(context, ACCOUNT, sub('play_store'))
     expect(written(calls)).toHaveLength(1)
