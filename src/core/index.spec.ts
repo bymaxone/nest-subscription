@@ -61,6 +61,7 @@ describe('core entry point', () => {
     // test would appear here and fail the case.
     expect(Object.keys(entry).sort()).toEqual([
       'ACCOUNT_STATUSES',
+      'BYMAX_SUBSCRIPTION_CAPABILITIES',
       'EntitlementGuard',
       'MAX_PURCHASE_KEY_LENGTH',
       'MAX_PURCHASE_OCCURRENCES',

@@ -21,6 +21,7 @@ const ROOT_NAMES = [
   'PURCHASE_DELIVERY_KINDS',
   'PURCHASE_REVERSAL_KINDS',
   'SUBSCRIPTION_PURCHASE_STORE',
+  'BYMAX_SUBSCRIPTION_CAPABILITIES',
   'maxPurchaseIdLength',
   'planPurchaseEvents',
   'purchaseIdempotencyKey',
@@ -131,7 +132,7 @@ describe('entry points', () => {
     // Scenario: the root and the internal bundle re-export the error class that the shared subpath
     // defines, so all three name one class.
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
-    expect(Object.values(core)).toHaveLength(36)
+    expect(Object.values(core)).toHaveLength(37)
     expect(Object.keys(internal).sort()).toEqual([...INTERNAL_NAMES].sort())
     expect(Object.values(internal)).toHaveLength(43)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)

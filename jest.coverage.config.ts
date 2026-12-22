@@ -1,5 +1,7 @@
 import type { Config } from 'jest'
 
+import manifest from './package.json' with { type: 'json' }
+
 /**
  * Aggregated Jest configuration for unit + E2E coverage.
  *
@@ -15,6 +17,8 @@ import type { Config } from 'jest'
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
+  // The build writes the version of the package in; the specs read the same one from the manifest.
+  globals: { __PACKAGE_VERSION__: manifest.version },
   rootDir: '.',
   testMatch: ['<rootDir>/src/**/*.spec.ts', '<rootDir>/test/e2e/**/*.e2e-spec.ts'],
   // This config scans the whole project (rootDir '.'), so exclude build output

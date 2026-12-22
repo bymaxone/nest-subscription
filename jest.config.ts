@@ -1,5 +1,7 @@
 import type { Config } from 'jest'
 
+import manifest from './package.json' with { type: 'json' }
+
 /**
  * The specs of the repository's own tooling. They run no code of `src/`, so no mutant is theirs to
  * judge: they stay out of the unit suite, which the mutation run is held to, and run through
@@ -15,6 +17,8 @@ const REPOSITORY_SPECS = [
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',
+  // The build writes the version of the package in; the specs read the same one from the manifest.
+  globals: { __PACKAGE_VERSION__: manifest.version },
   rootDir: 'src',
   testMatch: ['**/*.spec.ts', '**/*.test.ts'],
   testPathIgnorePatterns: ['/node_modules/', ...REPOSITORY_SPECS],
