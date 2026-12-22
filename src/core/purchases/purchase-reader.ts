@@ -19,11 +19,11 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import { parseInstant, type OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
+import { withNamedTenant } from '../account-tenant'
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { PurchaseReadOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
-import { withNamedTenant } from './purchase-account'
 
 /** How a stage ended: an outcome of the read, or `skipped` when there was nothing to read with. */
 export type PurchaseStage = PurchaseReadOutcome | 'skipped'

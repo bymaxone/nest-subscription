@@ -447,6 +447,25 @@ describe('read and refresh: the service in a running application', () => {
     expect(withTenant.tenantId).toBe('acme')
     await app.close()
   })
+
+  // Scenario: a single-tenant application; an empty tenant reads the row of the account with no
+  // tenant, and an array, as a repeated query parameter makes, is refused before any read.
+  it('reads a blank tenant as none and refuses a tenant that is not a string', async () => {
+    const { app, source } = await boot()
+    const service = app.get(SubscriptionService)
+    await service.refresh(ACCOUNT)
+    const blank = await service.getSnapshot({ ...ACCOUNT, tenantId: '' })
+    expect(blank.tenantId).toBeUndefined()
+    expect(source.totalReads).toBe(1)
+    const holder: object = { account: { ...ACCOUNT, tenantId: ['acme'] } }
+    const error = await service
+      .getSnapshot(Reflect.get(holder, 'account'))
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(SubscriptionError)
+    expect(error).toHaveProperty('code', SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+    expect(source.totalReads).toBe(1)
+    await app.close()
+  })
 })
 
 /** Lets every promise that can settle without outside help settle, then one turn of the loop. */
