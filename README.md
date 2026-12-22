@@ -715,6 +715,8 @@ The reads that reach the store also take a `signal`.
 | `timeoutMs`                            | 10 000  | 60 000    | How long one read of the store may take      |
 | `reconcileDeadlineMs`                  | none    | 3 600 000 | How long `runReconciliation` waits for a run |
 
+A `defaultPageSize` you do not set follows a `maxPageSize` below its own default, so `maxPageSize: 10` boots with a default page of 10; one you set above `maxPageSize` is refused.
+
 A value out of range is refused, never lowered: an option stops the boot with `SUBSCRIPTION_CONFIG_INVALID`, and a parameter is refused with `SUBSCRIPTION_INVALID_INPUT`. An account or tenant identifier is at most 256 characters. A store that fails or takes too long is `SUBSCRIPTION_STORE_UNAVAILABLE`.
 
 `forRoot` and `forRootAsync` also take `audit`, the sink of the actions below. It has no default.
