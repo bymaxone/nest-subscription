@@ -82,9 +82,9 @@ async function boot(extra: Partial<SubscriptionModuleOptions> = {}): Promise<{
 }
 
 describe('read and refresh: the refresher in a running application', () => {
+  // Scenario: a state is set on the source, refreshed through the module's refresher and read
+  // from the store the module was given.
   it('stores what the source reports and reads it back from the store', async () => {
-    // Scenario: a state is set on the source, refreshed through the module's refresher and read
-    // from the store the module was given.
     const { app, source, store, clock } = await boot()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     clock.advance(60_000)
@@ -97,8 +97,8 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a hundred refreshes start while the read is held by the fake source.
   it('makes one source call for a hundred concurrent refreshes of one account', async () => {
-    // Scenario: a hundred refreshes start while the read is held by the fake source.
     const { app, source } = await boot()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     const release = source.delayNextRead()
@@ -112,8 +112,8 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a stored snapshot, then a failing read.
   it('reports a source failure as the source-unavailable code and keeps the stored snapshot', async () => {
-    // Scenario: a stored snapshot, then a failing read.
     const { app, source, store } = await boot()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
     const refresher = app.get(SnapshotRefresher)
@@ -127,8 +127,8 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a newer state is stored, the clock moves on, and the source reports an older one.
   it('keeps the newer snapshot when the source later reports an older state', async () => {
-    // Scenario: a newer state is stored, the clock moves on, and the source reports an older one.
     const { app, source, store, clock } = await boot()
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, '2026-01-01T00:00:20.000Z'))
     const refresher = app.get(SnapshotRefresher)
@@ -142,9 +142,9 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: two refreshers share one store, as two processes would. The read that started
+  // first is held and returns an older state after the second has stored a newer one.
   it('keeps the newer snapshot when two refreshers finish in the opposite order to their start', async () => {
-    // Scenario: two refreshers share one store, as two processes would. The read that started
-    // first is held and returns an older state after the second has stored a newer one.
     const { app, source, store, clock } = await boot()
     const slow = app.get(SnapshotRefresher)
     const fast = new SnapshotRefresher(
@@ -169,9 +169,9 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: the slow refresher reads the store (nothing there), is held before its write, the
+  // fast one stores a newer state, and the store then refuses the slow write.
   it('keeps the newer snapshot when the store refuses the write of a refresh that read before it', async () => {
-    // Scenario: the slow refresher reads the store (nothing there), is held before its write, the
-    // fast one stores a newer state, and the store then refuses the slow write.
     const { app, source, store, clock } = await boot()
     let open!: () => void
     const gate = new Promise<void>((resolve) => {
@@ -202,8 +202,8 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a snapshot with no source instant is stored, then a later one replaces it.
   it('orders by the fetch instant when the source reports no update instant', async () => {
-    // Scenario: a snapshot with no source instant is stored, then a later one replaces it.
     const { app, source, clock } = await boot()
     const refresher = app.get(SnapshotRefresher)
     source.setAccount(ACCOUNT, { ...snapshotOf(ACCOUNT, T10), sourceUpdatedAt: null })
@@ -213,8 +213,8 @@ describe('read and refresh: the refresher in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a store that breaks its contract by refusing a first write; no error is raised.
   it('answers with what it fetched when a store refuses the write and holds nothing to read back', async () => {
-    // Scenario: a store that breaks its contract by refusing a first write; no error is raised.
     const { app, source, store, clock } = await boot()
     const refusing = delegating(store, {
       getSnapshot: () => Promise.resolve(null),
@@ -236,9 +236,9 @@ describe('read and refresh: the refresher in a running application', () => {
 })
 
 describe('read and refresh: the service in a running application', () => {
+  // Scenario: a state is set on the source and refreshed on demand; every later read answers from
+  // the store, so the source's read count stays at the one refresh.
   it('reads an entitlement from the store and calls the source only for the refresh', async () => {
-    // Scenario: a state is set on the source and refreshed on demand; every later read answers from
-    // the store, so the source's read count stays at the one refresh.
     const { app, source } = await boot()
     const service = app.get(SubscriptionService)
     source.setAccount(ACCOUNT, {
@@ -262,8 +262,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: an active entitlement that ends a minute after the first read.
   it('ends access at the until instant of the entitlement on the injected clock', async () => {
-    // Scenario: an active entitlement that ends a minute after the first read.
     const { app, source, clock } = await boot()
     const service = app.get(SubscriptionService)
     source.setAccount(ACCOUNT, {
@@ -285,8 +285,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a good snapshot is stored; the source then returns another account's.
   it('refuses a source snapshot that names another account and keeps what is stored', async () => {
-    // Scenario: a good snapshot is stored; the source then returns another account's.
     const { app, source, store } = await boot()
     const service = app.get(SubscriptionService)
     source.setAccount(ACCOUNT, snapshotOf(ACCOUNT, T10))
@@ -302,8 +302,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: the same subscription with readable instants is stored, then with a garbled one.
   it('accepts a snapshot with a subscription and refuses one whose subscription instant is unreadable', async () => {
-    // Scenario: the same subscription with readable instants is stored, then with a garbled one.
     const { app, source } = await boot()
     const service = app.get(SubscriptionService)
     const subscription = {
@@ -339,8 +339,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: the source returns an object whose entitlements getter throws.
   it('refuses a source snapshot that throws when it is read as a source failure', async () => {
-    // Scenario: the source returns an object whose entitlements getter throws.
     const { app, source } = await boot()
     source.setAccount(
       ACCOUNT,
@@ -357,8 +357,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: the source returns a snapshot whose source field is not a string.
   it('refuses a source snapshot with no source name as a source failure', async () => {
-    // Scenario: the source returns a snapshot whose source field is not a string.
     const { app, source } = await boot()
     source.setAccount(ACCOUNT, Object.assign({}, snapshotOf(ACCOUNT, T10), { source: 3 }))
     await expect(app.get(SubscriptionService).refresh(ACCOUNT)).rejects.toMatchObject({
@@ -367,8 +367,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a host store whose snapshot holds a fetch instant that is not an instant.
   it('answers an empty snapshot, not an error, when the store returns a snapshot with an unreadable instant', async () => {
-    // Scenario: a host store whose snapshot holds a fetch instant that is not an instant.
     const source = new FakeSubscriptionSource()
     const memory = new InMemorySubscriptionStore({ logger: () => undefined })
     const store = delegating(memory, {
@@ -387,8 +387,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: a host store holds an active entitlement with an unreadable until.
   it('answers false for an entitlement whose until cannot be read, without rejecting', async () => {
-    // Scenario: a host store holds an active entitlement with an unreadable until.
     const { app, store } = await boot()
     await store.putSnapshot(
       encodeAccountKey(ACCOUNT),
@@ -411,8 +411,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: nothing is stored for the account; the source is held and still no read waits.
   it('answers an unknown account as an empty snapshot and false without a source call', async () => {
-    // Scenario: nothing is stored for the account; the source is held and still no read waits.
     const { app, source } = await boot()
     const service = app.get(SubscriptionService)
     source.delayNextRead()
@@ -422,8 +422,8 @@ describe('read and refresh: the service in a running application', () => {
     await app.close()
   })
 
+  // Scenario: forRoot with multiTenant; the caller passes no tenant.
   it('refuses a missing tenant when the application is configured as multi-tenant', async () => {
-    // Scenario: forRoot with multiTenant; the caller passes no tenant.
     const source = new FakeSubscriptionSource()
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const app = await Test.createTestingModule({
@@ -491,8 +491,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     return built
   }
 
+  // Scenario: the refresh is held; the read returns the old snapshot, then the refresh lands.
   it('answers a stale read from the store at once and lets the background refresh land', async () => {
-    // Scenario: the refresh is held; the read returns the old snapshot, then the refresh lands.
     const { app, source } = await stale()
     const service = app.get(SubscriptionService)
     const release = source.delayNextRead()
@@ -505,8 +505,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     await app.close()
   })
 
+  // Scenario: the source fails during the background refresh of a stale snapshot.
   it('logs a failed background refresh by code and tells the observer, leaving the read answered', async () => {
-    // Scenario: the source fails during the background refresh of a stale snapshot.
     const onBackgroundRefreshFailure = jest.fn()
     const { app, source } = await stale({ observer: { onBackgroundRefreshFailure } })
     source.failNextRead(new Error('down'))
@@ -522,8 +522,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     await app.close()
   })
 
+  // Scenario: one application with an observer that handles nothing, one with no observer.
   it('logs a failed background refresh when the observer has no hook and when there is none', async () => {
-    // Scenario: one application with an observer that handles nothing, one with no observer.
     for (const extra of [{ observer: {} }, {}]) {
       const { app, source } = await stale(extra)
       source.failNextRead(new Error('down'))
@@ -534,8 +534,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     expect(warn).toHaveBeenCalledTimes(2)
   })
 
+  // Scenario: the store serves the stale read, then fails on the refresh's own read of it.
   it('reports a store failure during the refresh with no code', async () => {
-    // Scenario: the store serves the stale read, then fails on the refresh's own read of it.
     const failure = new Error('store down')
     const onBackgroundRefreshFailure = jest.fn()
     const memory = new InMemorySubscriptionStore({ logger: () => undefined })
@@ -568,8 +568,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     await app.close()
   })
 
+  // Scenario: an asynchronous hook rejects while the failure is reported.
   it('keeps answering when the observer hook returns a rejected promise', async () => {
-    // Scenario: an asynchronous hook rejects while the failure is reported.
     const { app, source } = await stale({
       observer: { onBackgroundRefreshFailure: () => Promise.reject(new Error('observer broke')) }
     })
@@ -579,8 +579,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
     await app.close()
   })
 
+  // Scenario: the hook throws while the failure is reported; the read was already answered.
   it('keeps answering when the observer throws', async () => {
-    // Scenario: the hook throws while the failure is reported; the read was already answered.
     const { app, source } = await stale({
       observer: {
         onBackgroundRefreshFailure: () => {
@@ -596,8 +596,8 @@ describe('read and refresh: a stale snapshot in a running application', () => {
 })
 
 describe('read and refresh: a conditional write that lost', () => {
+  // Scenario: the first conditional write is told the stored state is no longer the compared one.
   it('reads the stored state again and writes over what it then finds', async () => {
-    // Scenario: the first conditional write is told the stored state is no longer the compared one.
     const memory = new InMemorySubscriptionStore({ logger: () => undefined })
     let attempts = 0
     const store = delegating(memory, {

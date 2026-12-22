@@ -83,6 +83,8 @@ beforeAll(() => {
 })
 
 describe('SubscriptionService with a cache that holds an unreadable snapshot', () => {
+  // Scenario: the host cache returns the right account, without access, with one instant
+  // that cannot be read; the store holds access, so only the store's answer is true.
   it.each([
     ['fetch instant', () => ({ ...snapshotOf(false), fetchedAt: 'invalid' })],
     ['source instant', () => ({ ...snapshotOf(false), sourceUpdatedAt: 'later' })],
@@ -90,8 +92,6 @@ describe('SubscriptionService with a cache that holds an unreadable snapshot', (
   ])(
     'answers the store snapshot, and does not reject, for an unreadable %s',
     async (_name, cached) => {
-      // Scenario: the host cache returns the right account, without access, with one instant
-      // that cannot be read; the store holds access, so only the store's answer is true.
       const entries = new Map<string, string>()
       const { service, source } = await build(mapCache(entries))
       source.setAccount(ACCOUNT, snapshotOf(true))
@@ -104,8 +104,8 @@ describe('SubscriptionService with a cache that holds an unreadable snapshot', (
 })
 
 describe('SubscriptionService with a snapshot whose access flag is not a boolean', () => {
+  // Scenario: a host store returns active: 'false'; the text must not grant access.
   it('answers false for an entitlement whose stored active flag is the text false', async () => {
-    // Scenario: a host store returns active: 'false'; the text must not grant access.
     const { service, store } = await build()
     jest
       .spyOn(store, 'getSnapshot')
@@ -113,8 +113,8 @@ describe('SubscriptionService with a snapshot whose access flag is not a boolean
     await expect(service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(false)
   })
 
+  // Scenario: the cache holds active: 'false' and the store holds the real, inactive entitlement.
   it('answers the store, not a cached entitlement whose active flag is the text false', async () => {
-    // Scenario: the cache holds active: 'false' and the store holds the real, inactive entitlement.
     const entries = new Map<string, string>()
     const { service, source, store } = await build(mapCache(entries))
     source.setAccount(ACCOUNT, snapshotOf(false))
@@ -128,8 +128,8 @@ describe('SubscriptionService with a snapshot whose access flag is not a boolean
 })
 
 describe('SubscriptionService with a stored snapshot that cannot be read', () => {
+  // Scenario: a host store returns a snapshot whose fetch instant is garbled.
   it('answers an empty snapshot and false, and does not reject, for an unreadable instant', async () => {
-    // Scenario: a host store returns a snapshot whose fetch instant is garbled.
     const { service, store } = await build()
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({
       snapshot: { ...snapshotOf(true), fetchedAt: 'invalid' },
@@ -142,8 +142,8 @@ describe('SubscriptionService with a stored snapshot that cannot be read', () =>
     })
   })
 
+  // Scenario: a host store returns another account's snapshot for this key.
   it('answers an empty snapshot when the store holds the snapshot of another account under the key', async () => {
-    // Scenario: a host store returns another account's snapshot for this key.
     const { service, store } = await build()
     jest.spyOn(store, 'getSnapshot').mockResolvedValue({
       snapshot: { ...snapshotOf(true), accountId: 'other' },
@@ -152,8 +152,8 @@ describe('SubscriptionService with a stored snapshot that cannot be read', () =>
     await expect(service.hasEntitlement(ACCOUNT, 'pro')).resolves.toBe(false)
   })
 
+  // Scenario: the store returns a proxy whose get trap throws.
   it('answers an empty snapshot and false, not an error, when reading the snapshot throws', async () => {
-    // Scenario: the store returns a proxy whose get trap throws.
     const { service, store } = await build()
     const hostile = new Proxy(snapshotOf(true), {
       get: () => {

@@ -64,8 +64,8 @@ function setup(deliveryLog?: WebhookDeliveryLog): SubscriptionService {
 }
 
 describe('SubscriptionService purge of deliveries as the admin actions call it', () => {
+  // Scenario: two recorded deliveries, one before the cutoff and one after it.
   it('deletes what the log holds from before the instant and keeps the rest', async () => {
-    // Scenario: two recorded deliveries, one before the cutoff and one after it.
     const deliveryLog = createBoundedDeliveryLog()
     const service = setup(deliveryLog)
     const at = (receivedAt: string, eventId: string): WebhookDelivery => ({
@@ -90,8 +90,8 @@ describe('SubscriptionService purge of deliveries as the admin actions call it',
     expect(page.deliveries.map((one) => one.eventId)).toEqual(['new'])
   })
 
+  // Scenario: a service built with no delivery log.
   it('refuses with OPERATION_NOT_POSSIBLE when no log is set', async () => {
-    // Scenario: a service built with no delivery log.
     const service = setup()
     await expect(service[PURGE_DELIVERIES]('2026-02-01T00:00:00.000Z')).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.OPERATION_NOT_POSSIBLE
