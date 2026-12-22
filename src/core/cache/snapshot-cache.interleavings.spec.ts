@@ -147,9 +147,9 @@ describe('SnapshotCache interleavings', () => {
     const OLD = (): SubscriptionSnapshot => snapshotOf(ACCOUNT, 'old')
     const NEW = (): SubscriptionSnapshot => snapshotOf(ACCOUNT, 'new')
 
+    // Scenario: the read misses and loads the old value; its set is held by the host cache; the
+    // account is invalidated and the invalidation completes; the held set then lands.
     it('does not leave a fill in the cache that was still being written when its account was invalidated', async () => {
-      // Scenario: the read misses and loads the old value; its set is held by the host cache; the
-      // account is invalidated and the invalidation completes; the held set then lands.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -169,11 +169,11 @@ describe('SnapshotCache interleavings', () => {
       expect(next?.sourceCustomer?.id).toBe('new')
     })
 
+    // Scenario: the fill's set is held; the account is invalidated; the host applies the write
+    // before the set resolves, and its cleanup delete is held too. Every read in that interval
+    // goes to the store and returns the new snapshot, with no lookup and no new fill; afterwards
+    // the cache is used again.
     it('reaches the store, not the cache, while an overtaken fill is written and cleaned up', async () => {
-      // Scenario: the fill's set is held; the account is invalidated; the host applies the write
-      // before the set resolves, and its cleanup delete is held too. Every read in that interval
-      // goes to the store and returns the new snapshot, with no lookup and no new fill; afterwards
-      // the cache is used again.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -206,9 +206,9 @@ describe('SnapshotCache interleavings', () => {
       expect(load).toHaveBeenCalledTimes(3)
     })
 
+    // Scenario: a fill is held with no invalidation; a second read looks in the cache. Then a
+    // read still loading is invalidated; a read after it also looks in the cache.
     it('still looks in the cache while a fill is in flight that no invalidation overtook, and while an overtaken read has not started filling', async () => {
-      // Scenario: a fill is held with no invalidation; a second read looks in the cache. Then a
-      // read still loading is invalidated; a read after it also looks in the cache.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -236,9 +236,9 @@ describe('SnapshotCache interleavings', () => {
       await loading
     })
 
+    // Scenario: a fill of one account is overtaken; a read of another account is served from its
+    // own entry.
     it('answers a read that is not behind an overtaken fill from the cache as usual', async () => {
-      // Scenario: a fill of one account is overtaken; a read of another account is served from its
-      // own entry.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -275,8 +275,8 @@ describe('SnapshotCache interleavings', () => {
         return (await cache.read(ACCOUNT, () => Promise.resolve(NEW())))?.sourceCustomer?.id
       }
 
+      // Scenario: an entry is cached; the invalidation's delete rejects, so the old entry stays.
       it('reads the store, with no lookup and no fill, until the entry lifetime has passed on the clock', async () => {
-        // Scenario: an entry is cached; the invalidation's delete rejects, so the old entry stays.
         const { host, cache, clock } = setup()
         await cache.read(ACCOUNT, () => Promise.resolve(OLD()))
         await flush()
@@ -294,9 +294,9 @@ describe('SnapshotCache interleavings', () => {
         expect(host.gets()).toBe(lookups + 1)
       })
 
+      // Scenario: the fill's set is held; the invalidation succeeds; the write lands; the cleanup
+      // delete rejects, so the old entry stays.
       it('does the same when the cleanup delete of an overtaken fill is the one that fails', async () => {
-        // Scenario: the fill's set is held; the invalidation succeeds; the write lands; the cleanup
-        // delete rejects, so the old entry stays.
         const { host, cache, clock } = setup()
         const set = host.holdNextSet()
         const reading = cache.read(ACCOUNT, () => Promise.resolve(OLD()))
@@ -317,8 +317,8 @@ describe('SnapshotCache interleavings', () => {
         expect(host.gets()).toBe(lookups + 1)
       })
 
+      // Scenario: the first invalidation's delete rejects; the second succeeds.
       it('uses the cache again at once when a later delete of the account succeeds', async () => {
-        // Scenario: the first invalidation's delete rejects; the second succeeds.
         const { host, cache } = setup()
         await cache.read(ACCOUNT, () => Promise.resolve(OLD()))
         await flush()
@@ -331,8 +331,8 @@ describe('SnapshotCache interleavings', () => {
         expect(host.gets()).toBe(lookups + 1)
       })
 
+      // Scenario: a failed delete of one account does not stop reads of another from looking up.
       it('keeps another account on the cache', async () => {
-        // Scenario: a failed delete of one account does not stop reads of another from looking up.
         const { host, cache } = setup()
         host.failDeletes()
         await cache.invalidate(ACCOUNT)
@@ -341,9 +341,9 @@ describe('SnapshotCache interleavings', () => {
         expect(host.gets()).toBe(lookups + 1)
       })
 
+      // Scenario: three accounts fail a delete, the lifetime passes, the cache recovers and
+      // another account is invalidated; the expired marks are gone.
       it('prunes the marks whose lifetime has passed on a delete that succeeds', async () => {
-        // Scenario: three accounts fail a delete, the lifetime passes, the cache recovers and
-        // another account is invalidated; the expired marks are gone.
         const { host, cache, clock } = setup()
         host.failDeletes()
         for (const id of ['a', 'b', 'c']) await cache.invalidate({ accountId: id })
@@ -353,8 +353,8 @@ describe('SnapshotCache interleavings', () => {
         expect(cache.blockedAccounts).toBe(0)
       })
 
+      // Scenario: one tick before the lifetime ends, a delete of another account succeeds.
       it('keeps a mark whose lifetime has not passed when another account is deleted', async () => {
-        // Scenario: one tick before the lifetime ends, a delete of another account succeeds.
         const { host, cache, clock } = setup()
         host.failDeletes()
         await cache.invalidate({ accountId: 'a' })
@@ -364,9 +364,9 @@ describe('SnapshotCache interleavings', () => {
         expect(cache.blockedAccounts).toBe(1)
       })
 
+      // Scenario: three accounts fail a delete; after the lifetime a read of one drops its mark and
+      // a new delete drops the rest.
       it('drops a mark whose lifetime has passed when it is next looked at, and prunes old marks on the next delete', async () => {
-        // Scenario: three accounts fail a delete; after the lifetime a read of one drops its mark and
-        // a new delete drops the rest.
         const { host, cache, clock } = setup()
         host.failDeletes()
         for (const id of ['a', 'b', 'c']) await cache.invalidate({ accountId: id })
@@ -379,9 +379,9 @@ describe('SnapshotCache interleavings', () => {
       })
     })
 
+    // Scenario: the host cache's set is held and never released; the read and an invalidation
+    // both resolve.
     it('answers the read at once and does not wait for a set that never settles', async () => {
-      // Scenario: the host cache's set is held and never released; the read and an invalidation
-      // both resolve.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -395,8 +395,8 @@ describe('SnapshotCache interleavings', () => {
       await expect(cache.invalidate(ACCOUNT)).resolves.toBeUndefined()
     })
 
+    // Scenario: the held set fails after the account was invalidated.
     it('leaves nothing and fails nothing when the set that was in flight at an invalidation rejects', async () => {
-      // Scenario: the held set fails after the account was invalidated.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -415,9 +415,9 @@ describe('SnapshotCache interleavings', () => {
       expect(cache.pendingLoads).toBe(0)
     })
 
+    // Scenario: every delete rejects; the held set lands after the invalidation; the fill's own
+    // delete is tried (two deletes in all) and no call fails.
     it('tries to remove a late write even when the invalidation itself could not delete, and fails nothing', async () => {
-      // Scenario: every delete rejects; the held set lands after the invalidation; the fill's own
-      // delete is tried (two deletes in all) and no call fails.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -436,9 +436,9 @@ describe('SnapshotCache interleavings', () => {
       expect(host.deletes()).toBe(2)
     })
 
+    // Scenario: fill A (old) is held; the account is invalidated; read B fills the new value;
+    // A lands last. The next read answers the new value.
     it('does not serve the old value when an older fill lands after a newer fill did', async () => {
-      // Scenario: fill A (old) is held; the account is invalidated; read B fills the new value;
-      // A lands last. The next read answers the new value.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -458,8 +458,8 @@ describe('SnapshotCache interleavings', () => {
       expect(after?.sourceCustomer?.id).toBe('new')
     })
 
+    // Scenario: two fills of one account are held; one invalidation; both land.
     it('cleans up after every fill that was in flight at an invalidation', async () => {
-      // Scenario: two fills of one account are held; one invalidation; both land.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -481,8 +481,8 @@ describe('SnapshotCache interleavings', () => {
       expect(cache.pendingLoads).toBe(0)
     })
 
+    // Scenario: the lookup is held and returns the old entry after the invalidation.
     it('answers the store, not the old entry, to a read whose cache lookup began before an invalidation, and fills nothing', async () => {
-      // Scenario: the lookup is held and returns the old entry after the invalidation.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -502,8 +502,8 @@ describe('SnapshotCache interleavings', () => {
       expect(next?.sourceCustomer?.id).toBe('new')
     })
 
+    // Scenario: a held fill of one account lands after another account was invalidated.
     it('keeps the fill of an account it was not asked to invalidate', async () => {
-      // Scenario: a held fill of one account lands after another account was invalidated.
       const host = controlled()
       const cache = new SnapshotCache(
         host,
@@ -521,8 +521,8 @@ describe('SnapshotCache interleavings', () => {
       expect(host.entries.has(KEY)).toBe(true)
     })
 
+    // Scenario: the read has answered; its set is held; then it lands.
     it('keeps the account tracked while a fill is still being written, and forgets it when it settles', async () => {
-      // Scenario: the read has answered; its set is held; then it lands.
       const host = controlled()
       const cache = new SnapshotCache(
         host,

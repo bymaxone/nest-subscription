@@ -65,8 +65,8 @@ function runs(capture: Capture): unknown[] {
 }
 
 describe('Reconciler reporting a run', () => {
+  // Scenario: three stale accounts, one of which the source cannot read; each read takes 10 ms.
   it('reports a completed run with its counts and duration', async () => {
-    // Scenario: three stale accounts, one of which the source cannot read; each read takes 10 ms.
     const { source, clock, capture, reconciler } = await setup(3)
     const read = source.readAccount.bind(source)
     jest.spyOn(source, 'readAccount').mockImplementation((reference) => {
@@ -79,9 +79,9 @@ describe('Reconciler reporting a run', () => {
     ])
   })
 
+  // Scenario: more stale accounts than the batch takes; the run ends with a cursor and is
+  // reported once.
   it('reports one completed run that stops at its batch bound', async () => {
-    // Scenario: more stale accounts than the batch takes; the run ends with a cursor and is
-    // reported once.
     const { capture, reconciler } = await setup(3)
     await reconciler.run({ olderThanMs: 0, batchSize: 2 })
     expect(runs(capture)).toStrictEqual([
@@ -89,8 +89,8 @@ describe('Reconciler reporting a run', () => {
     ])
   })
 
+  // Scenario: the store cannot list the stale accounts, which rejects the run.
   it('reports a failed run and raises the same error', async () => {
-    // Scenario: the store cannot list the stale accounts, which rejects the run.
     const broken = new Error('listing refused')
     const { capture, reconciler } = await setup(0, {
       listStaleKeys: () => Promise.reject(broken)
@@ -101,8 +101,8 @@ describe('Reconciler reporting a run', () => {
     ])
   })
 
+  // Scenario: an invalid batch size is refused before anything is listed, so no run happened.
   it('reports nothing for a call refused for its options', async () => {
-    // Scenario: an invalid batch size is refused before anything is listed, so no run happened.
     const { capture, reconciler } = await setup(0)
     await expect(reconciler.run({ batchSize: 0 })).rejects.toThrow()
     expect(runs(capture)).toStrictEqual([])
@@ -110,8 +110,8 @@ describe('Reconciler reporting a run', () => {
 })
 
 describe('Reconciler recording its last run', () => {
+  // Scenario: two stale accounts, each read taking 10 ms, from one second after the epoch used.
   it('records the counts, the duration and the end of a completed run', async () => {
-    // Scenario: two stale accounts, each read taking 10 ms, from one second after the epoch used.
     const { source, clock, log, reconciler } = await setup(2)
     const read = source.readAccount.bind(source)
     jest.spyOn(source, 'readAccount').mockImplementation((reference) => {
@@ -128,8 +128,8 @@ describe('Reconciler recording its last run', () => {
     })
   })
 
+  // Scenario: the store cannot list the stale accounts.
   it('records a run that rejected as failed', async () => {
-    // Scenario: the store cannot list the stale accounts.
     const { log, reconciler } = await setup(0, {
       listStaleKeys: () => Promise.reject(new Error('down'))
     })
@@ -137,15 +137,15 @@ describe('Reconciler recording its last run', () => {
     expect(log.last()).toMatchObject({ outcome: 'failed', refreshed: 0, failed: 0 })
   })
 
+  // Scenario: no run happened.
   it('records nothing for a call refused for its options', async () => {
-    // Scenario: no run happened.
     const { log, reconciler } = await setup(0)
     await expect(reconciler.run({ batchSize: 0 })).rejects.toThrow()
     expect(log.last()).toBeNull()
   })
 
+  // Scenario: the clock answers an invalid date at the end of the run.
   it('leaves the record alone and keeps the result when the clock stops giving an instant', async () => {
-    // Scenario: the clock answers an invalid date at the end of the run.
     const { clock, log, reconciler } = await setup(0, {
       listStaleKeys: () => {
         jest.spyOn(clock, 'now').mockReturnValue(new Date(Number.NaN))

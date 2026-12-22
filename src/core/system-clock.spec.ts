@@ -5,8 +5,8 @@
 import { systemClock } from './system-clock'
 
 describe('systemClock', () => {
+  // Scenario: the instant read lies between two reads of the system time.
   it('returns the current instant as a Date', () => {
-    // Scenario: the instant read lies between two reads of the system time.
     const before = Date.now()
     const now = systemClock.now()
     expect(now).toBeInstanceOf(Date)
@@ -14,8 +14,8 @@ describe('systemClock', () => {
     expect(now.getTime()).toBeLessThanOrEqual(Date.now())
   })
 
+  // Scenario: the shared instance cannot be reassigned by a caller.
   it('is frozen', () => {
-    // Scenario: the shared instance cannot be reassigned by a caller.
     expect(Object.isFrozen(systemClock)).toBe(true)
   })
 })

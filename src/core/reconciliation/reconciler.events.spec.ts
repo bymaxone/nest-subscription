@@ -65,8 +65,8 @@ function setup(
 }
 
 describe('Reconciler event purge', () => {
+  // Scenario: with no retention set, the cut-off is seven days before now by the injected clock.
   it('purges the identifiers older than the default retention of 7 days', async () => {
-    // Scenario: with no retention set, the cut-off is seven days before now by the injected clock.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const purge = jest.spyOn(store, 'deleteEventsOlderThan')
     const { reconciler } = setup(store)
@@ -75,8 +75,8 @@ describe('Reconciler event purge', () => {
     expect(purge).toHaveBeenCalledWith('2026-01-03T00:00:00.000Z')
   })
 
+  // Scenario: a retention of one day moves the cut-off to one day before now.
   it('purges at the cut-off of the retention the host set', async () => {
-    // Scenario: a retention of one day moves the cut-off to one day before now.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const purge = jest.spyOn(store, 'deleteEventsOlderThan')
     const { reconciler } = setup(store, DAY)
@@ -84,9 +84,9 @@ describe('Reconciler event purge', () => {
     expect(purge).toHaveBeenCalledWith('2026-01-09T00:00:00.000Z')
   })
 
+  // Scenario: two identifiers recorded either side of the cut-off; only the older is forgotten,
+  // so a later delivery of it is new again and a later delivery of the other is not.
   it('keeps an identifier younger than the retention and removes an older one', async () => {
-    // Scenario: two identifiers recorded either side of the cut-off; only the older is forgotten,
-    // so a later delivery of it is new again and a later delivery of the other is not.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     await store.markEventProcessed('fake', 'old', '2026-01-02T00:00:00.000Z')
     await store.markEventProcessed('fake', 'young', '2026-01-08T00:00:00.000Z')
@@ -96,8 +96,8 @@ describe('Reconciler event purge', () => {
     expect(await store.markEventProcessed('fake', 'young', T0)).toBe(false)
   })
 
+  // Scenario: the purge is called before the listing of pending changes.
   it('purges before it lists the pending changes', async () => {
-    // Scenario: the purge is called before the listing of pending changes.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const order: string[] = []
     jest.spyOn(store, 'deleteEventsOlderThan').mockImplementation(() => {
@@ -113,8 +113,8 @@ describe('Reconciler event purge', () => {
     expect(order).toStrictEqual(['purge', 'pending'])
   })
 
+  // Scenario: a retention longer than any date can represent leaves nothing older to purge.
   it('skips the purge when the retention reaches before the earliest instant', async () => {
-    // Scenario: a retention longer than any date can represent leaves nothing older to purge.
     const store = new InMemorySubscriptionStore({ logger: () => undefined })
     const purge = jest.spyOn(store, 'deleteEventsOlderThan')
     const { reconciler, lines } = setup(store, Number.MAX_SAFE_INTEGER)
@@ -123,8 +123,8 @@ describe('Reconciler event purge', () => {
     expect(lines).toStrictEqual([])
   })
 
+  // Scenario: the store cannot purge; the run goes on and the line holds a code and no text.
   it('logs a failed purge by its code and still runs', async () => {
-    // Scenario: the store cannot purge; the run goes on and the line holds a code and no text.
     const failing = createFailingStore(new InMemorySubscriptionStore({ logger: () => undefined }))
     failing.fail(
       ['deleteEventsOlderThan'],
@@ -137,8 +137,8 @@ describe('Reconciler event purge', () => {
     ])
   })
 
+  // Scenario: the store's own error text never reaches the line.
   it("logs a purge failure that is not the library's as unclassified", async () => {
-    // Scenario: the store's own error text never reaches the line.
     const failing = createFailingStore(new InMemorySubscriptionStore({ logger: () => undefined }))
     failing.fail(['deleteEventsOlderThan'], new Error('connection string secret'))
     const { reconciler, lines } = setup(failing)

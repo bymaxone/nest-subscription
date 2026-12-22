@@ -45,22 +45,22 @@ function routeOf(controller: unknown): unknown {
 }
 
 describe('SubscriptionModule.forRoot controller', () => {
+  // Scenario: with the switch off no route is registered.
   it('mounts no controller by default', () => {
-    // Scenario: with the switch off no route is registered.
     expect(SubscriptionModule.forRoot(input()).controllers).toStrictEqual([])
   })
 
+  // Scenario: a route alone does not switch the controller on.
   it.each(['hooks/billing', 'a', '/leading', 'a/b/c.d'])(
     'mounts no controller for the route %s when the switch is off',
     (route) => {
-      // Scenario: a route alone does not switch the controller on.
       const module = SubscriptionModule.forRoot(input({ webhookPath: route }))
       expect(module.controllers).toStrictEqual([])
     }
   )
 
+  // Scenario: the one POST route exists at the route the host chose.
   it('mounts one controller at the route when the switch is on', () => {
-    // Scenario: the one POST route exists at the route the host chose.
     const module = SubscriptionModule.forRoot(
       input({ webhookController: true, webhookPath: 'hooks/billing' })
     )
@@ -69,19 +69,19 @@ describe('SubscriptionModule.forRoot controller', () => {
     expect(Object.getPrototypeOf(module.controllers?.[0])).toBe(SubscriptionWebhookController)
   })
 
+  // Scenario: the switch is on but there is no usable route; no class is mounted at a guess and
+  // the option provider stops the boot.
   it.each([
     ['no route', {}],
     ['a route that is not valid', { webhookPath: 'a b' }]
   ])('mounts nothing and refuses at boot, naming webhookPath, with %s', (_name, extra) => {
-    // Scenario: the switch is on but there is no usable route; no class is mounted at a guess and
-    // the option provider stops the boot.
     const module = SubscriptionModule.forRoot(input({ webhookController: true, ...extra }))
     expect(module.controllers).toStrictEqual([])
     expect(() => optionsProvider(module).useFactory()).toThrow(/Offending options: webhookPath\./)
   })
 
+  // Scenario: the controller has no authenticated tenant to give.
   it('refuses the controller in a multi-tenant host at boot, naming webhookController', () => {
-    // Scenario: the controller has no authenticated tenant to give.
     const module = SubscriptionModule.forRoot(
       input({ webhookController: true, webhookPath: 'hooks', multiTenant: true })
     )
@@ -92,14 +92,14 @@ describe('SubscriptionModule.forRoot controller', () => {
 })
 
 describe('SubscriptionModule.forRootAsync controller', () => {
+  // Scenario: with no static route the switch stays off.
   it('mounts no controller without a route', () => {
-    // Scenario: with no static route the switch stays off.
     const module = SubscriptionModule.forRootAsync({ useFactory: () => input() })
     expect(module.controllers).toStrictEqual([])
   })
 
+  // Scenario: the route is known when the module is built; the factory need not repeat it.
   it('mounts the controller at the static route and switches it on in the resolved options', async () => {
-    // Scenario: the route is known when the module is built; the factory need not repeat it.
     const module = SubscriptionModule.forRootAsync({
       webhookPath: 'hooks/billing',
       useFactory: () => input()
@@ -111,8 +111,8 @@ describe('SubscriptionModule.forRootAsync controller', () => {
     })
   })
 
+  // Scenario: the factory agrees with the static route.
   it('accepts a factory that also switches the controller on', async () => {
-    // Scenario: the factory agrees with the static route.
     const module = SubscriptionModule.forRootAsync({
       webhookPath: 'hooks/billing',
       useFactory: () => input({ webhookController: true })
@@ -122,8 +122,8 @@ describe('SubscriptionModule.forRootAsync controller', () => {
     })
   })
 
+  // Scenario: a route exists in the module, so a factory that says off contradicts it.
   it('refuses at boot a factory that switches the controller off beside a route', async () => {
-    // Scenario: a route exists in the module, so a factory that says off contradicts it.
     const module = SubscriptionModule.forRootAsync({
       webhookPath: 'hooks/billing',
       useFactory: () => input({ webhookController: false })
@@ -133,8 +133,8 @@ describe('SubscriptionModule.forRootAsync controller', () => {
     )
   })
 
+  // Scenario: the factory cannot give the route, which NestJS needs before it runs.
   it('refuses at boot a factory that switches the controller on with no route', async () => {
-    // Scenario: the factory cannot give the route, which NestJS needs before it runs.
     const module = SubscriptionModule.forRootAsync({
       useFactory: () => input({ webhookController: true })
     })
@@ -196,13 +196,13 @@ describe('SubscriptionModule.forRootAsync controller', () => {
     ]
   ]
 
+  // Scenario: every combination of a static route, the factory's switch and the factory's path
+  // ends in one of three ways: mounted at the static route, refused at boot naming the
+  // options that contradict it (D43), or no controller. The route is fixed when the module is
+  // built, so a route only a factory names can never be mounted and is refused, not ignored.
   it.each(COMBINATIONS)(
     'ends as the table says with %s',
     async (_name, route, factory, outcome) => {
-      // Scenario: every combination of a static route, the factory's switch and the factory's path
-      // ends in one of three ways: mounted at the static route, refused at boot naming the
-      // options that contradict it (D43), or no controller. The route is fixed when the module is
-      // built, so a route only a factory names can never be mounted and is refused, not ignored.
       const module = SubscriptionModule.forRootAsync({
         ...(route === undefined ? {} : { webhookPath: route }),
         useFactory: () => input(factory)
@@ -219,16 +219,16 @@ describe('SubscriptionModule.forRootAsync controller', () => {
     }
   )
 
+  // Scenario: the mistake stops the application where the module is declared.
   it('refuses a static route that is not valid when the module is built', () => {
-    // Scenario: the mistake stops the application where the module is declared.
     const build = (): unknown =>
       SubscriptionModule.forRootAsync({ webhookPath: 'a b', useFactory: () => input() })
     expect(build).toThrow(SubscriptionError)
     expect(build).toThrow(/Offending options: webhookPath\./)
   })
 
+  // Scenario: the route is not merged into something that is not an options object.
   it('leaves a factory result that is not an object to the options validation', async () => {
-    // Scenario: the route is not merged into something that is not an options object.
     const module = SubscriptionModule.forRootAsync({
       webhookPath: 'hooks/billing',
       useFactory: () => null as never

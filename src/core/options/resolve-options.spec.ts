@@ -37,6 +37,7 @@ function minimal(): SubscriptionOptionsInput {
 }
 
 describe('defaults', () => {
+  // Scenario: each constant is compared with the literal the specification states.
   it.each([
     ['fail policy', DEFAULT_FAIL_POLICY, 'refuse'],
     ['last known state tolerance (D38)', DEFAULT_LAST_KNOWN_STATE_TOLERANCE_MS, HOURS_72_MS],
@@ -45,14 +46,13 @@ describe('defaults', () => {
     ['webhook controller (D10)', DEFAULT_WEBHOOK_CONTROLLER, false],
     ['cache lifetime (D34)', DEFAULT_CACHE_TTL_MS, 30_000]
   ])('pins the default of the %s to the specification', (_name, actual, expected) => {
-    // Scenario: each constant is compared with the literal the specification states.
     expect(actual).toBe(expected)
   })
 })
 
 describe('resolveOptions', () => {
+  // Scenario: only the three required options are given; every other field takes its default.
   it('applies every default to a minimal input', () => {
-    // Scenario: only the three required options are given; every other field takes its default.
     const resolved = resolveOptions(minimal())
     expect(resolved).toMatchObject({
       onChange: null,
@@ -75,8 +75,8 @@ describe('resolveOptions', () => {
     expect(resolved.clock).toBe(systemClock)
   })
 
+  // Scenario: every optional field is set to a value that differs from its default.
   it('carries every value the host gave', () => {
-    // Scenario: every optional field is set to a value that differs from its default.
     const onChange = jest.fn()
     const cache = { get: jest.fn(), set: jest.fn(), delete: jest.fn() }
     const observer = {}
@@ -125,8 +125,8 @@ describe('resolveOptions', () => {
     })
   })
 
+  // Scenario: every delivery option is set; the salt is held by a Secret, never as a string.
   it('carries the delivery log options and holds the salt as a secret', () => {
-    // Scenario: every delivery option is set; the salt is held by a Secret, never as a string.
     const deliveryLog = createBoundedDeliveryLog()
     const resolved = resolveOptions({
       ...minimal(),
@@ -149,8 +149,8 @@ describe('resolveOptions', () => {
     })
   })
 
+  // Scenario: both are set, then neither is.
   it('carries the purchase store and hook, and defaults both to null', () => {
-    // Scenario: both are set, then neither is.
     const purchaseStore = new InMemoryPurchaseStore()
     const onPurchase = (): void => undefined
     expect(resolveOptions({ ...minimal(), purchaseStore, onPurchase })).toMatchObject({
@@ -160,30 +160,30 @@ describe('resolveOptions', () => {
     expect(resolveOptions(minimal())).toMatchObject({ purchaseStore: null, onPurchase: null })
   })
 
+  // Scenario: both are set to a value that differs from its default.
   it('carries the multi-tenant switch and the webhook deadline', () => {
-    // Scenario: both are set to a value that differs from its default.
     const resolved = resolveOptions({ ...minimal(), multiTenant: true, webhookDeadlineMs: 4000 })
     expect(resolved).toMatchObject({ multiTenant: true, webhookDeadlineMs: 4000 })
   })
 
+  // Scenario: no logger is given; the resolved one is a NestJS Logger the library can warn on.
   it('defaults the logger to a NestJS Logger that has a warn method', () => {
-    // Scenario: no logger is given; the resolved one is a NestJS Logger the library can warn on.
     expect(resolveOptions(minimal()).logger).toBeInstanceOf(Logger)
   })
 
+  // Scenario: the context is what a host sees before each line the library logs.
   it('names its default logger after the library', () => {
-    // Scenario: the context is what a host sees before each line the library logs.
     expect(resolveOptions(minimal()).logger).toStrictEqual(new Logger('NestSubscription'))
   })
 
+  // Scenario: a write to the resolved object is refused.
   it('freezes the resolved object', () => {
-    // Scenario: a write to the resolved object is refused.
     const resolved = resolveOptions(minimal())
     expect(Object.isFrozen(resolved)).toBe(true)
   })
 
+  // Scenario: the input, its source and its store are inspected after resolving.
   it('leaves the host object and the host instances unfrozen and unchanged', () => {
-    // Scenario: the input, its source and its store are inspected after resolving.
     const input = minimal()
     const before = { ...input }
     resolveOptions(input)
@@ -193,14 +193,14 @@ describe('resolveOptions', () => {
     expect(Object.isFrozen(input.store)).toBe(false)
   })
 
+  // Scenario: a missing store and a negative age are reported together by the validator.
   it('refuses invalid options before building anything', () => {
-    // Scenario: a missing store and a negative age are reported together by the validator.
     const input = { ...minimal(), maxSnapshotAgeMs: -1, store: undefined }
     expect(() => resolveOptions(input)).toThrow('Offending options: store, maxSnapshotAgeMs.')
   })
 
+  // Scenario: an unknown field on the input never reaches the resolved object.
   it('carries no field the host added beyond the options', () => {
-    // Scenario: an unknown field on the input never reaches the resolved object.
     const resolved = resolveOptions({ ...minimal(), surplus: 'x' } as SubscriptionOptionsInput)
     expect(Object.keys(resolved)).not.toContain('surplus')
   })
@@ -222,10 +222,10 @@ function noLeak(output: string): void {
 }
 
 describe('resolveOptions secret containment (SEC05)', () => {
+  // Scenario: the source holds a rotation pair in a Secret; every path over the resolved
+  // options goes through the source. Each output must show the placeholder where the secret
+  // sits (so the sweep is not vacuous) and never a value.
   it('keeps a credential held by the source out of every path, and the sweep reaches it', () => {
-    // Scenario: the source holds a rotation pair in a Secret; every path over the resolved
-    // options goes through the source. Each output must show the placeholder where the secret
-    // sits (so the sweep is not vacuous) and never a value.
     const source = credentialedSource()
     const resolved = resolveOptions({ ...minimal(), source })
     const outputs = [
@@ -245,17 +245,17 @@ describe('resolveOptions secret containment (SEC05)', () => {
     expect(source.credential.candidates()).toEqual([SENTINEL, PREVIOUS])
   })
 
+  // Scenario: unknown keys are ignored by validation; a key named like a secret is never copied
+  // to the resolved object, whatever shape it has.
   it('carries no webhook secret or credential option of its own', () => {
-    // Scenario: unknown keys are ignored by validation; a key named like a secret is never copied
-    // to the resolved object, whatever shape it has.
     const resolved = resolveOptions({ ...minimal(), signingSecret: SENTINEL, apiKey: PREVIOUS })
     expect('signingSecret' in resolved).toBe(false)
     expect('apiKey' in resolved).toBe(false)
     noLeak(inspect(resolved, { showHidden: true, depth: null, getters: true }))
   })
 
+  // Scenario: the host's object and its source keep their descriptors after resolving.
   it('never writes to or redefines a property of the host object', () => {
-    // Scenario: the host's object and its source keep their descriptors after resolving.
     const input = { ...minimal(), source: credentialedSource() }
     const descriptors = Object.getOwnPropertyDescriptors(input)
     const sourceDescriptors = Object.getOwnPropertyDescriptors(input.source)

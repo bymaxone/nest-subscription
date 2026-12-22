@@ -229,8 +229,8 @@ async function pendingAccounts(store: SubscriptionStore): Promise<number> {
 }
 
 describe('Reconciler pending changes', () => {
+  // Scenario: a crash after the write left two changes pending for one account.
   it('delivers pending changes again with their stored keys, no previous snapshot, and clears them', async () => {
-    // Scenario: a crash after the write left two changes pending for one account.
     const hook = jest.fn()
     const { store, reconciler } = withHook(hook)
     await seedPending(store, 1)
@@ -246,9 +246,9 @@ describe('Reconciler pending changes', () => {
     expect(stored?.pendingChanges).toStrictEqual([])
   })
 
+  // Scenario: the hook fails for the second account; its changes stay pending and the first
+  // account's are cleared.
   it('clears only the accounts whose hook call returned', async () => {
-    // Scenario: the hook fails for the second account; its changes stay pending and the first
-    // account's are cleared.
     const hook = jest.fn((notification: SubscriptionChangeNotification) => {
       if (notification.changes[0]?.key === 'renewed-2') throw new Error('boom')
     })
@@ -260,8 +260,8 @@ describe('Reconciler pending changes', () => {
     expect(lines).toHaveLength(1)
   })
 
+  // Scenario: a hook that fails does not stop the run's own refreshes.
   it('goes on to refresh stale accounts after a failing hook', async () => {
-    // Scenario: a hook that fails does not stop the run's own refreshes.
     const { source, store, clock, reconciler } = withHook(() => {
       throw new Error('boom')
     })
@@ -273,8 +273,8 @@ describe('Reconciler pending changes', () => {
     expect(source.readCount(account(2))).toBe(1)
   })
 
+  // Scenario: five accounts pending and a bound of two; the others wait for the next run.
   it('delivers no more accounts than the batch bound', async () => {
-    // Scenario: five accounts pending and a bound of two; the others wait for the next run.
     const hook = jest.fn()
     const { store, reconciler } = withHook(hook)
     await seedPending(store, 5)
@@ -283,8 +283,8 @@ describe('Reconciler pending changes', () => {
     expect(await pendingAccounts(store)).toBe(3)
   })
 
+  // Scenario: 120 accounts pending and a bound of 150; the listing is asked for 100 then 50.
   it('delivers in pages of at most a hundred accounts, up to the bound', async () => {
-    // Scenario: 120 accounts pending and a bound of 150; the listing is asked for 100 then 50.
     const hook = jest.fn()
     let limits: number[] = []
     const { store, reconciler } = withHook(hook, {}, (base) =>
@@ -302,9 +302,9 @@ describe('Reconciler pending changes', () => {
     expect(await pendingAccounts(store)).toBe(0)
   })
 
+  // Scenario: a stale account whose source state gained a subscription; the hook has been called
+  // by the time the run resolves, as a first delivery.
   it('delivers the changes of an account it refreshes before it returns', async () => {
-    // Scenario: a stale account whose source state gained a subscription; the hook has been called
-    // by the time the run resolves, as a first delivery.
     const hook = jest.fn()
     const { source, store, clock, reconciler } = withHook(hook)
     await seed(store, 1)
@@ -318,8 +318,8 @@ describe('Reconciler pending changes', () => {
     expect(hook.mock.calls[0]?.[0]).toMatchObject({ redelivery: false })
   })
 
+  // Scenario: the listing returns a key the encoder could not have written.
   it('skips a pending key it cannot use and delivers the others', async () => {
-    // Scenario: the listing returns a key the encoder could not have written.
     const hook = jest.fn()
     const { store, reconciler } = withHook(hook, {}, (base) =>
       delegating(base, {
@@ -334,8 +334,8 @@ describe('Reconciler pending changes', () => {
     expect(hook).toHaveBeenCalledTimes(1)
   })
 
+  // Scenario: a stored key with no tenant in a multi-tenant host is not usable.
   it('skips a pending account without a tenant when the host is multi-tenant', async () => {
-    // Scenario: a stored key with no tenant in a multi-tenant host is not usable.
     const hook = jest.fn()
     const { store, reconciler } = withHook(hook, { multiTenant: true })
     await seedPending(store, 1)
@@ -343,8 +343,8 @@ describe('Reconciler pending changes', () => {
     expect(hook).not.toHaveBeenCalled()
   })
 
+  // Scenario: the store cannot list pending changes.
   it('rejects the run when the pending listing fails', async () => {
-    // Scenario: the store cannot list pending changes.
     const failure = new Error('store down')
     const { reconciler } = withHook(jest.fn(), {}, (base) =>
       delegating(base, { listKeysWithPendingChanges: () => Promise.reject(failure) })
@@ -352,8 +352,8 @@ describe('Reconciler pending changes', () => {
     await expect(reconciler.run({})).rejects.toBe(failure)
   })
 
+  // Scenario: no dispatcher; the listing of pending changes is never asked.
   it('does not list pending changes when the host set no hook', async () => {
-    // Scenario: no dispatcher; the listing of pending changes is never asked.
     const { store, reconciler } = setup()
     const listing = jest.spyOn(store, 'listKeysWithPendingChanges')
     await reconciler.run({})
@@ -366,9 +366,9 @@ describe('Reconciler pending cursor', () => {
   const firstKeys = (hook: jest.Mock): unknown[] =>
     hook.mock.calls.map(([notification]) => notification.changes[0]?.key)
 
+  // Scenario: a batch of one, two accounts pending, and a hook that always throws for the
+  // first; the second run, given the pending cursor of the first, reaches the second account.
   it('goes on from the pending cursor, so an account whose hook keeps failing starves no other', async () => {
-    // Scenario: a batch of one, two accounts pending, and a hook that always throws for the
-    // first; the second run, given the pending cursor of the first, reaches the second account.
     const hook = jest.fn((notification: SubscriptionChangeNotification) => {
       if (notification.changes[0]?.key === 'renewed-1') throw new Error('boom')
     })
@@ -379,8 +379,8 @@ describe('Reconciler pending cursor', () => {
     expect(firstKeys(hook)).toStrictEqual(['renewed-1', 'renewed-2'])
   })
 
+  // Scenario: three accounts pending and a batch of two, then a batch large enough for the rest.
   it('returns a pending cursor while accounts are left, and null when the listing is exhausted', async () => {
-    // Scenario: three accounts pending and a batch of two, then a batch large enough for the rest.
     const { store, reconciler } = withHook(() => {
       throw new Error('boom')
     })
@@ -393,8 +393,8 @@ describe('Reconciler pending cursor', () => {
     ])
   })
 
+  // Scenario: a failing hook leaves the account pending, and a run with no cursor tries it again.
   it('starts the pending pass from the first account when no pending cursor is given', async () => {
-    // Scenario: a failing hook leaves the account pending, and a run with no cursor tries it again.
     const hook = jest.fn(() => {
       throw new Error('boom')
     })
@@ -405,10 +405,10 @@ describe('Reconciler pending cursor', () => {
     expect(hook).toHaveBeenCalledTimes(2)
   })
 
+  // Scenario: three accounts with pending changes whose hook fails, and three older stale ones
+  // that are not pending, a batch of one. After the first run both listings are unfinished and
+  // the two cursors differ; the second run, given both, goes on in each listing.
   it('keeps the pending cursor apart from the stale cursor, each resuming its own listing', async () => {
-    // Scenario: three accounts with pending changes whose hook fails, and three older stale ones
-    // that are not pending, a batch of one. After the first run both listings are unfinished and
-    // the two cursors differ; the second run, given both, goes on in each listing.
     const hook = jest.fn((_notification: SubscriptionChangeNotification) => {
       throw new Error('boom')
     })
@@ -426,14 +426,16 @@ describe('Reconciler pending cursor', () => {
     expect([10, 11, 12].map((n) => source.readCount(account(n)))).toStrictEqual([1, 1, 0])
   })
 
+  // Scenario: with no dispatcher the pending pass does not run.
   it('returns no pending cursor when the host set no hook', async () => {
-    // Scenario: with no dispatcher the pending pass does not run.
     const { reconciler } = setup()
     expect((await reconciler.run({})).pendingCursor).toBeNull()
   })
 })
 
 describe('Reconciler option validation', () => {
+  // Scenario: pending changes are stored and the option is out of range; the run rejects with
+  // the invalid-input code, and neither listing, the source nor the hook is touched.
   it.each([
     ['maxCallsPerSecond', 0],
     ['maxCallsPerSecond', -1],
@@ -448,8 +450,6 @@ describe('Reconciler option validation', () => {
     ['olderThanMs', Number.NaN],
     ['olderThanMs', Number.POSITIVE_INFINITY]
   ])('refuses %s of %p before it lists, reads or calls anything', async (option, value) => {
-    // Scenario: pending changes are stored and the option is out of range; the run rejects with
-    // the invalid-input code, and neither listing, the source nor the hook is touched.
     const hook = jest.fn()
     const listPending = jest.fn()
     const listStale = jest.fn()

@@ -57,9 +57,9 @@ const HELPERS: ReadonlySet<string> = new Set([
 ])
 
 describe('core entry point', () => {
+  // Scenario: the entry point is loaded by its relative path; a name exported without its own
+  // test would appear here and fail the case.
   it('exports exactly the names it promises', () => {
-    // Scenario: the entry point is loaded by its relative path; a name exported without its own
-    // test would appear here and fail the case.
     expect(Object.keys(entry).sort()).toEqual([
       'ACCOUNT_STATUSES',
       'BYMAX_SUBSCRIPTION_CAPABILITIES',
@@ -101,9 +101,9 @@ describe('core entry point', () => {
     ])
   })
 
+  // Scenario: each name the root takes from the internal bundle or from `shared` is the very
+  // value of its origin, so one constructor and one set of symbols serve every entry point.
   it('re-exports the values of their origin, not copies', () => {
-    // Scenario: each name the root takes from the internal bundle or from `shared` is the very
-    // value of its origin, so one constructor and one set of symbols serve every entry point.
     expect(entry.SUBSCRIPTION_ERROR_CODES).toBe(SUBSCRIPTION_ERROR_CODES)
     expect(entry.SUBSCRIPTION_LOG_CODES).toBe(SUBSCRIPTION_LOG_CODES)
     expect(entry.ACCOUNT_STATUSES).toBe(ACCOUNT_STATUSES)
@@ -127,9 +127,9 @@ describe('core entry point', () => {
     }
   })
 
+  // Scenario: the model refuses an invalid instant; the error is an instance of the class the
+  // root exports and of the class the internal bundle exports, which are one class.
   it('raises one error class from the model, the internal bundle and the root', () => {
-    // Scenario: the model refuses an invalid instant; the error is an instance of the class the
-    // root exports and of the class the internal bundle exports, which are one class.
     const subscription = {
       subscriptionReference: 's1',
       status: 'active',

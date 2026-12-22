@@ -22,15 +22,17 @@ function state(active: boolean, until: string | null): EntitlementState {
 }
 
 describe('entitlementHeld', () => {
+  // Scenario: an entitlement with no end and a clock that cannot say what time it is; with no
+  // readable now nothing is held.
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
     'gives no access when the instant is %d',
     (instant) => {
-      // Scenario: an entitlement with no end and a clock that cannot say what time it is; with no
-      // readable now nothing is held.
       expect(entitlementHeld(state(true, null), instant)).toBe(false)
     }
   )
 
+  // Scenario: each row crosses the active flag with the end instant, including the instant
+  // equal to now (no longer held) and an end that does not parse (never held).
   it.each([
     ['active with no end', state(true, null), true],
     ['active until a later instant', state(true, '2026-01-01T00:00:00.001Z'), true],
@@ -41,8 +43,6 @@ describe('entitlementHeld', () => {
     ['active with an unreadable end', state(true, 'not-a-date'), false],
     ['active with an empty end', state(true, ''), false]
   ])('decides %s', (_title, entitlement, expected) => {
-    // Scenario: each row crosses the active flag with the end instant, including the instant
-    // equal to now (no longer held) and an end that does not parse (never held).
     expect(entitlementHeld(entitlement, NOW)).toBe(expected)
   })
 })
