@@ -135,20 +135,45 @@ export class PurchaseReader {
   }
 }
 
-/** The key of one purchase: a source never reuses an identifier, and two sources may. */
-function purchaseKey(purchase: { readonly source: string; readonly purchaseId: string }): string {
-  return JSON.stringify([purchase.source, purchase.purchaseId])
+/**
+ * A set of purchases by source and identifier. It compares the values themselves, so an identifier
+ * that is not a string, which a host's source may hand over, is a member like any other and never
+ * throws the way a serialised key would.
+ */
+class PurchaseKeys {
+  readonly #idsBySource = new Map<string, Set<string>>()
+
+  /** Adds a purchase, and says whether it was new to the set. */
+  add(purchase: { readonly source: string; readonly purchaseId: string }): boolean {
+    const ids = this.#idsBySource.get(purchase.source) ?? new Set<string>()
+    this.#idsBySource.set(purchase.source, ids)
+    const known = ids.has(purchase.purchaseId)
+    ids.add(purchase.purchaseId)
+    return !known
+  }
+
+  /** Whether the set holds the purchase. */
+  has(purchase: { readonly source: string; readonly purchaseId: string }): boolean {
+    return this.#idsBySource.get(purchase.source)?.has(purchase.purchaseId) === true
+  }
 }
 
-/** Counts the purchases the store took, by their state. */
+/**
+ * Counts the purchases the store took, by their state, each source and identifier once. The store
+ * keeps the last copy of a purchase a read holds twice, so that copy's state is the one counted.
+ * A refusal names a purchase, not a copy: when a read holds a purchase twice and the store refuses
+ * one copy, both are left out, and the result cannot tell which one was stored.
+ */
 function countStored(
   kept: readonly OneTimePurchaseRecord[],
   result: RecordPurchasesResult,
   counts: Counts
 ): void {
-  const refused = new Set(result.refused.map((refusal) => purchaseKey(refusal)))
-  for (const record of kept) {
-    if (refused.has(purchaseKey(record))) continue
+  const refused = new PurchaseKeys()
+  for (const refusal of result.refused) refused.add(refusal)
+  const counted = new PurchaseKeys()
+  for (const record of [...kept].reverse()) {
+    if (refused.has(record) || !counted.add(record)) continue
     if (record.status === 'completed') counts.recorded += 1
     else if (record.status === 'pending') counts.pending += 1
     else counts.reversed += 1

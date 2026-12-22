@@ -227,6 +227,7 @@ CREATE TABLE subscription_purchase (
   purchase_id  text COLLATE "C" NOT NULL,
   account_id   text        NOT NULL,
   tenant_id    text,
+  credited_account_id text,
   purchased_at timestamptz NOT NULL,
   record       jsonb       NOT NULL,
   PRIMARY KEY (source, purchase_id)
@@ -247,6 +248,8 @@ CREATE TABLE subscription_purchase_event (
 - The idempotency key of a delivery is `purchased:<source>:<purchaseId>` for the first, and `<kind>:<source>:<purchaseId>:<n>` for the others, where `n` counts the deliveries of that kind from 1. The key length is bounded, so an identifier longer than `maxPurchaseIdLength(source)` is refused as `identifier_too_long`, and an identifier that holds a control character or a lone surrogate is refused as `identifier_invalid`; nothing is stored for either. A colon in an identifier is allowed: a source `name` never holds one (boot refuses it, with any control character or lone surrogate), so the source ends at the first colon after the kind, and the identifier is what follows it, up to the `:<n>` suffix when the kind has one.
 - A purchase may be reversed at most `MAX_PURCHASE_OCCURRENCES` times. A reversal past that is refused as `occurrence_limit`, and the store keeps the record as it last was delivered. A `reinstated` always follows a reversal, so it cannot pass the bound first.
 - A purchase that was delivered cannot go back to `pending`; that read is refused as `status_regressed` and the stored record is kept.
+- A purchase reported for another account moves to it, in the listings only. The account a delivery names is the one the purchase was credited to (`credited_account_id`), set when the first delivery became owed and never changed after: a purchase that moved while it was `pending` is credited to the account that completes it, and a reversal or a reinstatement names the same account as its `purchased`. The planner (`planPurchaseEvents`, given a `HeldPurchase`) decides that account; the SQL only stores it, as `credited_account_id = COALESCE(credited_account_id, <the planner's account>)`.
+- A purchase reported by another tenant than the one it was stored for, or by none where one was stored, or the reverse, is refused as `tenant_changed` and the stored record is kept. In SQL the upsert carries the predicate `tenant_id IS NOT DISTINCT FROM <the incoming tenant>`, so a tenant change updates no row. Account identifiers must be unique across the tenants that share one source.
 - The listing is newest first, by keyset on the purchase instant, the source and the identifier.
 
 ## Limits of this reference

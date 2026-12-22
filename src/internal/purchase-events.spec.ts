@@ -5,7 +5,7 @@
  */
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
-import { planPurchaseEvents } from './purchase-events'
+import { planPurchaseEvents, type HeldPurchase } from './purchase-events'
 import { MAX_PURCHASE_OCCURRENCES, maxPurchaseIdLength } from './purchase-key'
 import type { PurchaseEvent } from './purchase.port'
 
@@ -32,6 +32,19 @@ function owed(kind: PurchaseEvent['kind'], n: number, acknowledgedAt: string | n
   return { kind, n, acknowledgedAt }
 }
 
+/** What a store holds for a purchase that owes `events`, credited to `a1` unless it is pending. */
+function holding(
+  events: readonly PurchaseEvent[],
+  overrides: Partial<HeldPurchase> = {}
+): HeldPurchase {
+  return {
+    events,
+    tenantId: undefined,
+    creditedAccountId: events.length === 0 ? null : 'a1',
+    ...overrides
+  }
+}
+
 /** The events of a purchase taken through `rounds` reversals and the returns between them. */
 function flipped(rounds: number): readonly PurchaseEvent[] {
   const events: PurchaseEvent[] = [owed('purchased', 1)]
@@ -42,31 +55,36 @@ function flipped(rounds: number): readonly PurchaseEvent[] {
 describe('planPurchaseEvents', () => {
   it('owes purchased for a completed purchase not seen before', () => {
     // Scenario: the first read of a completed purchase.
-    expect(planPurchaseEvents([], record())).toEqual({
+    expect(planPurchaseEvents(null, record())).toEqual({
       accepted: true,
-      events: [owed('purchased', 1)]
+      events: [owed('purchased', 1)],
+      creditedAccountId: 'a1'
     })
   })
 
   it('owes purchased and then reversed for a reversed purchase not seen before', () => {
     // Scenario: the first read finds it already reversed; a ledger that credits then debits nets zero.
-    expect(planPurchaseEvents([], REVERSED)).toEqual({
+    expect(planPurchaseEvents(null, REVERSED)).toEqual({
       accepted: true,
-      events: [owed('purchased', 1), owed('reversed', 1)]
+      events: [owed('purchased', 1), owed('reversed', 1)],
+      creditedAccountId: 'a1'
     })
   })
 
   it('owes nothing for a pending purchase not seen before', () => {
     // Scenario: a delayed payment is not credited.
-    expect(planPurchaseEvents([], record({ status: 'pending' }))).toEqual({
+    expect(planPurchaseEvents(null, record({ status: 'pending' }))).toEqual({
       accepted: true,
-      events: []
+      events: [],
+      creditedAccountId: null
     })
   })
 
   it('refuses a pending read of a purchase already delivered', () => {
     // Scenario: a delivered purchase cannot go back to pending.
-    expect(planPurchaseEvents([owed('purchased', 1)], record({ status: 'pending' }))).toEqual({
+    expect(
+      planPurchaseEvents(holding([owed('purchased', 1)]), record({ status: 'pending' }))
+    ).toEqual({
       accepted: false,
       reason: 'status_regressed'
     })
@@ -75,40 +93,52 @@ describe('planPurchaseEvents', () => {
   it('owes nothing when the state read is the state delivered', () => {
     // Scenario: the same state read twice, whichever it is.
     const held = [owed('purchased', 1)]
-    expect(planPurchaseEvents(held, record())).toEqual({ accepted: true, events: held })
-    const reversedHeld = [...held, owed('reversed', 1)]
-    expect(planPurchaseEvents(reversedHeld, REVERSED)).toEqual({
+    expect(planPurchaseEvents(holding(held), record())).toEqual({
       accepted: true,
-      events: reversedHeld
+      events: held,
+      creditedAccountId: 'a1'
+    })
+    const reversedHeld = [...held, owed('reversed', 1)]
+    expect(planPurchaseEvents(holding(reversedHeld), REVERSED)).toEqual({
+      accepted: true,
+      events: reversedHeld,
+      creditedAccountId: 'a1'
     })
   })
 
   it('owes reversed after purchased, and reinstated after reversed, keeping what is held', () => {
     // Scenario: each flip appends one delivery and leaves the acknowledged ones as they were.
     const held = [owed('purchased', 1, '2026-01-02T00:00:00.000Z')]
-    const afterReversal = planPurchaseEvents(held, REVERSED)
-    expect(afterReversal).toEqual({ accepted: true, events: [...held, owed('reversed', 1)] })
-    const events = afterReversal.accepted ? afterReversal.events : []
-    expect(planPurchaseEvents(events, record())).toEqual({
+    const afterReversal = planPurchaseEvents(holding(held), REVERSED)
+    expect(afterReversal).toEqual({
       accepted: true,
-      events: [...held, owed('reversed', 1), owed('reinstated', 1)]
+      events: [...held, owed('reversed', 1)],
+      creditedAccountId: 'a1'
+    })
+    const events = afterReversal.accepted ? afterReversal.events : []
+    expect(planPurchaseEvents(holding(events), record())).toEqual({
+      accepted: true,
+      events: [...held, owed('reversed', 1), owed('reinstated', 1)],
+      creditedAccountId: 'a1'
     })
   })
 
   it('owes purchased for a purchase read as pending before and completed now', () => {
     // Scenario: the held events are empty for a pending purchase.
-    expect(planPurchaseEvents([], record())).toEqual({
+    expect(planPurchaseEvents(holding([]), record())).toEqual({
       accepted: true,
-      events: [owed('purchased', 1)]
+      events: [owed('purchased', 1)],
+      creditedAccountId: 'a1'
     })
   })
 
   it('accepts the last reversal the bound allows', () => {
     // Scenario: row at exactly N: 19 flips held, the 20th reversal is accepted.
     const held = flipped(MAX_PURCHASE_OCCURRENCES - 1)
-    expect(planPurchaseEvents(held, REVERSED)).toEqual({
+    expect(planPurchaseEvents(holding(held), REVERSED)).toEqual({
       accepted: true,
-      events: [...held, owed('reversed', MAX_PURCHASE_OCCURRENCES)]
+      events: [...held, owed('reversed', MAX_PURCHASE_OCCURRENCES)],
+      creditedAccountId: 'a1'
     })
   })
 
@@ -118,15 +148,16 @@ describe('planPurchaseEvents', () => {
       ...flipped(MAX_PURCHASE_OCCURRENCES - 1),
       owed('reversed', MAX_PURCHASE_OCCURRENCES)
     ]
-    expect(planPurchaseEvents(held, record())).toEqual({
+    expect(planPurchaseEvents(holding(held), record())).toEqual({
       accepted: true,
-      events: [...held, owed('reinstated', MAX_PURCHASE_OCCURRENCES)]
+      events: [...held, owed('reinstated', MAX_PURCHASE_OCCURRENCES)],
+      creditedAccountId: 'a1'
     })
   })
 
   it('refuses the reversal one past the bound', () => {
     // Scenario: row at N + 1: 20 flips held, a 21st reversal is refused, never dropped.
-    expect(planPurchaseEvents(flipped(MAX_PURCHASE_OCCURRENCES), REVERSED)).toEqual({
+    expect(planPurchaseEvents(holding(flipped(MAX_PURCHASE_OCCURRENCES)), REVERSED)).toEqual({
       accepted: false,
       reason: 'occurrence_limit'
     })
@@ -135,8 +166,8 @@ describe('planPurchaseEvents', () => {
   it('refuses an identifier whose longest key passes 200 characters', () => {
     // Scenario: exact limit accepted, limit + 1 refused.
     const longest = 'x'.repeat(maxPurchaseIdLength('rc'))
-    expect(planPurchaseEvents([], record({ purchaseId: longest })).accepted).toBe(true)
-    expect(planPurchaseEvents([], record({ purchaseId: `${longest}x` }))).toEqual({
+    expect(planPurchaseEvents(null, record({ purchaseId: longest })).accepted).toBe(true)
+    expect(planPurchaseEvents(null, record({ purchaseId: `${longest}x` }))).toEqual({
       accepted: false,
       reason: 'identifier_too_long'
     })
@@ -146,7 +177,7 @@ describe('planPurchaseEvents', () => {
     'refuses the identifier %j that holds a control character or a lone surrogate',
     (id) => {
       // Scenario: a control character in an identifier is never stored, whatever the status.
-      expect(planPurchaseEvents([], record({ purchaseId: id }))).toEqual({
+      expect(planPurchaseEvents(null, record({ purchaseId: id }))).toEqual({
         accepted: false,
         reason: 'identifier_invalid'
       })
@@ -155,7 +186,7 @@ describe('planPurchaseEvents', () => {
 
   it('refuses an empty identifier as invalid, not as too long', () => {
     // Scenario: an empty identifier names no purchase; its reason is the identifier's, not its length.
-    expect(planPurchaseEvents([], record({ purchaseId: '' }))).toEqual({
+    expect(planPurchaseEvents(null, record({ purchaseId: '' }))).toEqual({
       accepted: false,
       reason: 'identifier_invalid'
     })
@@ -165,7 +196,7 @@ describe('planPurchaseEvents', () => {
     'refuses a record whose source name %j could split a key',
     (source) => {
       // Scenario: a host-written source must not reopen the a:b+c key collision the boot check closes.
-      expect(planPurchaseEvents([], record({ source }))).toEqual({
+      expect(planPurchaseEvents(null, record({ source }))).toEqual({
         accepted: false,
         reason: 'identifier_invalid'
       })
@@ -174,6 +205,89 @@ describe('planPurchaseEvents', () => {
 
   it('accepts an identifier with a colon', () => {
     // Scenario: the key parses by the first colons and the last one, so a colon is harmless.
-    expect(planPurchaseEvents([], record({ purchaseId: 'a:b:c' })).accepted).toBe(true)
+    expect(planPurchaseEvents(null, record({ purchaseId: 'a:b:c' })).accepted).toBe(true)
+  })
+
+  // Scenario: a first completed read credits the account that reported it.
+  it('credits a first completed read to the account that reported it', () => {
+    // Scenario: the credited account is the holder in the read that makes purchased owed.
+    expect(planPurchaseEvents(null, record({ accountId: 'a2' }))).toMatchObject({
+      creditedAccountId: 'a2'
+    })
+    expect(planPurchaseEvents(null, { ...REVERSED, accountId: 'a2' })).toMatchObject({
+      creditedAccountId: 'a2'
+    })
+  })
+
+  // Scenario: a purchase pending for one account and completed by another credits the completing one.
+  it('takes the account of the read that completes a purchase that was pending', () => {
+    // Scenario: a pending purchase has no credited account and moves freely until it completes.
+    expect(planPurchaseEvents(holding([]), record({ accountId: 'a2' }))).toMatchObject({
+      accepted: true,
+      creditedAccountId: 'a2'
+    })
+  })
+
+  // Scenario: a later read from another account keeps the account the purchase was credited to.
+  it('keeps the credited account when another account reports the purchase later', () => {
+    // Scenario: a move after purchased is owed never changes who is credited, whatever the read.
+    const held = holding([owed('purchased', 1)])
+    expect(planPurchaseEvents(held, record({ accountId: 'a2' }))).toMatchObject({
+      creditedAccountId: 'a1'
+    })
+    expect(planPurchaseEvents(held, { ...REVERSED, accountId: 'a2' })).toMatchObject({
+      creditedAccountId: 'a1'
+    })
+  })
+
+  // Scenario: a read from another tenant, or from none, of a purchase stored with a tenant is refused.
+  it('refuses a read from another tenant, or from none, of a purchase that has one', () => {
+    // Scenario: a purchase never changes tenant, including from present to absent.
+    const held = holding([owed('purchased', 1)], { tenantId: 't1' })
+    expect(planPurchaseEvents(held, record({ tenantId: 't2' }))).toEqual({
+      accepted: false,
+      reason: 'tenant_changed'
+    })
+    expect(planPurchaseEvents(held, record())).toEqual({
+      accepted: false,
+      reason: 'tenant_changed'
+    })
+  })
+
+  // Scenario: a read that names a tenant for a purchase stored without one is refused.
+  it('refuses a read from a tenant of a purchase that has none', () => {
+    // Scenario: absent to present is a change as well.
+    expect(planPurchaseEvents(holding([owed('purchased', 1)]), record({ tenantId: 't1' }))).toEqual(
+      { accepted: false, reason: 'tenant_changed' }
+    )
+  })
+
+  // Scenario: a read from the tenant the purchase has is accepted, pending or delivered.
+  it('accepts a read from the tenant the purchase has', () => {
+    // Scenario: the same tenant is not a change, for a pending purchase and a delivered one.
+    expect(planPurchaseEvents(holding([], { tenantId: 't1' }), record({ tenantId: 't1' }))).toEqual(
+      { accepted: true, events: [owed('purchased', 1)], creditedAccountId: 'a1' }
+    )
+    expect(
+      planPurchaseEvents(
+        holding([], { tenantId: 't1' }),
+        record({ tenantId: 't1', status: 'pending' })
+      )
+    ).toEqual({ accepted: true, events: [], creditedAccountId: null })
+  })
+
+  // Scenario: a read that breaks the identifier, tenant and state rules together is refused for the first in that order.
+  it('judges the tenant after the identifier and before the state', () => {
+    // Scenario: a pending read from another tenant of a delivered purchase is a tenant change;
+    // an invalid identifier is refused as one whatever the tenant.
+    const held = holding([owed('purchased', 1)], { tenantId: 't1' })
+    expect(planPurchaseEvents(held, record({ tenantId: 't2', status: 'pending' }))).toEqual({
+      accepted: false,
+      reason: 'tenant_changed'
+    })
+    expect(planPurchaseEvents(held, record({ tenantId: 't2', purchaseId: '' }))).toEqual({
+      accepted: false,
+      reason: 'identifier_invalid'
+    })
   })
 })

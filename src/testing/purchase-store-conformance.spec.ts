@@ -90,6 +90,35 @@ function resetsDeliveriesOnMove(): PurchaseStoreFactory {
   }
 }
 
+/**
+ * A store whose listings are right but whose deliveries are credited to the first account that
+ * reported the purchase, even while it was still pending.
+ */
+function creditsTheFirstReporter(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    const first = new Map<string, string>()
+    const keyOf = (source: string, purchaseId: string): string => `${source}\u0000${purchaseId}`
+    return {
+      recordPurchases: (account, purchases) => {
+        for (const one of purchases) {
+          const key = keyOf(one.source, one.purchaseId)
+          if (!first.has(key)) first.set(key, one.accountId)
+        }
+        return real.recordPurchases(account, purchases)
+      },
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: async (limit) =>
+        (await real.listUnacknowledged(limit)).map((one) => ({
+          ...one,
+          accountId: first.get(keyOf(one.purchase.source, one.purchase.purchaseId)) ?? one.accountId
+        })),
+      acknowledge: (source, purchaseId, kind, n, when) =>
+        real.acknowledge(source, purchaseId, kind, n, when)
+    }
+  }
+}
+
 /** The names of the cases a store factory fails. */
 async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
   const failed: string[] = []
@@ -180,7 +209,11 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
       }
     }
   ],
-  ['a store that accepts nothing', { record: () => async () => ACCEPT_ALL }]
+  ['a store that accepts nothing', { record: () => async () => ACCEPT_ALL }],
+  [
+    'a store that credits the account the purchase was last reported for',
+    { owed: (owed) => owed.map((one) => ({ ...one, accountId: one.purchase.accountId })) }
+  ]
 ]
 
 /** The names of the cases, spelled once, so a renamed case shows in every set that holds it. */
@@ -208,7 +241,13 @@ const CASE = {
   refusalSource:
     'names the source of a refused purchase when another source reports the same identifier',
   oneRecord: 'keeps one record for an identifier of one source whichever account reports it',
-  updates: 'updates the record of a purchase whose state did not change'
+  updates: 'updates the record of a purchase whose state did not change',
+  creditMove: 'credits a purchase to the account that held it when it became owed, after a move',
+  pendingMove: 'credits a purchase that moved while pending to the account that completes it',
+  reverseCredit:
+    'debits a reversal and credits a reinstatement to the account the purchase was credited to',
+  tenantChange: 'refuses a purchase reported by another tenant, or by none, and keeps what it held',
+  tenantAbsent: 'refuses a purchase a tenant reports that was stored without one, and keeps it'
 } as const
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
@@ -223,7 +262,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.longest,
     CASE.restOfBatch,
     CASE.refusalSource,
-    CASE.oneRecord
+    CASE.oneRecord,
+    CASE.reverseCredit,
+    CASE.tenantAbsent
   ],
   'a store that ignores the limit of a page': [CASE.paging, CASE.moved, CASE.lastPage],
   'a store that owes nothing': [
@@ -234,7 +275,11 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.inOrder,
     CASE.numbering,
     CASE.owedOrder,
-    CASE.oneRecord
+    CASE.oneRecord,
+    CASE.creditMove,
+    CASE.pendingMove,
+    CASE.reverseCredit,
+    CASE.tenantChange
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -244,7 +289,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.inOrder,
     CASE.numbering,
     CASE.owedOrder,
-    CASE.oneRecord
+    CASE.oneRecord,
+    CASE.creditMove,
+    CASE.reverseCredit,
+    CASE.tenantChange
   ],
   'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder],
   'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
@@ -255,7 +303,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.pastBound,
     CASE.longest,
     CASE.restOfBatch,
-    CASE.refusalSource
+    CASE.refusalSource,
+    CASE.tenantChange,
+    CASE.tenantAbsent
   ],
   'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
   'a store that accepts a control character in an identifier': [CASE.restOfBatch],
@@ -266,7 +316,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.longest,
     CASE.perSource,
     CASE.restOfBatch,
-    CASE.refusalSource
+    CASE.refusalSource,
+    CASE.tenantChange,
+    CASE.tenantAbsent
   ],
   'a store that accepts nothing': [
     CASE.readBack,
@@ -290,7 +342,16 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.restOfBatch,
     CASE.refusalSource,
     CASE.oneRecord,
-    CASE.updates
+    CASE.updates,
+    CASE.creditMove,
+    CASE.pendingMove,
+    CASE.reverseCredit,
+    CASE.tenantChange,
+    CASE.tenantAbsent
+  ],
+  'a store that credits the account the purchase was last reported for': [
+    CASE.creditMove,
+    CASE.reverseCredit
   ]
 }
 
@@ -314,7 +375,16 @@ describe('the purchase store conformance cases', () => {
 
   // Scenario: a purchase is one record with one set of deliveries whichever account reports it.
   it('are failed by a store that owes a purchase again when another account reports it', async () => {
-    expect(await failures(resetsDeliveriesOnMove())).toEqual([CASE.oneRecord])
+    expect(await failures(resetsDeliveriesOnMove())).toEqual([
+      CASE.oneRecord,
+      CASE.creditMove,
+      CASE.reverseCredit
+    ])
+  })
+
+  // Scenario: a purchase that moved while pending is credited to the account that completes it.
+  it('are failed by a store that credits the first account that reported a pending purchase', async () => {
+    expect(await failures(creditsTheFirstReporter())).toEqual([CASE.pendingMove])
   })
 
   it.each(BREAKAGES)(

@@ -29,6 +29,8 @@ export interface PurchaseStoreConformanceCase {
 }
 
 const ACCOUNT = { accountId: 'acct-1' }
+const OTHER = { accountId: 'acct-2' }
+const TENANT = { accountId: 'acct-1', tenantId: 'tenant-1' }
 const SOURCE = 'conformance'
 /** The pages a listing may take to end before it is judged never to end. */
 const PAGE_BUDGET = 50
@@ -93,6 +95,16 @@ async function acknowledgeNext(store: PurchaseStore): Promise<boolean> {
 /** Records one purchase for the account. */
 async function record(store: PurchaseStore, one: OneTimePurchaseRecord): Promise<void> {
   await store.recordPurchases(ACCOUNT, [one])
+}
+
+/** Records one purchase as the other account reports it. */
+async function recordForOther(store: PurchaseStore, one: OneTimePurchaseRecord): Promise<void> {
+  await store.recordPurchases(OTHER, [{ ...one, accountId: OTHER.accountId }])
+}
+
+/** The account each owed delivery says to credit or debit, in the order the store lists them. */
+async function accountsOf(store: PurchaseStore): Promise<string[]> {
+  return (await store.listUnacknowledged(100)).map((one) => one.accountId)
 }
 
 /** Takes a purchase through `rounds` reversals and the returns between them, acknowledging each. */
@@ -509,6 +521,88 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       await record(store, changed)
       const page = await store.listPurchases(ACCOUNT, { limit: 10, cursor: null })
       assert.deepEqual(page.purchases, [changed])
+    }
+  },
+  {
+    name: 'credits a purchase to the account that held it when it became owed, after a move',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const first = purchase('p1', at(1))
+      await record(store, first)
+      await recordForOther(store, first)
+      assert.deepEqual(await owedOf(store), ['purchased:p1:1'])
+      const [owed] = await store.listUnacknowledged(10)
+      assert.ok(owed !== undefined)
+      assert.equal(owed.key, purchaseIdempotencyKey('purchased', SOURCE, 'p1', 1))
+      assert.deepEqual(
+        [owed.accountId, owed.purchase.accountId],
+        [ACCOUNT.accountId, OTHER.accountId]
+      )
+    }
+  },
+  {
+    name: 'credits a purchase that moved while pending to the account that completes it',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const first = purchase('p1', at(1), { status: 'pending' })
+      await record(store, first)
+      await recordForOther(store, first)
+      assert.deepEqual(await accountsOf(store), [])
+      await recordForOther(store, completed(first))
+      assert.deepEqual(await accountsOf(store), [OTHER.accountId])
+    }
+  },
+  {
+    name: 'debits a reversal and credits a reinstatement to the account the purchase was credited to',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const first = purchase('p1', at(1))
+      await record(store, first)
+      assert.equal(await acknowledgeNext(store), true)
+      await recordForOther(store, reversed(first))
+      assert.deepEqual(await owedOf(store), ['reversed:p1:1'])
+      assert.deepEqual(await accountsOf(store), [ACCOUNT.accountId])
+      assert.equal(await acknowledgeNext(store), true)
+      await recordForOther(store, completed(first))
+      assert.deepEqual(await owedOf(store), ['reinstated:p1:1'])
+      assert.deepEqual(await accountsOf(store), [ACCOUNT.accountId])
+      assert.deepEqual(await idsOf(store, 10, OTHER), ['p1'])
+    }
+  },
+  {
+    name: 'refuses a purchase reported by another tenant, or by none, and keeps what it held',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const first = purchase('p1', at(1), { tenantId: TENANT.tenantId })
+      await store.recordPurchases(TENANT, [first])
+      const refusal = { source: SOURCE, purchaseId: 'p1', reason: 'tenant_changed' }
+      const answers = [
+        await store.recordPurchases(TENANT, [{ ...first, tenantId: 'tenant-2', quantity: 9 }]),
+        await store.recordPurchases(ACCOUNT, [purchase('p1', at(1), { quantity: 8 })])
+      ]
+      assert.deepEqual(answers, [
+        { accepted: 0, refused: [refusal] },
+        { accepted: 0, refused: [refusal] }
+      ])
+      const page = await store.listPurchases(TENANT, { limit: 10, cursor: null })
+      assert.deepEqual(page.purchases, [first])
+      assert.deepEqual(await owedOf(store), ['purchased:p1:1'])
+    }
+  },
+  {
+    name: 'refuses a purchase a tenant reports that was stored without one, and keeps it',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      await record(store, purchase('p1', at(1)))
+      const answer = await store.recordPurchases(TENANT, [
+        purchase('p1', at(1), { tenantId: TENANT.tenantId, quantity: 9 })
+      ])
+      assert.deepEqual(answer, {
+        accepted: 0,
+        refused: [{ source: SOURCE, purchaseId: 'p1', reason: 'tenant_changed' }]
+      })
+      assert.deepEqual(await idsOf(store, 10), ['p1'])
+      assert.deepEqual(await idsOf(store, 10, TENANT), [])
     }
   }
 ]
