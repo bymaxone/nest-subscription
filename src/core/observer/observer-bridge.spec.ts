@@ -68,7 +68,8 @@ const EVENTS: ReadonlyArray<{
           recorded: 2,
           pending: 1,
           reversed: 0,
-          sandboxSkipped: 3
+          sandboxSkipped: 3,
+          refused: 2
         },
         at
       ),
@@ -79,7 +80,8 @@ const EVENTS: ReadonlyArray<{
       recorded: 2,
       pending: 1,
       reversed: 0,
-      sandboxSkipped: 3
+      sandboxSkipped: 3,
+      refused: 2
     }
   },
   {

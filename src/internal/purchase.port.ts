@@ -113,7 +113,10 @@ export interface PurchaseStore {
    * to it, so `listPurchases` follows the account that reported it last, and the account the
    * deliveries are credited to never changes once `purchased` is owed. A purchase never changes
    * tenant: a read of a known purchase from another tenant, or from none, is refused as
-   * `tenant_changed`. Account ids must be unique across the tenants that share one source.
+   * `tenant_changed`. Account ids must be unique across the tenants that share one source. A refused
+   * read owes nothing and changes nothing, and the tenant that holds the purchase can still report
+   * it later, judged as usual. A host that reconciles by hand after `tenant_changed` must make its
+   * correction idempotent with a later delivery of the same purchase.
    */
   recordPurchases(
     account: AccountReference,

@@ -13,6 +13,8 @@ import {
   type RecordPurchasesResult
 } from '@bymax-one/nest-subscription/internal'
 
+import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
+
 import { InMemoryPurchaseStore } from './in-memory-purchase.store'
 import {
   purchaseStoreConformanceCases,
@@ -119,6 +121,25 @@ function creditsTheFirstReporter(): PurchaseStoreFactory {
   }
 }
 
+/** The key a purchase has in a store that tells sources apart. */
+function purchaseKey(one: { readonly source: string; readonly purchaseId: string }): string {
+  return `${one.source}\u0000${one.purchaseId}`
+}
+
+/** The account as a store sees it that does not tell an empty tenant from none. */
+function accountWithoutEmptyTenant(account: AccountReference): AccountReference {
+  if (account.tenantId !== '') return account
+  const { tenantId: _empty, ...rest } = account
+  return rest
+}
+
+/** The purchase as a store sees it that does not tell an empty tenant from none. */
+function purchaseWithoutEmptyTenant(one: OneTimePurchaseRecord): OneTimePurchaseRecord {
+  if (one.tenantId !== '') return one
+  const { tenantId: _empty, ...rest } = one
+  return rest
+}
+
 /** The names of the cases a store factory fails. */
 async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
   const failed: string[] = []
@@ -213,6 +234,86 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
   [
     'a store that credits the account the purchase was last reported for',
     { owed: (owed) => owed.map((one) => ({ ...one, accountId: one.purchase.accountId })) }
+  ],
+  [
+    "a store that writes the events of another tenant's read before it checks the tenant",
+    {
+      record: (real) => {
+        const tenants = new Map<string, string>()
+        return async (account, purchases) => {
+          const answer = await real.recordPurchases(account, purchases)
+          for (const one of purchases) {
+            const held = tenants.get(purchaseKey(one))
+            const changed = answer.refused.some(
+              (refusal) =>
+                refusal.reason === 'tenant_changed' && purchaseKey(refusal) === purchaseKey(one)
+            )
+            if (!changed && one.tenantId !== undefined) tenants.set(purchaseKey(one), one.tenantId)
+            if (changed && held !== undefined) {
+              await real.recordPurchases(account, [{ ...one, tenantId: held }])
+            }
+          }
+          return answer
+        }
+      }
+    }
+  ],
+  [
+    'a store that checks the tenant only once a purchase has events',
+    {
+      record: (real) => {
+        const held = new Map<string, OneTimePurchaseRecord>()
+        return async (account, purchases) => {
+          const open = purchases.filter((one) => {
+            const was = held.get(purchaseKey(one))
+            return was?.status === 'pending' && was.tenantId !== one.tenantId
+          })
+          const rest = purchases.filter((one) => !open.includes(one))
+          const answer = await real.recordPurchases(account, rest)
+          for (const one of rest) {
+            if (!answer.refused.some((refusal) => purchaseKey(refusal) === purchaseKey(one))) {
+              held.set(purchaseKey(one), one)
+            }
+          }
+          return { ...answer, accepted: answer.accepted + open.length }
+        }
+      }
+    }
+  ],
+  [
+    'a store that treats an empty tenant as no tenant',
+    {
+      record: (real) => (account, purchases) =>
+        real.recordPurchases(
+          accountWithoutEmptyTenant(account),
+          purchases.map(purchaseWithoutEmptyTenant)
+        )
+    }
+  ],
+  [
+    'a store that refuses every re-read of a tenanted purchase',
+    {
+      record: (real) => {
+        const tenanted = new Set<string>()
+        return async (account, purchases) => {
+          const again = purchases.filter((one) => tenanted.has(purchaseKey(one)))
+          const rest = purchases.filter((one) => !again.includes(one))
+          const answer = await real.recordPurchases(account, rest)
+          for (const one of rest) if (one.tenantId !== undefined) tenanted.add(purchaseKey(one))
+          return {
+            accepted: answer.accepted,
+            refused: [
+              ...answer.refused,
+              ...again.map((one) => ({
+                source: one.source,
+                purchaseId: one.purchaseId,
+                reason: 'tenant_changed' as const
+              }))
+            ]
+          }
+        }
+      }
+    }
   ]
 ]
 
@@ -247,7 +348,13 @@ const CASE = {
   reverseCredit:
     'debits a reversal and credits a reinstatement to the account the purchase was credited to',
   tenantChange: 'refuses a purchase reported by another tenant, or by none, and keeps what it held',
-  tenantAbsent: 'refuses a purchase a tenant reports that was stored without one, and keeps it'
+  tenantAbsent: 'refuses a purchase a tenant reports that was stored without one, and keeps it',
+  tenantReversal:
+    'owes nothing for a reversal another tenant reports, and keeps the deliveries it owed',
+  tenantPending:
+    'keeps a pending purchase with the tenant that reported it, and refuses another tenant',
+  tenantEmpty: 'tells an empty tenant from no tenant, in both directions',
+  tenantReread: 'takes a reversal of a tenanted purchase from the tenant that holds it'
 } as const
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
@@ -264,7 +371,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.refusalSource,
     CASE.oneRecord,
     CASE.reverseCredit,
-    CASE.tenantAbsent
+    CASE.tenantAbsent,
+    CASE.tenantPending,
+    CASE.tenantEmpty
   ],
   'a store that ignores the limit of a page': [CASE.paging, CASE.moved, CASE.lastPage],
   'a store that owes nothing': [
@@ -279,7 +388,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.creditMove,
     CASE.pendingMove,
     CASE.reverseCredit,
-    CASE.tenantChange
+    CASE.tenantChange,
+    CASE.tenantReversal,
+    CASE.tenantReread
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -292,7 +403,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.oneRecord,
     CASE.creditMove,
     CASE.reverseCredit,
-    CASE.tenantChange
+    CASE.tenantChange,
+    CASE.tenantReversal,
+    CASE.tenantReread
   ],
   'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder],
   'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
@@ -305,7 +418,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.restOfBatch,
     CASE.refusalSource,
     CASE.tenantChange,
-    CASE.tenantAbsent
+    CASE.tenantAbsent,
+    CASE.tenantReversal,
+    CASE.tenantPending,
+    CASE.tenantEmpty
   ],
   'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
   'a store that accepts a control character in an identifier': [CASE.restOfBatch],
@@ -318,7 +434,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.restOfBatch,
     CASE.refusalSource,
     CASE.tenantChange,
-    CASE.tenantAbsent
+    CASE.tenantAbsent,
+    CASE.tenantReversal,
+    CASE.tenantPending,
+    CASE.tenantEmpty
   ],
   'a store that accepts nothing': [
     CASE.readBack,
@@ -347,11 +466,25 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.pendingMove,
     CASE.reverseCredit,
     CASE.tenantChange,
-    CASE.tenantAbsent
+    CASE.tenantAbsent,
+    CASE.tenantReversal,
+    CASE.tenantPending,
+    CASE.tenantEmpty,
+    CASE.tenantReread
   ],
   'a store that credits the account the purchase was last reported for': [
     CASE.creditMove,
     CASE.reverseCredit
+  ],
+  "a store that writes the events of another tenant's read before it checks the tenant": [
+    CASE.tenantReversal,
+    CASE.tenantPending
+  ],
+  'a store that checks the tenant only once a purchase has events': [CASE.tenantPending],
+  'a store that treats an empty tenant as no tenant': [CASE.tenantEmpty],
+  'a store that refuses every re-read of a tenanted purchase': [
+    CASE.tenantReversal,
+    CASE.tenantReread
   ]
 }
 

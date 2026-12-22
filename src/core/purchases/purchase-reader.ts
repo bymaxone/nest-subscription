@@ -57,6 +57,7 @@ interface Counts {
   pending: number
   reversed: number
   sandboxSkipped: number
+  refused: number
 }
 
 /** Reads and stores the one-time purchases of an account. */
@@ -91,7 +92,7 @@ export class PurchaseReader {
     readPurchases: (account: AccountReference) => Promise<readonly OneTimePurchaseRecord[]>
   ): Promise<PurchaseReadOutcome> {
     const started = this.observer.mark()
-    const counts: Counts = { recorded: 0, pending: 0, reversed: 0, sandboxSkipped: 0 }
+    const counts: Counts = { recorded: 0, pending: 0, reversed: 0, sandboxSkipped: 0, refused: 0 }
     const key = encodeAccountKey(account)
     let records: readonly OneTimePurchaseRecord[]
     try {
@@ -107,7 +108,10 @@ export class PurchaseReader {
       return this.#failed('store_error', error, key, counts, started)
     }
     countStored(kept, result, counts)
-    if (result.refused.some((refusal) => refusal.reason !== 'status_regressed')) {
+    counts.refused = result.refused.filter(
+      (refusal) => refusal.reason !== 'status_regressed'
+    ).length
+    if (counts.refused > 0) {
       logEvent(this.options.logger, 'purchase_read_failed', null, key)
     }
     this.observer.purchaseRead({ outcome: 'written', source: this.source.name, ...counts }, started)

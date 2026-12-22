@@ -97,6 +97,14 @@ export interface PurchaseReadEvent {
   readonly reversed: number
   /** How many sandbox purchases were left out because the host does not admit them. */
   readonly sandboxSkipped: number
+  /**
+   * How many refusals the store returned, a purchase that went back to pending excepted: the same
+   * ones the read logs. A refused read owes nothing and changes nothing. A purchase refused for
+   * another tenant can still be reported later by the tenant that holds it, and that read is judged
+   * as usual, so a host that reconciles by hand must make its correction idempotent with a later
+   * delivery of the same purchase.
+   */
+  readonly refused: number
 }
 
 /** One webhook request handled by the receiver. */
