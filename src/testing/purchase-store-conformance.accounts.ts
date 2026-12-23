@@ -384,12 +384,17 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
         first.owed.map((one) => one.purchase),
         [given]
       )
+      assert.deepEqual(
+        [first.owed[0]?.purchase.productReference, first.owed[0]?.purchase.amount],
+        ['pack-300', { value: '9.99', currency: 'USD' }]
+      )
       const changed = { ...given, quantity: 5, productReference: 'pack-500' }
       await store.recordPurchases(TENANT, [changed])
       assert.deepEqual(
         (await listOwed(store, 10)).map((one) => one.purchase),
         [changed]
       )
+      assert.equal((await listOwed(store, 10))[0]?.purchase.productReference, 'pack-500')
       const gone = reversed(changed)
       await store.recordPurchases(TENANT, [gone])
       const done = await store.acknowledge(SOURCE, 'p1', 'purchased', 1, at(901))

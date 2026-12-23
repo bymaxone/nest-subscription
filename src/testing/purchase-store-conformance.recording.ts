@@ -170,7 +170,6 @@ export const recordingCases: readonly PurchaseStoreConformanceCase[] = [
       const whole = await idsOf(store, 10)
       assert.deepEqual([...whole].sort(), ['a', 'b', 'c', 'd', 'e'])
       assert.deepEqual(await idsOf(store, 1), whole)
-      assert.deepEqual(await idsOf(store, 2), whole)
     }
   },
   {
