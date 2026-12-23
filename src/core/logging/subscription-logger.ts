@@ -41,6 +41,32 @@ export type LogEvent =
   | 'delivery_purge_failed'
   | 'webhook_raw_body_missing'
   | 'purchase_read_failed'
+  | 'purchase_hook_failed'
+  | 'purchase_acknowledge_failed'
+
+/** The code and the fixed sentence of an event that concerns one-time purchases. */
+function describePurchase(
+  event: 'purchase_read_failed' | 'purchase_hook_failed' | 'purchase_acknowledge_failed'
+): readonly [SubscriptionLogCode, string] {
+  const codes = SUBSCRIPTION_LOG_CODES
+  switch (event) {
+    case 'purchase_read_failed':
+      return [
+        codes.PURCHASE_READ_FAILED,
+        'The one-time purchases of an account could not be read or stored, or one was refused'
+      ]
+    case 'purchase_hook_failed':
+      return [
+        codes.PURCHASE_HOOK_FAILED,
+        'The purchase hook failed; its delivery stays owed and is delivered again'
+      ]
+    case 'purchase_acknowledge_failed':
+      return [
+        codes.PURCHASE_ACKNOWLEDGE_FAILED,
+        'The purchase hook returned but its delivery could not be acknowledged; it is delivered again'
+      ]
+  }
+}
 
 /** The code and the fixed sentence of an event. */
 function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
@@ -83,10 +109,9 @@ function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
         'A webhook request arrived without its raw body; create the application with rawBody: true'
       ]
     case 'purchase_read_failed':
-      return [
-        codes.PURCHASE_READ_FAILED,
-        'The one-time purchases of an account could not be read or stored, or one was refused'
-      ]
+    case 'purchase_hook_failed':
+    case 'purchase_acknowledge_failed':
+      return describePurchase(event)
   }
 }
 

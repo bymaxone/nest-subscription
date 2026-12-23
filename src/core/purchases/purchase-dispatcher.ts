@@ -1,0 +1,145 @@
+/**
+ * @fileoverview Delivers the purchases a store owes to the host's hook, one purchase at a time and
+ * in the order the store owes them. The acknowledgement in the store is the only delivery state: a
+ * delivery is acknowledged after the hook returned for it and never before, so a crash, a failing
+ * hook or a failing acknowledgement leaves it owed for the next reconciliation run. Delivery is at
+ * least once. It keeps no queue, no timer and no retry loop of its own.
+ * @layer core
+ */
+import {
+  SubscriptionError,
+  type Clock,
+  type PendingPurchaseDelivery,
+  type PurchaseStore
+} from '@bymax-one/nest-subscription/internal'
+import type { SubscriptionErrorCode } from '@bymax-one/nest-subscription/shared'
+
+import { logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
+import type { SubscriptionPurchaseHook } from '../options/subscription-options.types'
+
+/** The catalogue code of an error, or `null` for one that is not the library's. */
+function codeOf(error: unknown): SubscriptionErrorCode | null {
+  return error instanceof SubscriptionError ? error.code : null
+}
+
+/** The identity of a purchase inside this process: its source and its identifier. */
+function identityOf(delivery: PendingPurchaseDelivery): string {
+  return JSON.stringify([delivery.purchase.source, delivery.purchase.purchaseId])
+}
+
+/**
+ * Calls the host's purchase hook for the deliveries a store owes and acknowledges what the hook
+ * returned for. It exists only when the host configured a hook and a purchase store.
+ *
+ * A purchase is delivered by one chain at a time in a process: the chain calls the hook for the
+ * delivery it holds, acknowledges it, and moves on to the `next` delivery the acknowledgement
+ * answers, so a `reversed` never reaches the host before the `purchased` before it, and never at
+ * the same time. A second request for a purchase whose chain is still running is dropped: the
+ * chain delivers what its acknowledgement answers, but a delivery a write made owed after that
+ * answer, while the chain was ending, is not picked up. It stays owed and waits for the next
+ * reconciliation run. Another process holds no such chain, so two processes can offer the same
+ * delivery; the host's ledger refuses the second entry by its key. A hook that never settles
+ * keeps its purchase live until the process restarts, and holds back the later purchases of the
+ * same `deliver` call: the host bounds its own hook.
+ */
+export class PurchaseDispatcher {
+  readonly #live = new Set<string>()
+
+  /**
+   * @param hook The host's purchase hook.
+   * @param store The store that holds the owed deliveries.
+   * @param clock Gives the instant an acknowledgement is stamped with.
+   * @param logger Where a failure is logged, by its error code alone.
+   */
+  constructor(
+    private readonly hook: SubscriptionPurchaseHook,
+    private readonly store: PurchaseStore,
+    private readonly clock: Clock,
+    private readonly logger: SubscriptionLogger
+  ) {}
+
+  /**
+   * Delivers the deliveries a write or a listing answered, each one's purchase through its chain,
+   * the purchases one after the other. It starts the first call at once, so call it only after
+   * the store answered. It never rejects; a caller that does not want to wait for the host's
+   * reaction, such as a webhook answer, simply does not await it.
+   *
+   * @param deliveries The heads the store owes, at most one per purchase. An empty list calls
+   * nothing.
+   * @param redelivery Whether the host may have been offered these before: `false` for what a
+   * write just made owed, `true` for what a listing found still owed. It is a statement about the
+   * first offer this process knows of, not about the host: a delivery can reach the host through a
+   * write and again through a listing, so the host keys its reaction on the delivery key. A
+   * delivery that follows an acknowledgement in a chain is always offered as new.
+   */
+  async deliver(
+    deliveries: readonly PendingPurchaseDelivery[],
+    redelivery: boolean
+  ): Promise<void> {
+    for (const first of deliveries) await this.#chain(first, redelivery)
+  }
+
+  /**
+   * Whether a chain for the purchase runs in this process. Reconciliation skips such a purchase:
+   * its chain is delivering it, and calling the hook again would make it run twice at once.
+   */
+  isLive(purchase: { readonly source: string; readonly purchaseId: string }): boolean {
+    return this.#live.has(JSON.stringify([purchase.source, purchase.purchaseId]))
+  }
+
+  /** Runs the chain of one purchase, unless this process already runs one. */
+  async #chain(first: PendingPurchaseDelivery, redelivery: boolean): Promise<void> {
+    const identity = identityOf(first)
+    if (this.#live.has(identity)) return
+    this.#live.add(identity)
+    try {
+      let delivery: PendingPurchaseDelivery | null = first
+      let again = redelivery
+      while (delivery !== null) {
+        delivery = await this.#once(delivery, again)
+        again = false
+      }
+    } finally {
+      this.#live.delete(identity)
+    }
+  }
+
+  /**
+   * Calls the hook for one delivery and acknowledges it when the hook returned.
+   *
+   * @returns The delivery that follows it, or `null` when the chain ends: the hook failed, the
+   * acknowledgement failed or was refused, or nothing follows.
+   */
+  async #once(
+    delivery: PendingPurchaseDelivery,
+    redelivery: boolean
+  ): Promise<PendingPurchaseDelivery | null> {
+    const { kind, purchase } = delivery
+    try {
+      await this.hook({
+        key: delivery.key,
+        kind,
+        n: delivery.n,
+        accountId: delivery.accountId,
+        purchase,
+        redelivery
+      })
+    } catch (error) {
+      logEvent(this.logger, 'purchase_hook_failed', codeOf(error), null)
+      return null
+    }
+    try {
+      const answer = await this.store.acknowledge(
+        purchase.source,
+        purchase.purchaseId,
+        kind,
+        delivery.n,
+        this.clock.now().toISOString()
+      )
+      return answer.next
+    } catch (error) {
+      logEvent(this.logger, 'purchase_acknowledge_failed', codeOf(error), null)
+      return null
+    }
+  }
+}
