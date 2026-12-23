@@ -497,7 +497,17 @@ const CASE = {
     'delivers the whole purchase as last accepted, with its tenant, in owed, next and the listing',
   sourcesApart: 'keeps the deliveries of two sources that share an identifier apart',
   lateAck:
-    'answers a late acknowledgement of an earlier occurrence false and keeps the later one owed'
+    'answers a late acknowledgement of an earlier occurrence false and keeps the later one owed',
+  wholeWrites:
+    'answers the whole purchase in owed, the owed listing and the listing, after each accepted write',
+  wholeNext:
+    'answers the whole purchase as next after a reversal, a change of the same state, a reinstatement and a move',
+  wholeFirstReversed:
+    'answers the whole purchase for one first read as reversed, in owed, next and the listings',
+  sameStateMove:
+    'lists a purchase moved in the same state under its new account only, whole, owing nothing',
+  crossCursor:
+    'never lists a purchase that is not the account own to a cursor another account was given'
 } as const
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
@@ -531,7 +541,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.moved,
     CASE.everyPage,
     CASE.instantList,
-    CASE.lastPage
+    CASE.lastPage,
+    CASE.crossCursor
   ],
   'a store that owes nothing': [
     CASE.owesOne,
@@ -556,7 +567,11 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.wholePurchase,
     CASE.equalInstants,
     CASE.sourcesApart,
-    CASE.lateAck
+    CASE.lateAck,
+    CASE.wholeWrites,
+    CASE.wholeNext,
+    CASE.wholeFirstReversed,
+    CASE.sameStateMove
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -577,7 +592,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.cursorPaging,
     CASE.owedAfterAck,
     CASE.creditedInAnswers,
-    CASE.lateAck
+    CASE.lateAck,
+    CASE.wholeWrites,
+    CASE.sameStateMove
   ],
   'a store that answers true to every acknowledgement': [
     CASE.owesOne,
@@ -598,7 +615,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'a store that never ends the owed listing': [CASE.cursorPaging, CASE.equalInstants],
   'a store that owes again what it already owed when a purchase is recorded again': [
     CASE.noChange,
-    CASE.nextOfAck
+    CASE.nextOfAck,
+    CASE.sameStateMove
   ],
   'a store that owes a purchase it refused': [CASE.twiceInBatch],
   'a store that refuses nothing': [
@@ -677,7 +695,12 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.wholePurchase,
     CASE.equalInstants,
     CASE.sourcesApart,
-    CASE.lateAck
+    CASE.lateAck,
+    CASE.wholeWrites,
+    CASE.wholeNext,
+    CASE.wholeFirstReversed,
+    CASE.sameStateMove,
+    CASE.crossCursor
   ],
   'a store that credits the account the purchase was last reported for': [
     CASE.creditMove,
@@ -689,18 +712,37 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   ],
   'a store that checks the tenant only once a purchase has events': [CASE.tenantPending],
   'a store that treats an empty tenant as no tenant': [CASE.tenantEmpty],
-  'a store that delivers a purchase without its tenant': [CASE.wholePurchase],
+  'a store that delivers a purchase without its tenant': [
+    CASE.wholePurchase,
+    CASE.wholeWrites,
+    CASE.wholeNext,
+    CASE.wholeFirstReversed
+  ],
   'a store that delivers a purchase as it first knew it': [CASE.creditMove, CASE.wholePurchase],
-  'a store that delivers another product than the one held': [CASE.wholePurchase],
+  'a store that delivers another product than the one held': [
+    CASE.wholePurchase,
+    CASE.wholeWrites,
+    CASE.wholeNext,
+    CASE.wholeFirstReversed
+  ],
   'a store that answers the delivery of another purchase as next': [CASE.creditedInAnswers],
-  'a store that drops the account filter once a listing has a cursor': [CASE.everyPage],
-  'a store that drops the tenant filter once a listing has a cursor': [CASE.everyPage],
+  'a store that drops the account filter once a listing has a cursor': [
+    CASE.everyPage,
+    CASE.crossCursor
+  ],
+  'a store that drops the tenant filter once a listing has a cursor': [
+    CASE.everyPage,
+    CASE.crossCursor
+  ],
   'a store that skips the purchases of the instant a page ended on': [CASE.instantList],
   'a store that repeats the last purchase of an instant on the next page': [CASE.instantList],
   'a store that refuses every re-read of a tenanted purchase': [
     CASE.tenantReversal,
     CASE.tenantReread,
-    CASE.wholePurchase
+    CASE.wholePurchase,
+    CASE.wholeWrites,
+    CASE.wholeNext,
+    CASE.sameStateMove
   ]
 }
 
