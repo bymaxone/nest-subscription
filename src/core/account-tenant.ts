@@ -9,18 +9,28 @@ import { hasTenant, type AccountReference } from '@bymax-one/nest-subscription/i
 import { SUBSCRIPTION_ERROR_CODES, SubscriptionError } from '@bymax-one/nest-subscription/shared'
 
 /**
- * The account without its tenant when the tenant is absent, empty or blank; a named tenant
- * is kept exactly as given, never trimmed.
+ * The tenant as the string it was given, or `undefined` when none was: the one place that refuses
+ * a tenant of another type, so every entry that takes a tenant from a caller refuses it alike.
  *
  * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a tenant that is neither a
  * string nor absent, such as the array a repeated query parameter makes or a `null` a database
  * column gives, as the guard refuses them.
  */
-export function withNamedTenant(account: AccountReference): AccountReference {
-  const tenantId: unknown = account.tenantId
-  if (tenantId === undefined) return { accountId: account.accountId }
+export function stringTenantOf(tenantId: unknown): string | undefined {
+  if (tenantId === undefined) return undefined
   if (typeof tenantId !== 'string') {
     throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
   }
-  return hasTenant(tenantId) ? account : { accountId: account.accountId }
+  return tenantId
+}
+
+/**
+ * The account without its tenant when the tenant is absent, empty or blank; a named tenant
+ * is kept exactly as given, never trimmed.
+ *
+ * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a tenant that is neither a
+ * string nor absent.
+ */
+export function withNamedTenant(account: AccountReference): AccountReference {
+  return hasTenant(stringTenantOf(account.tenantId)) ? account : { accountId: account.accountId }
 }

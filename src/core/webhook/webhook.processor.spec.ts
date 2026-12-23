@@ -64,6 +64,12 @@ class ScriptedSource extends FakeSubscriptionSource {
   }
 }
 
+/** A webhook context whose tenant is a value a typed caller cannot pass, as a loose one can. */
+function looseContext(tenantId: unknown): Parameters<WebhookProcessor['process']>[1] {
+  const holder: object = { context: { tenantId } }
+  return Reflect.get(holder, 'context')
+}
+
 /** One subscription that gives access. */
 const RECORD: SubscriptionRecord = {
   subscriptionReference: 'sub-1',
@@ -656,6 +662,40 @@ describe('WebhookProcessor tenants', () => {
     expect(verify).toHaveBeenCalledTimes(0)
     expect(h.source.totalReads).toBe(0)
   })
+
+  describe.each([false, true])(
+    'with a tenant that is not a string, multi-tenant %s',
+    (multiTenant) => {
+      // Scenario: a loose host passes a tenant that is not a string, on a host of either kind; it is
+      // refused with the library's own error before the adapter, the store or the source is called.
+      it.each([
+        ['null', null],
+        ['a number', 7],
+        ['an array', ['t-1']],
+        ['an object', { id: 't-1' }]
+      ])('refuses %s with the invalid-input code and calls nothing', async (_name, tenantId) => {
+        const h = harness({ multiTenant })
+        const verify = jest.spyOn(h.source, 'verifyWebhook')
+        const mark = jest.spyOn(h.store, 'markEventProcessed')
+        const read = jest.spyOn(h.store, 'getSnapshot')
+        const write = jest.spyOn(h.store, 'putSnapshot')
+        const error: unknown = await h.processor
+          .process(h.source.buildRequest(NOTIFICATION), looseContext(tenantId))
+          .then(
+            () => undefined,
+            (cause: unknown) => cause
+          )
+        expect(error).toBeInstanceOf(SubscriptionError)
+        expect(error).toMatchObject({ code: 'SUBSCRIPTION_INVALID_INPUT' })
+        expect(verify).toHaveBeenCalledTimes(0)
+        expect(mark).toHaveBeenCalledTimes(0)
+        expect(read).toHaveBeenCalledTimes(0)
+        expect(write).toHaveBeenCalledTimes(0)
+        expect(h.source.totalReads).toBe(0)
+        expect(h.capture.payloads).toStrictEqual([])
+      })
+    }
+  )
 
   // Scenario: a signed payload, or a header, that names a tenant of its own; the one read is
   // under the tenant of the host's route (SEC08).
