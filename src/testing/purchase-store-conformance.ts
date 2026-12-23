@@ -869,6 +869,45 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       }
       assert.deepEqual(seen, [`${SOURCE}:a`, `${SOURCE}:b`, 'alpha:x', 'beta:x'])
     }
+  },
+  {
+    name: 'keeps the deliveries of two sources that share an identifier apart',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const owed = await store.recordPurchases(ACCOUNT, [
+        purchase('p', at(1), { source: 'beta' }),
+        purchase('p', at(2), { source: 'alpha' })
+      ])
+      assert.deepEqual(
+        owed.owed.map((one) => `${one.purchase.source}:${one.kind}`),
+        ['beta:purchased', 'alpha:purchased']
+      )
+      assert.equal(
+        (await store.acknowledge('beta', 'p', 'purchased', 1, at(900))).acknowledged,
+        true
+      )
+      const left = await listOwed(store, 10)
+      assert.deepEqual(
+        left.map((one) => `${one.purchase.source}:${one.kind}`),
+        ['alpha:purchased']
+      )
+    }
+  },
+  {
+    name: 'answers a late acknowledgement of an earlier occurrence false and keeps the later one owed',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const given = purchase('p1', at(1))
+      await record(store, given)
+      for (const next of [reversed(given), completed(given), reversed(given)]) {
+        assert.equal(await acknowledgeNext(store), true)
+        await record(store, next)
+      }
+      assert.deepEqual(await owedOf(store), ['reversed:p1:2'])
+      const late = await store.acknowledge(SOURCE, 'p1', 'reversed', 1, at(901))
+      assert.deepEqual([late.acknowledged, late.next], [false, null])
+      assert.deepEqual(await owedOf(store), ['reversed:p1:2'])
+    }
   }
 ]
 

@@ -168,6 +168,51 @@ function namesTheLatestReporterInAnswers(): PurchaseStoreFactory {
   }
 }
 
+/** A store that acknowledges every purchase that bears the identifier, whichever source holds it. */
+function acknowledgesBySourceAlone(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    const sources = new Set<string>()
+    return {
+      recordPurchases: (account, purchases) => {
+        for (const one of purchases) sources.add(one.source)
+        return real.recordPurchases(account, purchases)
+      },
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: (query) => real.listUnacknowledged(query),
+      acknowledge: async (source, purchaseId, kind, n, when) => {
+        const done = await real.acknowledge(source, purchaseId, kind, n, when)
+        for (const other of sources) {
+          if (other !== source) await real.acknowledge(other, purchaseId, kind, n, when)
+        }
+        return done
+      }
+    }
+  }
+}
+
+/** A store that takes any occurrence of a kind as the one owed, so a late acknowledgement lands. */
+function acknowledgesByKindAlone(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    return {
+      recordPurchases: (account, purchases) => real.recordPurchases(account, purchases),
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: (query) => real.listUnacknowledged(query),
+      acknowledge: async (source, purchaseId, kind, n, when) => {
+        const owed = (await real.listUnacknowledged({ limit: 1000, cursor: null })).deliveries
+        const head = owed.find(
+          (one) =>
+            one.purchase.source === source &&
+            one.purchase.purchaseId === purchaseId &&
+            one.kind === kind
+        )
+        return real.acknowledge(source, purchaseId, kind, head?.n ?? n, when)
+      }
+    }
+  }
+}
+
 /** A store whose cursor is the instant of the last delivery, so equal instants are skipped. */
 function pagesOwedByInstantAlone(): PurchaseStoreFactory {
   return () => {
@@ -476,7 +521,10 @@ const CASE = {
     'owes the reversal, then the reinstatement, once the delivery before each is acknowledged',
   creditedInAnswers:
     'credits owed and next to the account the purchase was credited to, after a move',
-  equalInstants: 'pages owed deliveries of one instant in key order, none skipped or repeated'
+  equalInstants: 'pages owed deliveries of one instant in key order, none skipped or repeated',
+  sourcesApart: 'keeps the deliveries of two sources that share an identifier apart',
+  lateAck:
+    'answers a late acknowledgement of an earlier occurrence false and keeps the later one owed'
 } as const
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
@@ -518,7 +566,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.cursorPaging,
     CASE.owedAfterAck,
     CASE.creditedInAnswers,
-    CASE.equalInstants
+    CASE.equalInstants,
+    CASE.sourcesApart,
+    CASE.lateAck
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -538,10 +588,19 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.nextOfAck,
     CASE.cursorPaging,
     CASE.owedAfterAck,
-    CASE.creditedInAnswers
+    CASE.creditedInAnswers,
+    CASE.lateAck
   ],
-  'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder, CASE.ackTwice],
-  'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
+  'a store that answers true to every acknowledgement': [
+    CASE.owesOne,
+    CASE.inOrder,
+    CASE.ackTwice,
+    CASE.lateAck
+  ],
+  'a store that takes a reversal before the delivery that precedes it': [
+    CASE.inOrder,
+    CASE.lateAck
+  ],
   'a store that owes the newest delivery first': [CASE.owedOrder],
   'a store that refuses nothing': [
     CASE.regress,
@@ -612,7 +671,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.cursorPaging,
     CASE.owedAfterAck,
     CASE.creditedInAnswers,
-    CASE.equalInstants
+    CASE.equalInstants,
+    CASE.sourcesApart,
+    CASE.lateAck
   ],
   'a store that credits the account the purchase was last reported for': [
     CASE.creditMove,
@@ -683,6 +744,16 @@ describe('the purchase store conformance cases', () => {
   // Scenario: a cursor of the instant alone skips a delivery that shares it with the last one.
   it('are failed by a store that pages the owed deliveries by instant alone', async () => {
     expect(await failures(pagesOwedByInstantAlone())).toEqual([CASE.equalInstants])
+  })
+
+  // Scenario: an acknowledgement that ignores the source settles the purchase of another source.
+  it('are failed by a store that acknowledges the same identifier of every source', async () => {
+    expect(await failures(acknowledgesBySourceAlone())).toEqual([CASE.sourcesApart])
+  })
+
+  // Scenario: an acknowledgement that ignores the occurrence settles the later one.
+  it('are failed by a store that acknowledges whichever occurrence of a kind is owed', async () => {
+    expect(await failures(acknowledgesByKindAlone())).toEqual([CASE.lateAck])
   })
 
   // Scenario: a purchase that moved while pending is credited to the account that completes it.

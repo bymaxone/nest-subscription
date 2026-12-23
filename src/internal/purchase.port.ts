@@ -158,8 +158,13 @@ export interface PurchaseStore {
    * concurrent `recordPurchases` inserts the reversal, which still sees the earlier delivery as
    * unacknowledged, and then neither answers the reversal. A database store serialises
    * `recordPurchases` and `acknowledge` per purchase, by locking the purchase row before it reads
-   * the events it plans from, not only before it writes. A first read has no row to lock yet: the
-   * store then answers in `owed` only a delivery it inserted itself.
+   * the events it plans from, not only before it writes. A first read has no row to lock, so the
+   * store inserts the row first with `ON CONFLICT DO NOTHING`: a row back means it made the
+   * purchase and plans with none held, and no row back means it exists, so the store locks it,
+   * reads its events and plans with the held row. It answers in `owed` only a delivery it inserted.
+   * A batch locks one row per purchase: process them sorted by `(source, purchaseId)`, or two
+   * batches that name the same purchases in opposite orders can deadlock. See
+   * `docs/reference-store.md`.
    */
   recordPurchases(
     account: AccountReference,
@@ -179,8 +184,12 @@ export interface PurchaseStore {
 
   /**
    * Marks one delivery acknowledged at `at`. `acknowledged` is `true` when it was owed and is now
-   * acknowledged, and `false` when it was already acknowledged or does not exist, with `next`
-   * `null`. `next` is the delivery that follows it for the same purchase, read in the same step.
+   * acknowledged, and `false` when it was already acknowledged, does not exist, or is stored but is
+   * not the next one owed for its purchase, with `next` `null`. `next` is the delivery that follows
+   * it for the same purchase, read in the same step.
+   *
+   * `acknowledge` and `listUnacknowledged` take no tenant: they are for the library's own
+   * dispatcher, never for a request handler.
    */
   acknowledge(
     source: string,
