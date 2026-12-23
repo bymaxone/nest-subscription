@@ -24,6 +24,7 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
+import { stringTenantOf } from '../account-tenant'
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
@@ -174,9 +175,9 @@ export class WebhookProcessor {
    * @param request The raw body and headers, untouched.
    * @param context Where the request came from; its tenant is required in a multi-tenant host.
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the host is multi-tenant and
-   * the context names no tenant, or when the tenant holds a lone surrogate. It is thrown before the
-   * adapter, the store or the source is called, because it is a mistake of the host's routing and
-   * not a property of the request.
+   * the context names no tenant, when the tenant is not a string, or when it holds a lone surrogate.
+   * It is thrown before the adapter, the store or the source is called, because it is a mistake of
+   * the host's routing and not a property of the request.
    */
   async process(request: WebhookRequest, context: WebhookContext = {}): Promise<WebhookOutcome> {
     const tenantId = this.#tenantOf(context)
@@ -219,7 +220,7 @@ export class WebhookProcessor {
 
   /** The tenant to read under, or `undefined` when the host is not multi-tenant and gave none. */
   #tenantOf(context: WebhookContext): string | undefined {
-    const { tenantId } = context
+    const tenantId = stringTenantOf(context.tenantId)
     if (
       (this.options.multiTenant && !hasTenant(tenantId)) ||
       (tenantId !== undefined && !isWellFormed(tenantId))
