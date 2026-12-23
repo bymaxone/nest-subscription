@@ -157,7 +157,9 @@ export interface PurchaseStore {
    * Transactions are not enough: under READ COMMITTED, `acknowledge` could read its `next` while a
    * concurrent `recordPurchases` inserts the reversal, which still sees the earlier delivery as
    * unacknowledged, and then neither answers the reversal. A database store serialises
-   * `recordPurchases` and `acknowledge` per purchase, by locking the purchase row first.
+   * `recordPurchases` and `acknowledge` per purchase, by locking the purchase row before it reads
+   * the events it plans from, not only before it writes. A first read has no row to lock yet: the
+   * store then answers in `owed` only a delivery it inserted itself.
    */
   recordPurchases(
     account: AccountReference,
