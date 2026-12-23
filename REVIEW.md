@@ -12,8 +12,8 @@ Reserve 🔴 Important for findings that grant access wrongly, leak data or brea
 incorrect logic, a webhook payload that reaches a snapshot, a secret, or an account identifier in
 a log or an observer payload, a tenant mixed with another, a breaking change to a public export
 or to an error code. In a document, Important is a statement that is false about the code or that
-contradicts another part of the repository. Style, naming, wording and refactoring suggestions are Nit at
-most, with the exceptions listed under "Escalations".
+contradicts another part of the repository. Style, naming, wording and refactoring suggestions
+are Nit at most, with the exceptions listed under "Escalations".
 
 ## Escalations
 
