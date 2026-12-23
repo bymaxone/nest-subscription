@@ -27,12 +27,17 @@ interface Breakage {
   readonly list?: (page: PurchasePage) => PurchasePage
   readonly owed?: (owed: readonly PendingPurchaseDelivery[]) => readonly PendingPurchaseDelivery[]
   readonly acknowledge?: (done: boolean, kind: string) => boolean
+  /** Answers true to the second acknowledgement of one delivery. */
+  readonly acknowledgeAgain?: boolean
+  /** Hands out a cursor on every page of the owed listing, so that it never ends. */
+  readonly endlessOwed?: boolean
 }
 
 /** A store over the in-memory one that rewrites what it answers. */
 function broken(breakage: Breakage): PurchaseStoreFactory {
   return () => {
     const real = new InMemoryPurchaseStore()
+    const acknowledged = new Set<string>()
     const store: PurchaseStore = {
       recordPurchases:
         breakage.record?.(real) ??
@@ -46,12 +51,18 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
       },
       listUnacknowledged: async (query) => {
         const page = await real.listUnacknowledged(query)
-        return breakage.owed === undefined
-          ? page
-          : { ...page, deliveries: breakage.owed(page.deliveries) }
+        const listed =
+          breakage.owed === undefined
+            ? page
+            : { ...page, deliveries: breakage.owed(page.deliveries) }
+        return breakage.endlessOwed === true ? { ...listed, nextCursor: 'again' } : listed
       },
       acknowledge: async (source, purchaseId, kind, n, at) => {
         const done = await real.acknowledge(source, purchaseId, kind, n, at)
+        const delivery = JSON.stringify([source, purchaseId, kind, n])
+        const repeated = acknowledged.has(delivery)
+        acknowledged.add(delivery)
+        if (breakage.acknowledgeAgain === true && repeated) return { ...done, acknowledged: true }
         return breakage.acknowledge === undefined
           ? done
           : { ...done, acknowledged: breakage.acknowledge(done.acknowledged, kind) }
@@ -113,6 +124,45 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
     { acknowledge: (done, kind) => kind === 'reversed' || done }
   ],
   ['a store that owes the newest delivery first', { owed: (owed) => [...owed].reverse() }],
+  ['a store that answers true to a second acknowledgement', { acknowledgeAgain: true }],
+  ['a store that never ends the owed listing', { endlessOwed: true }],
+  [
+    'a store that owes again what it already owed when a purchase is recorded again',
+    {
+      record: (real) => {
+        let last: RecordPurchasesResult['owed'] = []
+        return async (account, purchases) => {
+          const answer = await real.recordPurchases(account, purchases)
+          if (answer.owed.length > 0) last = answer.owed
+          return { ...answer, owed: purchases.length > 0 ? last : answer.owed }
+        }
+      }
+    }
+  ],
+  [
+    'a store that owes a purchase it refused',
+    {
+      record: (real) => async (account, purchases) => {
+        const answer = await real.recordPurchases(account, purchases)
+        const refused = purchases.filter((one) =>
+          answer.refused.some((r) => r.source === one.source && r.purchaseId === one.purchaseId)
+        )
+        return {
+          ...answer,
+          owed: [
+            ...answer.owed,
+            ...refused.map((one) => ({
+              key: `${one.source}:${one.purchaseId}`,
+              kind: 'purchased' as const,
+              n: 1,
+              accountId: account.accountId,
+              purchase: one
+            }))
+          ]
+        }
+      }
+    }
+  ],
   [
     'a store that refuses nothing',
     {
@@ -401,8 +451,20 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.tenantAbsent,
     CASE.tenantReversal,
     CASE.tenantPending,
-    CASE.tenantEmpty
+    CASE.tenantEmpty,
+    CASE.twiceInBatch
   ],
+  'a store that answers true to a second acknowledgement': [
+    CASE.owesOne,
+    CASE.ackTwice,
+    CASE.lateAck
+  ],
+  'a store that never ends the owed listing': [CASE.cursorPaging, CASE.equalInstants],
+  'a store that owes again what it already owed when a purchase is recorded again': [
+    CASE.noChange,
+    CASE.nextOfAck
+  ],
+  'a store that owes a purchase it refused': [CASE.twiceInBatch],
   'a store that refuses a whole batch for one long identifier': [CASE.restOfBatch],
   'a store that accepts a control character in an identifier': [CASE.restOfBatch],
   'a store that hardcodes the identifier limit of one source': [
@@ -417,7 +479,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.tenantAbsent,
     CASE.tenantReversal,
     CASE.tenantPending,
-    CASE.tenantEmpty
+    CASE.tenantEmpty,
+    CASE.twiceInBatch
   ],
   'a store that accepts nothing': [
     CASE.readBack,

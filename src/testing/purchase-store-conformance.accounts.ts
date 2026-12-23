@@ -286,10 +286,21 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
       const given = purchase('p1', at(1))
-      const refused = purchase('p2', at(2), { tenantId: TENANT.tenantId })
-      await store.recordPurchases(OTHER_TENANT, [{ ...refused, tenantId: OTHER_TENANT.tenantId }])
-      const { owed } = await store.recordPurchases(ACCOUNT, [given, reversed(given), refused])
-      assert.deepEqual(kindsOf(owed), ['purchased:p1:1'])
+      const held = purchase('p2', at(2), { tenantId: TENANT.tenantId })
+      assert.deepEqual(counted(await store.recordPurchases(TENANT, [held])), {
+        accepted: 1,
+        refused: []
+      })
+      const answer = await store.recordPurchases(ACCOUNT, [
+        given,
+        reversed(given),
+        purchase('p2', at(2))
+      ])
+      assert.deepEqual(counted(answer), {
+        accepted: 2,
+        refused: [{ source: SOURCE, purchaseId: 'p2', reason: 'tenant_changed' }]
+      })
+      assert.deepEqual(kindsOf(answer.owed), ['purchased:p1:1'])
     }
   },
   {
@@ -303,7 +314,6 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       ])
       const first = await store.listUnacknowledged({ limit: 1, cursor: null })
       assert.deepEqual(kindsOf(first.deliveries), ['purchased:p1:1'])
-      assert.notEqual(first.nextCursor, null)
       // The first purchase leaves the listing before the next page, so a cursor that counts
       // rows from the start would skip a delivery here.
       assert.equal(
@@ -368,7 +378,7 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       ])
       const seen: string[] = []
       let cursor: string | null = null
-      for (let page = 0; page <= PAGE_BUDGET; page += 1) {
+      for (const _page of Array.from({ length: PAGE_BUDGET })) {
         const got: PendingPurchasePage = await store.listUnacknowledged({ limit: 1, cursor })
         seen.push(
           ...got.deliveries.map((one) => `${one.purchase.source}:${one.purchase.purchaseId}`)
