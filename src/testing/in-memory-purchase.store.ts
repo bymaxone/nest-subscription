@@ -100,20 +100,25 @@ function nextOwed(events: readonly PurchaseEvent[]): PurchaseEvent | undefined {
   return events.find((event) => event.acknowledgedAt === null)
 }
 
-/** The delivery an owed event asks for, or `null` when the purchase has no credited account yet. */
+/**
+ * The delivery an owed event asks for, as a list of none or one: none when there is no event or
+ * the purchase has no credited account yet, so every caller drops the absence the same way.
+ */
 function deliveryOf(
   stored: StoredPurchase,
   event: PurchaseEvent | undefined
-): PendingPurchaseDelivery | null {
+): PendingPurchaseDelivery[] {
   const { record, creditedAccountId } = stored
-  if (event === undefined || creditedAccountId === null) return null
-  return {
-    key: purchaseIdempotencyKey(event.kind, record.source, record.purchaseId, event.n),
-    kind: event.kind,
-    n: event.n,
-    accountId: creditedAccountId,
-    purchase: copyOf(record)
-  }
+  if (event === undefined || creditedAccountId === null) return []
+  return [
+    {
+      key: purchaseIdempotencyKey(event.kind, record.source, record.purchaseId, event.n),
+      kind: event.kind,
+      n: event.n,
+      accountId: creditedAccountId,
+      purchase: copyOf(record)
+    }
+  ]
 }
 
 /** What the planner needs to know of a stored purchase, or `null` when there is none. */
@@ -157,8 +162,7 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     }
     const owed = [...created].flatMap(([key, head]) => {
       const stored = this.#purchases.get(key) as StoredPurchase
-      const delivery = deliveryOf(stored, stored.events[head])
-      return delivery === null ? [] : [delivery]
+      return deliveryOf(stored, stored.events[head])
     })
     return Promise.resolve({ accepted, refused, owed })
   }
@@ -183,10 +187,9 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     const heads = [...this.#purchases.values()]
       .sort((a, b) => newestFirst(b.record, a.record))
       .filter((stored) => position === undefined || newestFirst(stored.record, position) < 0)
-      .flatMap((stored) => {
-        const delivery = deliveryOf(stored, nextOwed(stored.events))
-        return delivery === null ? [] : [{ stored, delivery }]
-      })
+      .flatMap((stored) =>
+        deliveryOf(stored, nextOwed(stored.events)).map((delivery) => ({ stored, delivery }))
+      )
     const page = heads.slice(0, query.limit)
     const last = page.at(-1)
     return Promise.resolve({
@@ -214,6 +217,9 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     )
     const updated = { ...stored, events }
     this.#purchases.set(key, updated)
-    return Promise.resolve({ acknowledged: true, next: deliveryOf(updated, nextOwed(events)) })
+    return Promise.resolve({
+      acknowledged: true,
+      next: deliveryOf(updated, nextOwed(events))[0] ?? null
+    })
   }
 }

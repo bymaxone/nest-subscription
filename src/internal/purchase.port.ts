@@ -140,7 +140,10 @@ export interface PurchaseStore {
   /**
    * Stores what the source reported for one account, in one batch. Each purchase is judged alone:
    * a refused one leaves its stored state untouched and appears in `refused`, and the rest of the
-   * batch is stored. Calling it again with the same batch changes nothing and owes no delivery.
+   * batch is stored. Calling it again with a batch that names each purchase once changes nothing and
+   * owes no delivery. A batch that names one purchase in two states is not idempotent: once both
+   * deliveries are acknowledged, the same batch again reads the first state as a change and owes
+   * `reinstated`.
    *
    * A purchase is one record, whichever account reports it: one reported for another account moves
    * to it, so `listPurchases` follows the account that reported it last, and the account the

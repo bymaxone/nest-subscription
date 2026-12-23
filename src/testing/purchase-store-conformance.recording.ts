@@ -17,6 +17,8 @@ import type {
 } from './purchase-store-conformance'
 import {
   ACCOUNT,
+  OTHER,
+  TENANT,
   SOURCE,
   at,
   purchase,
@@ -125,6 +127,50 @@ export const recordingCases: readonly PurchaseStoreConformanceCase[] = [
         tenanted.purchases.map((one) => one.purchaseId),
         ['tenanted']
       )
+    }
+  },
+  {
+    name: 'keeps the purchases of two accounts and two tenants apart on every page',
+    async run(createStore: PurchaseStoreFactory): Promise<void> {
+      const store = await createStore()
+      await store.recordPurchases(ACCOUNT, [
+        purchase('own1', at(1)),
+        purchase('own2', at(4)),
+        purchase('own3', at(7))
+      ])
+      await store.recordPurchases(OTHER, [
+        purchase('other1', at(2), { accountId: OTHER.accountId }),
+        purchase('other2', at(5), { accountId: OTHER.accountId })
+      ])
+      await store.recordPurchases(TENANT, [
+        purchase('tenant1', at(3), { tenantId: TENANT.tenantId }),
+        purchase('tenant2', at(6), { tenantId: TENANT.tenantId })
+      ])
+      assert.deepEqual(
+        [await idsOf(store, 1), await idsOf(store, 1, OTHER), await idsOf(store, 1, TENANT)],
+        [
+          ['own3', 'own2', 'own1'],
+          ['other2', 'other1'],
+          ['tenant2', 'tenant1']
+        ]
+      )
+    }
+  },
+  {
+    name: 'pages the purchases of one instant, none skipped or repeated',
+    async run(createStore: PurchaseStoreFactory): Promise<void> {
+      const store = await createStore()
+      await store.recordPurchases(ACCOUNT, [
+        purchase('b', at(1)),
+        purchase('a', at(1)),
+        purchase('c', at(1)),
+        purchase('e', at(2)),
+        purchase('d', at(2))
+      ])
+      const whole = await idsOf(store, 10)
+      assert.deepEqual([...whole].sort(), ['a', 'b', 'c', 'd', 'e'])
+      assert.deepEqual(await idsOf(store, 1), whole)
+      assert.deepEqual(await idsOf(store, 2), whole)
     }
   },
   {

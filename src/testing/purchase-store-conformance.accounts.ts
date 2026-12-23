@@ -363,7 +363,41 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       await record(store, waiting)
       await store.recordPurchases(OTHER, [{ ...reversed(waiting), accountId: OTHER.accountId }])
       const done = await store.acknowledge(SOURCE, 'p2', 'purchased', 1, at(901))
-      assert.deepEqual([done.next?.kind, done.next?.accountId], ['reversed', ACCOUNT.accountId])
+      assert.deepEqual(
+        [done.next?.kind, done.next?.accountId, done.next?.key],
+        ['reversed', ACCOUNT.accountId, purchaseIdempotencyKey('reversed', SOURCE, 'p2', 1)]
+      )
+    }
+  },
+  {
+    name: 'delivers the whole purchase as last accepted, with its tenant, in owed, next and the listing',
+    async run(createStore: PurchaseStoreFactory): Promise<void> {
+      const store = await createStore()
+      const given = purchase('p1', at(1), {
+        tenantId: TENANT.tenantId,
+        quantity: 3,
+        productReference: 'pack-300',
+        amount: { value: '9.99', currency: 'USD' }
+      })
+      const first = await store.recordPurchases(TENANT, [given])
+      assert.deepEqual(
+        first.owed.map((one) => one.purchase),
+        [given]
+      )
+      const changed = { ...given, quantity: 5, productReference: 'pack-500' }
+      await store.recordPurchases(TENANT, [changed])
+      assert.deepEqual(
+        (await listOwed(store, 10)).map((one) => one.purchase),
+        [changed]
+      )
+      const gone = reversed(changed)
+      await store.recordPurchases(TENANT, [gone])
+      const done = await store.acknowledge(SOURCE, 'p1', 'purchased', 1, at(901))
+      assert.deepEqual(done.next?.purchase, gone)
+      assert.deepEqual(
+        (await listOwed(store, 10)).map((one) => one.purchase),
+        [gone]
+      )
     }
   },
   {
