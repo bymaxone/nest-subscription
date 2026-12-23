@@ -125,6 +125,74 @@ function pagesOwedByOffset(): PurchaseStoreFactory {
   }
 }
 
+/** A store that answers `owed` for the first write it takes and an empty list for every later one. */
+function owesOnlyOnTheFirstWrite(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    let writes = 0
+    return {
+      recordPurchases: async (account, purchases) => {
+        writes += 1
+        const result = await real.recordPurchases(account, purchases)
+        return writes === 1 ? result : { ...result, owed: [] }
+      },
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: (query) => real.listUnacknowledged(query),
+      acknowledge: (source, purchaseId, kind, n, when) =>
+        real.acknowledge(source, purchaseId, kind, n, when)
+    }
+  }
+}
+
+/** A store whose owed and next deliveries name the account that made the latest report. */
+function namesTheLatestReporterInAnswers(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    let reporter = ''
+    return {
+      recordPurchases: async (account, purchases) => {
+        reporter = account.accountId
+        const result = await real.recordPurchases(account, purchases)
+        return { ...result, owed: result.owed.map((one) => ({ ...one, accountId: reporter })) }
+      },
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: (query) => real.listUnacknowledged(query),
+      acknowledge: async (source, purchaseId, kind, n, when) => {
+        const done = await real.acknowledge(source, purchaseId, kind, n, when)
+        return {
+          ...done,
+          next: done.next === null ? null : { ...done.next, accountId: reporter }
+        }
+      }
+    }
+  }
+}
+
+/** A store whose cursor is the instant of the last delivery, so equal instants are skipped. */
+function pagesOwedByInstantAlone(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    return {
+      recordPurchases: (account, purchases) => real.recordPurchases(account, purchases),
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: async (query) => {
+        const all = (await real.listUnacknowledged({ limit: 1000, cursor: null })).deliveries
+        const later = all.filter(
+          (one) => query.cursor === null || one.purchase.purchasedAt > query.cursor
+        )
+        const page = later.slice(0, query.limit)
+        return {
+          deliveries: page,
+          nextCursor:
+            later.length > page.length ? (page.at(-1)?.purchase.purchasedAt ?? null) : null
+        }
+      },
+      acknowledge: (source, purchaseId, kind, n, when) =>
+        real.acknowledge(source, purchaseId, kind, n, when)
+    }
+  }
+}
+
 /**
  * A store whose listings are right but whose deliveries are credited to the first account that
  * reported the purchase, even while it was still pending.
@@ -403,7 +471,12 @@ const CASE = {
   ackTwice: 'answers acknowledged false and no next for a delivery acknowledged twice',
   twiceInBatch:
     'answers a purchase present twice in one batch at most once, and never a refused one',
-  cursorPaging: 'pages the owed deliveries oldest first by cursor, without hiding a later page'
+  cursorPaging: 'pages the owed deliveries oldest first by cursor, without hiding a later page',
+  owedAfterAck:
+    'owes the reversal, then the reinstatement, once the delivery before each is acknowledged',
+  creditedInAnswers:
+    'credits owed and next to the account the purchase was credited to, after a move',
+  equalInstants: 'pages owed deliveries of one instant in key order, none skipped or repeated'
 } as const
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
@@ -442,7 +515,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.tenantReread,
     CASE.onlyPurchased,
     CASE.nextOfAck,
-    CASE.cursorPaging
+    CASE.cursorPaging,
+    CASE.owedAfterAck,
+    CASE.creditedInAnswers,
+    CASE.equalInstants
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -460,7 +536,9 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.tenantReread,
     CASE.onlyPurchased,
     CASE.nextOfAck,
-    CASE.cursorPaging
+    CASE.cursorPaging,
+    CASE.owedAfterAck,
+    CASE.creditedInAnswers
   ],
   'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder, CASE.ackTwice],
   'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
@@ -531,7 +609,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.nextOfAck,
     CASE.ackTwice,
     CASE.twiceInBatch,
-    CASE.cursorPaging
+    CASE.cursorPaging,
+    CASE.owedAfterAck,
+    CASE.creditedInAnswers,
+    CASE.equalInstants
   ],
   'a store that credits the account the purchase was last reported for': [
     CASE.creditMove,
@@ -573,13 +654,35 @@ describe('the purchase store conformance cases', () => {
       CASE.oneRecord,
       CASE.creditMove,
       CASE.reverseCredit,
-      CASE.cursorPaging
+      CASE.cursorPaging,
+      CASE.owedAfterAck,
+      CASE.creditedInAnswers,
+      CASE.equalInstants
     ])
   })
 
   // Scenario: a cursor that counts deliveries skips one once an earlier delivery is acknowledged.
   it('are failed by a store that pages the owed deliveries by offset', async () => {
     expect(await failures(pagesOwedByOffset())).toEqual([CASE.cursorPaging])
+  })
+
+  // Scenario: a store that answers owed only for its first write hides every later reversal.
+  it('are failed by a store that owes a delivery only on its first write', async () => {
+    expect(await failures(owesOnlyOnTheFirstWrite())).toEqual([
+      CASE.twiceInBatch,
+      CASE.owedAfterAck,
+      CASE.creditedInAnswers
+    ])
+  })
+
+  // Scenario: a store that credits the latest reporter in its answers debits the wrong account.
+  it('are failed by a store that names the latest reporter in owed and next', async () => {
+    expect(await failures(namesTheLatestReporterInAnswers())).toEqual([CASE.creditedInAnswers])
+  })
+
+  // Scenario: a cursor of the instant alone skips a delivery that shares it with the last one.
+  it('are failed by a store that pages the owed deliveries by instant alone', async () => {
+    expect(await failures(pagesOwedByInstantAlone())).toEqual([CASE.equalInstants])
   })
 
   // Scenario: a purchase that moved while pending is credited to the account that completes it.

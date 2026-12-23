@@ -13,6 +13,7 @@ import {
   purchaseIdempotencyKey,
   type AccountReference,
   type PendingPurchaseDelivery,
+  type PendingPurchasePage,
   type PurchasePage,
   type PurchaseStore,
   type RecordPurchasesResult
@@ -807,6 +808,66 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       // A head left unacknowledged is met again when the caller starts over from null.
       const again = await store.listUnacknowledged({ limit: 1, cursor: null })
       assert.deepEqual(kindsOf(again.deliveries), ['purchased:p2:1'])
+    }
+  },
+  {
+    name: 'owes the reversal, then the reinstatement, once the delivery before each is acknowledged',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const given = purchase('p1', at(1))
+      await record(store, given)
+      assert.equal(await acknowledgeNext(store), true)
+      const reversal = await store.recordPurchases(ACCOUNT, [reversed(given)])
+      assert.deepEqual(kindsOf(reversal.owed), ['reversed:p1:1'])
+      assert.equal(reversal.owed[0]?.key, purchaseIdempotencyKey('reversed', SOURCE, 'p1', 1))
+      assert.equal(await acknowledgeNext(store), true)
+      const back = await store.recordPurchases(ACCOUNT, [completed(given)])
+      assert.deepEqual(kindsOf(back.owed), ['reinstated:p1:1'])
+      assert.equal(back.owed[0]?.key, purchaseIdempotencyKey('reinstated', SOURCE, 'p1', 1))
+    }
+  },
+  {
+    name: 'credits owed and next to the account the purchase was credited to, after a move',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      const held = purchase('p1', at(1))
+      await record(store, held)
+      assert.equal(await acknowledgeNext(store), true)
+      const moved = await store.recordPurchases(OTHER, [
+        { ...reversed(held), accountId: OTHER.accountId }
+      ])
+      assert.deepEqual(
+        [kindsOf(moved.owed), moved.owed[0]?.accountId],
+        [['reversed:p1:1'], ACCOUNT.accountId]
+      )
+      const waiting = purchase('p2', at(2))
+      await record(store, waiting)
+      await store.recordPurchases(OTHER, [{ ...reversed(waiting), accountId: OTHER.accountId }])
+      const done = await store.acknowledge(SOURCE, 'p2', 'purchased', 1, at(901))
+      assert.deepEqual([done.next?.kind, done.next?.accountId], ['reversed', ACCOUNT.accountId])
+    }
+  },
+  {
+    name: 'pages owed deliveries of one instant in key order, none skipped or repeated',
+    async run(createStore): Promise<void> {
+      const store = await createStore()
+      await store.recordPurchases(ACCOUNT, [
+        purchase('b', at(1)),
+        purchase('a', at(1)),
+        purchase('x', at(2), { source: 'beta' }),
+        purchase('x', at(2), { source: 'alpha' })
+      ])
+      const seen: string[] = []
+      let cursor: string | null = null
+      for (let page = 0; page <= PAGE_BUDGET; page += 1) {
+        const got: PendingPurchasePage = await store.listUnacknowledged({ limit: 1, cursor })
+        seen.push(
+          ...got.deliveries.map((one) => `${one.purchase.source}:${one.purchase.purchaseId}`)
+        )
+        cursor = got.nextCursor
+        if (cursor === null) break
+      }
+      assert.deepEqual(seen, [`${SOURCE}:a`, `${SOURCE}:b`, 'alpha:x', 'beta:x'])
     }
   }
 ]
