@@ -36,6 +36,7 @@ import {
   idsOf
 } from './purchase-store-conformance.support'
 
+/** The conformance cases about who reports a purchase and which account it is credited to, in the order the suite runs them. */
 export const accountCases: readonly PurchaseStoreConformanceCase[] = [
   {
     name: 'keeps one record for an identifier of one source whichever account reports it',

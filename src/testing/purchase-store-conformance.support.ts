@@ -13,11 +13,17 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
+/** The account that holds a purchase, with no tenant. */
 export const ACCOUNT = { accountId: 'acct-1' }
+/** An account other than `ACCOUNT`, for what must stay apart between accounts. */
 export const OTHER = { accountId: ACCOUNT.accountId + '-other' }
+/** `ACCOUNT` as a tenant reports it. */
 export const TENANT = { accountId: 'acct-1', tenantId: 'tenant-1' }
+/** `ACCOUNT` as another tenant reports it. */
 export const OTHER_TENANT = { accountId: 'acct-1', tenantId: TENANT.tenantId + '-other' }
+/** `ACCOUNT` with a tenant identifier that is the empty string, which is not the same as none. */
 export const EMPTY_TENANT = { accountId: 'acct-1', tenantId: '' }
+/** The source every purchase of the cases comes from, unless a case names another. */
 export const SOURCE = 'conformance'
 /** The pages a listing may take to end before it is judged never to end. */
 export const PAGE_BUDGET = 50

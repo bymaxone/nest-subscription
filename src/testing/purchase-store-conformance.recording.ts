@@ -31,6 +31,7 @@ import {
   idsOf
 } from './purchase-store-conformance.support'
 
+/** The conformance cases that record, list and deliver purchases, in the order the suite runs them. */
 export const recordingCases: readonly PurchaseStoreConformanceCase[] = [
   {
     name: 'lists nothing from a store that holds nothing',
