@@ -9,10 +9,10 @@ nothing but a document.
 ## What Important means here
 
 Reserve 🔴 Important for findings that grant access wrongly, leak data or break a consumer:
-incorrect logic, a webhook payload that reaches a snapshot, a secret or an account identifier in
-an output, a tenant mixed with another, a breaking change to a public export or to an error
-code. In a document, Important is a statement that is false about the code or that contradicts
-another part of the repository. Style, naming, wording and refactoring suggestions are Nit at
+incorrect logic, a webhook payload that reaches a snapshot, a secret, or an account identifier in
+a log or an observer payload, a tenant mixed with another, a breaking change to a public export
+or to an error code. In a document, Important is a statement that is false about the code or that
+contradicts another part of the repository. Style, naming, wording and refactoring suggestions are Nit at
 most, with the exceptions listed under "Escalations".
 
 ## Escalations
@@ -45,9 +45,12 @@ Treat these as 🔴 Important even though they look stylistic:
   It causes a read of the source, and only that read writes.
 - **One key encoder.** Tenant and account go through `encodeAccountKey`, never through string
   concatenation or a template literal.
-- **No secret and no identifier in any output.** A secret never sits in an enumerable property,
-  an error message, a log line, an observer payload or a metric label. An account identifier
-  appears only as a short hash. A new output field is covered by the sentinel test.
+- **No secret in any output, no identifier in a log.** A secret never sits in an enumerable
+  property, an error message, a log line, an observer payload or a metric label. An account
+  identifier is absent from a log line, an error message, an observer payload, a metric label, a
+  span and a serialized instance, or appears there only as a short hash. Admin reads and the
+  host's own hooks carry the identifier by design. A new output field is covered by the sentinel
+  test, for the secret and for the identifier in those places.
 - **A refusal does not say which check failed.** A refused webhook never tells the caller which
   verification step refused it.
 - **Refusing defaults.** A missing snapshot, an unreadable store or an unreachable source
