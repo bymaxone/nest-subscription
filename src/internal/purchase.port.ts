@@ -84,6 +84,38 @@ export interface RecordPurchasesResult {
   readonly accepted: number
   /** The purchases that were not, with the reason. */
   readonly refused: readonly PurchaseRefusal[]
+  /**
+   * The delivery this batch made owed, at most one per purchase: the head of a purchase whose write
+   * added a delivery and whose earlier deliveries are all acknowledged. A delivery added behind one
+   * that is still unacknowledged is absent and reaches the host as `next` of that one's
+   * acknowledgement; a head that was already owed before the batch is left to `listUnacknowledged`.
+   * A batch that changes nothing, and a refused purchase, owe nothing.
+   */
+  readonly owed: readonly PendingPurchaseDelivery[]
+}
+
+/** A page request over the owed deliveries. */
+export interface PurchaseDeliveryQuery {
+  /** At most this many deliveries; a positive integer. */
+  readonly limit: number
+  /** The `nextCursor` of the previous page, or `null` for the first. */
+  readonly cursor: string | null
+}
+
+/** One page of owed deliveries, oldest purchase first. */
+export interface PendingPurchasePage {
+  /** The deliveries of the page, at most one per purchase. */
+  readonly deliveries: readonly PendingPurchaseDelivery[]
+  /** The cursor of the next page, or `null` at the end. Opaque to the caller. */
+  readonly nextCursor: string | null
+}
+
+/** What `acknowledge` did with one delivery. */
+export interface AcknowledgePurchaseResult {
+  /** `true` when the delivery was owed and is now acknowledged; `false` when it was not. */
+  readonly acknowledged: boolean
+  /** The delivery that is now owed for the same purchase, or `null` when there is none. */
+  readonly next: PendingPurchaseDelivery | null
 }
 
 /** One page of an account's purchases, newest first. */
@@ -117,6 +149,15 @@ export interface PurchaseStore {
    * read owes nothing and changes nothing, and the tenant that holds the purchase can still report
    * it later, judged as usual. A host that reconciles by hand after `tenant_changed` must make its
    * correction idempotent with a later delivery of the same purchase.
+   *
+   * The write of a batch and the `owed` it answers are one atomic step, and so are the mark of
+   * `acknowledge` and its `next`: a store over a database runs each in one transaction, so a
+   * delivery is never owed without being stored, and is never answered twice as new.
+   *
+   * Transactions are not enough: under READ COMMITTED, `acknowledge` could read its `next` while a
+   * concurrent `recordPurchases` inserts the reversal, which still sees the earlier delivery as
+   * unacknowledged, and then neither answers the reversal. A database store serialises
+   * `recordPurchases` and `acknowledge` per purchase, by locking the purchase row first.
    */
   recordPurchases(
     account: AccountReference,
@@ -127,15 +168,17 @@ export interface PurchaseStore {
   listPurchases(account: AccountReference, query: PurchaseQuery): Promise<PurchasePage>
 
   /**
-   * Lists the next owed delivery of each purchase that owes one, across every account, oldest
-   * purchase first, at most `limit`. A delivery appears only when every earlier one of its
-   * purchase was acknowledged.
+   * Lists the next owed delivery of each purchase that owes one, across every account, by keyset
+   * on `(purchasedAt, source, purchaseId)`, oldest first. A delivery appears only when every earlier
+   * one of its purchase was acknowledged. A page that cannot be delivered does not hide the next:
+   * the caller passes `nextCursor` on, and starts again from `null` after the last page.
    */
-  listUnacknowledged(limit: number): Promise<readonly PendingPurchaseDelivery[]>
+  listUnacknowledged(query: PurchaseDeliveryQuery): Promise<PendingPurchasePage>
 
   /**
-   * Marks one delivery acknowledged at `at`. Answers `true` when it was owed and is now
-   * acknowledged, and `false` when it was already acknowledged or does not exist.
+   * Marks one delivery acknowledged at `at`. `acknowledged` is `true` when it was owed and is now
+   * acknowledged, and `false` when it was already acknowledged or does not exist, with `next`
+   * `null`. `next` is the delivery that follows it for the same purchase, read in the same step.
    */
   acknowledge(
     source: string,
@@ -143,5 +186,5 @@ export interface PurchaseStore {
     kind: PurchaseDeliveryKind,
     n: number,
     at: string
-  ): Promise<boolean>
+  ): Promise<AcknowledgePurchaseResult>
 }

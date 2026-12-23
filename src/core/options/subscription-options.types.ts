@@ -62,9 +62,18 @@ export interface SubscriptionPurchaseDelivery {
   readonly kind: PurchaseDeliveryKind
   /** The 1-based occurrence of `kind` for the purchase. */
   readonly n: number
+  /**
+   * The account to credit or debit: the one that held the purchase when `purchased` became owed,
+   * the same on every delivery of the purchase. Use it, not `purchase.accountId`.
+   */
+  readonly accountId: string
   /** The purchase as last read from the source. */
   readonly purchase: OneTimePurchaseRecord
-  /** Whether the hook was already offered this delivery. */
+  /**
+   * `false` means the hook was never offered this delivery before; `true` means it may have been:
+   * a call can have started and not returned, or the process can have stopped between the store
+   * write and the call. Key the reaction on `key`, not on this flag.
+   */
   readonly redelivery: boolean
 }
 

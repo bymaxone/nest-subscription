@@ -44,13 +44,17 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
         )
         return breakage.list === undefined ? page : breakage.list(page)
       },
-      listUnacknowledged: async (limit) => {
-        const owed = await real.listUnacknowledged(limit)
-        return breakage.owed === undefined ? owed : breakage.owed(owed)
+      listUnacknowledged: async (query) => {
+        const page = await real.listUnacknowledged(query)
+        return breakage.owed === undefined
+          ? page
+          : { ...page, deliveries: breakage.owed(page.deliveries) }
       },
       acknowledge: async (source, purchaseId, kind, n, at) => {
         const done = await real.acknowledge(source, purchaseId, kind, n, at)
-        return breakage.acknowledge === undefined ? done : breakage.acknowledge(done, kind)
+        return breakage.acknowledge === undefined
+          ? done
+          : { ...done, acknowledged: breakage.acknowledge(done.acknowledged, kind) }
       }
     }
     return store
@@ -76,18 +80,47 @@ function resetsDeliveriesOnMove(): PurchaseStoreFactory {
         return listing.recordPurchases(account, purchases)
       },
       listPurchases: (account, query) => listing.listPurchases(account, query),
-      listUnacknowledged: async (limit) =>
-        (await Promise.all([...deliveries.values()].map((held) => held.listUnacknowledged(limit))))
-          .flat()
-          .slice(0, limit),
+      listUnacknowledged: async (query) => ({
+        deliveries: (
+          await Promise.all([...deliveries.values()].map((held) => held.listUnacknowledged(query)))
+        )
+          .flatMap((page) => page.deliveries)
+          .slice(0, query.limit),
+        nextCursor: null
+      }),
       acknowledge: async (source, purchaseId, kind, n, when) => {
         const done = await Promise.all(
           [...deliveries.values()].map((held) =>
             held.acknowledge(source, purchaseId, kind, n, when)
           )
         )
-        return done.includes(true)
+        return {
+          acknowledged: done.some((one) => one.acknowledged),
+          next: done.find((one) => one.next !== null)?.next ?? null
+        }
       }
+    }
+  }
+}
+
+/** A store whose owed listing is right but whose cursor counts the deliveries already passed. */
+function pagesOwedByOffset(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    return {
+      recordPurchases: (account, purchases) => real.recordPurchases(account, purchases),
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: async (query) => {
+        const all = (await real.listUnacknowledged({ limit: 1000, cursor: null })).deliveries
+        const start = query.cursor === null ? 0 : Number(query.cursor)
+        const end = start + query.limit
+        return {
+          deliveries: all.slice(start, end),
+          nextCursor: end < all.length ? String(end) : null
+        }
+      },
+      acknowledge: (source, purchaseId, kind, n, when) =>
+        real.acknowledge(source, purchaseId, kind, n, when)
     }
   }
 }
@@ -110,11 +143,17 @@ function creditsTheFirstReporter(): PurchaseStoreFactory {
         return real.recordPurchases(account, purchases)
       },
       listPurchases: (account, query) => real.listPurchases(account, query),
-      listUnacknowledged: async (limit) =>
-        (await real.listUnacknowledged(limit)).map((one) => ({
-          ...one,
-          accountId: first.get(keyOf(one.purchase.source, one.purchase.purchaseId)) ?? one.accountId
-        })),
+      listUnacknowledged: async (query) => {
+        const page = await real.listUnacknowledged(query)
+        return {
+          ...page,
+          deliveries: page.deliveries.map((one) => ({
+            ...one,
+            accountId:
+              first.get(keyOf(one.purchase.source, one.purchase.purchaseId)) ?? one.accountId
+          }))
+        }
+      },
       acknowledge: (source, purchaseId, kind, n, when) =>
         real.acknowledge(source, purchaseId, kind, n, when)
     }
@@ -153,7 +192,7 @@ async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
   return failed
 }
 
-const ACCEPT_ALL: RecordPurchasesResult = { accepted: 0, refused: [] }
+const ACCEPT_ALL: RecordPurchasesResult = { accepted: 0, refused: [], owed: [] }
 
 const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
   [
@@ -192,6 +231,7 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
         if (long.length === 0) return real.recordPurchases(account, purchases)
         return {
           accepted: 0,
+          owed: [],
           refused: long.map((one) => ({
             source: one.source,
             purchaseId: one.purchaseId,
@@ -302,6 +342,7 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
           for (const one of rest) if (one.tenantId !== undefined) tenanted.add(purchaseKey(one))
           return {
             accepted: answer.accepted,
+            owed: answer.owed,
             refused: [
               ...answer.refused,
               ...again.map((one) => ({
@@ -354,7 +395,15 @@ const CASE = {
   tenantPending:
     'keeps a pending purchase with the tenant that reported it, and refuses another tenant',
   tenantEmpty: 'tells an empty tenant from no tenant, in both directions',
-  tenantReread: 'takes a reversal of a tenanted purchase from the tenant that holds it'
+  tenantReread: 'takes a reversal of a tenanted purchase from the tenant that holds it',
+  noChange: 'answers no owed delivery for a batch that changes nothing',
+  onlyPurchased: 'answers only purchased for a purchase first read as reversed',
+  nextOfAck:
+    'leaves a reversal behind an unacknowledged purchased out of owed and gives it as next',
+  ackTwice: 'answers acknowledged false and no next for a delivery acknowledged twice',
+  twiceInBatch:
+    'answers a purchase present twice in one batch at most once, and never a refused one',
+  cursorPaging: 'pages the owed deliveries oldest first by cursor, without hiding a later page'
 } as const
 
 /** The cases each broken store fails: exactly these, no more and no fewer. */
@@ -390,7 +439,10 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.reverseCredit,
     CASE.tenantChange,
     CASE.tenantReversal,
-    CASE.tenantReread
+    CASE.tenantReread,
+    CASE.onlyPurchased,
+    CASE.nextOfAck,
+    CASE.cursorPaging
   ],
   'a store that numbers a delivery wrongly': [
     CASE.owesOne,
@@ -405,9 +457,12 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.reverseCredit,
     CASE.tenantChange,
     CASE.tenantReversal,
-    CASE.tenantReread
+    CASE.tenantReread,
+    CASE.onlyPurchased,
+    CASE.nextOfAck,
+    CASE.cursorPaging
   ],
-  'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder],
+  'a store that answers true to every acknowledgement': [CASE.owesOne, CASE.inOrder, CASE.ackTwice],
   'a store that takes a reversal before the delivery that precedes it': [CASE.inOrder],
   'a store that owes the newest delivery first': [CASE.owedOrder],
   'a store that refuses nothing': [
@@ -470,7 +525,13 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.tenantReversal,
     CASE.tenantPending,
     CASE.tenantEmpty,
-    CASE.tenantReread
+    CASE.tenantReread,
+    CASE.noChange,
+    CASE.onlyPurchased,
+    CASE.nextOfAck,
+    CASE.ackTwice,
+    CASE.twiceInBatch,
+    CASE.cursorPaging
   ],
   'a store that credits the account the purchase was last reported for': [
     CASE.creditMove,
@@ -511,8 +572,14 @@ describe('the purchase store conformance cases', () => {
     expect(await failures(resetsDeliveriesOnMove())).toEqual([
       CASE.oneRecord,
       CASE.creditMove,
-      CASE.reverseCredit
+      CASE.reverseCredit,
+      CASE.cursorPaging
     ])
+  })
+
+  // Scenario: a cursor that counts deliveries skips one once an earlier delivery is acknowledged.
+  it('are failed by a store that pages the owed deliveries by offset', async () => {
+    expect(await failures(pagesOwedByOffset())).toEqual([CASE.cursorPaging])
   })
 
   // Scenario: a purchase that moved while pending is credited to the account that completes it.

@@ -190,10 +190,10 @@ describe('the in-memory purchase store through the testing subpath', () => {
     const store = new InMemoryPurchaseStore()
     await store.recordPurchases(account, [make('a', '1')])
     const at = '2026-01-02T00:00:00.000Z'
-    expect(await store.acknowledge('a', 'nope', 'purchased', 1, at)).toBe(false)
-    expect(await store.acknowledge('a', '1', 'reversed', 1, at)).toBe(false)
-    expect(await store.acknowledge('a', '1', 'purchased', 2, at)).toBe(false)
-    expect(await store.acknowledge('a', '1', 'purchased', 1, at)).toBe(true)
+    expect((await store.acknowledge('a', 'nope', 'purchased', 1, at)).acknowledged).toBe(false)
+    expect((await store.acknowledge('a', '1', 'reversed', 1, at)).acknowledged).toBe(false)
+    expect((await store.acknowledge('a', '1', 'purchased', 2, at)).acknowledged).toBe(false)
+    expect((await store.acknowledge('a', '1', 'purchased', 1, at)).acknowledged).toBe(true)
   })
 
   // Scenario: the reversal was already owed, so reading it again changes nothing.
