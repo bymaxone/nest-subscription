@@ -59,15 +59,10 @@ Treat these as 🔴 Important even though they look stylistic:
   code reads time through the injected `Clock`.
 - **Error codes are closed and append-only.** `SUBSCRIPTION_ERROR_CODES` and the README table
   agree. Renaming or removing a code is a breaking change.
-- **Admin surface.** A read never writes, every list is bounded, and every operation that
-  changes something runs inside the audit trail.
-- **A public export has JSDoc,** every function is at most 50 lines and every file at most 800.
-- **Language and comments.** Code, comments, identifiers and documents are in English. A comment
-  states a constraint that still holds, never history, a phase or a task number. Nothing in the
-  repository names a consuming application.
+- **Admin surface.** A read never writes, and every operation that changes something runs
+  inside the audit trail.
 - **A change a user would notice** is recorded under `Unreleased` in `CHANGELOG.md`. A provider
   fact (an endpoint, a field name, a behaviour) cites its source in the pull request.
-- A behaviour claim in a finding cites a file and a line, not an inference from a name.
 
 ## Cap the nits
 
