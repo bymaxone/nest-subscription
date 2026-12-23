@@ -82,11 +82,17 @@ function kindsOf(deliveries: readonly PendingPurchaseDelivery[]): string[] {
   return deliveries.map((one) => `${one.kind}:${one.purchase.purchaseId}:${String(one.n)}`)
 }
 
-/** What a batch accepted and refused, without the deliveries it made owed. */
+/**
+ * What a batch accepted and refused, without the deliveries it made owed. The order of `refused`
+ * is not part of the contract, so it is returned sorted.
+ */
 function counted(
   result: RecordPurchasesResult
 ): Pick<RecordPurchasesResult, 'accepted' | 'refused'> {
-  return { accepted: result.accepted, refused: result.refused }
+  const refused = [...result.refused].sort((a, b) =>
+    `${a.source}\u0000${a.purchaseId}`.localeCompare(`${b.source}\u0000${b.purchaseId}`)
+  )
+  return { accepted: result.accepted, refused }
 }
 
 /** The first page of what the store owes, at most `limit` deliveries. */
@@ -507,8 +513,8 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
       assert.deepEqual(counted(result), {
         accepted: 1,
         refused: [
-          { source: SOURCE, purchaseId: tooLong, reason: 'identifier_too_long' },
-          { source: SOURCE, purchaseId: control, reason: 'identifier_invalid' }
+          { source: SOURCE, purchaseId: control, reason: 'identifier_invalid' },
+          { source: SOURCE, purchaseId: tooLong, reason: 'identifier_too_long' }
         ]
       })
       assert.deepEqual(await idsOf(store, 10), ['fine'])
@@ -878,10 +884,10 @@ const cases: readonly PurchaseStoreConformanceCase[] = [
         purchase('p', at(1), { source: 'beta' }),
         purchase('p', at(2), { source: 'alpha' })
       ])
-      assert.deepEqual(
-        owed.owed.map((one) => `${one.purchase.source}:${one.kind}`),
-        ['beta:purchased', 'alpha:purchased']
-      )
+      assert.deepEqual(owed.owed.map((one) => `${one.purchase.source}:${one.kind}`).sort(), [
+        'alpha:purchased',
+        'beta:purchased'
+      ])
       assert.equal(
         (await store.acknowledge('beta', 'p', 'purchased', 1, at(900))).acknowledged,
         true

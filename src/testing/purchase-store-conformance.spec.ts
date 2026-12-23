@@ -144,6 +144,32 @@ function owesOnlyOnTheFirstWrite(): PurchaseStoreFactory {
   }
 }
 
+/**
+ * A correct store that processes each batch sorted by `(source, purchaseId)`, ascending or
+ * descending, and so answers `owed` and `refused` in that order. The sort is stable, so a purchase
+ * present twice in a batch keeps its own order.
+ */
+function processesInKeyOrder(direction: 1 | -1): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    return {
+      recordPurchases: (account, purchases) =>
+        real.recordPurchases(
+          account,
+          [...purchases].sort(
+            (a, b) =>
+              direction *
+              `${a.source}\u0000${a.purchaseId}`.localeCompare(`${b.source}\u0000${b.purchaseId}`)
+          )
+        ),
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: (query) => real.listUnacknowledged(query),
+      acknowledge: (source, purchaseId, kind, n, when) =>
+        real.acknowledge(source, purchaseId, kind, n, when)
+    }
+  }
+}
+
 /** A store whose owed and next deliveries name the account that made the latest report. */
 function namesTheLatestReporterInAnswers(): PurchaseStoreFactory {
   return () => {
@@ -695,6 +721,13 @@ describe('the purchase store conformance cases', () => {
   // Scenario: the reference store keeps every guarantee.
   it('are all passed by the in-memory store', async () => {
     expect(await failures(() => new InMemoryPurchaseStore())).toEqual([])
+  })
+
+  // Scenario: the order of `owed` and `refused` is not part of the contract, so a store that processes
+  // a batch sorted by key, in either direction, passes every case.
+  it('are passed by a store that processes a batch sorted by key in either direction', async () => {
+    expect(await failures(processesInKeyOrder(1))).toEqual([])
+    expect(await failures(processesInKeyOrder(-1))).toEqual([])
   })
 
   // Scenario: a case that never asks the factory for a store checks nothing.
