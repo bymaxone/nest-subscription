@@ -186,4 +186,39 @@ describe('the purchase dispatcher', () => {
     expect(calls).toEqual(['purchased:1'])
     expect(lines).toEqual([])
   })
+
+  // Scenario: a purchase that is taken back and given again is delivered as three ordered steps.
+  it('delivers a purchase, its reversal and its reinstatement in order', async () => {
+    const { base, dispatcher, calls } = build(() => undefined)
+    const reversal = { kind: 'refunded' as const, at: PURCHASE.purchasedAt }
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    await base.recordPurchases(ACCOUNT, [{ ...PURCHASE, status: 'reversed', reversal }])
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    await dispatcher.deliver(head, false)
+    expect(calls).toEqual(['purchased:1', 'reversed:1', 'reinstated:1'])
+    expect(dispatcher.runningCalls).toBe(0)
+  })
+
+  // Scenario: a store that answers the delivery just acknowledged as the next one is refused.
+  it('refuses a next delivery that cannot follow and logs it by its code', async () => {
+    const { base, dispatcher, calls, lines } = build(
+      () => undefined,
+      (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async (source, purchaseId, kind, n, at) => {
+          const first = (await inner.listUnacknowledged({ limit: 10, cursor: null })).deliveries[0]
+          const done = await inner.acknowledge(source, purchaseId, kind, n, at)
+          return { ...done, next: first ?? done.next }
+        }
+      })
+    )
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    await dispatcher.deliver(head, false)
+    expect(calls).toEqual(['purchased:1'])
+    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
+  })
 })
