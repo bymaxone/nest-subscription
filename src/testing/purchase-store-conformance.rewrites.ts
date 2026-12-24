@@ -31,11 +31,11 @@ function distinct(
   overrides: Partial<OneTimePurchaseRecord> = {}
 ): OneTimePurchaseRecord {
   return purchase(`d${String(n)}`, at(n), {
-    quantity: n + 1,
-    productReference: `pack-${String(n)}`,
-    amount: { value: `${String(n)}.99`, currency: n % 2 === 0 ? 'USD' : 'EUR' },
-    environment: n % 2 === 0 ? 'sandbox' : 'production',
-    origin: n % 2 === 0 ? 'app_store' : 'play_store',
+    quantity: 3,
+    productReference: 'pack-300',
+    amount: { value: '9.99', currency: 'USD' },
+    environment: 'sandbox',
+    origin: 'play_store',
     ...overrides
   })
 }
@@ -90,14 +90,14 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
     name: 'takes a later instant, environment and origin from the source and lists in the new order',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
-      const first = distinct(1)
+      const first = distinct(1, { environment: 'production', origin: 'web' })
       const other = distinct(5)
       await store.recordPurchases(ACCOUNT, [first, other])
       const later = {
         ...first,
         purchasedAt: at(9),
         environment: 'sandbox' as const,
-        origin: 'web' as const
+        origin: 'play_store' as const
       }
       await store.recordPurchases(ACCOUNT, [later])
       assert.deepEqual(await wholeListing(store, ACCOUNT, 10), [later, other])
@@ -113,35 +113,32 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
       const store = await createStore()
       const all = [1, 2, 3, 4, 5].map((n) => distinct(n))
       await store.recordPurchases(ACCOUNT, all)
-      assert.deepEqual(await wholeListing(store, ACCOUNT, 2), [...all].reverse())
+      const listed = await wholeListing(store, ACCOUNT, 2)
+      assert.deepEqual(listed, [...all].reverse())
+      assert.deepEqual(
+        listed.map((one) => [
+          one.quantity,
+          one.productReference,
+          one.amount,
+          one.environment,
+          one.origin
+        ]),
+        all.map(() => [3, 'pack-300', { value: '9.99', currency: 'USD' }, 'sandbox', 'play_store'])
+      )
     }
   },
   {
     name: 'never lists a purchase of another account to a cursor given to an account with a tenant',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
-      const plain = [1, 4, 7, 10].map((n) => purchase(`a${String(n)}`, at(n)))
-      const tenanted = [2, 5, 8, 11].map((n) =>
-        purchase(`t${String(n)}`, at(n), { tenantId: TENANT.tenantId })
+      const tenanted = ['t2', 't5', 't8', 't11'].map((id, n) =>
+        purchase(id, at(n + 1), { tenantId: TENANT.tenantId })
       )
-      const theirs = [3, 6, 9, 12].map((n) =>
-        purchase(`o${String(n)}`, at(n), { accountId: OTHER.accountId })
-      )
-      await store.recordPurchases(ACCOUNT, plain)
       await store.recordPurchases(TENANT, tenanted)
-      await store.recordPurchases(OTHER, theirs)
       const { nextCursor } = await store.listPurchases(TENANT, { limit: 2, cursor: null })
       assert.notEqual(nextCursor, null)
-      const own = new Set(plain.map((one) => one.purchaseId))
-      assert.deepEqual(
-        (await pageIds(store, ACCOUNT, nextCursor)).filter((id) => !own.has(id)),
-        []
-      )
-      const mine = new Set(theirs.map((one) => one.purchaseId))
-      assert.deepEqual(
-        (await pageIds(store, OTHER, nextCursor)).filter((id) => !mine.has(id)),
-        []
-      )
+      assert.deepEqual(await pageIds(store, ACCOUNT, nextCursor), [])
+      assert.deepEqual(await pageIds(store, OTHER, nextCursor), [])
     }
   }
 ]

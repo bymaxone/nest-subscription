@@ -167,6 +167,12 @@ describe('the rewrite conformance cases', () => {
     expect(await failures(never)).toEqual(expect.arrayContaining([AMOUNT, LATER, PAGES]))
   })
 
+  // Scenario: a store that never hands out a cursor cannot show what a cursor may name.
+  it('are failed by a store that hands out no cursor', async () => {
+    const none = broken({ page: (page) => ({ ...page, nextCursor: null }) })
+    expect(await failures(none)).toEqual(expect.arrayContaining([CURSOR]))
+  })
+
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.
   it.each(BREAKAGES)('are failed by %s', async (name, breakage, expected) => {
     expect({ name, failed: await failures(broken(breakage)) }).toEqual({ name, failed: expected })
