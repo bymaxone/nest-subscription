@@ -59,7 +59,7 @@ export class PurchaseDispatcher {
    * @param hook The host's purchase hook.
    * @param store The store that holds the owed deliveries.
    * @param clock Gives the instant an acknowledgement is stamped with.
-   * @param logger Where a failure is logged, by its error code alone.
+   * @param logger Where a failure is logged, by its error code and a hash of the account, nothing else.
    */
   constructor(
     private readonly hook: SubscriptionPurchaseHook,

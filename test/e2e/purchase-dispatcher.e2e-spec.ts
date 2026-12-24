@@ -75,7 +75,7 @@ describe('the purchase dispatcher', () => {
   })
 
   // Scenario: a hook that throws a library error leaves the delivery owed and logs its code.
-  it('leaves a delivery owed when the hook fails, and logs the code alone', async () => {
+  it('leaves a delivery owed when the hook fails, and logs the code and an account hash only', async () => {
     const failing = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
       cause: new Error('ledger-secret-4242')
     })
@@ -130,7 +130,7 @@ describe('the purchase dispatcher', () => {
     const { base, dispatcher, calls, lines } = build(() => undefined)
     const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
     const [one] = owed
-    const unreadable = {} as unknown as NonNullable<typeof one>
+    const unreadable = {} as NonNullable<typeof one>
     const batch = one === undefined ? [] : [unreadable, one]
     await expect(dispatcher.deliver(batch, false)).resolves.toBeUndefined()
     await expect(
@@ -151,7 +151,13 @@ describe('the purchase dispatcher', () => {
       owed.map((delivery) => ({ ...delivery, accountId: ' ' })),
       false
     )
-    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_HOOK_FAILED])
+    expect(lines).toEqual([
+      {
+        event: SUBSCRIPTION_LOG_CODES.PURCHASE_HOOK_FAILED,
+        message:
+          'The purchase hook failed; its delivery stays owed and is delivered again: unclassified.'
+      }
+    ])
   })
 
   // Scenario: a refused acknowledgement and an answer with no next row both end the chain quietly.
