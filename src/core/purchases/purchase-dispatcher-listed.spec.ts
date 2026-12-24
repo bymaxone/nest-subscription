@@ -236,8 +236,10 @@ describe('PurchaseDispatcher.deliverListed', () => {
     const listed = dispatcher.deliverListed(listing.list)
     await dispatcher.deliver(heads, false)
     expect(calls).toHaveLength(1001)
+    expect(dispatcher.recordedKeys).toBe(1000)
     listing.settle(stale([heads[0]!, heads[1]!]))
     await listed
+    expect(dispatcher.recordedKeys).toBe(0)
 
     expect(calls).toHaveLength(1002)
     expect(calls.at(-1)).toMatchObject({ key: heads[0]!.key, redelivery: true })
@@ -266,5 +268,59 @@ describe('PurchaseDispatcher stop signal', () => {
     await dispatcher.deliver([chain[0]!], true, () => false)
 
     expect(calls.map((call) => call.kind)).toEqual(['purchased', 'reversed'])
+  })
+})
+
+describe('PurchaseDispatcher record size', () => {
+  // Scenario: a call that has named its page holds only the page's keys; a key acknowledged by
+  // another call during a slow hook, which the page does not name, does not grow the record, and
+  // one it names is marked.
+  it('holds only the keys of the page once it is named', async () => {
+    const chain = chainOf()
+    const other = delivery('purchased', 1, { purchaseId: 'p2' })
+    const slow = pending()
+    let holding = false
+    const { dispatcher, calls } = build(storeOf([chain]), (call) => {
+      if (call.purchase.purchaseId === 'p1' && !holding) {
+        holding = true
+        return slow.list()
+      }
+      return undefined
+    })
+    const listing = pending()
+
+    const listed = dispatcher.deliverListed(listing.list)
+    expect(dispatcher.recordedKeys).toBe(0)
+    listing.settle(stale([chain[0]!]))
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(calls).toHaveLength(1)
+    expect(dispatcher.recordedKeys).toBe(1)
+    await dispatcher.deliver([other], false)
+    expect(dispatcher.recordedKeys).toBe(1)
+    slow.settle(stale([]))
+    await listed
+    expect(dispatcher.recordedKeys).toBe(0)
+  })
+
+  // Scenario: a key acknowledged while the listing waits that the page does not name is dropped
+  // when the page is named, so the record holds the page's keys alone.
+  it('drops the acknowledged keys the page does not name', async () => {
+    const chain = chainOf()
+    const other = delivery('purchased', 1, { purchaseId: 'p2' })
+    const slow = pending()
+    const { dispatcher } = build(storeOf([chain]), (call) =>
+      call.purchase.purchaseId === 'p1' ? slow.list() : undefined
+    )
+    const listing = pending()
+
+    const listed = dispatcher.deliverListed(listing.list)
+    await dispatcher.deliver([other], false)
+    expect(dispatcher.recordedKeys).toBe(1)
+    listing.settle(stale([chain[0]!]))
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(dispatcher.recordedKeys).toBe(1)
+    slow.settle(stale([]))
+    await listed
+    expect(dispatcher.recordedKeys).toBe(0)
   })
 })

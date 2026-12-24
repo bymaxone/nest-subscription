@@ -335,8 +335,11 @@ export class SubscriptionService implements SubscriptionActions {
    * for the rest. A purchase the store refused, or a sandbox one the host does not admit, is not
    * in the list and does not make the call throw.
    *
-   * Callers of one account that arrive together share one read and one delivery. A hook that never
-   * settles holds the callers that wait for it. When the final read of the store fails the call
+   * Callers of one account that arrive while a read runs share the read that follows it. The call
+   * waits for the hook only for the deliveries its own read made owed: a purchase that a webhook or
+   * another call already made owed is not offered again, so the call can return while that hook
+   * still runs, and a host must not read "returned" as "credited". A hook that never settles holds
+   * the callers that wait for it. When the final read of the store fails the call
    * throws although the purchases are stored; calling again is safe.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when the host has no

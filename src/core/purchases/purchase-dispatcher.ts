@@ -292,6 +292,17 @@ export class PurchaseDispatcher {
   }
 
   /**
+   * How many keys the running calls hold in their records, summed. It is bounded while a listing
+   * is pending and by the page once it is named, and it is the one way a test can fail when that
+   * bound is missing. It is not part of the library's surface.
+   */
+  get recordedKeys(): number {
+    let total = 0
+    for (const { keys } of this.#running) total += keys.size
+    return total
+  }
+
+  /**
    * Whether a head carries the key of its own kind, source, purchase and number. One that does
    * not is logged by its own code and never offered, so the host's ledger is not handed a key
    * that belongs to another delivery. The line names the account by hash and no key.
@@ -340,7 +351,6 @@ export class PurchaseDispatcher {
         if (keys.has(key)) keys.set(key, true)
         continue
       }
-      keys.delete(key)
       keys.set(key, true)
       if (keys.size > LISTING_KEY_CAP) {
         for (const oldest of keys.keys()) {

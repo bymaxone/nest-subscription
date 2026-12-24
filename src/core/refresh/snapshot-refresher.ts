@@ -214,8 +214,10 @@ export class SnapshotRefresher {
   /**
    * Reads and stores the account's purchases alone, in a read that started after this call, and
    * offers what the read made owed to the purchase hook; it settles when the hook has returned for
-   * them. The snapshot is not read, so a failing snapshot read cannot fail it, and callers of one
-   * account that arrive together share one read and one delivery.
+   * them. The snapshot is not read, so a failing snapshot read cannot fail it. Callers of one
+   * account that arrive while a read runs share the read that follows it. It waits only for the
+   * hook of the deliveries its own read made owed: a purchase already owed by another read is not
+   * offered again here, so the call can settle while that hook still runs.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when there is no purchase
    * store or the source cannot list, before any source call; with `SUBSCRIPTION_SOURCE_UNAVAILABLE`

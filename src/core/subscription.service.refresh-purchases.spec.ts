@@ -233,6 +233,29 @@ describe('SubscriptionService.refreshPurchases', () => {
     ).toHaveLength(1)
   })
 
+  // Scenario: a refresh made the purchase owed and its hook is still held; refreshPurchases reads
+  // the same purchase, which owes nothing new, so it returns the list at once without calling the
+  // hook again, while the first hook is still running.
+  it('returns while a hook that another read started is still held', async () => {
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const hook = jest.fn(() => held)
+    const { source, service, refresher } = setup({ onPurchase: hook })
+    source.listed = [purchase('p1')]
+    const first = await refresher.refresh(ACCOUNT)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(hook).toHaveBeenCalledTimes(1)
+
+    const list = await service.refreshPurchases(ACCOUNT)
+
+    expect(list).toHaveLength(1)
+    expect(hook).toHaveBeenCalledTimes(1)
+    release()
+    await first.delivery
+  })
+
   // Scenario: a read that stored nothing new is not an error and returns the stored list.
   it('returns the stored list when the read found nothing new', async () => {
     const { source, service } = setup({ onPurchase: jest.fn() })
