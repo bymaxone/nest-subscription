@@ -10,6 +10,7 @@ import { SubscriptionModule, SubscriptionService } from '@bymax-one/nest-subscri
 import type { AccountReference } from '@bymax-one/nest-subscription'
 import {
   SUBSCRIPTION_ERROR_CODES,
+  SubscriptionRateLimitError,
   type OneTimePurchaseRecord
 } from '@bymax-one/nest-subscription/shared'
 import { PurchaseDispatcher } from '../../src/core/purchases/purchase-dispatcher'
@@ -211,6 +212,20 @@ describe('a purchase read that cannot deliver', () => {
     await expect(service.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
     })
+    expect(calls).toHaveLength(0)
+  })
+
+  // Scenario: the source's purchase read is rate limited; refreshPurchases throws that same error
+  // with the wait the source asked for, and no hook call is made.
+  it('throws the rate limit the source raised from refreshPurchases', async () => {
+    const { service, source, calls } = await boot()
+    const limit = new SubscriptionRateLimitError(1500)
+    source.readPurchases = (): Promise<never> => Promise.reject(limit)
+
+    const thrown = await service.refreshPurchases(ACCOUNT).catch((error: unknown) => error)
+
+    expect(thrown).toBe(limit)
+    expect((thrown as SubscriptionRateLimitError).retryAfterMs).toBe(1500)
     expect(calls).toHaveLength(0)
   })
 

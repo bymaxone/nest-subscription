@@ -227,7 +227,9 @@ export class SnapshotRefresher {
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when there is no purchase
    * store or the source cannot list, before any source call; with `SUBSCRIPTION_SOURCE_UNAVAILABLE`
-   * and the cause when the source failed; and the store's own failure when the store failed.
+   * and the cause when the source failed, except that a rate limit is thrown as the
+   * {@link SubscriptionRateLimitError} the source raised, with its `retryAfterMs`; and the store's
+   * own failure when the store failed.
    * A purchase read that stored nothing is not an error.
    */
   async refreshPurchases(account: AccountReference): Promise<void> {
@@ -239,6 +241,8 @@ export class SnapshotRefresher {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE)
     }
     if (stage === 'source_error') {
+      // A rate limit passes unchanged, with the wait the source asked for.
+      if (cause instanceof SubscriptionRateLimitError) throw cause
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
     }
     if (stage === 'store_error') throw cause

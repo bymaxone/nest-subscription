@@ -333,8 +333,11 @@ export class SubscriptionService implements SubscriptionActions {
    * made owed to the purchase hook and waits for the hook, then returns the newest 100 purchases
    * the store holds, read after the delivery so the list is current. The snapshot is not
    * read, so a failing snapshot read does not fail this call. Use {@link SubscriptionService.listPurchases}
-   * for the rest. A purchase the store refused, or a sandbox one the host does not admit, is not
-   * in the list and does not make the call throw.
+   * for the rest. A purchase the store refused does not make the call throw and is not stored by
+   * it, but the list is what the store holds, so an earlier stored version of that purchase can
+   * still be in it: one stored `completed` that the source now reports `pending` is refused as
+   * `status_regressed` and the list still shows `completed`. A sandbox purchase the host does not
+   * admit is not in the list.
    *
    * Callers of one account that arrive while a read runs share the read that follows it. The call
    * waits for the hook only for the deliveries its own read made owed: a purchase that a webhook or
@@ -346,8 +349,9 @@ export class SubscriptionService implements SubscriptionActions {
    * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when the host has no
    * purchase store or the source cannot list purchases, before any source call; with
    * `SUBSCRIPTION_INVALID_INPUT` for a blank account or a missing tenant in a multi-tenant host;
-   * with `SUBSCRIPTION_SOURCE_UNAVAILABLE` and the cause when the source failed. A failing store
-   * throws its own error.
+   * with `SUBSCRIPTION_SOURCE_UNAVAILABLE` and the cause when the source failed, except that a
+   * rate limit is thrown unchanged as the `SubscriptionRateLimitError` the source raised,
+   * with its `retryAfterMs`. A failing store throws its own error.
    */
   async refreshPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
     const store = this.#purchaseStore()

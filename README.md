@@ -393,12 +393,14 @@ export class SubscriptionJobs {
   // Kept in memory here; a host with several instances keeps them where all instances read them.
   private cursor: string | null = null
   private pendingCursor: string | null = null
+  private purchaseCursor: string | null = null
 
   /** Called by the host's own scheduler, one run per call. */
   async reconcileBatch(): Promise<void> {
     const result = await this.subscriptions.reconcile({
       cursor: this.cursor,
       pendingCursor: this.pendingCursor,
+      purchaseCursor: this.purchaseCursor,
       batchSize: 100,
       // Account reads a second, sized for RevenueCat's request limit (see below).
       maxCallsPerSecond: 2,
@@ -406,6 +408,7 @@ export class SubscriptionJobs {
     })
     this.cursor = result.cursor
     this.pendingCursor = result.pendingCursor
+    this.purchaseCursor = result.purchaseCursor
   }
 
   /** After the app reports a purchase. */
@@ -416,8 +419,8 @@ export class SubscriptionJobs {
 ```
 
 - `refresh(account)` reads the source and returns the snapshot the store holds afterwards. Concurrent refreshes of one account share one source call. **The host's `refresh` joins a read already in flight for the account**, so the snapshot it returns may have been read before the call; a webhook's read, and the reads of a management operation, start after their call instead.
-- `refreshPurchases(account)` reads the account's one-time purchases from the source without reading the snapshot, stores them, offers what the read made owed to your `onPurchase` hook, waits for the hook, and returns the newest 100 purchases of the account (`listPurchases` pages the rest). It needs a `purchaseStore` and a source with `readPurchases`, otherwise it throws `SUBSCRIPTION_PURCHASES_UNAVAILABLE` before any source call. Callers of one account that arrive while a read runs share the read that follows it. The call waits for the hook only for the deliveries its own read made owed, so it can return while a hook started by a webhook still runs. `refresh` offers the purchases its read made owed too, beside the change delivery. `refresh` returns after both hooks have returned or failed, so a purchase hook that never settles holds `refresh`: bound your own hook.
-- `reconcile(options)` refreshes the accounts whose snapshot was fetched before a threshold (`olderThanMs`, default `maxSnapshotAgeMs`), at most `batchSize` per run (default 100) and at most `maxCallsPerSecond` source reads in any second (default 6). It also delivers the changes still marked as not delivered and purges event identifiers past the retention. The result carries two independent cursors, and the host passes both back to go on: `cursor` for the stale snapshots, `null` only when that listing is exhausted or, with `rateLimited`, to start again, and `pendingCursor` for the redelivery of pending changes, `null` when that listing is exhausted or no change hook is set. Each run redelivers at most `batchSize` accounts, starting from the `pendingCursor` it is given; a host that passes only `cursor` starts every run at the first account with pending changes. The rate is kept per run, not across runs: run one at a time, because concurrent runs add their rates together.
+- `refreshPurchases(account)` reads the account's one-time purchases from the source without reading the snapshot, stores them, offers what the read made owed to your `onPurchase` hook, waits for the hook, and returns the newest 100 purchases of the account (`listPurchases` pages the rest). It needs a `purchaseStore` and a source with `readPurchases`, otherwise it throws `SUBSCRIPTION_PURCHASES_UNAVAILABLE` before any source call. Callers of one account that arrive while a read runs share the read that follows it. The call waits for the hook only for the deliveries its own read made owed, so it can return while a hook started by a webhook still runs. `refresh` offers the purchases its read made owed too, beside the change delivery. `refresh` returns after both hooks have returned or failed, so a purchase hook that never settles holds `refresh`: bound your own hook. When the source answers `refreshPurchases` with a rate limit, the call throws the `SubscriptionRateLimitError` the source raised, unchanged and with its `retryAfterMs`; any other source failure is `SUBSCRIPTION_SOURCE_UNAVAILABLE` with the cause, and a failing store throws its own error. A purchase the store refused does not make the call throw and is not stored by it, but the list is what the store holds, so an earlier stored version of that purchase can still be in it: one stored `completed` that the source now reports `pending` is refused as `status_regressed` and the list still shows `completed`.
+- `reconcile(options)` refreshes the accounts whose snapshot was fetched before a threshold (`olderThanMs`, default `maxSnapshotAgeMs`), at most `batchSize` per run (default 100) and at most `maxCallsPerSecond` source reads in any second (default 6). It also delivers the changes still marked as not delivered and purges event identifiers past the retention. The result carries independent cursors, and the host passes them all back to go on: `cursor` for the stale snapshots, `null` only when that listing is exhausted or, with `rateLimited`, to start again, and `pendingCursor` for the redelivery of pending changes, `null` when that listing is exhausted or no change hook is set, and `purchaseCursor` for the offer of the one-time purchases the store still owes, `null` when that listing is exhausted, and as given when the host set no purchase hook or no purchase store. Each run redelivers at most `batchSize` accounts, starting from the `pendingCursor` it is given, and offers at most `batchSize` purchases, starting from the `purchaseCursor` it is given; `batchSize` bounds each pass on its own, not together. A host that passes only `cursor` starts every run at the first account with pending changes and the first owed purchase. A run abandoned inside a page of purchases leaves `purchaseCursor` at the start of that page; if the first purchases of that page keep failing, a smaller `batchSize` is the way out. A run waits for the purchase hook while it offers the purchases still owed, and for the hooks of every snapshot it read, so a hook that never settles holds the run; when a snapshot read or write failed, the run does not wait for the purchase offer, and a delivery that a different flight is already making is not awaited. The rate is kept per run, not across runs: run one at a time, because concurrent runs add their rates together.
 - **Size a run to your source's request limit.** `maxCallsPerSecond` counts account reads, not HTTP requests. With `revenueCatSource` one read is 1 request for a customer RevenueCat does not know, 2 for a known one, and 3 when a one-time purchase grants an entitlement, plus 1 for the list of purchases when the host has a `purchaseStore` (a read of its own, with its own pauses under `rateLimitMaxWaitMs` and its own `rateLimitAttempts`; `maxCallsPerSecond` still counts it as part of the one account read); more when a list runs past a page of 100 or an entitlement list is incomplete. RevenueCat's [Customer Information limit](https://www.revenuecat.com/docs/api-v2#tag/Rate-Limit) is 480 requests a minute by default, per API key (app-level keys) or per developer (developer-level keys), and webhook reads, `refresh` and management operations spend from it too. Choose `batchSize`, `maxCallsPerSecond`, `wait` and how often you call to fit. For example, `maxCallsPerSecond: 2` with `wait` is at most 360 requests a minute at 3 per read; each run counts its own rate, so one started right after another can add 2 reads. Without `wait`, a run that spends its rate ends there and returns the cursor. The default rate, 6, is three quarters of the 480 requests a minute when a read is one request, and leaves room for the reads of webhooks; a read of 2 or 3 requests makes it 12 to 18 requests a second. One run of the default 100 accounts is at most 300 requests when no list needs a second request and none is limited, so it is runs chained back to back, concurrent runs and other traffic that pass the limit.
 - **A rate limit pauses a run; it skips no account.** When a read ends in `SubscriptionRateLimitError`, a run with `wait` pauses for what the source asked, or a backoff of its own when it asked nothing, and reads the same account again, a bounded number of times. If it is still limited, if the source asks for a longer pause than a run takes, or if there is no `wait`, the run ends with `rateLimited: true`, without counting the account in `failed`. `cursor` is then where the current page began, so passing it back skips nothing; with `rateLimited` a `null` cursor means "from the start", not that the listing is exhausted.
 - Reconciliation is what covers a lost webhook. It runs only when the host calls it.
@@ -444,6 +447,7 @@ Changes are `started`, `renewed`, `trial_converted`, `will_not_renew`, `will_ren
 
 - **Delivery is at least once, not exactly once.** The changes are stored with the snapshot, in the same write, marked as not delivered, and cleared only after the hook returns. A hook that throws, a crash between the write and the call, and a failure to clear all leave them pending, and the next reconciliation run calls the hook again with the same keys and `redelivery: true`. A redelivery carries the current snapshot and no previous one. The host's reaction must be idempotent on `changes[].key`. Redelivery happens only when the host calls `reconcile`, and each run redelivers at most `batchSize` accounts: an account whose hook keeps failing stays pending and stays in the listing, so a host that does not carry `pendingCursor` from one run to the next restarts at the first account every time, and with more than `batchSize` such accounts the later ones are never redelivered.
 - **A hook that throws is contained.** The failure is logged by its error code and reported to the observer; it never reaches the operation that stored the change.
+- **A hook that never settles holds its callers.** A refresh, a management operation and a reconciliation run wait for the change hook and the purchase hook before they return; a webhook request never does. A management operation waits for the hooks on the read before its write and on the read-back after it. A call that has not returned may therefore have reached the source, may not have, and may still write once a hook settles; a read taken while that call is pending does not show that it will not write, so a host that times out such a call should repeat the write only after the call has settled and the record was read again. A call does not wait for a delivery that a different flight is already making, so a second call can write past a pending one. A refresh whose snapshot read or write failed does not wait for the purchase offer. Put a time limit on the work of your own hooks, since that is what makes a held call settle.
 - **A change hook must not await `reconcile()`.** Reconciliation delivers pending changes, including the ones this hook is being called for, so a hook that waits for a run waits on its own pending changes and they are delivered again.
 - The hook is never awaited inside the webhook's response deadline.
 
@@ -540,22 +544,25 @@ The status is `ERROR` for `failed`, `source_error` and `store_error`; its messag
 
 Every warning passed to the `logger`'s `warn` is one `SubscriptionLogEntry`: `{ event, message, errorCode? }`. The codes are exported as `SUBSCRIPTION_LOG_CODES` from the root and `./shared`. `errorCode` is present when the cause was a library error. The error object and its text are never passed on, because they can hold secrets or identifiers (see [SEC05](#secrets-stay-out-of-output-sec05) and [SEC06](#no-payment-data-and-identifiers-only-as-a-short-hash-sec06)); in the root module's warnings `message` ends with the code or `unclassified`, and where it names an account it uses a short salted hash.
 
-| `event`                                  | Written when                                                     | `errorCode` possible |
-| ---------------------------------------- | ---------------------------------------------------------------- | -------------------- |
-| `SUBSCRIPTION_BACKGROUND_REFRESH_FAILED` | A background refresh of a stale snapshot failed                  | yes                  |
-| `SUBSCRIPTION_CHANGE_HOOK_FAILED`        | The change hook failed; the changes stay pending                 | yes                  |
-| `SUBSCRIPTION_CHANGE_CLEAR_FAILED`       | Delivered changes could not be cleared; they are delivered again | yes                  |
-| `SUBSCRIPTION_CHANGE_READ_FAILED`        | The pending changes of an account could not be read              | yes                  |
-| `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`     | A failed webhook event could not be forgotten                    | yes                  |
-| `SUBSCRIPTION_EVENT_PURGE_FAILED`        | Old processed event identifiers could not be purged              | yes                  |
-| `SUBSCRIPTION_DELIVERY_RECORD_FAILED`    | A webhook delivery was not recorded                              | yes                  |
-| `SUBSCRIPTION_DELIVERY_PURGE_FAILED`     | Old webhook deliveries could not be purged                       | yes                  |
-| `SUBSCRIPTION_ADMIN_AUDIT_FAILED`        | The outcome of an admin action was not recorded                  | no                   |
-| `SUBSCRIPTION_PURCHASE_READ_FAILED`      | Purchases could not be read or stored, or the store refused one  | yes                  |
-| `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`  | A webhook request arrived without its raw body; written once     | no                   |
-| `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`       | RevenueCat webhooks are verified by the static header only       | no                   |
-| `SUBSCRIPTION_SOURCE_RATE_LIMITED`       | A request RevenueCat limited was given up                        | yes                  |
-| `SUBSCRIPTION_EVENT_UNIDENTIFIED`        | A provider event named only anonymous identifiers                | no                   |
+| `event`                                    | Written when                                                                 | `errorCode` possible |
+| ------------------------------------------ | ---------------------------------------------------------------------------- | -------------------- |
+| `SUBSCRIPTION_BACKGROUND_REFRESH_FAILED`   | A background refresh of a stale snapshot failed                              | yes                  |
+| `SUBSCRIPTION_CHANGE_HOOK_FAILED`          | The change hook failed; the changes stay pending                             | yes                  |
+| `SUBSCRIPTION_CHANGE_CLEAR_FAILED`         | Delivered changes could not be cleared; they are delivered again             | yes                  |
+| `SUBSCRIPTION_CHANGE_READ_FAILED`          | The pending changes of an account could not be read                          | yes                  |
+| `SUBSCRIPTION_WEBHOOK_FORGET_FAILED`       | A failed webhook event could not be forgotten                                | yes                  |
+| `SUBSCRIPTION_EVENT_PURGE_FAILED`          | Old processed event identifiers could not be purged                          | yes                  |
+| `SUBSCRIPTION_DELIVERY_RECORD_FAILED`      | A webhook delivery was not recorded                                          | yes                  |
+| `SUBSCRIPTION_DELIVERY_PURGE_FAILED`       | Old webhook deliveries could not be purged                                   | yes                  |
+| `SUBSCRIPTION_ADMIN_AUDIT_FAILED`          | The outcome of an admin action was not recorded                              | no                   |
+| `SUBSCRIPTION_PURCHASE_READ_FAILED`        | Purchases could not be read or stored, or the store refused one              | yes                  |
+| `SUBSCRIPTION_PURCHASE_HOOK_FAILED`        | The purchase hook failed; the delivery stays owed                            | yes                  |
+| `SUBSCRIPTION_PURCHASE_ACKNOWLEDGE_FAILED` | The hook returned but the acknowledgement failed                             | yes                  |
+| `SUBSCRIPTION_PURCHASE_KEY_REFUSED`        | The store answered a key that is not the delivery's; the hook was not called | no                   |
+| `SUBSCRIPTION_WEBHOOK_RAW_BODY_MISSING`    | A webhook request arrived without its raw body; written once                 | no                   |
+| `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`         | RevenueCat webhooks are verified by the static header only                   | no                   |
+| `SUBSCRIPTION_SOURCE_RATE_LIMITED`         | A request RevenueCat limited was given up                                    | yes                  |
+| `SUBSCRIPTION_EVENT_UNIDENTIFIED`          | A provider event named only anonymous identifiers                            | no                   |
 
 The `SUBSCRIPTION_WEBHOOK_HEADER_ONLY`, `SUBSCRIPTION_EVENT_UNIDENTIFIED` and `SUBSCRIPTION_SOURCE_RATE_LIMITED` warnings are written by the adapter, to the `logger` given to `revenueCatSource`; without one they are not written.
 
@@ -774,11 +781,11 @@ export class AdminActionsController {
 // SubscriptionAdminModule.forRoot({ audit })
 ```
 
-| Method                                                                                                | Action of the audit entry         | Returns                             |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------- |
-| `refreshAccount({ tenantId?, accountId, actor })`                                                     | `subscription.account.refresh`    | What `getAccount` returns, after it |
-| `runReconciliation({ actor, olderThanMs?, batchSize?, maxCallsPerSecond?, cursor?, pendingCursor? })` | `subscription.reconciliation.run` | The counts and cursors of the run   |
-| `purgeDeliveries({ before, actor })`                                                                  | `subscription.deliveries.purge`   | Nothing                             |
+| Method                                                                                                                 | Action of the audit entry         | Returns                             |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------- |
+| `refreshAccount({ tenantId?, accountId, actor })`                                                                      | `subscription.account.refresh`    | What `getAccount` returns, after it |
+| `runReconciliation({ actor, olderThanMs?, batchSize?, maxCallsPerSecond?, cursor?, pendingCursor?, purchaseCursor? })` | `subscription.reconciliation.run` | The counts and cursors of the run   |
+| `purgeDeliveries({ before, actor })`                                                                                   | `subscription.deliveries.purge`   | Nothing                             |
 
 The actor is `{ id, plane?, tenantId? }`; `id` has 1 to 200 printable characters. A missing or invalid actor is `SUBSCRIPTION_INVALID_INPUT` with `details.field` set to `actor`, and nothing is recorded or run.
 
@@ -788,7 +795,7 @@ Each action that runs writes two entries, `requested` and then `succeeded` or `f
 - A failure to write the outcome never changes the result of an action that ran. It is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`.
 - An entry is a `SubscriptionAdminAuditEvent`. It holds no payload, secret or address.
 - `purgeDeliveries` deletes the recorded webhook deliveries received before `before`, an ISO 8601 instant that is not in the future; any other value is `SUBSCRIPTION_INVALID_INPUT` with `details.field` set to `before`, and nothing is recorded or deleted. With no `deliveryLog` it is `SUBSCRIPTION_OPERATION_NOT_POSSIBLE`. Each of its entries carries the cutoff as `parameters.before`, normalized to UTC. A log that fails the delete gives a `failed` entry and `SUBSCRIPTION_STORE_UNAVAILABLE`; a failure to write the closing entry after the delete succeeded is logged as `SUBSCRIPTION_ADMIN_AUDIT_FAILED`, and the call answers as done. A purge covers the whole delivery log, every account and tenant the host's log holds, so the host authorizes the caller.
-- A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run. Each may be left out. `olderThanMs` is a number from 0 to 8,640,000,000,000,000; `batchSize` and `maxCallsPerSecond` are whole numbers of at least 1; `cursor` and `pendingCursor` are `null` or a string of at most 4096 characters.
+- A run option of the wrong type or out of range is `SUBSCRIPTION_INVALID_INPUT`, and nothing is recorded or run. Each may be left out. `olderThanMs` is a number from 0 to 8,640,000,000,000,000; `batchSize` and `maxCallsPerSecond` are whole numbers of at least 1; `cursor`, `pendingCursor` and `purchaseCursor` are `null` or a string of at most 4096 characters.
 - A refresh refuses, the same way, an `accountId` or `tenantId` with an unprintable character.
 - A process that stops between the two writes, or a `requested` write the sink completes after `timeoutMs` (the action is then refused), leaves a `requested` entry with no outcome.
 
