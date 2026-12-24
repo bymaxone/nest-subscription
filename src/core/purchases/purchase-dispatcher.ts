@@ -9,6 +9,7 @@
 import {
   encodeAccountKey,
   nextPurchaseEvent,
+  purchaseIdempotencyKey,
   type Clock,
   type PendingPurchaseDelivery,
   type PurchaseStore
@@ -40,6 +41,16 @@ function accountKeyOf(accountId: string, tenantId: string | undefined): string |
   }
 }
 
+/** The key of an entry of a list, or `null` when the entry has none that can be read. */
+function keyOf(entry: PendingPurchaseDelivery): string | null {
+  try {
+    const { key } = entry
+    return typeof key === 'string' ? key : null
+  } catch {
+    return null
+  }
+}
+
 /** What a delivery says about itself, read once before the host's hook can change any of it. */
 interface Facts {
   readonly key: string
@@ -66,9 +77,11 @@ function factsOf(delivery: PendingPurchaseDelivery): Facts {
 
 /**
  * Whether `next` is the delivery that may follow the one described by `from`: the same purchase,
- * tenant and account, and the kind and number the order of a purchase's deliveries gives next.
- * Anything else a store answers, a repeated delivery, another purchase or a value that is not a
- * delivery, cannot follow, which also bounds a chain to the longest a purchase can have. The
+ * tenant and account, the kind and number the order of a purchase's deliveries gives next, and the
+ * idempotency key of that delivery. A key that is not that one is refused, because the host's
+ * ledger would drop it as already seen. Anything else a store answers, a repeated delivery,
+ * another purchase or a value that is not a delivery, cannot follow, which also bounds a chain to
+ * the longest a purchase can have. The
  * caller has already ended the chain on `null` and `undefined`, so `next` is neither.
  */
 function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
@@ -77,7 +90,7 @@ function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
   const { purchase } = candidate
   return (
     after !== null &&
-    typeof candidate.key === 'string' &&
+    candidate.key === purchaseIdempotencyKey(after.kind, from.source, from.purchaseId, after.n) &&
     candidate.kind === after.kind &&
     candidate.n === after.n &&
     candidate.accountId === from.accountId &&
@@ -111,8 +124,11 @@ function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
  */
 export class PurchaseDispatcher {
   readonly #live = new Set<string>()
-  /** The keys acknowledged in this process, one set per `deliver` call that is running. */
-  readonly #running = new Set<Set<string>>()
+  /**
+   * One map per `deliver` call that is running: the keys its own list names, each marked once a
+   * chain in this process acknowledged it. A key the call does not name is not recorded.
+   */
+  readonly #running = new Set<Map<string, boolean>>()
 
   /**
    * @param hook The host's purchase hook.
@@ -135,8 +151,9 @@ export class PurchaseDispatcher {
    * does not want to wait for the host's reaction, such as a webhook answer, simply does not
    * await it.
    *
-   * @param deliveries The heads the store owes, at most one per purchase; a purchase named twice
-   * is offered once, by its first entry, and not again by the second when the first fails. An
+   * @param deliveries The heads the store owes, whose keys are read once, when the call starts (an
+   * entry added to the list later is still offered, but its key is not tracked), at most one per
+   * purchase; a purchase named twice is offered once, by its first entry, and not again by the second when the first fails. An
    * entry whose key another chain acknowledged while this call ran is skipped: the host already
    * has it. An empty list calls nothing.
    * @param redelivery Whether the host may have been offered these before: `false` for what a
@@ -149,14 +166,18 @@ export class PurchaseDispatcher {
     deliveries: readonly PendingPurchaseDelivery[],
     redelivery: boolean
   ): Promise<void> {
-    const acknowledged = new Set<string>()
+    const acknowledged = new Map<string, boolean>()
     this.#running.add(acknowledged)
     try {
+      for (const entry of deliveries) {
+        const key = keyOf(entry)
+        if (key !== null) acknowledged.set(key, false)
+      }
       const offered = new Set<string>()
       for (const first of deliveries) {
         try {
           const identity = identityOf(first)
-          if (offered.has(identity) || acknowledged.has(first.key)) continue
+          if (offered.has(identity) || acknowledged.get(first.key) === true) continue
           offered.add(identity)
           await this.#chain(first, identity, redelivery)
         } catch (error) {
@@ -243,7 +264,7 @@ export class PurchaseDispatcher {
         this.clock.now().toISOString()
       )
       if (!answer.acknowledged) return null
-      for (const keys of this.#running) keys.add(facts.key)
+      for (const keys of this.#running) if (keys.has(facts.key)) keys.set(facts.key, true)
       // A store that answers no row here hands back `undefined`, which ends the chain like `null`.
       next = answer.next
     } catch (error) {

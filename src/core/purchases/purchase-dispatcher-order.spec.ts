@@ -9,6 +9,7 @@
 import {
   encodeAccountKey,
   hashAccountKey,
+  purchaseIdempotencyKey,
   type PendingPurchaseDelivery,
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
@@ -45,7 +46,7 @@ function delivery(
 ): PendingPurchaseDelivery {
   const held = { ...RECORD, ...purchase }
   return {
-    key: `${held.purchaseId}-${kind}-${n}`,
+    key: purchaseIdempotencyKey(kind, held.source, held.purchaseId, n),
     kind,
     n,
     accountId: held.accountId,
@@ -173,6 +174,8 @@ describe('PurchaseDispatcher delivery order', () => {
     ['a number that is not an integer', { ...legal, n: 1.5 }],
     ['a number that is a string', { ...legal, n: '1' }],
     ['a key that is not a string', { ...legal, key: 7 }],
+    ['the key just acknowledged', { ...legal, key: head.key }],
+    ['the key of a later delivery', { ...legal, key: delivery('reinstated', 1).key }],
     ['another purchase', delivery('reversed', 1, { purchaseId: 'p2' })],
     ['another source', delivery('reversed', 1, { source: 'other' })],
     ['another account', { ...legal, accountId: 'acc-2' }],
@@ -188,6 +191,19 @@ describe('PurchaseDispatcher delivery order', () => {
     expect(calls).toHaveLength(1)
     expect(lines).toEqual([REFUSED_LINE])
     expect(dispatcher.isLive(RECORD)).toBe(false)
+  })
+
+  // The right kind, number and purchase with the key just acknowledged is not offered, nor acknowledged.
+  it('neither offers nor acknowledges a successor that carries the key just acknowledged', async () => {
+    const acknowledged: Acknowledged[] = []
+    const { dispatcher, calls } = build(
+      storeOf([[head]], acknowledged, () => ({ ...legal, key: head.key }))
+    )
+
+    await dispatcher.deliver([head], false)
+
+    expect(calls.map((call) => call.key)).toEqual([head.key])
+    expect(acknowledged).toEqual([{ source: 'fake', purchaseId: 'p1', kind: 'purchased', n: 1 }])
   })
 
   // A store that alternates two keys is not followed past its first wrong answer.
@@ -312,6 +328,39 @@ describe('PurchaseDispatcher delivery order', () => {
     await one
 
     expect(calls.map((call) => call.purchase.purchaseId).sort()).toEqual(['p1', 'p2', 'p3'])
+  })
+
+  // A hook that never settles holds its call open, and later acknowledgements of other purchases
+  // are not added to what that call keeps.
+  it('keeps no key another call acknowledged in a call that never settles', async () => {
+    const later = Array.from({ length: 25 }, (_, i) =>
+      delivery('purchased', 1, { purchaseId: `z${i}` })
+    )
+    const hold = gate()
+    const { dispatcher } = build(
+      storeOf([[head], ...later.map((entry) => [entry])]),
+      async (call) => {
+        if (call.purchase.purchaseId === 'p1') await hold.promise
+      }
+    )
+    const added: unknown[] = []
+    const add = Set.prototype.add
+    Set.prototype.add = function (this: Set<unknown>, value: unknown) {
+      added.push(value)
+      return add.call(this, value)
+    }
+    try {
+      const stuck = dispatcher.deliver([head], true)
+      for (const entry of later) await dispatcher.deliver([entry], false)
+      hold.open()
+      await stuck
+    } finally {
+      Set.prototype.add = add
+    }
+
+    expect(
+      added.filter((value) => typeof value === 'string' && value.startsWith('purchased:fake:z'))
+    ).toEqual([])
   })
 
   // A call that ended is no longer counted, whether it succeeded, failed or met an unreadable entry.
