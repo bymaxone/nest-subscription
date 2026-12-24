@@ -264,6 +264,7 @@ describe('the admin actions', () => {
       failed: 0,
       cursor: null,
       pendingCursor: null,
+      purchaseCursor: null,
       isDeadlineReached: true
     })
     await actions.runReconciliation({ olderThanMs: 8_640_000_000_000, actor })

@@ -200,7 +200,8 @@ describe('reconciliation when the source limits the rate', () => {
       refreshed: 3,
       failed: 0,
       cursor: null,
-      pendingCursor: null
+      pendingCursor: null,
+      purchaseCursor: null
     })
     expect(waits).toStrictEqual([1000])
     await app.close()
@@ -218,6 +219,7 @@ describe('reconciliation when the source limits the rate', () => {
       failed: 0,
       cursor: null,
       pendingCursor: null,
+      purchaseCursor: null,
       rateLimited: true
     })
     expect(waits).toStrictEqual(taken)
@@ -232,7 +234,8 @@ describe('reconciliation when the source limits the rate', () => {
       refreshed: 0,
       failed: 0,
       cursor: null,
-      pendingCursor: null
+      pendingCursor: null,
+      purchaseCursor: null
     }
     source.readAccount = () => {
       run.isAbandoned = true
@@ -256,7 +259,8 @@ describe('reconciliation when the source limits the rate', () => {
       refreshed: 0,
       failed: 0,
       cursor: null,
-      pendingCursor: null
+      pendingCursor: null,
+      purchaseCursor: null
     }
     const wait = (): Promise<void> => {
       run.isAbandoned = true

@@ -67,6 +67,7 @@ const INTERNAL_NAMES = [
   'isPurchaseIdWithinKey',
   'isSourceName',
   'maxPurchaseIdLength',
+  'nextPurchaseEvent',
   'planPurchaseEvents',
   'purchaseIdempotencyKey',
   'SUBSCRIPTION_ACTIONS',
@@ -134,7 +135,7 @@ describe('entry points', () => {
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
     expect(Object.values(core)).toHaveLength(37)
     expect(Object.keys(internal).sort()).toEqual([...INTERNAL_NAMES].sort())
-    expect(Object.values(internal)).toHaveLength(43)
+    expect(Object.values(internal)).toHaveLength(44)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })

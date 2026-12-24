@@ -127,3 +127,27 @@ export function planPurchaseEvents(
         creditedAccountId: held?.creditedAccountId ?? incoming.accountId
       }
 }
+
+/**
+ * The delivery a purchase owes right after `kind` number `n`, or `null` when none can follow: the
+ * order `planPurchaseEvents` writes. A first `purchased` is followed by `reversed 1`, a `reversed n`
+ * by `reinstated n`, and a `reinstated n` by `reversed n + 1` until `MAX_PURCHASE_OCCURRENCES`.
+ * Anything else, such as an unknown kind, a number that is not a positive integer or a `purchased`
+ * other than the first, has no successor. The longest chain is therefore
+ * `1 + 2 * MAX_PURCHASE_OCCURRENCES` deliveries.
+ *
+ * @param kind The kind of the delivery just delivered.
+ * @param n The number of the delivery just delivered.
+ */
+export function nextPurchaseEvent(
+  kind: PurchaseEvent['kind'],
+  n: number
+): { readonly kind: PurchaseEvent['kind']; readonly n: number } | null {
+  if (!Number.isInteger(n) || n < 1) return null
+  if (kind === 'purchased') return n === 1 ? { kind: 'reversed', n: 1 } : null
+  if (kind === 'reversed') return n <= MAX_PURCHASE_OCCURRENCES ? { kind: 'reinstated', n } : null
+  if (kind === 'reinstated') {
+    return n < MAX_PURCHASE_OCCURRENCES ? { kind: 'reversed', n: n + 1 } : null
+  }
+  return null
+}

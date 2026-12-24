@@ -48,6 +48,7 @@ const NAMES = [
   'isWellFormed',
   'isWithinTolerance',
   'maxPurchaseIdLength',
+  'nextPurchaseEvent',
   'planPurchaseEvents',
   'purchaseIdempotencyKey',
   'storeCapabilities',

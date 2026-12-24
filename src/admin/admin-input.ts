@@ -177,7 +177,8 @@ const RUN_OPTIONS = {
   batchSize: isCount,
   maxCallsPerSecond: isCount,
   cursor: isCursor,
-  pendingCursor: isCursor
+  pendingCursor: isCursor,
+  purchaseCursor: isCursor
 } satisfies Record<keyof ReconcileCall, (value: unknown) => boolean>
 
 /**

@@ -148,7 +148,14 @@ async function seed(store: SubscriptionStore, count: number, isPending = false):
 
 /** The progress a caller hands in, as the admin actions start it. */
 function control(): RunControl {
-  return { isAbandoned: false, refreshed: 0, failed: 0, cursor: null, pendingCursor: null }
+  return {
+    isAbandoned: false,
+    refreshed: 0,
+    failed: 0,
+    cursor: null,
+    pendingCursor: null,
+    purchaseCursor: null
+  }
 }
 
 /** Waits for the held call, failing at once when the run ends without making it. */

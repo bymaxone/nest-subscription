@@ -63,7 +63,7 @@ function describePurchase(
     case 'purchase_acknowledge_failed':
       return [
         codes.PURCHASE_ACKNOWLEDGE_FAILED,
-        'The purchase hook returned but its delivery could not be acknowledged; it is delivered again'
+        'The purchase hook returned but its delivery could not be acknowledged; it may already be acknowledged and is delivered again only if it is still owed'
       ]
   }
 }
