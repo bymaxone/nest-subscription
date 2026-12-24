@@ -57,9 +57,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // actions.
 // The delivery log is carried by `internal` (the ring), the root (the recording path, the option checks and the retention purge), `admin` (the read), `shared` (the error details) and `testing` (the conformance cases).
 // The `testing` budget is its measured brotli size, 18472 B, plus 28 B.
-// The delivery chain's successor check and the purchase cursor of a run grew three rows, each set to its
-// measured brotli size plus 30 B: root 27388 B, `internal` 5031 B (the order of a purchase's deliveries) and
-// `admin` 9528 B (the purchase cursor of a run).
+// The root (the delivery chain's successor check and the purchase cursor of a run), `internal` (the order of
+// a purchase's deliveries) and `admin` (the purchase cursor of a run) budgets are each their measured brotli
+// size plus 30 B: 27388 B, 5031 B and 9528 B.
 // The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [

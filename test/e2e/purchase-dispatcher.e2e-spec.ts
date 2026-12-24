@@ -236,7 +236,7 @@ describe('the purchase dispatcher', () => {
     expect(calls).toEqual(['purchased:1', 'reversed:1', 'reinstated:1', 'reversed:2'])
   })
 
-  // Scenario: an entry named twice, and one another chain acknowledged meanwhile, are offered once.
+  // Scenario: an entry named twice, and one an earlier chain acknowledged in the same call, are offered once.
   it('offers a delivery once however often a call names it', async () => {
     const queue: PendingPurchaseDelivery[] = []
     const { base, dispatcher, calls } = build(

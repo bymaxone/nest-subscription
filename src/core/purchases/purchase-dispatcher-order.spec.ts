@@ -199,7 +199,7 @@ describe('PurchaseDispatcher delivery order', () => {
 
     await dispatcher.deliver([head], false)
 
-    expect(calls.length).toBeLessThanOrEqual(2)
+    expect(calls).toHaveLength(2)
   })
 
   // A tenant on the head is part of the identity the next delivery must carry.
