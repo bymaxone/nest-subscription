@@ -24,9 +24,13 @@ function identityOf(delivery: PendingPurchaseDelivery): string {
 }
 
 /**
- * The key a log line hashes to correlate the warnings of one account: the account to credit and
- * the tenant of the delivery. A delivery whose account cannot be encoded logs without one, so the
- * failure that is being reported is never replaced by this one.
+ * The key a log line hashes to correlate the warnings of one account, from the account to credit
+ * and the tenant read off the delivery. When the pair cannot be encoded the line carries no key,
+ * so the failure being reported is never replaced by this one.
+ *
+ * @param accountId The account to credit, as the delivery names it.
+ * @param tenantId The tenant of the delivery, absent for a single-tenant host.
+ * @returns The key, or `null` when the pair cannot be encoded.
  */
 function accountKeyOf(accountId: string, tenantId: string | undefined): string | null {
   try {
@@ -166,7 +170,12 @@ export class PurchaseDispatcher {
     }
   }
 
-  /** How many `deliver` calls are running; a call that ended, by any way, is no longer counted. */
+  /**
+   * How many `deliver` calls are running; a call that ended, by any way, is no longer counted.
+   * Nothing the host can see changes when a finished call's key set is left behind, it only costs
+   * memory for as long as the process lives, so this count is the one way a test can fail when
+   * the release in `deliver` is missing. It is not part of the library's surface.
+   */
   get runningCalls(): number {
     return this.#running.size
   }
