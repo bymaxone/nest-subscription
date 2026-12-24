@@ -393,6 +393,23 @@ describe('Reconciler pending cursor', () => {
     ])
   })
 
+  // Scenario: a store that answers an empty page with a cursor (it would end the listing only on
+  // its fourth answer): the pass ends in this run with that cursor, and asks the store once.
+  it('ends the pass on an empty page that has a next cursor, and returns that cursor', async () => {
+    const hook = jest.fn()
+    let asked = 0
+    const { reconciler } = withHook(hook, {}, (base) =>
+      delegating(base, {
+        listKeysWithPendingChanges: async () => {
+          asked += 1
+          return { keys: [], nextCursor: asked > 3 ? null : 'beyond' }
+        }
+      })
+    )
+    const result = await reconciler.run({ batchSize: 5 })
+    expect([result.pendingCursor, asked, hook.mock.calls.length]).toStrictEqual(['beyond', 1, 0])
+  })
+
   // Scenario: a failing hook leaves the account pending, and a run with no cursor tries it again.
   it('starts the pending pass from the first account when no pending cursor is given', async () => {
     const hook = jest.fn(() => {

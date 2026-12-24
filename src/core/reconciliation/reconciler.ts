@@ -292,8 +292,10 @@ export class Reconciler {
   /**
    * Delivers again the pending changes of up to `batchSize` accounts, a page at a time, from the
    * cursor. An account whose hook call fails stays pending and is not met again in this run, and
-   * one whose key the library cannot use is skipped. Returns where to go on, or `null` when the
-   * listing is exhausted or there is no hook.
+   * one whose key the library cannot use is skipped. A page with no key ends the pass, because
+   * it spends none of the batch: the cursor becomes the page's, so a store that keeps answering
+   * one cannot hold the run. Returns where to go on, or `null` when the listing is exhausted or
+   * there is no hook.
    */
   async #deliverPending(batchSize: number, progress: RunControl): Promise<string | null> {
     if (this.dispatcher === null) {
@@ -304,6 +306,10 @@ export class Reconciler {
     let cursor = progress.pendingCursor
     while (budget > 0 && !progress.isAbandoned) {
       const page = await this.store.listKeysWithPendingChanges(Math.min(PAGE_SIZE, budget), cursor)
+      if (page.keys.length === 0) {
+        progress.pendingCursor = page.nextCursor
+        return page.nextCursor
+      }
       for (const key of page.keys) {
         if (progress.isAbandoned) return cursor
         const account = this.#accountOf(key)
