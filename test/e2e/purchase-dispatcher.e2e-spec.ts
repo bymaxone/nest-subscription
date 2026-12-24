@@ -131,7 +131,11 @@ describe('the purchase dispatcher', () => {
     const { base, dispatcher, calls, lines } = build(() => undefined)
     const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
     const [one] = owed
-    const unreadable = {} as NonNullable<typeof one>
+    const unreadable = Object.defineProperty({}, 'key', {
+      get: () => {
+        throw new Error('unreadable')
+      }
+    }) as NonNullable<typeof one>
     const batch = one === undefined ? [] : [unreadable, one]
     await expect(dispatcher.deliver(batch, false)).resolves.toBeUndefined()
     await expect(

@@ -81,8 +81,8 @@ function factsOf(delivery: PendingPurchaseDelivery): Facts {
  * idempotency key of that delivery. A key that is not that one is refused, because the host's
  * ledger would drop it as already seen. Anything else a store answers, a repeated delivery,
  * another purchase or a value that is not a delivery, cannot follow, which also bounds a chain to
- * the longest a purchase can have. The
- * caller has already ended the chain on `null` and `undefined`, so `next` is neither.
+ * the longest a purchase can have. The caller has already ended the chain on `null` and
+ * `undefined`, so `next` is neither.
  */
 function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
   const candidate = next as Partial<PendingPurchaseDelivery>
@@ -151,11 +151,11 @@ export class PurchaseDispatcher {
    * does not want to wait for the host's reaction, such as a webhook answer, simply does not
    * await it.
    *
-   * @param deliveries The heads the store owes, whose keys are read once, when the call starts (an
-   * entry added to the list later is still offered, but its key is not tracked), at most one per
-   * purchase; a purchase named twice is offered once, by its first entry, and not again by the second when the first fails. An
-   * entry whose key another chain acknowledged while this call ran is skipped: the host already
-   * has it. An empty list calls nothing.
+   * @param deliveries The heads the store owes, at most one per purchase, whose keys are read once,
+   * when the call starts: an entry added to the list later is still offered, but its key is not
+   * tracked. A purchase named twice is offered once, by its first entry, and not again by the
+   * second when the first fails. An entry whose key another chain acknowledged while this call ran
+   * is skipped: the host already has it. An empty list calls nothing.
    * @param redelivery Whether the host may have been offered these before: `false` for what a
    * write just made owed, `true` for what a listing found still owed. It is a statement about the
    * first offer this process knows of, not about the host: a delivery can reach the host through a

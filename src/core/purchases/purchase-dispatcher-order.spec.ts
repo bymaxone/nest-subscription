@@ -331,7 +331,7 @@ describe('PurchaseDispatcher delivery order', () => {
   })
 
   // A hook that never settles holds its call open, and later acknowledgements of other purchases
-  // are not added to what that call keeps.
+  // are not added to what that call keeps: no set or map ever holds the keys of two purchases.
   it('keeps no key another call acknowledged in a call that never settles', async () => {
     const later = Array.from({ length: 25 }, (_, i) =>
       delivery('purchased', 1, { purchaseId: `z${i}` })
@@ -343,11 +343,19 @@ describe('PurchaseDispatcher delivery order', () => {
         if (call.purchase.purchaseId === 'p1') await hold.promise
       }
     )
-    const added: unknown[] = []
-    const add = Set.prototype.add
+    const seen: { holder: unknown; key: string }[] = []
+    const note = (holder: unknown, key: unknown): void => {
+      if (typeof key === 'string' && key.startsWith('purchased:fake:')) seen.push({ holder, key })
+    }
+    const { add } = Set.prototype
+    const { set } = Map.prototype
     Set.prototype.add = function (this: Set<unknown>, value: unknown) {
-      added.push(value)
+      note(this, value)
       return add.call(this, value)
+    }
+    Map.prototype.set = function (this: Map<unknown, unknown>, key: unknown, value: unknown) {
+      note(this, key)
+      return set.call(this, key, value)
     }
     try {
       const stuck = dispatcher.deliver([head], true)
@@ -356,11 +364,13 @@ describe('PurchaseDispatcher delivery order', () => {
       await stuck
     } finally {
       Set.prototype.add = add
+      Map.prototype.set = set
     }
 
-    expect(
-      added.filter((value) => typeof value === 'string' && value.startsWith('purchased:fake:z'))
-    ).toEqual([])
+    const held = new Map<unknown, Set<string>>()
+    for (const { holder, key } of seen) held.set(holder, (held.get(holder) ?? new Set()).add(key))
+    expect(held.size).toBeGreaterThan(25)
+    expect([...held.values()].filter((keys) => keys.size > 1)).toEqual([])
   })
 
   // A call that ended is no longer counted, whether it succeeded, failed or met an unreadable entry.
