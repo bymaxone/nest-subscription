@@ -182,14 +182,15 @@ function shapeOf(result: RecordPurchasesResult | null | undefined): {
 } {
   const refused: unknown = result?.refused
   const owed: unknown = result?.owed
-  const refusals = Array.isArray(refused) ? (refused as readonly unknown[]) : []
-  const named = refusals.filter(
-    (refusal): refusal is PurchaseRefusal => typeof refusal === 'object' && refusal !== null
-  )
+  const refusals = Array.isArray(refused) ? (refused as readonly unknown[]) : undefined
+  const named =
+    refusals?.filter(
+      (refusal): refusal is PurchaseRefusal => typeof refusal === 'object' && refusal !== null
+    ) ?? []
   return {
     refused: named,
     owed: Array.isArray(owed) ? (owed as readonly PendingPurchaseDelivery[]) : [],
-    wellFormed: Array.isArray(refused) && Array.isArray(owed) && named.length === refusals.length
+    wellFormed: refusals !== undefined && Array.isArray(owed) && named.length === refusals.length
   }
 }
 
