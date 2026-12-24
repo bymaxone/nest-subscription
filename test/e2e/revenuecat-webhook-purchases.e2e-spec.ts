@@ -5,13 +5,18 @@
  * and the hook as it is listed.
  * @layer e2e
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { Test, type TestingModule } from '@nestjs/testing'
 import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
-import { SubscriptionModule, SubscriptionService } from '@bymax-one/nest-subscription'
+import {
+  SubscriptionModule,
+  SubscriptionService,
+  type SubscriptionTracer
+} from '@bymax-one/nest-subscription'
 import { revenueCatSource } from '@bymax-one/nest-subscription/revenuecat'
 import {
   InMemoryPurchaseStore,
@@ -48,7 +53,7 @@ interface Running {
 let running: Running
 
 /** Boots the receiver with a purchase store and a hook that records what it is offered. */
-async function boot(): Promise<Running> {
+async function boot(tracer?: SubscriptionTracer): Promise<Running> {
   const stand = await startStandIn(API_KEY)
   const clock = new ManualClock(START)
   const calls: Call[] = []
@@ -69,7 +74,8 @@ async function boot(): Promise<Running> {
         clock,
         accountResolver: () => null,
         webhookController: true,
-        webhookPath: ROUTE
+        webhookPath: ROUTE,
+        ...(tracer === undefined ? {} : { tracer })
       })
     ]
   }).compile()
@@ -184,5 +190,28 @@ describe('a purchase of several units behind the controller', () => {
       { purchaseId: PURCHASE_ID, quantity: 3 }
     ])
     expect(running.calls).toMatchObject([{ purchase: { purchaseId: PURCHASE_ID, quantity: 3 } }])
+  })
+})
+
+describe('the purchase read caused by a notification, as a span', () => {
+  // Scenario: the span of the purchase read is nested under the span of the webhook that caused it.
+  it('runs inside the webhook span', async () => {
+    const active = new AsyncLocalStorage<string>()
+    const paths = new Set<string>()
+    const tracer: SubscriptionTracer = {
+      trace: (name, run) => {
+        const path = [active.getStore(), name].filter(Boolean).join(' > ')
+        if (name === 'subscription.purchases') paths.add(path)
+        return active.run(path, run).then(() => undefined)
+      }
+    }
+    running = await boot(tracer)
+    running.stand.serve(USER, { purchases: listedFor(1) })
+
+    await deliverPurchase(running)
+    await settle()
+
+    expect([...paths].length).toBeGreaterThan(0)
+    for (const path of paths) expect(path.startsWith('subscription.webhook > ')).toBe(true)
   })
 })

@@ -5,6 +5,7 @@
  */
 import type {
   OneTimePurchaseStatus,
+  PurchaseDeliveryKind,
   PurchaseReversalKind,
   SubscriptionEnvironment,
   SubscriptionOrigin
@@ -42,7 +43,7 @@ export interface OneTimePurchaseRecord {
   readonly source: string
   /** The product, as the source names it. */
   readonly productReference: string
-  /** An integer of at least 1; `1` when the source reports none. */
+  /** An integer of at least 1. A source that reports none fails the read; `1` is never assumed. */
   readonly quantity: number
   /** What the source reports was paid, or `null` when it reports none. */
   readonly amount: PurchaseAmount | null
@@ -65,3 +66,46 @@ export interface PurchasePageRequest {
   /** The `nextCursor` of the previous page; leave it out for the first page. */
   readonly cursor?: string | null | undefined
 }
+
+/**
+ * One delivery a purchase owes the host. `n` is its 1-based occurrence among the deliveries of
+ * its kind for the purchase; `purchased` happens once, so its `n` is always 1.
+ */
+export interface PurchaseEvent {
+  /** What the delivery asks the host to do. */
+  readonly kind: PurchaseDeliveryKind
+  /** The 1-based occurrence of `kind` for this purchase. */
+  readonly n: number
+  /** When the host acknowledged it, or `null` while it is owed. */
+  readonly acknowledgedAt: string | null
+}
+
+/** A purchase as the store holds it: the last record accepted and the deliveries it owes. */
+export interface StoredPurchase {
+  /** The last record the store accepted. A refused read never replaces it. */
+  readonly record: OneTimePurchaseRecord
+  /**
+   * The account the deliveries are credited and debited to: the account that held the purchase in
+   * the read that made `purchased` owed. It never changes afterwards, and it is `null` while the
+   * purchase is `pending`, which may still move.
+   */
+  readonly creditedAccountId: string | null
+  /** The deliveries in the order they must reach the host; each waits for the one before it. */
+  readonly events: readonly PurchaseEvent[]
+}
+
+/** What a caller asks when it starts a purchase. */
+export interface PurchaseStartRequest {
+  /** Where the source sends the person after paying, when it can. */
+  readonly returnUrl?: string | undefined
+}
+
+/**
+ * How a purchase can be started. `web` carries a link the person opens; `device_only` says the
+ * product can only be bought on the store of the device, named by its origin; `unavailable` says
+ * the source offers no way to start it from a server.
+ */
+export type PurchaseStart =
+  | { readonly kind: 'web'; readonly url: string; readonly expiresAt: string | null }
+  | { readonly kind: 'device_only'; readonly origin: string }
+  | { readonly kind: 'unavailable' }
