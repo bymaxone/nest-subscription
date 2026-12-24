@@ -107,7 +107,7 @@ function harness(
   const refresher = new SnapshotRefresher(source, store, clock, null, null, bridge, reader)
   const wait: DeadlineWait = () => new Promise<void>(() => undefined)
   const processor = new WebhookProcessor(source, store, clock, resolved, refresher, bridge, wait)
-  return { source, store, purchases, capture, refresher, processor, spans }
+  return { source, store, purchases, capture, refresher, processor, spans, reader }
 }
 
 /** The store with some methods replaced; the others reach the in-memory one unchanged. */
@@ -222,6 +222,20 @@ describe('the purchase read stage of a refresh', () => {
     const spy = jest.spyOn(source, 'readPurchases')
     const result = await refresher.refresh(ACCOUNT)
     expect([result.purchases, spy.mock.calls.length, reads(capture)]).toEqual(['skipped', 0, []])
+  })
+
+  // Scenario: a read that ends without a failure, or is skipped, carries no cause at all, not even
+  // one that is undefined; a failed read carries the error it failed with.
+  it('carries a cause only on a read that failed', async () => {
+    const { source, reader } = harness()
+    const skipped = await harness({ purchaseStore: null }).reader.read(ACCOUNT)
+    const stored = await reader.read(ACCOUNT)
+    const failure = new Error('source down')
+    source.readPurchases = () => Promise.reject(failure)
+    const failed = await reader.read(ACCOUNT)
+
+    expect([skipped, stored].map((read) => 'cause' in read)).toEqual([false, false])
+    expect(failed).toMatchObject({ stage: 'source_error', cause: failure })
   })
 
   // Scenario: a read with tracing on; the span ends with the outcome of the read.

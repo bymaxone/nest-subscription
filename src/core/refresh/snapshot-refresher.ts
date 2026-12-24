@@ -33,7 +33,8 @@ import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { diffSnapshots } from '../notifications/diff-snapshots'
 import { ObserverBridge } from '../observer/observer-bridge'
-import { PurchaseReader, type PurchaseStage } from '../purchases/purchase-reader'
+import { PurchaseDispatcher } from '../purchases/purchase-dispatcher'
+import { PurchaseReader, type PurchaseRead, type PurchaseStage } from '../purchases/purchase-reader'
 import { FlightStages, type FlightProgress } from './flight-stages'
 import { SingleFlight } from './single-flight'
 
@@ -65,9 +66,11 @@ export interface RefreshResult {
    */
   readonly changes: readonly SubscriptionChange[]
   /**
-   * Settles when the host's hook has been called for those changes and they were cleared, or the
-   * call failed. It never rejects, and it is already running when the refresh resolves: a caller
-   * that does not want to wait for the host's reaction, such as a webhook answer, ignores it.
+   * Settles when the host's hooks have been called for those changes and for the one-time
+   * purchases the read made owed, and each delivery was cleared or failed. The two start together
+   * and neither waits for the other. It never rejects, and it is already running when the refresh
+   * resolves: a caller that does not want to wait for the host's reaction, such as a webhook
+   * answer, ignores it.
    */
   readonly delivery: Promise<void>
   /**
@@ -77,6 +80,9 @@ export interface RefreshResult {
   readonly purchases: PurchaseStage
 }
 
+/** A purchase read that did not happen: nothing was read, so nothing is owed. */
+const NOT_READ: PurchaseRead = { stage: 'skipped', owed: [] }
+
 /**
  * What one flight of a refresh yields: what the observer needs, and `finish`, which builds the
  * result with its delivery. The delivery does not start inside the flight, because a hook that
@@ -85,6 +91,18 @@ export interface RefreshResult {
 interface Flight extends Pick<RefreshResult, 'written' | 'changes'> {
   /** Builds the result and starts its delivery on the first call; every later call gives the same. */
   readonly finish: () => RefreshResult
+}
+
+/**
+ * What a refresh hands its callers once the observer has seen it: only `finish`. A flight that
+ * failed has nothing else, since its `finish` throws.
+ */
+type FinishedFlight = Pick<Flight, 'finish'>
+
+/** One purchase-only read, and the delivery of what it made owed, started once for all callers. */
+interface PurchaseFlight {
+  readonly read: PurchaseRead
+  readonly delivery: () => Promise<void>
 }
 
 /**
@@ -120,7 +138,8 @@ function succeeding(
  */
 @Injectable()
 export class SnapshotRefresher {
-  readonly #flights = new SingleFlight<Flight, FlightStages>(() => new FlightStages())
+  readonly #flights = new SingleFlight<FinishedFlight, FlightStages>(() => new FlightStages())
+  readonly #purchaseFlights = new SingleFlight<PurchaseFlight>(() => undefined)
 
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
@@ -129,7 +148,8 @@ export class SnapshotRefresher {
     @Inject(SnapshotCache) private readonly cache: SnapshotCache | null,
     @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
     @Inject(ObserverBridge) private readonly observer: ObserverBridge,
-    @Inject(PurchaseReader) private readonly purchaseReader: PurchaseReader | null = null
+    @Inject(PurchaseReader) private readonly purchaseReader: PurchaseReader | null = null,
+    @Inject(PurchaseDispatcher) private readonly purchases: PurchaseDispatcher | null = null
   ) {}
 
   /** The number of accounts being refreshed now. */
@@ -197,24 +217,105 @@ export class SnapshotRefresher {
     return flight.finish()
   }
 
-  /** The work of one flight inside its span, so one read of the source has one span. */
-  #traced(
+  /**
+   * Reads and stores the account's purchases alone, in a read that started after this call, and
+   * offers what the read made owed to the purchase hook; it settles when the hook has returned for
+   * them. The snapshot is not read, so a failing snapshot read cannot fail it. Callers of one
+   * account that arrive while a read runs share the read that follows it. It waits only for the
+   * hook of the deliveries its own read made owed: a purchase already owed by another read is not
+   * offered again here, so the call can settle while that hook still runs.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when there is no purchase
+   * store or the source cannot list, before any source call; with `SUBSCRIPTION_SOURCE_UNAVAILABLE`
+   * and the cause when the source failed; and the store's own failure when the store failed.
+   * A purchase read that stored nothing is not an error.
+   */
+  async refreshPurchases(account: AccountReference): Promise<void> {
+    const flight = await this.#purchaseFlights.runAfter(encodeAccountKey(account), () =>
+      this.#readPurchases(account)
+    )
+    const { stage, cause } = flight.read
+    if (stage === 'skipped') {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE)
+    }
+    if (stage === 'source_error') {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
+    }
+    if (stage === 'store_error') throw cause
+    await flight.delivery()
+  }
+
+  /** The purchase read of one account, or what a read that was not made reports without a reader. */
+  async #purchaseRead(account: AccountReference): Promise<PurchaseRead> {
+    return this.purchaseReader === null ? NOT_READ : this.purchaseReader.read(account)
+  }
+
+  /** One purchase read, with a delivery that starts on its first call and is the same for all. */
+  async #readPurchases(account: AccountReference): Promise<PurchaseFlight> {
+    const read = await this.#purchaseRead(account)
+    let offered: Promise<void> | undefined
+    return { read, delivery: () => (offered ??= this.#offer(read)) }
+  }
+
+  /**
+   * The work of one flight inside its span, so one read of the source has one span. A flight whose
+   * snapshot read or write failed still reads the purchases, after the failure and in the same
+   * flight, and resolves to a flight that rethrows the failure when it is finished: the delivery
+   * of what the read made owed starts there, once, after the flight was released.
+   */
+  async #traced(
     key: string,
     account: AccountReference,
     trigger: SnapshotTrigger,
     stages: FlightStages
-  ): Promise<Flight> {
+  ): Promise<FinishedFlight> {
     let failure: 'source_error' | 'store_error' = 'source_error'
-    return this.observer.trace(
-      'subscription.refresh',
-      () =>
-        this.#refreshOnce(key, account, trigger, stages, () => {
-          failure = 'store_error'
-          stages.reached()
-        }),
-      (flight) => (flight.written ? 'written' : 'superseded'),
-      () => failure
-    )
+    let afterFailure: PurchaseRead = NOT_READ
+    try {
+      return await this.observer.trace(
+        'subscription.refresh',
+        () =>
+          this.#refreshOnce(key, account, trigger, stages, () => {
+            failure = 'store_error'
+            stages.reached()
+          }).catch(async (error: unknown): Promise<never> => {
+            afterFailure = await this.#readAfterFailure(error, account)
+            throw error
+          }),
+        (flight) => (flight.written ? 'written' : 'superseded'),
+        () => failure
+      )
+    } catch (error) {
+      return this.#failed(error, afterFailure)
+    }
+  }
+
+  /**
+   * The purchase read that follows a failed snapshot, so one failing read does not hide what the
+   * other read found. A source that is rate limiting is not asked again: the purchase read would
+   * be refused too, and the limit is the one thing the caller has to wait out.
+   */
+  async #readAfterFailure(error: unknown, account: AccountReference): Promise<PurchaseRead> {
+    if (error instanceof SubscriptionRateLimitError) return NOT_READ
+    return this.#purchaseRead(account)
+  }
+
+  /**
+   * A flight that failed: finishing it starts the delivery of the purchases the read made owed,
+   * once however many callers share it, and throws the failure those callers are owed. The
+   * callers do not wait for the delivery, and a failed purchase read never replaces the error.
+   */
+  #failed(error: unknown, read: PurchaseRead): FinishedFlight {
+    let offered = false
+    return {
+      finish: (): never => {
+        if (!offered && this.purchases !== null && read.owed.length > 0) {
+          void this.purchases.deliver(read.owed, false)
+        }
+        offered = true
+        throw error
+      }
+    }
   }
 
   /**
@@ -254,13 +355,29 @@ export class SnapshotRefresher {
       started,
       result.changes.length
     )
-    return this.#withPurchases(result, await (this.purchaseReader?.read(account) ?? 'skipped'))
+    return this.#withPurchases(result, await this.#purchaseRead(account))
   }
 
   /** The flight with the outcome of its purchase read added to the result it builds. */
-  #withPurchases(flight: Flight, purchases: PurchaseStage): Flight {
+  #withPurchases(flight: Flight, read: PurchaseRead): Flight {
     let result: RefreshResult | undefined
-    return { ...flight, finish: () => (result ??= { ...flight.finish(), purchases }) }
+    return { ...flight, finish: () => (result ??= this.#joined(flight.finish(), read)) }
+  }
+
+  /**
+   * The result with the purchase deliveries started beside the change delivery, once, and one
+   * `delivery` that settles when both have. A superseded snapshot still delivers: the purchases
+   * were stored whether or not the snapshot was.
+   */
+  #joined(base: RefreshResult, read: PurchaseRead): RefreshResult {
+    const delivery = Promise.all([base.delivery, this.#offer(read)]).then(() => undefined)
+    return { ...base, purchases: read.stage, delivery }
+  }
+
+  /** Starts the delivery of what a read made owed; settles at once when there is nothing to offer. */
+  #offer(read: PurchaseRead): Promise<void> {
+    if (this.purchases === null || read.owed.length === 0) return Promise.resolve()
+    return this.purchases.deliver(read.owed, false)
   }
 
   /**

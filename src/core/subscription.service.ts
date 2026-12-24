@@ -34,6 +34,7 @@ import {
 import {
   SUBSCRIPTION_ERROR_CODES,
   createEmptySnapshot,
+  type OneTimePurchaseRecord,
   type PurchasePageRequest,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -127,8 +128,9 @@ export class SubscriptionService implements SubscriptionActions {
    * Reads the account from the source and returns the snapshot the store holds afterwards.
    * Concurrent refreshes of one account share one source call, and a refresh joins a read of the
    * account already in flight, so the snapshot may have been read before this call (FR24, NFR03).
-   * When the host set a change hook and the refresh stored changes, the call returns after the hook has returned or failed; a failing
-   * hook never fails the refresh.
+   * When the host set a change hook and the refresh stored changes, or set a purchase hook and the
+   * purchase read made deliveries owed, the call returns after the hooks have returned or failed;
+   * a failing hook never fails the refresh.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_SOURCE_UNAVAILABLE` when the source cannot be
    * read, with the stored snapshot untouched, or when the stored snapshot kept changing under the
@@ -324,6 +326,34 @@ export class SubscriptionService implements SubscriptionActions {
       })
     }
     return store.listPurchases(named, query)
+  }
+
+  /**
+   * Reads the account's one-time purchases from the source, stores them, offers each one the read
+   * made owed to the purchase hook and waits for the hook, then returns the newest 100 purchases
+   * the store holds, read after the delivery so the list is current. The snapshot is not
+   * read, so a failing snapshot read does not fail this call. Use {@link SubscriptionService.listPurchases}
+   * for the rest. A purchase the store refused, or a sandbox one the host does not admit, is not
+   * in the list and does not make the call throw.
+   *
+   * Callers of one account that arrive while a read runs share the read that follows it. The call
+   * waits for the hook only for the deliveries its own read made owed: a purchase that a webhook or
+   * another call already made owed is not offered again, so the call can return while that hook
+   * still runs, and a host must not read "returned" as "credited". A hook that never settles holds
+   * the callers that wait for it. When the final read of the store fails the call
+   * throws although the purchases are stored; calling again is safe.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when the host has no
+   * purchase store or the source cannot list purchases, before any source call; with
+   * `SUBSCRIPTION_INVALID_INPUT` for a blank account or a missing tenant in a multi-tenant host;
+   * with `SUBSCRIPTION_SOURCE_UNAVAILABLE` and the cause when the source failed. A failing store
+   * throws its own error.
+   */
+  async refreshPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
+    const store = this.#purchaseStore()
+    const { account: named } = this.#entry(account)
+    await this.refresher.refreshPurchases(named)
+    return (await store.listPurchases(named, { limit: 100, cursor: null })).purchases
   }
 
   /**

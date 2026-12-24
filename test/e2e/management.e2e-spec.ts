@@ -477,6 +477,7 @@ describe('management: the public surface', () => {
       'listPurchases',
       'reconcile',
       'refresh',
+      'refreshPurchases',
       'refund',
       'resume',
       'startPurchase',

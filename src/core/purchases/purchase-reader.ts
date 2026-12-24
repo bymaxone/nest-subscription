@@ -13,6 +13,7 @@ import {
   encodeAccountKey,
   type AccountReference,
   type Clock,
+  type PendingPurchaseDelivery,
   type PurchaseStore,
   type RecordPurchasesResult,
   type SubscriptionSource
@@ -27,6 +28,19 @@ import type { ResolvedSubscriptionOptions } from '../options/subscription-option
 
 /** How a stage ended: an outcome of the read, or `skipped` when there was nothing to read with. */
 export type PurchaseStage = PurchaseReadOutcome | 'skipped'
+
+/** How the read ended and the deliveries this read made owed, for the caller to start. */
+export interface PurchaseRead<Stage extends PurchaseStage = PurchaseStage> {
+  readonly stage: Stage
+  readonly owed: readonly PendingPurchaseDelivery[]
+  /** What a failed read failed with, for a caller that has to throw it; absent on any other stage. */
+  readonly cause?: unknown
+}
+
+/** A read that stored nothing and owes nothing, with what it failed with when it failed. */
+function readOf<Stage extends PurchaseStage>(stage: Stage, cause?: unknown): PurchaseRead<Stage> {
+  return cause === undefined ? { stage, owed: [] } : { stage, owed: [], cause }
+}
 
 /** The instant in UTC, so two stores order the same two purchases the same way. */
 function utc(instant: string): string {
@@ -74,17 +88,18 @@ export class PurchaseReader {
   /**
    * Reads the account's purchases and stores them, inside a span of its own.
    *
-   * @returns How it ended; `skipped` when the host has no purchase store or the source cannot list.
+   * @returns How it ended, with the deliveries the read made owed; `skipped` when the host has no
+   * purchase store or the source cannot list.
    */
-  async read(asked: AccountReference): Promise<PurchaseStage> {
+  async read(asked: AccountReference): Promise<PurchaseRead> {
     const account = withNamedTenant(asked)
     const store = this.options.purchaseStore
     const readPurchases = this.source.readPurchases?.bind(this.source)
-    if (store === null || readPurchases === undefined) return 'skipped'
+    if (store === null || readPurchases === undefined) return readOf('skipped')
     return this.observer.trace(
       'subscription.purchases',
       () => this.#readOnce(account, store, readPurchases),
-      (outcome) => outcome
+      (read) => read.stage
     )
   }
 
@@ -92,7 +107,7 @@ export class PurchaseReader {
     account: AccountReference,
     store: PurchaseStore,
     readPurchases: (account: AccountReference) => Promise<readonly OneTimePurchaseRecord[]>
-  ): Promise<PurchaseReadOutcome> {
+  ): Promise<PurchaseRead<PurchaseReadOutcome>> {
     const started = this.observer.mark()
     const counts: Counts = { recorded: 0, pending: 0, reversed: 0, sandboxSkipped: 0, refused: 0 }
     const key = encodeAccountKey(account)
@@ -100,14 +115,14 @@ export class PurchaseReader {
     try {
       records = (await readPurchases(account)).map((read) => recordFor(account, read))
     } catch (error) {
-      return this.#failed('source_error', error, key, counts, started)
+      return readOf(this.#failed('source_error', error, key, counts, started), error)
     }
     const kept = records.filter((record) => this.#admits(record, counts))
     let result: RecordPurchasesResult
     try {
       result = await store.recordPurchases(account, kept)
     } catch (error) {
-      return this.#failed('store_error', error, key, counts, started)
+      return readOf(this.#failed('store_error', error, key, counts, started), error)
     }
     countStored(kept, result, counts)
     counts.refused = result.refused.filter(
@@ -117,7 +132,7 @@ export class PurchaseReader {
       logEvent(this.options.logger, 'purchase_read_failed', null, key)
     }
     this.observer.purchaseRead({ outcome: 'written', source: this.source.name, ...counts }, started)
-    return 'written'
+    return { stage: 'written', owed: result.owed }
   }
 
   /** Whether the host admits the purchase; a sandbox one is left out unless it admits those. */
