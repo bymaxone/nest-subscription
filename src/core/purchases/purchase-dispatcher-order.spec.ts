@@ -180,6 +180,7 @@ describe('PurchaseDispatcher delivery order', () => {
     ['a kind that does not come next', { ...legal, kind: 'reinstated' }],
     ['an unknown kind', { ...legal, kind: 'weird' }],
     ['a number that is not the next', { ...legal, n: 2 }],
+    ['a number that is not the next under a foreign key', { ...legal, n: 2, key: 'x' }],
     ['a number that is not an integer', { ...legal, n: 1.5 }],
     ['a number that is a string', { ...legal, n: '1' }],
     ['a key that is not a string', { ...legal, key: 7 }],
