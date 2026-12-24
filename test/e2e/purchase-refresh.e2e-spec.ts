@@ -13,6 +13,7 @@ import {
   type OneTimePurchaseRecord
 } from '@bymax-one/nest-subscription/shared'
 import { PurchaseDispatcher } from '../../src/core/purchases/purchase-dispatcher'
+import { SnapshotRefresher } from '../../src/core/refresh/snapshot-refresher'
 import {
   FakeSubscriptionSource,
   InMemoryPurchaseStore,
@@ -253,5 +254,63 @@ describe('a purchase read that cannot deliver', () => {
     await listed
 
     expect(dispatcher.recordedKeys).toBe(0)
+  })
+
+  // Scenario: a purchase the source reports as reversed owes a chain, the purchase then its
+  // reversal; one refresh offers both, in order, through one chain with no stop signal.
+  it('offers the whole chain of a reversed purchase in order', async () => {
+    const { service, source, calls } = await boot()
+    source.setPurchases(ACCOUNT, [
+      { ...PURCHASE, status: 'reversed', reversal: { kind: 'refunded', at: null } }
+    ])
+
+    await service.refresh(ACCOUNT)
+    await tick()
+
+    expect(calls.map((call) => call.key)).toEqual(['purchased:fake:p1', 'reversed:fake:p1:1'])
+  })
+
+  // Scenario: while a listing waits, the write path acknowledges two purchases; the page names
+  // one of them and a third: the record drops the one the page does not name and keeps the named
+  // one as already acknowledged, so only the third is offered, as a redelivery because a listing may repeat an earlier offer.
+  it('offers only the listed delivery this process did not acknowledge', async () => {
+    const { app, purchases, calls } = await boot()
+    const dispatcher = app.get(PurchaseDispatcher)
+    const records = ['a', 'b', 'c'].map((id) => ({ ...PURCHASE, purchaseId: id }))
+    const { owed } = await purchases.recordPurchases(ACCOUNT, records)
+    const [first, second, third] = owed
+    let settle: (page: { deliveries: typeof owed; nextCursor: null }) => void = () => undefined
+    const listing = new Promise<{ deliveries: typeof owed; nextCursor: null }>((resolve) => {
+      settle = resolve
+    })
+
+    const listed = dispatcher.deliverListed(() => listing)
+    await dispatcher.deliver([first!, second!], false)
+    settle({ deliveries: [second!, third!], nextCursor: null })
+    await listed
+
+    expect(calls.map((call) => call.key)).toEqual([
+      'purchased:fake:a',
+      'purchased:fake:b',
+      'purchased:fake:c'
+    ])
+    expect(calls.map((call) => call.redelivery)).toEqual([false, false, true])
+  })
+})
+
+describe('a refresher without a purchase reader', () => {
+  // Scenario: with no reader, a purchases-only read is refused as unavailable and a refresh whose
+  // snapshot read failed reports its own failure without any purchase read.
+  it('refuses a purchases-only read and still reports a failed snapshot', async () => {
+    const { app, service, source } = await boot()
+    ;(app.get(SnapshotRefresher) as unknown as { purchaseReader: unknown }).purchaseReader = null
+
+    await expect(service.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
+    })
+    source.failNextRead(new Error('snapshot down'))
+    await expect(service.refresh(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
+    })
   })
 })

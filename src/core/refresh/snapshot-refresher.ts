@@ -239,9 +239,14 @@ export class SnapshotRefresher {
     await flight.delivery()
   }
 
+  /** The purchase read of one account, or what a read that was not made reports without a reader. */
+  async #purchaseRead(account: AccountReference): Promise<PurchaseRead> {
+    return this.purchaseReader === null ? NOT_READ : this.purchaseReader.read(account)
+  }
+
   /** One purchase read, with a delivery that starts on its first call and is the same for all. */
   async #readPurchases(account: AccountReference): Promise<PurchaseFlight> {
-    const read = (await this.purchaseReader?.read(account)) ?? NOT_READ
+    const read = await this.#purchaseRead(account)
     let offered: Promise<void> | undefined
     return { read, delivery: () => (offered ??= this.#offer(read)) }
   }
@@ -286,7 +291,7 @@ export class SnapshotRefresher {
    */
   async #readAfterFailure(error: unknown, account: AccountReference): Promise<PurchaseRead> {
     if (error instanceof SubscriptionRateLimitError) return NOT_READ
-    return (await this.purchaseReader?.read(account)) ?? NOT_READ
+    return this.#purchaseRead(account)
   }
 
   /**
@@ -346,7 +351,7 @@ export class SnapshotRefresher {
       started,
       result.changes.length
     )
-    return this.#withPurchases(result, (await this.purchaseReader?.read(account)) ?? NOT_READ)
+    return this.#withPurchases(result, await this.#purchaseRead(account))
   }
 
   /** The flight with the outcome of its purchase read added to the result it builds. */
