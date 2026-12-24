@@ -369,4 +369,26 @@ describe('purchase reads in a running application', () => {
       code: 'SUBSCRIPTION_PURCHASES_UNAVAILABLE'
     })
   })
+
+  // Scenario: a store whose answer lacks `owed` and `refused`: the refresh stands, the purchase is
+  // stored and the read is logged once as failed with INVALID_INPUT.
+  it('keeps the refresh and logs once when the store answer lacks owed and refused', async () => {
+    const source = startingSource()
+    scripted(source)
+    source.setPurchases(ACCOUNT, [PURCHASE])
+    const warnings: string[] = []
+    const { app, purchases } = await boot(source, {
+      logger: { warn: (...args: unknown[]) => warnings.push(JSON.stringify(args)) }
+    })
+    const record = purchases.recordPurchases.bind(purchases)
+    purchases.recordPurchases = async (account, batch) => {
+      await record(account, batch)
+      return { accepted: batch.length } as never
+    }
+    const service = app.get(SubscriptionService)
+    await expect(service.refresh(ACCOUNT)).resolves.toBeDefined()
+    expect((await service.listPurchases(ACCOUNT)).purchases).toHaveLength(1)
+    expect(warnings.filter((line) => line.includes('PURCHASE_READ_FAILED'))).toHaveLength(1)
+    expect(warnings.join('')).toContain('INVALID_INPUT')
+  })
 })

@@ -58,7 +58,7 @@ function describePurchase(
     case 'purchase_read_failed':
       return [
         codes.PURCHASE_READ_FAILED,
-        'The one-time purchases of an account could not be read or stored, or one was refused'
+        'The one-time purchases of an account could not be read or stored, the store answered in a shape the port does not promise, or one was refused'
       ]
     case 'purchase_hook_failed':
       return [
