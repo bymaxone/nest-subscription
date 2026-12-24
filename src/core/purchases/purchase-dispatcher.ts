@@ -41,13 +41,12 @@ function accountKeyOf(accountId: string, tenantId: string | undefined): string |
   }
 }
 
-/** The key of an entry of a list, or `null` when the entry has none that can be read. */
-function keyOf(entry: PendingPurchaseDelivery): string | null {
+/** The key of an entry of a list, or `undefined` when the entry cannot be read. */
+function keyOf(entry: PendingPurchaseDelivery): unknown {
   try {
-    const { key } = entry
-    return typeof key === 'string' ? key : null
+    return entry.key
   } catch {
-    return null
+    return undefined
   }
 }
 
@@ -128,7 +127,7 @@ export class PurchaseDispatcher {
    * One map per `deliver` call that is running: the keys its own list names, each marked once a
    * chain in this process acknowledged it. A key the call does not name is not recorded.
    */
-  readonly #running = new Set<Map<string, boolean>>()
+  readonly #running = new Set<Map<unknown, boolean>>()
 
   /**
    * @param hook The host's purchase hook.
@@ -166,12 +165,11 @@ export class PurchaseDispatcher {
     deliveries: readonly PendingPurchaseDelivery[],
     redelivery: boolean
   ): Promise<void> {
-    const acknowledged = new Map<string, boolean>()
+    const acknowledged = new Map<unknown, boolean>()
     this.#running.add(acknowledged)
     try {
       for (const entry of deliveries) {
-        const key = keyOf(entry)
-        if (key !== null) acknowledged.set(key, false)
+        acknowledged.set(keyOf(entry), false)
       }
       const offered = new Set<string>()
       for (const first of deliveries) {

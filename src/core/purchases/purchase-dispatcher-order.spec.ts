@@ -176,6 +176,20 @@ describe('PurchaseDispatcher delivery order', () => {
     ['a key that is not a string', { ...legal, key: 7 }],
     ['the key just acknowledged', { ...legal, key: head.key }],
     ['the key of a later delivery', { ...legal, key: delivery('reinstated', 1).key }],
+    [
+      'a purchase of another source under the right key',
+      {
+        ...legal,
+        purchase: { ...legal.purchase, source: 'other' }
+      }
+    ],
+    [
+      'a purchase of another id under the right key',
+      {
+        ...legal,
+        purchase: { ...legal.purchase, purchaseId: 'p2' }
+      }
+    ],
     ['another purchase', delivery('reversed', 1, { purchaseId: 'p2' })],
     ['another source', delivery('reversed', 1, { source: 'other' })],
     ['another account', { ...legal, accountId: 'acc-2' }],
