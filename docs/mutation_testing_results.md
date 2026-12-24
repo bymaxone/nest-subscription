@@ -2,15 +2,14 @@
 
 Full, non-incremental mutation run of `@bymax-one/nest-subscription` over every file of `src/`, made on
 commit `2f970b7` by the `Mutation (full)` workflow (run `51568276477`), the commit that 1.4.0 was
-released from apart from its version and changelog. The workflow runs the full command on 8 shards, and a
-last job merges their reports, so no result of an earlier run is reused.
+released from apart from its version and changelog. No result of an earlier run is reused.
 
 ## Run metadata
 
 | Field             | Value                                                                                                                      |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Date              | 2026-12-24                                                                                                                 |
-| Command           | the `Mutation (full)` workflow, 8 shards, concurrency 4, on GitHub-hosted `ubuntu-latest` runners                          |
+| Command           | the `Mutation (full)` workflow, 8 shards, concurrency 2 each, on GitHub-hosted `ubuntu-latest` runners                     |
 | Runner            | StrykerJS 10.2.0 with the Jest runner and the TypeScript checker                                                           |
 | Coverage analysis | `perTest`                                                                                                                  |
 | Duration          | 101 minutes from start to the merged report; the slowest shard job ran 99 minutes                                          |
@@ -133,7 +132,7 @@ Each of the 52 timeouts is a mutant the run stopped, and a stopped mutant counts
 
 Hand proofs of the 3 mutants the report gives no reason for, each applied by hand to the source of commit `443ca46` (the same files as `2f970b7`) and run against the spec of its file with `nice -n 19`, Node 26.15.0, `--maxWorkers=2` (unmutated, `rate-limiter.spec.ts` and `deadline.spec.ts` pass their 28 tests in 1.2 seconds together):
 
-1. `src/core/reconciliation/rate-limiter.ts:55`, the fast-path test `this.#taken.length < this.limit` replaced by `false`: `rate-limiter.spec.ts` still passes its 18 tests, but in 183 seconds instead of about 1, and with a 240 second limit on a loaded machine it does not finish (the 2026-12-15 run: exit 124). Every call now scans the taken slots; the test that takes 200,000 slots in one window is the one that does not end, and it is the time of that test that detects the mutant.
+1. `src/core/reconciliation/rate-limiter.ts:55`, the fast-path test `this.#taken.length < this.limit` replaced by `false`: `rate-limiter.spec.ts` still passes its 18 tests, but in 183 seconds instead of about 1, and with a 240 second limit on a loaded machine it does not finish (the 2026-12-15 run: exit 124). Every call now scans the taken slots, and it is the time of the spec that detects the mutant.
 2. `src/core/reconciliation/rate-limiter.ts:55`, `<` replaced by `<=`: exit 1, eight of the 18 tests fail, among them "hands out as many slots as the limit in one window and then says how long to wait", "says how long until the oldest slot leaves the window", "frees a slot exactly one window after it was taken, and not a millisecond earlier", "does not take a slot when it answers with a wait".
 3. `src/internal/deadline.ts:52`, `Promise.race([finished, timeout])` replaced by `Promise.race([])`: exit 1, `deadline.spec.ts` fails eight of its ten tests, among them "returns the value of work that finishes before the wait". A race over no promise never settles.
 
@@ -156,7 +155,7 @@ A Jest test-runner process grows as it runs mutants, and when it runs out of hea
 | `48124421059` | `5f6bea5` |           4 |  130 min |                      1 |
 | `49201427045` | `a4c93ae` |           4 |  233 min |                      0 |
 | `49538133661` | `5aec8f3` |           2 |  224 min |                      0 |
-| `51568276477` | `2f970b7` |           4 |  101 min |                      0 |
+| `51568276477` | `2f970b7` |           2 |  101 min |                      0 |
 
 ## Reproducing it
 
