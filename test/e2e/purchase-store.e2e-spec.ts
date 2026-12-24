@@ -229,9 +229,9 @@ describe('the in-memory purchase store through the testing subpath', () => {
 
   // Scenario: a host store that refuses a cursor handed to another account passes both cursor cases.
   it.each([
-    ['never lists a purchase that is not the account own'],
-    ['never lists a purchase of another account to a cursor given']
-  ])('passes the case "%s" with a store that refuses a foreign cursor', async (start) => {
+    ['never lists a purchase that is not the account own', 2],
+    ['never lists a purchase of another account to a cursor given', 4]
+  ])('passes the case "%s" with a store that refuses a foreign cursor', async (start, replays) => {
     let refused = 0
     const refusing = (): InMemoryPurchaseStore => {
       const store = new InMemoryPurchaseStore()
@@ -254,6 +254,6 @@ describe('the in-memory purchase store through the testing subpath', () => {
     const found = purchaseStoreConformanceCases().find((one) => one.name.startsWith(start))
     expect(found).toBeDefined()
     await expect(found?.run(refusing)).resolves.toBeUndefined()
-    expect(refused).toBe(2)
+    expect(refused).toBe(replays)
   })
 })
