@@ -185,10 +185,10 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
       assert.notEqual(nextCursor, null)
       assert.deepEqual(await pageOf(store, ACCOUNT, nextCursor), [])
       assert.deepEqual(await pageOf(store, OTHER, nextCursor), [])
-      const own = new Set(['r3', 'r6', 'r9', 'r12'])
       for (const asking of [sameTenant, OTHER_TENANT]) {
+        const own = rivals.filter(([account]) => account === asking).map(([, n]) => `r${String(n)}`)
         for (const one of await pageOf(store, asking, nextCursor)) {
-          assert.ok(own.has(one.purchaseId) && one.tenantId === asking.tenantId)
+          assert.ok(own.includes(one.purchaseId) && one.tenantId === asking.tenantId)
         }
       }
     }

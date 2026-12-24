@@ -120,6 +120,14 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
     [LATER]
   ],
   [
+    'a store that keeps a production environment once it has one',
+    {
+      write: (one, held) =>
+        held?.environment === 'production' ? { ...one, environment: 'production' } : one
+    },
+    [LATER]
+  ],
+  [
     'a store that keeps the environment of the first write',
     { write: (one, held) => ({ ...one, environment: held?.environment ?? one.environment }) },
     [LATER]
