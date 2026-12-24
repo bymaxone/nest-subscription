@@ -17,6 +17,7 @@ import {
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf, logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
+import type { ObserverBridge } from '../observer/observer-bridge'
 import type {
   ResolvedSubscriptionOptions,
   SubscriptionPurchaseHook
@@ -169,12 +170,14 @@ export class PurchaseDispatcher {
    * @param store The store that holds the owed deliveries.
    * @param clock Gives the instant an acknowledgement is stamped with.
    * @param logger Where a failure is logged, by its error code and a hash of the account, nothing else.
+   * @param observer Told of each call of the hook; it reads no clock when its observer wants none.
    */
   constructor(
     private readonly hook: SubscriptionPurchaseHook,
     private readonly store: PurchaseStore,
     private readonly clock: Clock,
-    private readonly logger: SubscriptionLogger
+    private readonly logger: SubscriptionLogger,
+    private readonly observer: ObserverBridge
   ) {}
 
   /**
@@ -361,6 +364,20 @@ export class PurchaseDispatcher {
     }
   }
 
+  /** Logs a successor the store answered that does not follow the delivery, by the code of its kind. */
+  #refuse(facts: Facts, next: unknown, accountKey: string | null): void {
+    if (keyRefused(facts, next)) {
+      logEvent(this.logger, 'purchase_key_refused', null, accountKey)
+    } else {
+      logEvent(
+        this.logger,
+        'purchase_read_failed',
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        accountKey
+      )
+    }
+  }
+
   /**
    * Calls the hook for one delivery and acknowledges it when the hook returned.
    *
@@ -373,6 +390,7 @@ export class PurchaseDispatcher {
   ): Promise<PendingPurchaseDelivery | null> {
     const facts = factsOf(delivery)
     const accountKey = accountKeyOf(facts.accountId, facts.tenantId)
+    const started = this.observer.markPurchaseDelivery()
     try {
       await this.hook({
         key: facts.key,
@@ -383,9 +401,11 @@ export class PurchaseDispatcher {
         redelivery
       })
     } catch (error) {
+      this.observer.purchaseDelivery('failed', facts.kind, redelivery, started, errorCodeOf(error))
       logEvent(this.logger, 'purchase_hook_failed', errorCodeOf(error), accountKey)
       return null
     }
+    this.observer.purchaseDelivery('delivered', facts.kind, redelivery, started, null)
     let next: unknown
     try {
       const answer = await this.store.acknowledge(
@@ -405,16 +425,7 @@ export class PurchaseDispatcher {
     }
     if (next === null || next === undefined) return null
     if (follows(facts, next)) return next
-    if (keyRefused(facts, next)) {
-      logEvent(this.logger, 'purchase_key_refused', null, accountKey)
-    } else {
-      logEvent(
-        this.logger,
-        'purchase_read_failed',
-        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
-        accountKey
-      )
-    }
+    this.#refuse(facts, next, accountKey)
     return null
   }
 }
@@ -424,13 +435,15 @@ export class PurchaseDispatcher {
  * purchase store, and `null` otherwise, so a host without them runs no purchase delivery code.
  */
 export function createPurchaseDispatcher(
-  options: Pick<ResolvedSubscriptionOptions, 'onPurchase' | 'purchaseStore' | 'clock' | 'logger'>
+  options: Pick<ResolvedSubscriptionOptions, 'onPurchase' | 'purchaseStore' | 'clock' | 'logger'>,
+  observer: ObserverBridge
 ): PurchaseDispatcher | null {
   if (options.onPurchase === null || options.purchaseStore === null) return null
   return new PurchaseDispatcher(
     options.onPurchase,
     options.purchaseStore,
     options.clock,
-    options.logger
+    options.logger,
+    observer
   )
 }

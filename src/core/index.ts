@@ -127,6 +127,8 @@ export type {
   StoreErrorEvent,
   ReconcileOutcome,
   ReconcileEvent,
+  PurchaseDeliveryEvent,
+  PurchaseDeliveryOutcome,
   PurchaseReadEvent,
   PurchaseReadOutcome,
   SubscriptionSpanName,

@@ -64,7 +64,8 @@ export function createCapture(): Capture {
       onBackgroundRefreshFailure: record('onBackgroundRefreshFailure'),
       onStoreError: record('onStoreError'),
       onReconcile: record('onReconcile'),
-      onPurchaseRead: record('onPurchaseRead')
+      onPurchaseRead: record('onPurchaseRead'),
+      onPurchaseDelivery: record('onPurchaseDelivery')
     },
     lines,
     entries,

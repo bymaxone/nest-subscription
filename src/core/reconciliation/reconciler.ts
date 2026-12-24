@@ -131,6 +131,11 @@ export interface ReconcileResult {
   readonly rateLimited?: true
 }
 
+/** What the run's purchase listings found pending so far; `null` until one answers. */
+interface PurchasesFound {
+  count: number | null
+}
+
 /** The settings of a run, with defaults applied and every value checked. */
 interface RunConfig {
   /** When the run started, in milliseconds since the epoch. */
@@ -199,17 +204,18 @@ export class Reconciler {
       purchaseCursor: config.purchaseCursor
     }
     const ticket = this.log.start()
+    const found: PurchasesFound = { count: null }
     let outcome: ReconcileOutcome = 'failed'
     try {
       const result = await this.observer.trace(
         'subscription.reconcile',
-        () => this.#reconcile(config, input.wait, progress),
+        () => this.#reconcile(config, input.wait, progress, found),
         () => 'completed'
       )
       outcome = 'completed'
       return result
     } finally {
-      this.observer.reconcile(outcome, progress.refreshed, progress.failed, started)
+      this.observer.reconcile(outcome, progress.refreshed, progress.failed, started, found.count)
       this.#remember(outcome, progress, ticket, config.startedAtMs)
     }
   }
@@ -239,12 +245,13 @@ export class Reconciler {
   async #reconcile(
     config: RunConfig,
     wait: Wait | undefined,
-    progress: RunControl
+    progress: RunControl,
+    found: PurchasesFound
   ): Promise<ReconcileResult> {
     await this.#purgeEvents()
     await this.#purgeDeliveries()
     const pendingCursor = await this.#deliverPending(config.batchSize, progress)
-    await this.#offerPurchases(config.batchSize, progress)
+    await this.#offerPurchases(config.batchSize, progress, found)
     const { limiter, olderThan } = config
     let budget = config.batchSize
     let cursor = config.cursor
@@ -345,17 +352,27 @@ export class Reconciler {
    * hold the pages after it: it returns after the listing wraps. An abandoned run leaves the
    * cursor at the start of the page it was on, because a purchase of it may not have been offered.
    * A page with no delivery ends the pass, as an empty page does the others. The cursor is `null`
-   * once a listing reached its end.
+   * once a listing reached its end. The length of each page is added to `found` when the page has
+   * been offered and before the run is checked for abandonment, so a run that ends early reports
+   * what it found.
    */
-  async #offerPurchases(batchSize: number, progress: RunControl): Promise<void> {
+  async #offerPurchases(
+    batchSize: number,
+    progress: RunControl,
+    found: PurchasesFound
+  ): Promise<void> {
     const { purchaseStore } = this.options
     if (this.purchases === null || purchaseStore === null) return
     let budget = batchSize
     while (budget > 0 && !progress.isAbandoned) {
       const limit = Math.min(PAGE_SIZE, budget)
-      const read = (): ReturnType<typeof purchaseStore.listUnacknowledged> =>
-        purchaseStore.listUnacknowledged({ limit, cursor: progress.purchaseCursor })
-      const page = await this.purchases.deliverListed(read, () => progress.isAbandoned)
+      const page = await this.purchases.deliverListed(
+        () => purchaseStore.listUnacknowledged({ limit, cursor: progress.purchaseCursor }),
+        () => progress.isAbandoned
+      )
+      // A page whose `deliveries` is not an array (a store written against another shape) is not
+      // counted, so the gauge never receives a number that is not one.
+      if (Array.isArray(page.deliveries)) found.count = (found.count ?? 0) + page.deliveries.length
       if (page.deliveries.length === 0) {
         progress.purchaseCursor = page.nextCursor
         return

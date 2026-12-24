@@ -197,7 +197,7 @@ const CHANGE_DISPATCHER_PROVIDER: FactoryProvider = {
 const PURCHASE_DISPATCHER_PROVIDER: FactoryProvider = {
   provide: PurchaseDispatcher,
   useFactory: createPurchaseDispatcher,
-  inject: [SUBSCRIPTION_OPTIONS]
+  inject: [SUBSCRIPTION_OPTIONS, ObserverBridge]
 }
 
 /** The wait the receiver's deadline races against: a timer, cleared as soon as the race is decided. */

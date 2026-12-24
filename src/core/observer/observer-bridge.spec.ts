@@ -35,8 +35,14 @@ const EVENTS: ReadonlyArray<{
   },
   {
     name: 'onReconcile',
-    report: (bridge, at) => bridge.reconcile('completed', 3, 1, at),
-    payload: { outcome: 'completed', refreshed: 3, failed: 1, durationMs: 40 }
+    report: (bridge, at) => bridge.reconcile('completed', 3, 1, at, null),
+    payload: {
+      outcome: 'completed',
+      refreshed: 3,
+      failed: 1,
+      durationMs: 40,
+      purchasesPending: null
+    }
   },
   {
     name: 'onCacheLookup',
@@ -82,6 +88,18 @@ const EVENTS: ReadonlyArray<{
       reversed: 0,
       sandboxSkipped: 3,
       refused: 2
+    }
+  },
+  {
+    name: 'onPurchaseDelivery',
+    report: (bridge, at) =>
+      bridge.purchaseDelivery('failed', 'reinstated', true, at, 'SUBSCRIPTION_SOURCE_UNAVAILABLE'),
+    payload: {
+      outcome: 'failed',
+      kind: 'reinstated',
+      redelivery: true,
+      durationMs: 40,
+      code: 'SUBSCRIPTION_SOURCE_UNAVAILABLE'
     }
   },
   {
@@ -240,5 +258,37 @@ describe('ObserverBridge webhook report after the answer', () => {
     clock.advance(5000)
     bridge.webhook('failed', startedAt, answeredAt, true)
     expect(received).toHaveBeenCalledWith({ outcome: 'failed', durationMs: 30, retained: true })
+  })
+})
+
+describe('ObserverBridge.markPurchaseDelivery', () => {
+  // Scenario: an observer that does not want purchase deliveries costs no clock reading for them.
+  it('reads no clock when the observer lacks onPurchaseDelivery or there is no observer', () => {
+    const { clock, readings } = countingClock()
+    expect(new ObserverBridge({ onRefresh: jest.fn() }, clock).markPurchaseDelivery()).toBe(0)
+    expect(new ObserverBridge(null, clock).markPurchaseDelivery()).toBe(0)
+    expect(readings()).toBe(0)
+  })
+
+  // Scenario: an observer that wants them gets a real reading.
+  it('reads the clock when the observer has onPurchaseDelivery', () => {
+    const { clock, readings } = countingClock()
+    const bridge = new ObserverBridge({ onPurchaseDelivery: jest.fn() }, clock)
+    expect(bridge.markPurchaseDelivery()).toBeGreaterThan(0)
+    expect(readings()).toBe(1)
+  })
+
+  // Scenario: a clock that throws gives 0 and reports nothing, instead of throwing to the caller.
+  it('contains a clock that throws, when marking and when reporting', () => {
+    const onPurchaseDelivery = jest.fn()
+    const clock = {
+      now: (): Date => {
+        throw new Error('clock')
+      }
+    } as unknown as ConstructorParameters<typeof ObserverBridge>[1]
+    const bridge = new ObserverBridge({ onPurchaseDelivery }, clock)
+    expect(bridge.markPurchaseDelivery()).toBe(0)
+    expect(() => bridge.purchaseDelivery('delivered', 'purchased', false, 0, null)).not.toThrow()
+    expect(onPurchaseDelivery).not.toHaveBeenCalled()
   })
 })

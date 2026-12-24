@@ -50,7 +50,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // imports `shared` by package specifier and carries no copy of it.
 // The `shared` bundle also holds the stable log codes (its budget is the measured brotli size, 4030 B, plus 30 B), and the root the calls to the tracer port. The
 // `observability` bundle holds the metrics contributor, the observer combiner and the spans; its peers
-// stay outside it.
+// stay outside it. Its budget is its measured brotli size, 2688 B, plus 30 B.
 // The `shared` bundle holds the account summary and the access predicate; the `internal` bundle holds
 // what the root and the `admin` subpath both use (tenant resolution, the snapshot view, its age and
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
@@ -58,19 +58,19 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // The delivery log is carried by `internal` (the ring), the root (the recording path, the option checks and the retention purge), `admin` (the read), `shared` (the error details) and `testing` (the conformance cases).
 // The `testing` budget is its measured brotli size, 18472 B, plus 28 B.
 // The `internal` (the order of a purchase's deliveries) and `admin` (the purchase cursor of a run) budgets are each
-// their measured brotli size plus 30 B: 5031 B and 9528 B. The root budget is its measured brotli size, 31507 B,
+// their measured brotli size plus 30 B: 5031 B and 9528 B. The root budget is its measured brotli size, 31774 B,
 // plus 30 B. The root bundle holds the purchase dispatcher with its listing record, its provider, the reconciler's
 // purchase pass, and the refresher's purchase read and delivery.
 // The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 31537 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 31804 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 4060 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 5061 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 11116 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 18500 },
-  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2366 },
+  { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2718 },
   { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9558 }
 ]
 

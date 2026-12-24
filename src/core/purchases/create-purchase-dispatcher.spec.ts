@@ -6,6 +6,7 @@
 import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription/testing'
 
 import { createPurchaseDispatcher, PurchaseDispatcher } from './purchase-dispatcher'
+import { ObserverBridge } from '../observer/observer-bridge'
 
 const BASE = { clock: new ManualClock(), logger: { warn: () => undefined } }
 
@@ -17,11 +18,14 @@ describe('createPurchaseDispatcher', () => {
     ['a store only', false, true, false],
     ['neither', false, false, false]
   ])('with %s answers a dispatcher: %s', (_name, hook, store, built) => {
-    const dispatcher = createPurchaseDispatcher({
-      ...BASE,
-      onPurchase: hook ? () => undefined : null,
-      purchaseStore: store ? new InMemoryPurchaseStore() : null
-    })
+    const dispatcher = createPurchaseDispatcher(
+      {
+        ...BASE,
+        onPurchase: hook ? () => undefined : null,
+        purchaseStore: store ? new InMemoryPurchaseStore() : null
+      },
+      new ObserverBridge(null, new ManualClock())
+    )
 
     expect(dispatcher instanceof PurchaseDispatcher).toBe(built)
     expect(dispatcher === null).toBe(!built)

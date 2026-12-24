@@ -98,7 +98,15 @@ function setup(options: {
   const reader = new PurchaseReader(source, clock, resolved, bridge)
   const hook = options.onPurchase
   const offered =
-    hook === undefined ? null : new PurchaseDispatcher(hook, purchases, clock, capture.logger)
+    hook === undefined
+      ? null
+      : new PurchaseDispatcher(
+          hook,
+          purchases,
+          clock,
+          capture.logger,
+          new ObserverBridge(null, clock)
+        )
   const changes =
     options.onChange === undefined
       ? null

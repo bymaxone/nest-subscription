@@ -75,7 +75,7 @@ describe('Reconciler reporting a run', () => {
     })
     await reconciler.run({ olderThanMs: 0 })
     expect(runs(capture)).toStrictEqual([
-      { outcome: 'completed', refreshed: 2, failed: 1, durationMs: 30 }
+      { outcome: 'completed', refreshed: 2, failed: 1, durationMs: 30, purchasesPending: null }
     ])
   })
 
@@ -85,7 +85,7 @@ describe('Reconciler reporting a run', () => {
     const { capture, reconciler } = await setup(3)
     await reconciler.run({ olderThanMs: 0, batchSize: 2 })
     expect(runs(capture)).toStrictEqual([
-      { outcome: 'completed', refreshed: 2, failed: 0, durationMs: 0 }
+      { outcome: 'completed', refreshed: 2, failed: 0, durationMs: 0, purchasesPending: null }
     ])
   })
 
@@ -97,7 +97,7 @@ describe('Reconciler reporting a run', () => {
     })
     await expect(reconciler.run({})).rejects.toBe(broken)
     expect(runs(capture)).toStrictEqual([
-      { outcome: 'failed', refreshed: 0, failed: 0, durationMs: 0 }
+      { outcome: 'failed', refreshed: 0, failed: 0, durationMs: 0, purchasesPending: null }
     ])
   })
 

@@ -22,6 +22,7 @@ import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription
 import { PurchaseDispatcher } from '../../src/core/purchases/purchase-dispatcher'
 import type { PendingPurchaseDelivery } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionPurchaseDelivery } from '../../src/core/options/subscription-options.types'
+import { ObserverBridge } from '../../src/core/observer/observer-bridge'
 
 const ACCOUNT = { accountId: 'acc-1' }
 
@@ -59,7 +60,8 @@ function build(
     },
     wrap(base),
     new ManualClock('2026-02-02T00:00:00Z'),
-    { warn: (entry) => void lines.push(entry) }
+    { warn: (entry) => void lines.push(entry) },
+    new ObserverBridge(null, new ManualClock())
   )
   return { base, dispatcher, calls, lines }
 }

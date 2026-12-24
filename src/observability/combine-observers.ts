@@ -39,6 +39,8 @@ export function combineSubscriptionObservers(
     onBackgroundRefreshFailure: (failure) =>
       tell(observers, (observer) => observer.onBackgroundRefreshFailure?.(failure)),
     onReconcile: (event) => tell(observers, (observer) => observer.onReconcile?.(event)),
-    onPurchaseRead: (event) => tell(observers, (observer) => observer.onPurchaseRead?.(event))
+    onPurchaseRead: (event) => tell(observers, (observer) => observer.onPurchaseRead?.(event)),
+    onPurchaseDelivery: (event) =>
+      tell(observers, (observer) => observer.onPurchaseDelivery?.(event))
   }
 }

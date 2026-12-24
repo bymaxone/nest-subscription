@@ -5,7 +5,10 @@
  * has a free-form field where one could end up. Types only.
  * @layer core
  */
-import type { SubscriptionErrorCode } from '@bymax-one/nest-subscription/shared'
+import type {
+  PurchaseDeliveryKind,
+  SubscriptionErrorCode
+} from '@bymax-one/nest-subscription/shared'
 
 /** How a refresh that read the source ended. */
 export type RefreshOutcome = 'written' | 'superseded'
@@ -138,6 +141,28 @@ export interface BackgroundRefreshFailure {
   readonly code: SubscriptionErrorCode | null
 }
 
+/** How a call of the host's purchase hook ended. */
+export type PurchaseDeliveryOutcome = 'delivered' | 'failed'
+
+/**
+ * One call of the host's purchase hook. It counts calls, not purchases: a call whose hook returned
+ * and whose acknowledgement then failed is `delivered`, and the same delivery is offered again by
+ * a later run, so one purchase can be counted `delivered` more than once. A hook that never
+ * settles reports nothing.
+ */
+export interface PurchaseDeliveryEvent {
+  /** `delivered` when the hook returned, `failed` when it threw or rejected. */
+  readonly outcome: PurchaseDeliveryOutcome
+  /** Which delivery of the purchase the call carried. */
+  readonly kind: PurchaseDeliveryKind
+  /** Whether the host may have been offered this delivery before. */
+  readonly redelivery: boolean
+  /** Milliseconds the hook took, by the injected clock. */
+  readonly durationMs: number
+  /** The catalogue code of the error the hook raised; `null` when it raised none of the library's. */
+  readonly code: SubscriptionErrorCode | null
+}
+
 /** How a reconciliation run ended. */
 export type ReconcileOutcome = 'completed' | 'failed'
 
@@ -153,6 +178,15 @@ export interface ReconcileEvent {
   readonly failed: number
   /** Milliseconds the run took, by the injected clock. */
   readonly durationMs: number
+  /**
+   * How many purchase deliveries the run's listings found still pending, or `null` when no listing
+   * answered: the host set no purchase hook or store, or the run ended first. `0` means a listing
+   * answered and was empty. It is what the run listed, not what the store holds: a run lists at
+   * most `batchSize` entries, starts at the `purchaseCursor` it was given, and lists one entry per
+   * purchase. A delivery found and delivered in the same run is still counted, and an abandoned or
+   * failed run reports the pages that answered before it ended.
+   */
+  readonly purchasesPending: number | null
 }
 
 /**
@@ -182,6 +216,8 @@ export interface SubscriptionObserver {
   readonly onReconcile?: (event: ReconcileEvent) => void | Promise<void>
   /** A read of an account's one-time purchases ended. */
   readonly onPurchaseRead?: (event: PurchaseReadEvent) => void | Promise<void>
+  /** The host's purchase hook was called and returned or failed. */
+  readonly onPurchaseDelivery?: (event: PurchaseDeliveryEvent) => void | Promise<void>
 }
 
 /** The names of the spans the library asks for. */

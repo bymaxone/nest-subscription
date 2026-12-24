@@ -110,7 +110,8 @@ function build(setup: Setup = {}): {
     },
     store,
     clock,
-    logger
+    logger,
+    new ObserverBridge(null, clock)
   )
   const bridge = new ObserverBridge(null, clock)
   const refresher = new SnapshotRefresher(source, subscriptions, clock, null, null, bridge)
