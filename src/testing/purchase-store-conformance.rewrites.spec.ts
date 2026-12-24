@@ -18,10 +18,12 @@ import {
 
 const AMOUNT = 'stores no amount when the source stops reporting one, in the listing and in owed'
 const LATER =
-  'takes a later instant, environment and origin from the source and lists in the new order'
+  'takes the instant, environment and origin the source reports, later or earlier, and lists in the new order'
 const PAGES = 'answers every field of a purchase on each page of a listing, not only the first'
 const CURSOR =
   'never lists a purchase of another account to a cursor given to an account with a tenant'
+const OWN =
+  'never lists a purchase that is not the account own to a cursor another account was given'
 
 /** What a store with one breakage does. */
 interface Breakage {
@@ -36,6 +38,11 @@ interface Breakage {
   readonly refuse?: boolean
   /** The account whose purchases a listing answers, given who asks and who was given the cursor. */
   readonly rows?: (asking: AccountReference, owner: AccountReference) => AccountReference
+}
+
+/** The later of two instants. */
+function later(one: string, two: string | undefined): string {
+  return two !== undefined && two > one ? two : one
 }
 
 /** The identity a store keeps one purchase under. */
@@ -100,6 +107,19 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
     [LATER]
   ],
   [
+    'a store that never takes an earlier instant',
+    { write: (one, held) => ({ ...one, purchasedAt: later(one.purchasedAt, held?.purchasedAt) }) },
+    [LATER]
+  ],
+  [
+    'a store that keeps a sandbox environment once it has one',
+    {
+      write: (one, held) =>
+        held?.environment === 'sandbox' ? { ...one, environment: 'sandbox' } : one
+    },
+    [LATER]
+  ],
+  [
     'a store that keeps the environment of the first write',
     { write: (one, held) => ({ ...one, environment: held?.environment ?? one.environment }) },
     [LATER]
@@ -139,6 +159,49 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
             }
     },
     [PAGES]
+  ],
+  [
+    'a store that answers every purchase of a page after the first as completed',
+    {
+      page: (page, cursor) =>
+        cursor === null
+          ? page
+          : {
+              ...page,
+              purchases: page.purchases.map((one) => ({
+                ...one,
+                status: 'completed' as const,
+                reversal: null
+              }))
+            }
+    },
+    [PAGES]
+  ],
+  [
+    'a store that drops the tenant of a purchase on a page after the first',
+    {
+      page: (page, cursor) =>
+        cursor === null
+          ? page
+          : { ...page, purchases: page.purchases.map(({ tenantId: _tenant, ...rest }) => rest) }
+    },
+    [PAGES, CURSOR]
+  ],
+  [
+    'a store that takes the account of a cursor for an asker with a tenant',
+    {
+      rows: (asking, owner) =>
+        asking.tenantId !== undefined ? { ...asking, accountId: owner.accountId } : asking
+    },
+    [CURSOR]
+  ],
+  [
+    'a store that takes the tenant of a cursor for an asker with a tenant',
+    {
+      rows: (asking, owner) =>
+        asking.tenantId !== undefined ? { ...asking, tenantId: owner.tenantId } : asking
+    },
+    [OWN, CURSOR]
   ],
   [
     'a store that lists the tenant filter of a cursor to an account without a tenant',

@@ -5,7 +5,11 @@
  * the library calls the dispatcher yet, so the scenarios construct it directly.
  * @layer e2e
  */
-import { SubscriptionError, SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
+import {
+  SubscriptionError,
+  SUBSCRIPTION_ERROR_CODES,
+  SUBSCRIPTION_LOG_CODES
+} from '@bymax-one/nest-subscription/shared'
 import type {
   OneTimePurchaseRecord,
   SubscriptionLogEntry
@@ -72,12 +76,16 @@ describe('the purchase dispatcher', () => {
 
   // Scenario: a hook that throws a library error leaves the delivery owed and logs its code.
   it('leaves a delivery owed when the hook fails, and logs the code alone', async () => {
-    const failing = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+    const failing = new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, {
+      cause: new Error('ledger-secret-4242')
+    })
     const { base, dispatcher, lines } = build(() => Promise.reject(failing))
     const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
     await dispatcher.deliver(owed, false)
     expect(lines).toHaveLength(1)
-    expect(JSON.stringify(lines)).not.toContain('pack')
+    expect(lines[0]?.event).toBe(SUBSCRIPTION_LOG_CODES.PURCHASE_HOOK_FAILED)
+    expect(lines[0]?.errorCode).toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+    expect(JSON.stringify(lines)).not.toMatch(/pack|ledger-secret-4242|acc-1/)
     expect((await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries).toHaveLength(1)
   })
 
@@ -89,12 +97,14 @@ describe('the purchase dispatcher', () => {
         recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
         listPurchases: (account, query) => inner.listPurchases(account, query),
         listUnacknowledged: (query) => inner.listUnacknowledged(query),
-        acknowledge: () => Promise.reject(new Error('store down'))
+        acknowledge: () => Promise.reject(new Error('store-secret-4242'))
       })
     )
     const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
     await dispatcher.deliver(owed, true)
     expect(lines).toHaveLength(1)
+    expect(lines[0]?.event).toBe(SUBSCRIPTION_LOG_CODES.PURCHASE_ACKNOWLEDGE_FAILED)
+    expect(JSON.stringify(lines)).not.toMatch(/pack|store-secret-4242|acc-1/)
     expect((await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries).toHaveLength(1)
   })
 

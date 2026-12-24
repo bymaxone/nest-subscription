@@ -18,11 +18,13 @@ import type {
 import {
   ACCOUNT,
   OTHER,
+  OTHER_TENANT,
   PAGE_BUDGET,
   TENANT,
   at,
   listOwed,
-  purchase
+  purchase,
+  reversed
 } from './purchase-store-conformance.support'
 
 /** A purchase with a value other than the default in every field a store could keep or drop. */
@@ -87,23 +89,31 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
     }
   },
   {
-    name: 'takes a later instant, environment and origin from the source and lists in the new order',
+    name: 'takes the instant, environment and origin the source reports, later or earlier, and lists in the new order',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
       const first = distinct(1, { environment: 'production', origin: 'web' })
       const other = distinct(5)
-      await store.recordPurchases(ACCOUNT, [first, other])
+      const back = distinct(12)
+      await store.recordPurchases(ACCOUNT, [first, other, back])
       const later = {
         ...first,
         purchasedAt: at(9),
         environment: 'sandbox' as const,
         origin: 'play_store' as const
       }
+      const earlier = {
+        ...back,
+        purchasedAt: at(3),
+        environment: 'production' as const,
+        origin: 'web' as const
+      }
       await store.recordPurchases(ACCOUNT, [later])
-      assert.deepEqual(await wholeListing(store, ACCOUNT, 10), [later, other])
+      await store.recordPurchases(ACCOUNT, [earlier])
+      assert.deepEqual(await wholeListing(store, ACCOUNT, 10), [later, other, earlier])
       assert.deepEqual(
         (await listOwed(store, 10)).map((one) => one.purchase),
-        [other, later]
+        [earlier, other, later]
       )
     }
   },
@@ -111,9 +121,13 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
     name: 'answers every field of a purchase on each page of a listing, not only the first',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
-      const all = [1, 2, 3, 4, 5].map((n) => distinct(n))
-      await store.recordPurchases(ACCOUNT, all)
-      const listed = await wholeListing(store, ACCOUNT, 2)
+      const all = [1, 2, 3, 4, 5].map((n) =>
+        n <= 2
+          ? reversed(distinct(n, { tenantId: TENANT.tenantId }))
+          : distinct(n, { tenantId: TENANT.tenantId })
+      )
+      await store.recordPurchases(TENANT, all)
+      const listed = await wholeListing(store, TENANT, 2)
       assert.deepEqual(listed, [...all].reverse())
       assert.deepEqual(
         listed.map((one) => [
@@ -121,9 +135,21 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
           one.productReference,
           one.amount,
           one.environment,
-          one.origin
+          one.origin,
+          one.tenantId,
+          one.status
         ]),
-        all.map(() => [3, 'pack-300', { value: '9.99', currency: 'USD' }, 'sandbox', 'play_store'])
+        all
+          .map((_one, i) => [
+            3,
+            'pack-300',
+            { value: '9.99', currency: 'USD' },
+            'sandbox',
+            'play_store',
+            'tenant-1',
+            i < 2 ? 'reversed' : 'completed'
+          ])
+          .reverse()
       )
     }
   },
@@ -131,13 +157,25 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
     name: 'never lists a purchase of another account to a cursor given to an account with a tenant',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
-      const tenanted = [
-        purchase('t2', at(2), { tenantId: TENANT.tenantId }),
-        purchase('t5', at(5), { tenantId: TENANT.tenantId }),
-        purchase('t8', at(8), { tenantId: TENANT.tenantId }),
-        purchase('t11', at(11), { tenantId: TENANT.tenantId })
-      ]
+      const tenanted = [2, 5, 8, 11].map((n) =>
+        purchase(`t${String(n)}`, at(n), { tenantId: TENANT.tenantId })
+      )
+      const sameTenant = { accountId: OTHER.accountId, tenantId: TENANT.tenantId }
+      const rivals = [
+        [sameTenant, 3],
+        [OTHER_TENANT, 6],
+        [sameTenant, 9],
+        [OTHER_TENANT, 12]
+      ] as const
       await store.recordPurchases(TENANT, tenanted)
+      for (const [account, n] of rivals) {
+        await store.recordPurchases(account, [
+          purchase(`r${String(n)}`, at(n), {
+            accountId: account.accountId,
+            tenantId: account.tenantId
+          })
+        ])
+      }
       const held = await wholeListing(store, TENANT, 10)
       assert.deepEqual(
         held.map((one) => one.purchaseId),
@@ -147,6 +185,12 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
       assert.notEqual(nextCursor, null)
       assert.deepEqual(await pageOf(store, ACCOUNT, nextCursor), [])
       assert.deepEqual(await pageOf(store, OTHER, nextCursor), [])
+      const own = new Set(['r3', 'r6', 'r9', 'r12'])
+      for (const asking of [sameTenant, OTHER_TENANT]) {
+        for (const one of await pageOf(store, asking, nextCursor)) {
+          assert.ok(own.has(one.purchaseId) && one.tenantId === asking.tenantId)
+        }
+      }
     }
   }
 ]

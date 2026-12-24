@@ -5,10 +5,12 @@
  * Mocks: the in-memory purchase store and a hook that records, fails or waits on demand.
  * @layer core
  */
-import type {
-  AccountReference,
-  PendingPurchaseDelivery,
-  PurchaseStore
+import {
+  encodeAccountKey,
+  hashAccountKey,
+  type AccountReference,
+  type PendingPurchaseDelivery,
+  type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
@@ -347,5 +349,132 @@ describe('PurchaseDispatcher', () => {
     await Promise.all([running, second])
 
     expect(calls).toHaveLength(2)
+  })
+
+  // A store that answers no row after an acknowledgement hands back `undefined`, and that ends the
+  // chain like `null`: the call does not reject, the next purchase is still offered and nothing
+  // stays live.
+  it('ends the chain when the acknowledgement answers no next delivery', async () => {
+    const { dispatcher, base, calls, lines } = await harness({
+      store: (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async (source, purchaseId, kind, n, at) => ({
+          ...(await inner.acknowledge(source, purchaseId, kind, n, at)),
+          next: undefined as unknown as null
+        })
+      })
+    })
+    const { owed } = await base.recordPurchases(ACCOUNT, [
+      purchase(),
+      purchase({ purchaseId: 'p2' })
+    ])
+
+    await expect(dispatcher.deliver(owed, false)).resolves.toBeUndefined()
+
+    expect(calls.map((call) => call.purchase.purchaseId)).toEqual(['p1', 'p2'])
+    expect(lines).toEqual([])
+    expect(dispatcher.isLive(purchase())).toBe(false)
+    expect(dispatcher.isLive(purchase({ purchaseId: 'p2' }))).toBe(false)
+  })
+
+  // An acknowledgement the store refused did not take the delivery, so what it names next is not
+  // followed.
+  it('does not follow the next delivery of a refused acknowledgement', async () => {
+    const { dispatcher, base, calls } = await harness({
+      store: (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async (source, purchaseId, kind, n, at) => ({
+          ...(await inner.acknowledge(source, purchaseId, kind, n, at)),
+          acknowledged: false
+        })
+      })
+    })
+    await base.recordPurchases(ACCOUNT, [purchase()])
+    await base.recordPurchases(ACCOUNT, [reversed()])
+
+    await dispatcher.deliver(await owedNow(base), false)
+
+    expect(calls.map((call) => call.kind)).toEqual(['purchased'])
+  })
+
+  // A delivery the dispatcher cannot read, between two it can, is logged and does not stop the
+  // purchases around it.
+  it('logs a delivery it cannot read and offers the purchases around it', async () => {
+    const { dispatcher, base, calls, lines } = await harness()
+    const { owed } = await base.recordPurchases(ACCOUNT, [
+      purchase(),
+      purchase({ purchaseId: 'p2' })
+    ])
+    const unreadable = {} as PendingPurchaseDelivery
+    const [one, two] = owed
+
+    await expect(
+      dispatcher.deliver(one && two ? [one, unreadable, two] : [], false)
+    ).resolves.toBeUndefined()
+
+    expect(calls.map((call) => call.purchase.purchaseId)).toEqual(['p1', 'p2'])
+    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
+    expect(lines[0]?.errorCode).toBeUndefined()
+    expect(await owedNow(base)).toEqual([])
+  })
+
+  // A list that is not iterable is a store that answered something else than a list.
+  it('does not reject for a list that is not iterable', async () => {
+    const { dispatcher, calls, lines } = await harness()
+    const none = undefined as unknown as PendingPurchaseDelivery[]
+
+    await expect(dispatcher.deliver(none, false)).resolves.toBeUndefined()
+
+    expect(calls).toEqual([])
+    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
+  })
+
+  // The two lines of a failed delivery name the account by a hash of its key and carry neither
+  // the account nor the tenant.
+  it.each([
+    ['the hook fails', undefined, SUBSCRIPTION_LOG_CODES.PURCHASE_HOOK_FAILED],
+    [
+      'the acknowledgement fails',
+      failingAcknowledge,
+      SUBSCRIPTION_LOG_CODES.PURCHASE_ACKNOWLEDGE_FAILED
+    ]
+  ] as const)('logs the account of a delivery by its hash when %s', async (_name, store, event) => {
+    const account: AccountReference = { accountId: 'acc-secret', tenantId: 'tenant-secret' }
+    const { dispatcher, base, lines } = await harness({
+      ...(store === undefined
+        ? { hook: () => Promise.reject(new Error('ledger down: card 4242')) }
+        : { store })
+    })
+    const { owed } = await base.recordPurchases(account, [
+      purchase({ accountId: 'acc-secret', tenantId: 'tenant-secret' })
+    ])
+
+    await dispatcher.deliver(owed, false)
+
+    const expected = hashAccountKey(encodeAccountKey(account))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.event).toBe(event)
+    expect(lines[0]?.message).toContain(`(account ${expected})`)
+    expect(lines[0]?.message).not.toMatch(/acc-secret|tenant-secret|card 4242|ledger down/)
+  })
+
+  // An account that cannot be encoded must not turn the failure being reported into another one.
+  it('logs a failed delivery without an account when its account cannot be encoded', async () => {
+    const { dispatcher, base, lines } = await harness({
+      hook: () => {
+        throw new Error('down')
+      }
+    })
+    const { owed } = await base.recordPurchases(ACCOUNT, [purchase()])
+    const blank = owed.map((delivery) => ({ ...delivery, accountId: '  ' }))
+
+    await expect(dispatcher.deliver(blank, false)).resolves.toBeUndefined()
+
+    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_HOOK_FAILED])
+    expect(lines[0]?.message).not.toContain('(account')
   })
 })

@@ -7,24 +7,34 @@
  * @layer core
  */
 import {
-  SubscriptionError,
+  encodeAccountKey,
   type Clock,
   type PendingPurchaseDelivery,
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
-import type { SubscriptionErrorCode } from '@bymax-one/nest-subscription/shared'
 
-import { logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
+import { errorCodeOf, logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
 import type { SubscriptionPurchaseHook } from '../options/subscription-options.types'
-
-/** The catalogue code of an error, or `null` for one that is not the library's. */
-function codeOf(error: unknown): SubscriptionErrorCode | null {
-  return error instanceof SubscriptionError ? error.code : null
-}
 
 /** The identity of a purchase inside this process: its source and its identifier. */
 function identityOf(delivery: PendingPurchaseDelivery): string {
   return JSON.stringify([delivery.purchase.source, delivery.purchase.purchaseId])
+}
+
+/**
+ * The key a log line hashes to correlate the warnings of one account: the account to credit and
+ * the tenant of the delivery. A delivery whose account cannot be encoded logs without one, so the
+ * failure that is being reported is never replaced by this one.
+ */
+function accountKeyOf(delivery: PendingPurchaseDelivery): string | null {
+  try {
+    return encodeAccountKey({
+      accountId: delivery.accountId,
+      tenantId: delivery.purchase.tenantId
+    })
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -61,8 +71,10 @@ export class PurchaseDispatcher {
   /**
    * Delivers the deliveries a write or a listing answered, each one's purchase through its chain,
    * the purchases one after the other. It starts the first call at once, so call it only after
-   * the store answered. It never rejects; a caller that does not want to wait for the host's
-   * reaction, such as a webhook answer, simply does not await it.
+   * the store answered. It never rejects, whatever the store answered: a delivery it cannot read
+   * is logged as a purchase that could not be read and the next purchase goes on. A caller that
+   * does not want to wait for the host's reaction, such as a webhook answer, simply does not
+   * await it.
    *
    * @param deliveries The heads the store owes, at most one per purchase. An empty list calls
    * nothing.
@@ -76,7 +88,17 @@ export class PurchaseDispatcher {
     deliveries: readonly PendingPurchaseDelivery[],
     redelivery: boolean
   ): Promise<void> {
-    for (const first of deliveries) await this.#chain(first, redelivery)
+    try {
+      for (const first of deliveries) {
+        try {
+          await this.#chain(first, redelivery)
+        } catch (error) {
+          logEvent(this.logger, 'purchase_read_failed', errorCodeOf(error), null)
+        }
+      }
+    } catch (error) {
+      logEvent(this.logger, 'purchase_read_failed', errorCodeOf(error), null)
+    }
   }
 
   /**
@@ -108,7 +130,7 @@ export class PurchaseDispatcher {
    * Calls the hook for one delivery and acknowledges it when the hook returned.
    *
    * @returns The delivery that follows it, or `null` when the chain ends: the hook failed, the
-   * acknowledgement failed or was refused, or nothing follows.
+   * acknowledgement failed or was refused (`acknowledged` is `false`), or nothing follows.
    */
   async #once(
     delivery: PendingPurchaseDelivery,
@@ -125,7 +147,7 @@ export class PurchaseDispatcher {
         redelivery
       })
     } catch (error) {
-      logEvent(this.logger, 'purchase_hook_failed', codeOf(error), null)
+      logEvent(this.logger, 'purchase_hook_failed', errorCodeOf(error), accountKeyOf(delivery))
       return null
     }
     try {
@@ -136,9 +158,17 @@ export class PurchaseDispatcher {
         delivery.n,
         this.clock.now().toISOString()
       )
-      return answer.next
+      if (!answer.acknowledged) return null
+      // A store that answers no row here hands back `undefined`, which ends the chain like `null`.
+      const next: PendingPurchaseDelivery | null | undefined = answer.next
+      return next ?? null
     } catch (error) {
-      logEvent(this.logger, 'purchase_acknowledge_failed', codeOf(error), null)
+      logEvent(
+        this.logger,
+        'purchase_acknowledge_failed',
+        errorCodeOf(error),
+        accountKeyOf(delivery)
+      )
       return null
     }
   }
