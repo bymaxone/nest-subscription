@@ -210,12 +210,11 @@ export class ObserverBridge {
    * threw, which {@link ObserverBridge.purchaseDelivery} reports as a duration of 0.
    */
   markPurchaseDelivery(): number {
-    let at = 0
+    let at = Number.NaN
     try {
-      if (this.#hook(PICK.onPurchaseDelivery) !== undefined) at = this.clock.now().getTime()
+      at = this.#hook(PICK.onPurchaseDelivery) === undefined ? 0 : this.clock.now().getTime()
     } catch {
-      // A clock that throws must not stop the purchase hook from being called.
-      at = Number.NaN
+      // A clock that throws must not stop the purchase hook from being called; `at` stays NaN.
     }
     return at
   }

@@ -148,7 +148,7 @@ export type PurchaseDeliveryOutcome = 'delivered' | 'failed'
  * One call of the host's purchase hook. It counts calls, not purchases: a call whose hook returned
  * is `delivered`, and the same delivery is offered again while it is still owed, so one purchase
  * can be counted `delivered` more than once. A hook that never settles reports nothing. When the
- * clock fails on either reading, `durationMs` is `0` and the call is still reported.
+ * clock throws on either reading, `durationMs` is `0` and the call is still reported.
  */
 export interface PurchaseDeliveryEvent {
   /** `delivered` when the hook returned, `failed` when it threw or rejected. */
