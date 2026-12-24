@@ -12,6 +12,7 @@ import {
 } from '@bymax-one/nest-subscription/internal'
 import {
   SUBSCRIPTION_ERROR_CODES,
+  SubscriptionRateLimitError,
   type OneTimePurchaseRecord
 } from '@bymax-one/nest-subscription/shared'
 import {
@@ -211,6 +212,22 @@ describe('SubscriptionService.refreshPurchases', () => {
       cause: failure
     })
   })
+
+  // Scenario: a rate limit from the purchase read is thrown as the error object the source raised,
+  // with the wait it asked for, and not wrapped as SOURCE_UNAVAILABLE.
+  it.each([1500, null])(
+    'throws the rate limit the source raised, with retryAfterMs %s',
+    async (retryAfterMs) => {
+      const { source, service } = setup({ onPurchase: jest.fn() })
+      const limit = new SubscriptionRateLimitError(retryAfterMs)
+      source.purchaseFailure = limit
+      const thrown: unknown = await service
+        .refreshPurchases(ACCOUNT)
+        .catch((error: unknown) => error)
+      expect(thrown).toBe(limit)
+      expect((thrown as SubscriptionRateLimitError).retryAfterMs).toBe(retryAfterMs)
+    }
+  )
 
   // Scenario: a failing store write surfaces as the store's own error.
   it('throws the store failure when the purchase store fails', async () => {

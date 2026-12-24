@@ -70,10 +70,12 @@ export interface SubscriptionPurchaseDelivery {
   /** The purchase as last read from the source. */
   readonly purchase: OneTimePurchaseRecord
   /**
-   * `false` means this process has no sign of an earlier offer of this delivery; `true` means it
-   * may have been offered:
-   * a call can have started and not returned, or the process can have stopped between the store
-   * write and the call. Key the reaction on `key`, not on this flag.
+   * `true` means the delivery may have been offered before: a call can have started and not
+   * returned, or the process can have stopped between the store write and the call. `false` means
+   * this process had no sign of an earlier offer when it made this one, which does not prove there
+   * was none: a reconciliation run can offer and acknowledge a delivery between the write that made
+   * it owed and the answer to the writer, so one key can arrive with `true` and then with `false`.
+   * Key the reaction on `key`, not on this flag.
    */
   readonly redelivery: boolean
 }
@@ -116,6 +118,11 @@ export interface SubscriptionOptionsInput {
    * contained: the failure is logged by its error code and reported to the observer, and never
    * reaches the operation that stored the change. Make the reaction idempotent on the change key.
    * Without a hook no change is stored.
+   *
+   * A refresh, a management operation and a reconciliation run wait for this hook, and for the
+   * purchase hook, before they return; a webhook request does not. A hook that never settles holds
+   * them, and a management operation that waits for it has not reached the source with its write,
+   * so the hook should put a time limit on its own work.
    */
   readonly onChange?: SubscriptionChangeHook
   /**
@@ -192,6 +199,13 @@ export interface SubscriptionOptionsInput {
    * Called once per delivery a purchase owes: fulfil it, take it back or give it again. It must
    * be idempotent on the delivery's `key`, since it is called again until it returns without
    * throwing. Needs `purchaseStore`.
+   *
+   * A refresh, `refreshPurchases` and a reconciliation run that read the snapshot wait for this
+   * hook before they return; a webhook request does not, and a refresh whose snapshot read failed
+   * starts the offer and does not wait for it. A management operation waits for it before it
+   * writes. A hook that never settles holds those callers, and keeps `stopRenewal`, `resume`,
+   * `changeProduct`, `extend` and `refund` from reaching the source, so the hook should put a time
+   * limit on its own work.
    */
   readonly onPurchase?: SubscriptionPurchaseHook
   /**
