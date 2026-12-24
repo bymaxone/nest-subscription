@@ -84,7 +84,7 @@ async function boot(): Promise<{
             hold.release = done
           })
         }
-      } as never)
+      })
     ]
   }).compile()
   const service = module.get(SubscriptionService)
