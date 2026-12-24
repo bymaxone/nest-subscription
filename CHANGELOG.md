@@ -18,22 +18,34 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
+### Upgrading from 1.4.0
+
+Read this before you upgrade. Two changes can stop code that compiles against 1.4.0, and one new conformance case can turn a host's own store suite red. Each is marked in the entry named here, and each of those entries ends with its **Apply to a derived backend** line.
+
+- **Breaking (types): `ReconcileEvent` gains a required member, `purchasesPending`.** Code that builds a `ReconcileEvent` by hand, or implements a type that extends it, adds the member. See the first entry under Changed.
+- **Breaking (types): `WebhookDeliveryView` gains a required member, `outcome`.** Code or a test fixture that builds a view by hand adds it, and a test that compares a returned view exactly adds it too. See the second entry under Changed.
+- **New conformance case for a purchase store.** `purchaseStoreConformanceCases()` gains a case that a store accepting an identifier with a lone surrogate fails. See the third entry under Changed.
+
+### Added
+
+- Observability of the purchase delivery chain. `SubscriptionObserver` gains `onPurchaseDelivery`, called once for each call of the purchase hook with a `PurchaseDeliveryEvent`: its `kind` (`purchased`, `reversed` or `reinstated`), `outcome` (a `PurchaseDeliveryOutcome`: `delivered` when the hook returned, `failed` when it threw or rejected), `redelivery`, `durationMs` and `code`; it counts calls, not purchases, since a delivery is offered again while it is still owed. When the clock throws on either reading `durationMs` is `0` and the call is still reported. The root exports the two new types, `PurchaseDeliveryEvent` and `PurchaseDeliveryOutcome`. `ReconcileEvent` gains `purchasesPending`, the number of pending deliveries the run's listings found, or `null` when no listing answered or the run was abandoned and a later run had already ended (a required member: see the first entry under Changed). `SubscriptionMetrics` gains the counter `bymax_subscription_purchase_deliveries_total{kind,outcome}` and the gauge `bymax_subscription_purchase_unacknowledged`, the latest `purchasesPending` that was not `null`, which is not the store's total. No payload holds an account, tenant, purchase, product, amount or source name. **Apply to a derived backend:** a test that asserts the whole list `createCapture()` records sees `onPurchaseDelivery` entries, and `combineSubscriptionObservers` returns a type with one more member.
+- `./shared` exports the types `StoredPurchase`, `PurchaseEvent`, `PurchaseStart` and `PurchaseStartRequest`, so a front end can type what `listPurchases` and `startPurchase` answer. Types only; nothing is added to a bundle.
+- A README section on the `onPurchase` hook.
+- A README sentence for a host with no change hook: its `changeKinds` is always empty, and `isSnapshotWritten` says that a snapshot was stored.
+- The security rule SEC06 now says what a host with a `purchaseStore` holds: the amount and currency the source reports, never card data, and never an amount in a log, metric, span, error or observer payload.
+- A README sentence on the account hash of the delivery log: after a salt rotation, `listDeliveries({ accountId })` hashes the account you pass under the current salt, so it matches only the records that were hashed under the current salt and not those written under the previous one.
+
 ### Changed
 
-- `purchaseStoreConformanceCases()` gains a case, 'refuses an identifier with a lone surrogate, and stores the rest of the batch'. A host's own suite can go red after an upgrade if its store accepts an identifier that holds a lone surrogate. The encoder replaces a lone surrogate with U+FFFD, so the write succeeds and two different identifiers can end as the same key, and one purchase could be taken for another. A store built on the shared planner already refuses them and passes.
+- **Breaking (types):** `ReconcileEvent` gains `purchasesPending`, a required member: the number of pending purchase deliveries the run's listings found, or `null` (see the observability entry under Added). **Apply to a derived backend:** code that builds a `ReconcileEvent` by hand, or implements a type that extends it, adds `purchasesPending`.
+- **Breaking (types):** `WebhookDeliveryView` gains `outcome`, a required member: the word the delivery log wrote (`processed`, `ignored`, `duplicate`, `refused` or `failed`), beside `result`, the word the `results` filter takes; `result` is still derived from `outcome` alone. **Apply to a derived backend:** code or a test fixture that builds a `WebhookDeliveryView` by hand adds `outcome`, and a test that compares a returned view exactly (`toEqual` or `toStrictEqual`) must expect `outcome` as well.
+- `purchaseStoreConformanceCases()` gains a case, 'refuses an identifier with a lone surrogate, and stores the rest of the batch'. A host's own suite can go red after an upgrade if its store accepts an identifier that holds a lone surrogate. The encoder replaces a lone surrogate with U+FFFD, so the write succeeds and two different identifiers can end as the same key, and one purchase could be taken for another. A store built on the shared planner already refuses them and passes. **Apply to a derived backend:** make the store refuse an identifier that holds a lone surrogate, or build it on the shared planner.
 
 ### Fixed
 
 - A purchase store whose `recordPurchases` answer lacks `owed` or `refused`, answers nothing, or holds a `refused` entry that is not an object, no longer makes a purchase read throw after the store has written. A field that is not an array is read as empty, an entry of `refused` that is not an object is left out, and the read is logged once as `PURCHASE_READ_FAILED` with `INVALID_INPUT`. A missing `owed` leaves the delivery to a later `reconcile` run that reaches it, so a host that never reconciles does not get it; a missing `refused` means that refusals are not reported, so a purchase the store refused is counted as recorded in the observer's event, and an `owed` the store did return is delivered at once. An answer of nothing reads as no `owed` and no `refused`, with both effects. `owed` and `refused` stay required by the port.
-
-### Added
-
-- Observability of the purchase delivery chain. `SubscriptionObserver` gains `onPurchaseDelivery`, called once for each call of the purchase hook with its `kind` (`purchased`, `reversed` or `reinstated`), `outcome` (`delivered` when the hook returned, `failed` when it threw or rejected), `redelivery`, `durationMs` and `code`; it counts calls, not purchases, since a delivery is offered again while it is still owed. When the clock throws on either reading `durationMs` is `0` and the call is still reported. `ReconcileEvent` gains `purchasesPending`, the number of pending deliveries the run's listings found, or `null` when no listing answered or the run was abandoned and a later run had already ended. `SubscriptionMetrics` gains the counter `bymax_subscription_purchase_deliveries_total{kind,outcome}` and the gauge `bymax_subscription_purchase_unacknowledged`, the latest `purchasesPending` that was not `null`, which is not the store's total. No payload holds an account, tenant, purchase, product, amount or source name. **Apply to a derived backend:** code that builds a `ReconcileEvent` by hand adds `purchasesPending`; a test that asserts the whole list `createCapture()` records sees `onPurchaseDelivery` entries, and `combineSubscriptionObservers` returns a type with one more member.
-- `./shared` exports the types `StoredPurchase`, `PurchaseEvent`, `PurchaseStart` and `PurchaseStartRequest`, so a front end can type what `listPurchases` and `startPurchase` answer. Types only; nothing is added to a bundle.
-- A README section on the `onPurchase` hook.
-- `WebhookDeliveryView` gains `outcome`, the word the delivery log wrote (`processed`, `ignored`, `duplicate`, `refused` or `failed`), beside `result`, the word the `results` filter takes; `result` is still derived from `outcome` alone. **Apply to a derived backend:** code or a test fixture that builds a `WebhookDeliveryView` by hand adds `outcome`.
-- A README sentence for a host with no change hook: its `changeKinds` is always empty, and `isSnapshotWritten` says that a snapshot was stored.
-- The security rule SEC06 now says what a host with a `purchaseStore` holds: the amount and currency the source reports, never card data, and never an amount in a log, metric, span, error or observer payload.
 
 ## [1.4.0] - 2026-12-24
 
@@ -396,7 +408,8 @@ billing source's webhooks itself:
 5. Make the change hook idempotent on `changes[].key`, call `refresh` after a purchase the app
    reports, and schedule `reconcile`.
 
-[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/bymaxone/nest-subscription/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/bymaxone/nest-subscription/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/bymaxone/nest-subscription/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/bymaxone/nest-subscription/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/bymaxone/nest-subscription/compare/v1.2.1...v1.2.2
