@@ -32,6 +32,8 @@ interface Breakage {
   ) => OneTimePurchaseRecord
   /** Rewrites a page, given the cursor it was asked for. */
   readonly page?: (page: PurchasePage, cursor: string | null) => PurchasePage
+  /** Refuses a cursor another account was given. */
+  readonly refuse?: boolean
   /** The account whose purchases a listing answers, given who asks and who was given the cursor. */
   readonly rows?: (asking: AccountReference, owner: AccountReference) => AccountReference
 }
@@ -57,6 +59,9 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
       },
       listPurchases: async (account, query) => {
         const owner = query.cursor === null ? undefined : issued.get(query.cursor)
+        if (breakage.refuse === true && owner !== undefined && owner !== account) {
+          throw new Error('a cursor of another account')
+        }
         const asked = owner === undefined ? account : (breakage.rows?.(account, owner) ?? account)
         const page = await real.listPurchases(asked, query)
         if (page.nextCursor !== null) issued.set(page.nextCursor, account)
@@ -149,6 +154,17 @@ describe('the rewrite conformance cases', () => {
   // Scenario: the reference store keeps every guarantee.
   it('are passed by the in-memory store', async () => {
     expect(await failures(() => new InMemoryPurchaseStore())).toEqual([])
+  })
+
+  // Scenario: a store that refuses a cursor another account was given is safe, so it passes.
+  it('are passed by a store that refuses a cursor another account was given', async () => {
+    expect(await failures(broken({ refuse: true }))).toEqual([])
+  })
+
+  // Scenario: a listing that never ends fails the cases that read it whole, and the suite ends.
+  it('are failed, and not hung, by a store whose listing never ends', async () => {
+    const never = broken({ page: () => ({ purchases: [], nextCursor: 'again' }) })
+    expect(await failures(never)).toEqual(expect.arrayContaining([AMOUNT, LATER, PAGES]))
   })
 
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.

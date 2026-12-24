@@ -217,10 +217,14 @@ describe('the in-memory purchase store through the testing subpath', () => {
       store.listPurchases = () => Promise.resolve({ purchases: [], nextCursor: 'again' })
       return store
     }
-    const paging = purchaseStoreConformanceCases().find((one) =>
-      one.name.startsWith('lists purchases newest')
-    )
-    await expect(paging?.run(never)).rejects.toThrow()
+    for (const start of [
+      'lists purchases newest',
+      'answers every field of a purchase on each page'
+    ]) {
+      const paging = purchaseStoreConformanceCases().find((one) => one.name.startsWith(start))
+      expect(paging).toBeDefined()
+      await expect(paging?.run(never)).rejects.toThrow()
+    }
   })
 
   // Scenario: a host store that refuses a cursor handed to another account passes both cursor cases.
