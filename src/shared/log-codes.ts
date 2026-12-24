@@ -37,7 +37,7 @@ export const SUBSCRIPTION_LOG_CODES = Object.freeze({
   SOURCE_RATE_LIMITED: 'SUBSCRIPTION_SOURCE_RATE_LIMITED',
   /** The outcome of an admin action could not be recorded by the audit sink. */
   ADMIN_AUDIT_FAILED: 'SUBSCRIPTION_ADMIN_AUDIT_FAILED',
-  /** The one-time purchases of an account could not be read or stored, or one was refused. */
+  /** The one-time purchases of an account could not be read or stored, the store answered in a shape the port does not promise, or one was refused. */
   PURCHASE_READ_FAILED: 'SUBSCRIPTION_PURCHASE_READ_FAILED',
   /** The purchase hook threw or rejected; the delivery stays owed and is delivered again. */
   PURCHASE_HOOK_FAILED: 'SUBSCRIPTION_PURCHASE_HOOK_FAILED',

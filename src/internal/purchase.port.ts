@@ -94,9 +94,10 @@ export interface RecordPurchasesResult {
    * its last occurrence left, not the one the delivery was planned from. The order of `owed` and of
    * `refused` is not part of the contract. `owed` and `refused` are required. A store written
    * against an older shape that leaves `owed` out is read as owing nothing, which leaves the
-   * delivery to the next reconcile run, and a host that never reconciles does not get it; one that
-   * leaves `refused` out is read as refusing nothing, so a purchase it refused is counted as
-   * recorded in the observer's event.
+   * delivery to a later reconcile run that reaches it, and a host that never reconciles does not
+   * get it; one that leaves `refused` out is read as refusing nothing, so a purchase it refused is
+   * counted as recorded in the observer's event. An entry of `refused` that is not an object is left
+   * out.
    */
   readonly owed: readonly PendingPurchaseDelivery[]
 }

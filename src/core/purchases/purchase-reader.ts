@@ -171,8 +171,9 @@ export class PurchaseReader {
 /**
  * What a store's answer holds, read defensively: the store has already written, so an answer that
  * is missing, or whose `refused` or `owed` is not an array (a store written against an older shape),
- * must not throw. A field that is not an array counts as empty, and `wellFormed` says whether
- * every field was one.
+ * must not throw. A field that is not an array counts as empty, a `refused` entry that is not an
+ * object is left out, and `wellFormed` says whether every field was an array and nothing was left
+ * out.
  */
 function shapeOf(result: RecordPurchasesResult | null | undefined): {
   readonly refused: readonly PurchaseRefusal[]
@@ -181,10 +182,14 @@ function shapeOf(result: RecordPurchasesResult | null | undefined): {
 } {
   const refused: unknown = result?.refused
   const owed: unknown = result?.owed
+  const refusals = Array.isArray(refused) ? (refused as readonly unknown[]) : []
+  const named = refusals.filter(
+    (refusal): refusal is PurchaseRefusal => typeof refusal === 'object' && refusal !== null
+  )
   return {
-    refused: Array.isArray(refused) ? (refused as readonly PurchaseRefusal[]) : [],
+    refused: named,
     owed: Array.isArray(owed) ? (owed as readonly PendingPurchaseDelivery[]) : [],
-    wellFormed: Array.isArray(refused) && Array.isArray(owed)
+    wellFormed: Array.isArray(refused) && Array.isArray(owed) && named.length === refusals.length
   }
 }
 

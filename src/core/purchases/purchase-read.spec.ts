@@ -518,6 +518,59 @@ describe('a store answer that is not the shape the port promises', () => {
     ])
   })
 
+  // Scenario: `refused` is an array that holds an entry that is not an object; the store has
+  // written, so the read must neither throw nor read again, and the delivery it owed is kept.
+  it.each([[null], [undefined], ['x'], [7]])(
+    'keeps the delivery and reads once when refused holds %p',
+    async (entry) => {
+      const real = new InMemoryPurchaseStore()
+      const odd = delegating({
+        recordPurchases: async (account, batch) => {
+          const answer = await real.recordPurchases(account, batch)
+          return { ...answer, refused: [entry] } as unknown as RecordPurchasesResult
+        }
+      })
+      const { source, capture, reader } = harness({ purchaseStore: odd })
+      source.setPurchases(ACCOUNT, [purchase()])
+      const read = await reader.read(ACCOUNT)
+      expect([
+        read.stage,
+        read.owed.length,
+        capture.entries.map((log) => log.errorCode),
+        source.asked.length,
+        reads(capture)
+      ]).toEqual([
+        'written',
+        1,
+        [SUBSCRIPTION_ERROR_CODES.INVALID_INPUT],
+        1,
+        [expect.objectContaining({ outcome: 'written', refused: 0 })]
+      ])
+    }
+  )
+
+  // Scenario: a real refusal beside an entry that is not an object; the refusal is still counted.
+  it('counts a refusal that sits beside an entry that is not an object', async () => {
+    const real = new InMemoryPurchaseStore()
+    const odd = delegating({
+      recordPurchases: async (account, batch) => {
+        const answer = await real.recordPurchases(account, batch)
+        const refusal = { source: 'fake', purchaseId: 'p2', reason: 'identifier_invalid' }
+        return { ...answer, refused: [null, refusal] } as unknown as RecordPurchasesResult
+      }
+    })
+    const { source, capture, reader } = harness({ purchaseStore: odd })
+    source.setPurchases(ACCOUNT, [purchase(), purchase({ purchaseId: 'p2' })])
+    const read = await reader.read(ACCOUNT)
+    expect([read.stage, reads(capture)]).toEqual([
+      'written',
+      [expect.objectContaining({ outcome: 'written', refused: 1, recorded: 1 })]
+    ])
+    expect(capture.entries.map((log) => log.errorCode)).toContain(
+      SUBSCRIPTION_ERROR_CODES.INVALID_INPUT
+    )
+  })
+
   // Scenario: a well formed answer logs nothing, so the log line means a malformed one.
   it('logs nothing for an answer of the promised shape', async () => {
     const { source, capture, reader } = harness()

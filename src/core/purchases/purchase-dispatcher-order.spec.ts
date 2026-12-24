@@ -137,7 +137,7 @@ const KEY_REFUSED_LINE = {
 const REFUSED_LINE = {
   errorCode: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
   event: SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED,
-  message: `The one-time purchases of an account could not be read or stored, or one was refused (account ${ACCOUNT_HASH}): SUBSCRIPTION_INVALID_INPUT.`
+  message: `The one-time purchases of an account could not be read or stored, the store answered in a shape the port does not promise, or one was refused (account ${ACCOUNT_HASH}): SUBSCRIPTION_INVALID_INPUT.`
 }
 
 describe('PurchaseDispatcher delivery order', () => {
