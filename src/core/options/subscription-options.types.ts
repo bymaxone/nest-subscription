@@ -70,7 +70,8 @@ export interface SubscriptionPurchaseDelivery {
   /** The purchase as last read from the source. */
   readonly purchase: OneTimePurchaseRecord
   /**
-   * `false` means this process has no sign of an earlier offer of this delivery; `true` means it may have been offered:
+   * `false` means this process has no sign of an earlier offer of this delivery; `true` means it
+   * may have been offered:
    * a call can have started and not returned, or the process can have stopped between the store
    * write and the call. Key the reaction on `key`, not on this flag.
    */

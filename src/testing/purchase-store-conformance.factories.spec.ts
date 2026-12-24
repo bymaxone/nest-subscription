@@ -271,6 +271,12 @@ const CASE = {
   equalInstants: 'pages owed deliveries of one instant in key order, none skipped or repeated',
   lateAck:
     'answers a late acknowledgement of an earlier occurrence false and keeps the later one owed',
+  wholeWrites:
+    'answers the whole purchase in owed, the owed listing and the listing, after each accepted write',
+  wholeNext:
+    'answers the whole purchase as next after a reversal, a change of the same state, a reinstatement and a move',
+  sameStateMove:
+    'lists a purchase moved in the same state under its new account only, whole, owing nothing',
   oneRecord: 'keeps one record for an identifier of one source whichever account reports it',
   owedAfterAck:
     'owes the reversal, then the reinstatement, once the delivery before each is acknowledged',
@@ -299,7 +305,10 @@ describe('the purchase store conformance cases against single-guarantee breakage
       CASE.cursorPaging,
       CASE.owedAfterAck,
       CASE.creditedInAnswers,
-      CASE.equalInstants
+      CASE.equalInstants,
+      CASE.wholeWrites,
+      CASE.wholeNext,
+      CASE.sameStateMove
     ])
   })
 
@@ -313,13 +322,18 @@ describe('the purchase store conformance cases against single-guarantee breakage
     expect(await failures(owesOnlyOnTheFirstWrite())).toEqual([
       CASE.twiceInBatch,
       CASE.owedAfterAck,
-      CASE.creditedInAnswers
+      CASE.creditedInAnswers,
+      CASE.wholeWrites
     ])
   })
 
   // Scenario: a store that credits the latest reporter in its answers debits the wrong account.
   it('are failed by a store that names the latest reporter in owed and next', async () => {
-    expect(await failures(namesTheLatestReporterInAnswers())).toEqual([CASE.creditedInAnswers])
+    expect(await failures(namesTheLatestReporterInAnswers())).toEqual([
+      CASE.creditedInAnswers,
+      CASE.wholeWrites,
+      CASE.wholeNext
+    ])
   })
 
   // Scenario: a cursor of the instant alone skips a delivery that shares it with the last one.

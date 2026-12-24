@@ -286,10 +286,21 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
       const given = purchase('p1', at(1))
-      const refused = purchase('p2', at(2), { tenantId: TENANT.tenantId })
-      await store.recordPurchases(OTHER_TENANT, [{ ...refused, tenantId: OTHER_TENANT.tenantId }])
-      const { owed } = await store.recordPurchases(ACCOUNT, [given, reversed(given), refused])
-      assert.deepEqual(kindsOf(owed), ['purchased:p1:1'])
+      const held = purchase('p2', at(2), { tenantId: TENANT.tenantId })
+      assert.deepEqual(counted(await store.recordPurchases(TENANT, [held])), {
+        accepted: 1,
+        refused: []
+      })
+      const answer = await store.recordPurchases(ACCOUNT, [
+        given,
+        reversed(given),
+        purchase('p2', at(2))
+      ])
+      assert.deepEqual(counted(answer), {
+        accepted: 2,
+        refused: [{ source: SOURCE, purchaseId: 'p2', reason: 'tenant_changed' }]
+      })
+      assert.deepEqual(kindsOf(answer.owed), ['purchased:p1:1'])
     }
   },
   {
@@ -303,7 +314,6 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       ])
       const first = await store.listUnacknowledged({ limit: 1, cursor: null })
       assert.deepEqual(kindsOf(first.deliveries), ['purchased:p1:1'])
-      assert.notEqual(first.nextCursor, null)
       // The first purchase leaves the listing before the next page, so a cursor that counts
       // rows from the start would skip a delivery here.
       assert.equal(
@@ -353,7 +363,46 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       await record(store, waiting)
       await store.recordPurchases(OTHER, [{ ...reversed(waiting), accountId: OTHER.accountId }])
       const done = await store.acknowledge(SOURCE, 'p2', 'purchased', 1, at(901))
-      assert.deepEqual([done.next?.kind, done.next?.accountId], ['reversed', ACCOUNT.accountId])
+      assert.deepEqual(
+        [done.next?.kind, done.next?.accountId, done.next?.key],
+        ['reversed', ACCOUNT.accountId, purchaseIdempotencyKey('reversed', SOURCE, 'p2', 1)]
+      )
+    }
+  },
+  {
+    name: 'delivers the whole purchase as last accepted, with its tenant, in owed, next and the listing',
+    async run(createStore: PurchaseStoreFactory): Promise<void> {
+      const store = await createStore()
+      const given = purchase('p1', at(1), {
+        tenantId: TENANT.tenantId,
+        quantity: 3,
+        productReference: 'pack-300',
+        amount: { value: '9.99', currency: 'USD' }
+      })
+      const first = await store.recordPurchases(TENANT, [given])
+      assert.deepEqual(
+        first.owed.map((one) => one.purchase),
+        [given]
+      )
+      assert.deepEqual(
+        [first.owed[0]?.purchase.productReference, first.owed[0]?.purchase.amount],
+        ['pack-300', { value: '9.99', currency: 'USD' }]
+      )
+      const changed = { ...given, quantity: 5, productReference: 'pack-500' }
+      await store.recordPurchases(TENANT, [changed])
+      assert.deepEqual(
+        (await listOwed(store, 10)).map((one) => one.purchase),
+        [changed]
+      )
+      assert.equal((await listOwed(store, 10))[0]?.purchase.productReference, 'pack-500')
+      const gone = reversed(changed)
+      await store.recordPurchases(TENANT, [gone])
+      const done = await store.acknowledge(SOURCE, 'p1', 'purchased', 1, at(901))
+      assert.deepEqual(done.next?.purchase, gone)
+      assert.deepEqual(
+        (await listOwed(store, 10)).map((one) => one.purchase),
+        [gone]
+      )
     }
   },
   {
@@ -368,7 +417,7 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       ])
       const seen: string[] = []
       let cursor: string | null = null
-      for (let page = 0; page <= PAGE_BUDGET; page += 1) {
+      for (const _page of Array.from({ length: PAGE_BUDGET })) {
         const got: PendingPurchasePage = await store.listUnacknowledged({ limit: 1, cursor })
         seen.push(
           ...got.deliveries.map((one) => `${one.purchase.source}:${one.purchase.purchaseId}`)

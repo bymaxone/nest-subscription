@@ -140,7 +140,12 @@ export interface PurchaseStore {
   /**
    * Stores what the source reported for one account, in one batch. Each purchase is judged alone:
    * a refused one leaves its stored state untouched and appears in `refused`, and the rest of the
-   * batch is stored. Calling it again with the same batch changes nothing and owes no delivery.
+   * batch is stored. Calling it again with a batch that names each purchase once changes nothing and
+   * owes no delivery. A batch that names one purchase in two states is not idempotent: once its
+   * deliveries are acknowledged, the same batch again reads the later state as the stored one and
+   * the first as a change, so it may owe further deliveries. A batch of a completed and then a
+   * reversed state owes `reinstated`; one of a reversed and then a completed state owes
+   * `reversed` for the second occurrence.
    *
    * A purchase is one record, whichever account reports it: one reported for another account moves
    * to it, so `listPurchases` follows the account that reported it last, and the account the
@@ -162,7 +167,8 @@ export interface PurchaseStore {
    * the events it plans from, not only before it writes. A first read has no row to lock, so the
    * store inserts the row first with `ON CONFLICT DO NOTHING`: a row back means it made the
    * purchase and plans with none held, and no row back means it exists, so the store locks it,
-   * reads its events and plans with the held row. It answers in `owed` only a delivery it inserted.
+   * reads its events and plans with the held row. It answers in `owed` only a delivery it inserted,
+   * and each carries the purchase as this write stored it, never the row held before it.
    * A batch locks one row per purchase: process them sorted by `(source, purchaseId)`, or two
    * batches that name the same purchases in opposite orders can deadlock. See
    * `docs/reference-store.md`.
@@ -172,7 +178,10 @@ export interface PurchaseStore {
     purchases: readonly OneTimePurchaseRecord[]
   ): Promise<RecordPurchasesResult>
 
-  /** Lists an account's purchases, newest first, by keyset. */
+  /**
+   * Lists an account's purchases, newest first, by keyset. The account filter always comes from the
+   * argument, never from the cursor.
+   */
   listPurchases(account: AccountReference, query: PurchaseQuery): Promise<PurchasePage>
 
   /**
