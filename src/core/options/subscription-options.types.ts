@@ -203,7 +203,7 @@ export interface SubscriptionOptionsInput {
    *
    * A refresh, `refreshPurchases` and a reconciliation run that read the snapshot wait for this
    * hook before they return; a webhook request does not, and a refresh whose snapshot read or
-   * write failed starts the offer and does not wait for it. A call does not wait for a delivery
+   * write failed does not wait for the offer. A call does not wait for a delivery
    * that a different flight is already making. A management operation waits for it before its write and
    * again after it, so a call that has not returned may or may not have written, and may still
    * write once the hook settles; read the record again before repeating the write. A hook that
