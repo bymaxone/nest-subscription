@@ -43,10 +43,15 @@ export type LogEvent =
   | 'purchase_read_failed'
   | 'purchase_hook_failed'
   | 'purchase_acknowledge_failed'
+  | 'purchase_key_refused'
 
 /** The code and the fixed sentence of an event that concerns one-time purchases. */
 function describePurchase(
-  event: 'purchase_read_failed' | 'purchase_hook_failed' | 'purchase_acknowledge_failed'
+  event:
+    | 'purchase_read_failed'
+    | 'purchase_hook_failed'
+    | 'purchase_acknowledge_failed'
+    | 'purchase_key_refused'
 ): readonly [SubscriptionLogCode, string] {
   const codes = SUBSCRIPTION_LOG_CODES
   switch (event) {
@@ -64,6 +69,11 @@ function describePurchase(
       return [
         codes.PURCHASE_ACKNOWLEDGE_FAILED,
         'The purchase hook returned but its delivery could not be acknowledged; it may already be acknowledged and is delivered again only if it is still owed'
+      ]
+    case 'purchase_key_refused':
+      return [
+        codes.PURCHASE_KEY_REFUSED,
+        'The store answered a key that does not belong to a purchase delivery; the hook was not called and the delivery stays owed'
       ]
   }
 }
@@ -111,6 +121,7 @@ function describe(event: LogEvent): readonly [SubscriptionLogCode, string] {
     case 'purchase_read_failed':
     case 'purchase_hook_failed':
     case 'purchase_acknowledge_failed':
+    case 'purchase_key_refused':
       return describePurchase(event)
   }
 }

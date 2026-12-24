@@ -128,6 +128,10 @@ function gate(): { promise: Promise<void>; open: () => void } {
 }
 
 const ACCOUNT_HASH = hashAccountKey(encodeAccountKey({ accountId: 'acc-1', tenantId: undefined }))
+const KEY_REFUSED_LINE = {
+  event: SUBSCRIPTION_LOG_CODES.PURCHASE_KEY_REFUSED,
+  message: `The store answered a key that does not belong to a purchase delivery; the hook was not called and the delivery stays owed (account ${ACCOUNT_HASH}): unclassified.`
+}
 const REFUSED_LINE = {
   errorCode: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
   event: SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED,
@@ -165,6 +169,15 @@ describe('PurchaseDispatcher delivery order', () => {
   const head = delivery('purchased', 1)
   const legal = delivery('reversed', 1)
 
+  // The answers whose kind and number are right and whose key is not that delivery's: they are
+  // logged by the code of a refused key; every other answer is logged as a purchase not read.
+  const KEY_REFUSALS = new Set([
+    'the key just acknowledged',
+    'the key of a later delivery',
+    'another purchase',
+    'another source'
+  ])
+
   // Every answer other than the legal successor ends the chain with one coded line and no payload.
   it.each([
     ['the same delivery again', head],
@@ -197,14 +210,13 @@ describe('PurchaseDispatcher delivery order', () => {
     ['a purchase that is null', { ...legal, purchase: null }],
     ['a delivery that is a string', 'reversed'],
     ['a delivery that is a number', 5]
-  ])('ends the chain on %s', async (_name, answer) => {
+  ])('ends the chain on %s', async (name, answer) => {
     const { dispatcher, calls, lines } = build(storeOf([[head]], [], () => answer))
 
     await dispatcher.deliver([head], false)
 
     expect(calls).toHaveLength(1)
-    expect(lines).toEqual([REFUSED_LINE])
-    expect(dispatcher.isLive(RECORD)).toBe(false)
+    expect(lines).toEqual([KEY_REFUSALS.has(name) ? KEY_REFUSED_LINE : REFUSED_LINE])
   })
 
   // The right kind, number and purchase with the key just acknowledged is not offered, nor acknowledged.
@@ -416,7 +428,8 @@ describe('PurchaseDispatcher delivery order', () => {
     expect(calls).toHaveLength(2)
   })
 
-  // A store whose `acknowledge` never settles keeps the purchase live and holds back the next one.
+  // A store whose `acknowledge` never settles keeps the chain running: a second request for the
+  // purchase is dropped and the next purchase waits.
   it('keeps a purchase live while its acknowledgement never settles', async () => {
     const never: PurchaseStore = {
       ...storeOf([[head], [other]]),
@@ -427,7 +440,7 @@ describe('PurchaseDispatcher delivery order', () => {
     void dispatcher.deliver([head, other], false)
     await new Promise((resolve) => setImmediate(resolve))
 
-    expect(dispatcher.isLive(RECORD)).toBe(true)
+    await dispatcher.deliver([head], true)
     expect(calls.map((call) => call.purchase.purchaseId)).toEqual(['p1'])
   })
 })

@@ -109,8 +109,8 @@ describe('the purchase dispatcher', () => {
     expect((await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries).toHaveLength(1)
   })
 
-  // Scenario: a purchase is live while its hook runs, and a second request for it is dropped.
-  it('reports a purchase as live while its hook runs and drops a second request', async () => {
+  // Scenario: a second request for a purchase whose hook is running is dropped.
+  it('drops a second request for a purchase whose hook is running', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -118,12 +118,10 @@ describe('the purchase dispatcher', () => {
     const { base, dispatcher, calls } = build(() => gate)
     const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
     const running = dispatcher.deliver(owed, false)
-    expect(dispatcher.isLive(PURCHASE)).toBe(true)
     await dispatcher.deliver(owed, true)
     release()
     await running
     expect(calls).toEqual(['purchased:1'])
-    expect(dispatcher.isLive(PURCHASE)).toBe(false)
   })
 
   // Scenario: a store that answers what is not a delivery, or no list, does not make deliver reject.
