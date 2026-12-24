@@ -35,11 +35,12 @@ export async function withinRunDeadline(
     refreshed: 0,
     failed: 0,
     cursor: call.cursor ?? null,
-    pendingCursor: call.pendingCursor ?? null
+    pendingCursor: call.pendingCursor ?? null,
+    purchaseCursor: call.purchaseCursor ?? null
   }
   const raced = await withDeadline(start(run), milliseconds, wait)
   if (!raced.timedOut) return raced.value
   run.isAbandoned = true
-  const { refreshed, failed, cursor, pendingCursor } = run
-  return { refreshed, failed, cursor, pendingCursor, isDeadlineReached: true }
+  const { refreshed, failed, cursor, pendingCursor, purchaseCursor } = run
+  return { refreshed, failed, cursor, pendingCursor, purchaseCursor, isDeadlineReached: true }
 }

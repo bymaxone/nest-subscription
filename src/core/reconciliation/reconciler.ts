@@ -74,6 +74,13 @@ export interface ReconcileOptions {
    */
   readonly pendingCursor?: string | null
   /**
+   * Where the previous run stopped offering the purchases the store still owes: the
+   * `purchaseCursor` of its result. Absent starts from the first. A run that does not offer
+   * purchases, because the host set no purchase hook or no purchase store, returns it as it was
+   * given.
+   */
+  readonly purchaseCursor?: string | null
+  /**
    * Waits for the given number of milliseconds when the rate is spent, or when the source limits
    * it. Without it a run that spends its rate, or is limited, ends there and returns the cursor to
    * go on from. The run's own pauses use this function; a read may also wait inside the source.
@@ -104,6 +111,12 @@ export interface ReconcileResult {
    */
   readonly pendingCursor: string | null
   /**
+   * Pass this as `purchaseCursor` to the next run to go on after the last purchase this run
+   * offered. It is independent of `cursor` and `pendingCursor`. A run that does not offer
+   * purchases returns the value it was given, or `null`.
+   */
+  readonly purchaseCursor: string | null
+  /**
    * Present when the source limited the request rate and the run ended for it. `cursor` is the one
    * of the page it was working, so no account is skipped, and the account it stopped at is not
    * counted as failed; `null` means to resume from the start.
@@ -120,17 +133,18 @@ interface RunConfig {
   readonly batchSize: number
   readonly cursor: string | null
   readonly pendingCursor: string | null
+  readonly purchaseCursor: string | null
   /** The rate of source reads, built here so an invalid rate is refused with every other option. */
   readonly limiter: RateLimiter
 }
 
 /** The result of a run: its counts and where the next one goes on. */
 function resultOf(
-  { refreshed, failed }: RunControl,
+  { refreshed, failed, purchaseCursor }: RunControl,
   cursor: string | null,
   pendingCursor: string | null
 ): ReconcileResult {
-  return { refreshed, failed, cursor, pendingCursor }
+  return { refreshed, failed, cursor, pendingCursor, purchaseCursor }
 }
 
 /** Reconciles stale snapshots through the refresher, so each account keeps one source read at a time. */
@@ -171,7 +185,8 @@ export class Reconciler {
       refreshed: 0,
       failed: 0,
       cursor: config.cursor,
-      pendingCursor: config.pendingCursor
+      pendingCursor: config.pendingCursor,
+      purchaseCursor: config.purchaseCursor
     }
     const ticket = this.log.start()
     let outcome: ReconcileOutcome = 'failed'
@@ -322,6 +337,7 @@ export class Reconciler {
       batchSize,
       cursor: input.cursor ?? null,
       pendingCursor: input.pendingCursor ?? null,
+      purchaseCursor: input.purchaseCursor ?? null,
       limiter: new RateLimiter(
         this.clock,
         input.maxCallsPerSecond ?? DEFAULT_RECONCILE_CALLS_PER_SECOND,

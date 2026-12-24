@@ -455,7 +455,13 @@ describe('SubscriptionService reconcile', () => {
     }
     clock.advance(36 * 3_600_000)
     const result = await service.reconcile({ olderThanMs: 24 * 3_600_000 })
-    expect(result).toEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
+    expect(result).toEqual({
+      refreshed: 2,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      purchaseCursor: null
+    })
     expect(source.totalReads).toBe(2)
   })
 
@@ -474,7 +480,8 @@ describe('SubscriptionService reconcile', () => {
       refreshed: 0,
       failed: 0,
       cursor: null,
-      pendingCursor: null
+      pendingCursor: null,
+      purchaseCursor: null
     })
   })
 })

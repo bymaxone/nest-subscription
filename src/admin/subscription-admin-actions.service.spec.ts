@@ -40,7 +40,13 @@ import { SubscriptionAdminService } from './subscription-admin.service'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const ACTOR = { id: 'operator-1' }
-const TALLY: ReconcileTally = { refreshed: 3, failed: 1, cursor: 'c', pendingCursor: null }
+const TALLY: ReconcileTally = {
+  refreshed: 3,
+  failed: 1,
+  cursor: 'c',
+  pendingCursor: null,
+  purchaseCursor: null
+}
 
 const HOST: AdminHostOptions = {
   failPolicy: 'refuse',
@@ -572,7 +578,11 @@ describe('SubscriptionAdminActionsService.runReconciliation with a deadline', ()
       if (run !== undefined) Object.assign(run, { refreshed: 2, failed: 1, cursor: 'c1' })
       return work.promise
     })
-    const running = built.service.runReconciliation({ actor: ACTOR, pendingCursor: 'p0' })
+    const running = built.service.runReconciliation({
+      actor: ACTOR,
+      pendingCursor: 'p0',
+      purchaseCursor: 'u0'
+    })
     await new Promise((done) => setImmediate(done))
     built.clock.advance(500)
     limit.expire()
@@ -581,6 +591,7 @@ describe('SubscriptionAdminActionsService.runReconciliation with a deadline', ()
       failed: 1,
       cursor: 'c1',
       pendingCursor: 'p0',
+      purchaseCursor: 'u0',
       isDeadlineReached: true
     })
     const given = built.reconcile.mock.calls[0]?.[0]
@@ -607,8 +618,8 @@ describe('SubscriptionAdminActionsService.runReconciliation with a deadline', ()
     const built = setup(sinkOf(), { wait: limit.wait, reconcileDeadlineMs: 500 })
     built.reconcile.mockImplementation(() => new Promise(() => undefined))
     for (const [params, cursors] of [
-      [{ cursor: 'c0' }, { cursor: 'c0', pendingCursor: null }],
-      [{}, { cursor: null, pendingCursor: null }]
+      [{ cursor: 'c0' }, { cursor: 'c0', pendingCursor: null, purchaseCursor: null }],
+      [{}, { cursor: null, pendingCursor: null, purchaseCursor: null }]
     ] as const) {
       const running = built.service.runReconciliation({ actor: ACTOR, ...params })
       await new Promise((done) => setImmediate(done))
@@ -653,6 +664,8 @@ const BAD_RUN_OPTIONS: readonly object[] = [
   { cursor: 7 },
   { pendingCursor: { $ne: null } },
   { pendingCursor: false },
+  { purchaseCursor: { $ne: null } },
+  { purchaseCursor: 7 },
   { olderThanMs: Number.NaN },
   { olderThanMs: Number.POSITIVE_INFINITY },
   { olderThanMs: -1 },
@@ -668,7 +681,8 @@ const BAD_RUN_OPTIONS: readonly object[] = [
   { maxCallsPerSecond: '2' },
   { maxCallsPerSecond: Number.NaN },
   { cursor: 'c'.repeat(4097) },
-  { pendingCursor: 'p'.repeat(4097) }
+  { pendingCursor: 'p'.repeat(4097) },
+  { purchaseCursor: 'u'.repeat(4097) }
 ]
 
 /** Characters that may not reach an audit entry. */
@@ -690,7 +704,7 @@ describe('SubscriptionAdminActionsService input', () => {
   it('takes run options at the ends of their ranges', async () => {
     const built = setup(sinkOf())
     const low = { olderThanMs: 0, batchSize: 1, maxCallsPerSecond: 1, cursor: null }
-    const high = { olderThanMs: 8_640_000_000_000_000, pendingCursor: 'p0' }
+    const high = { olderThanMs: 8_640_000_000_000_000, pendingCursor: 'p0', purchaseCursor: 'u0' }
     await built.service.runReconciliation({ actor: ACTOR, ...low })
     await built.service.runReconciliation({ actor: ACTOR, ...high })
     expect(built.reconcile.mock.calls).toStrictEqual([[low], [high]])
@@ -699,7 +713,11 @@ describe('SubscriptionAdminActionsService input', () => {
   // Scenario: both cursors at the cap, which is the last length handed to the store.
   it('takes cursors of the longest length', async () => {
     const built = setup(sinkOf())
-    const longest = { cursor: 'c'.repeat(4096), pendingCursor: 'p'.repeat(4096) }
+    const longest = {
+      cursor: 'c'.repeat(4096),
+      pendingCursor: 'p'.repeat(4096),
+      purchaseCursor: 'u'.repeat(4096)
+    }
     await built.service.runReconciliation({ actor: ACTOR, ...longest })
     expect(built.reconcile.mock.calls).toStrictEqual([[longest]])
   })

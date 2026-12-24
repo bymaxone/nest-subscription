@@ -315,6 +315,7 @@ describe('nextPurchaseEvent', () => {
     }
   })
 
+  // Scenario: a value that no delivery can follow has no successor, whatever the kind.
   it.each([
     ['purchased', 2],
     ['purchased', 0],

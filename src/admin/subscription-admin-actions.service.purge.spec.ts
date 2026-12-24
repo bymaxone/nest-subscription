@@ -77,6 +77,15 @@ function sinkOf(failing: readonly SubscriptionAdminAuditEvent['outcome'][] = [])
   return { sink, events }
 }
 
+/** What a run answers when it found nothing to do. */
+const NOTHING_RECONCILED = {
+  refreshed: 0,
+  failed: 0,
+  cursor: null,
+  pendingCursor: null,
+  purchaseCursor: null
+}
+
 /** The service over a purge a case controls. */
 function setup(
   audit: SubscriptionAdminAudit | null,
@@ -90,7 +99,7 @@ function setup(
   const port: SubscriptionActions = {
     [REFRESH_REPORTING]: () => Promise.resolve({ isSnapshotWritten: true }),
     [PURGE_DELIVERIES]: purge,
-    reconcile: () => Promise.resolve({ refreshed: 0, failed: 0, cursor: null, pendingCursor: null })
+    reconcile: () => Promise.resolve(NOTHING_RECONCILED)
   }
   const warnings: SubscriptionLogEntry[] = []
   const host: AdminHostOptions = {

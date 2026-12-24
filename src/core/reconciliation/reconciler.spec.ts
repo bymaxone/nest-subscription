@@ -33,6 +33,8 @@ import { Reconciler } from './reconciler'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const DAY = 86_400_000
+/** The cursors of a run whose pending changes and owed purchases ended their listings. */
+const ENDED = { pendingCursor: null, purchaseCursor: null }
 
 /** A snapshot of an account fetched at the given instant. */
 function fetchedAt(
@@ -146,7 +148,7 @@ describe('Reconciler', () => {
     clock.advance(DAY + DAY / 2)
     await seed(store, 2, new Date(clock.now().getTime() - 3_600_000).toISOString(), 4)
     const result = await reconciler.run({ olderThanMs: DAY, wait: advancing(clock) })
-    expect(result).toEqual({ refreshed: 3, failed: 0, cursor: null, pendingCursor: null })
+    expect(result).toEqual({ refreshed: 3, failed: 0, cursor: null, ...ENDED })
     expect([1, 2, 3].map((n) => source.readCount(account(n)))).toEqual([1, 1, 1])
     expect([4, 5].map((n) => source.readCount(account(n)))).toEqual([0, 0])
   })
@@ -175,7 +177,7 @@ describe('Reconciler', () => {
     const second = await reconciler.run({ ...options, cursor: first.cursor })
     expect(second).toMatchObject({ refreshed: 4, failed: 0 })
     const third = await reconciler.run({ ...options, cursor: second.cursor })
-    expect(third).toEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
+    expect(third).toEqual({ refreshed: 2, failed: 0, cursor: null, ...ENDED })
     expect(Array.from({ length: 10 }, (_, n) => source.readCount(account(n + 1)))).toEqual(
       Array.from({ length: 10 }, () => 1)
     )
@@ -189,7 +191,7 @@ describe('Reconciler', () => {
     const options = { olderThanMs: DAY, batchSize: 4, wait: advancing(clock) }
     await reconciler.run(options)
     const next = await reconciler.run(options)
-    expect(next).toEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
+    expect(next).toEqual({ refreshed: 2, failed: 0, cursor: null, ...ENDED })
     expect(source.totalReads).toBe(6)
   })
 
@@ -229,7 +231,7 @@ describe('Reconciler', () => {
       maxCallsPerSecond: 1000,
       wait: advancing(clock)
     })
-    expect(result).toEqual({ refreshed: 250, failed: 0, cursor: null, pendingCursor: null })
+    expect(result).toEqual({ refreshed: 250, failed: 0, cursor: null, ...ENDED })
     expect(listed).toEqual([100, 100, 100])
     expect(source.totalReads).toBe(250)
   })
@@ -266,7 +268,7 @@ describe('Reconciler', () => {
       maxCallsPerSecond: 1000,
       wait: advancing(clock)
     })
-    expect(result).toEqual({ refreshed: 30, failed: 0, cursor: null, pendingCursor: null })
+    expect(result).toEqual({ refreshed: 30, failed: 0, cursor: null, ...ENDED })
   })
 
   // Scenario: two thousand five hundred stale accounts and a batch of one; the store is asked
@@ -441,7 +443,7 @@ describe('Reconciler', () => {
       cursor: partial.cursor,
       wait
     })
-    expect(last).toEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
+    expect(last).toEqual({ refreshed: 2, failed: 0, cursor: null, ...ENDED })
   })
 
   // Scenario: the first of five reads fails; the other four are refreshed, the failed account
@@ -454,7 +456,7 @@ describe('Reconciler', () => {
     const before = await store.getSnapshot(key)
     source.failNextRead(new Error('down'))
     const result = await reconciler.run({ olderThanMs: DAY, wait: advancing(clock) })
-    expect(result).toEqual({ refreshed: 4, failed: 1, cursor: null, pendingCursor: null })
+    expect(result).toEqual({ refreshed: 4, failed: 1, cursor: null, ...ENDED })
     expect(source.totalReads).toBe(5)
     expect(await store.getSnapshot(key)).toEqual(before)
   })
@@ -539,7 +541,7 @@ describe('Reconciler', () => {
       refreshed: 0,
       failed: 0,
       cursor: null,
-      pendingCursor: null
+      ...ENDED
     })
     expect(source.totalReads).toBe(0)
   })
@@ -612,7 +614,13 @@ describe('Reconciler', () => {
     clock.advance(2 * DAY)
     source.failNextRead(new Error('down for acc-00001'))
     const result = await reconciler.run({ olderThanMs: DAY, wait: advancing(clock) })
-    expect(Object.keys(result).sort()).toEqual(['cursor', 'failed', 'pendingCursor', 'refreshed'])
+    expect(Object.keys(result).sort()).toEqual([
+      'cursor',
+      'failed',
+      'pendingCursor',
+      'purchaseCursor',
+      'refreshed'
+    ])
     expect(JSON.stringify(result)).not.toContain('acc-00001')
   })
 })
@@ -663,7 +671,7 @@ describe('Reconciler when the source limits the rate', () => {
     const asked = failReads(built.source, null, limit(5000))
     const timer = waiting(built.clock)
     const result = await built.reconciler.run({ wait: timer.wait })
-    expect(result).toStrictEqual({ refreshed: 3, failed: 0, cursor: null, pendingCursor: null })
+    expect(result).toStrictEqual({ refreshed: 3, failed: 0, cursor: null, ...ENDED })
     expect(timer.waits).toStrictEqual([5000])
     expect(asked).toStrictEqual(['acc-00001', 'acc-00002', 'acc-00002', 'acc-00003'])
   })
@@ -689,7 +697,7 @@ describe('Reconciler when the source limits the rate', () => {
       refreshed: 1,
       failed: 0,
       cursor: null,
-      pendingCursor: null,
+      ...ENDED,
       rateLimited: true
     })
     expect(timer.waits).toStrictEqual([1, 1])
@@ -705,7 +713,7 @@ describe('Reconciler when the source limits the rate', () => {
     expect(first).toMatchObject({ refreshed: 100, failed: 0, rateLimited: true })
     expect(first.cursor).not.toBeNull()
     const next = await built.reconciler.run({ cursor: first.cursor })
-    expect(next).toStrictEqual({ refreshed: 1, failed: 0, cursor: null, pendingCursor: null })
+    expect(next).toStrictEqual({ refreshed: 1, failed: 0, cursor: null, ...ENDED })
   })
 
   // Scenario: the returned null is passed back and no account is lost.
@@ -717,11 +725,11 @@ describe('Reconciler when the source limits the rate', () => {
       refreshed: 1,
       failed: 0,
       cursor: null,
-      pendingCursor: null,
+      ...ENDED,
       rateLimited: true
     })
     const next = await built.reconciler.run({ cursor: first.cursor })
-    expect(next).toStrictEqual({ refreshed: 2, failed: 0, cursor: null, pendingCursor: null })
+    expect(next).toStrictEqual({ refreshed: 2, failed: 0, cursor: null, ...ENDED })
   })
 
   // Scenario: the longest pause is taken; a longer one ends the run.
@@ -756,7 +764,8 @@ describe('Reconciler when the source limits the rate', () => {
       refreshed: 0,
       failed: 0,
       cursor: null,
-      pendingCursor: null
+      pendingCursor: null,
+      purchaseCursor: null
     }
     const result = await built.reconciler.run({
       wait: () => {
@@ -765,7 +774,7 @@ describe('Reconciler when the source limits the rate', () => {
       },
       [RUN_CONTROL]: run
     })
-    expect(result).toStrictEqual({ refreshed: 0, failed: 0, cursor: null, pendingCursor: null })
+    expect(result).toStrictEqual({ refreshed: 0, failed: 0, cursor: null, ...ENDED })
     expect(asked).toStrictEqual(['acc-00001'])
   })
 
@@ -778,7 +787,7 @@ describe('Reconciler when the source limits the rate', () => {
       refreshed: 1,
       failed: 1,
       cursor: null,
-      pendingCursor: null
+      ...ENDED
     })
     expect(timer.waits).toStrictEqual([])
   })

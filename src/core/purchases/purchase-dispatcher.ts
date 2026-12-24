@@ -8,10 +8,12 @@
  */
 import {
   encodeAccountKey,
+  nextPurchaseEvent,
   type Clock,
   type PendingPurchaseDelivery,
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
+import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf, logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
 import type { SubscriptionPurchaseHook } from '../options/subscription-options.types'
@@ -26,15 +28,61 @@ function identityOf(delivery: PendingPurchaseDelivery): string {
  * the tenant of the delivery. A delivery whose account cannot be encoded logs without one, so the
  * failure that is being reported is never replaced by this one.
  */
-function accountKeyOf(delivery: PendingPurchaseDelivery): string | null {
+function accountKeyOf(accountId: string, tenantId: string | undefined): string | null {
   try {
-    return encodeAccountKey({
-      accountId: delivery.accountId,
-      tenantId: delivery.purchase.tenantId
-    })
+    return encodeAccountKey({ accountId, tenantId })
   } catch {
     return null
   }
+}
+
+/** What a delivery says about itself, read once before the host's hook can change any of it. */
+interface Facts {
+  readonly key: string
+  readonly kind: PendingPurchaseDelivery['kind']
+  readonly n: number
+  readonly accountId: string
+  readonly source: string
+  readonly purchaseId: string
+  readonly tenantId: string | undefined
+}
+
+function factsOf(delivery: PendingPurchaseDelivery): Facts {
+  const { purchase } = delivery
+  return {
+    key: delivery.key,
+    kind: delivery.kind,
+    n: delivery.n,
+    accountId: delivery.accountId,
+    source: purchase.source,
+    purchaseId: purchase.purchaseId,
+    tenantId: purchase.tenantId
+  }
+}
+
+/**
+ * Whether `next` is the delivery that may follow the one described by `from`: the same purchase,
+ * tenant and account, and the kind and number the order of a purchase's deliveries gives next.
+ * Anything else a store answers, a repeated delivery, another purchase or a value that is not a
+ * delivery, cannot follow, which also bounds a chain to the longest a purchase can have.
+ */
+function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
+  if (typeof next !== 'object' || next === null) return false
+  const candidate = next as Partial<PendingPurchaseDelivery>
+  const after = nextPurchaseEvent(from.kind, from.n)
+  const { purchase } = candidate
+  return (
+    after !== null &&
+    typeof candidate.key === 'string' &&
+    candidate.kind === after.kind &&
+    candidate.n === after.n &&
+    candidate.accountId === from.accountId &&
+    typeof purchase === 'object' &&
+    purchase !== null &&
+    purchase.source === from.source &&
+    purchase.purchaseId === from.purchaseId &&
+    purchase.tenantId === from.tenantId
+  )
 }
 
 /**
@@ -50,10 +98,17 @@ function accountKeyOf(delivery: PendingPurchaseDelivery): string | null {
  * reconciliation run. Another process holds no such chain, so two processes can offer the same
  * delivery; the host's ledger refuses the second entry by its key. A hook that never settles
  * keeps its purchase live until the process restarts, and holds back the later purchases of the
- * same `deliver` call: the host bounds its own hook.
+ * same `deliver` call: the host bounds its own hook. A store whose `acknowledge` never settles does
+ * the same: the store bounds its own acknowledgement.
+ *
+ * A chain follows the `next` delivery an acknowledgement answers only when it is the one that may
+ * follow: the same purchase, tenant and account, and the kind and number that come next in the
+ * order of a purchase's deliveries. Any other answer is logged by its code and ends the chain.
  */
 export class PurchaseDispatcher {
   readonly #live = new Set<string>()
+  /** The keys acknowledged in this process, one set per `deliver` call that is running. */
+  readonly #running = new Set<Set<string>>()
 
   /**
    * @param hook The host's purchase hook.
@@ -76,8 +131,10 @@ export class PurchaseDispatcher {
    * does not want to wait for the host's reaction, such as a webhook answer, simply does not
    * await it.
    *
-   * @param deliveries The heads the store owes, at most one per purchase. An empty list calls
-   * nothing.
+   * @param deliveries The heads the store owes, at most one per purchase; a purchase named twice
+   * is offered once, by its first entry, and not again by the second when the first fails. An
+   * entry whose key another chain acknowledged while this call ran is skipped: the host already
+   * has it. An empty list calls nothing.
    * @param redelivery Whether the host may have been offered these before: `false` for what a
    * write just made owed, `true` for what a listing found still owed. It is a statement about the
    * first offer this process knows of, not about the host: a delivery can reach the host through a
@@ -88,17 +145,30 @@ export class PurchaseDispatcher {
     deliveries: readonly PendingPurchaseDelivery[],
     redelivery: boolean
   ): Promise<void> {
+    const acknowledged = new Set<string>()
+    this.#running.add(acknowledged)
     try {
+      const offered = new Set<string>()
       for (const first of deliveries) {
         try {
-          await this.#chain(first, redelivery)
+          const identity = identityOf(first)
+          if (offered.has(identity) || acknowledged.has(first.key)) continue
+          offered.add(identity)
+          await this.#chain(first, identity, redelivery)
         } catch (error) {
           logEvent(this.logger, 'purchase_read_failed', errorCodeOf(error), null)
         }
       }
     } catch (error) {
       logEvent(this.logger, 'purchase_read_failed', errorCodeOf(error), null)
+    } finally {
+      this.#running.delete(acknowledged)
     }
+  }
+
+  /** How many `deliver` calls are running; a call that ended, by any way, is no longer counted. */
+  get runningCalls(): number {
+    return this.#running.size
   }
 
   /**
@@ -110,8 +180,11 @@ export class PurchaseDispatcher {
   }
 
   /** Runs the chain of one purchase, unless this process already runs one. */
-  async #chain(first: PendingPurchaseDelivery, redelivery: boolean): Promise<void> {
-    const identity = identityOf(first)
+  async #chain(
+    first: PendingPurchaseDelivery,
+    identity: string,
+    redelivery: boolean
+  ): Promise<void> {
     if (this.#live.has(identity)) return
     this.#live.add(identity)
     try {
@@ -136,40 +209,46 @@ export class PurchaseDispatcher {
     delivery: PendingPurchaseDelivery,
     redelivery: boolean
   ): Promise<PendingPurchaseDelivery | null> {
-    const { kind, purchase } = delivery
+    const facts = factsOf(delivery)
+    const accountKey = accountKeyOf(facts.accountId, facts.tenantId)
     try {
       await this.hook({
-        key: delivery.key,
-        kind,
-        n: delivery.n,
-        accountId: delivery.accountId,
-        purchase,
+        key: facts.key,
+        kind: facts.kind,
+        n: facts.n,
+        accountId: facts.accountId,
+        purchase: delivery.purchase,
         redelivery
       })
     } catch (error) {
-      logEvent(this.logger, 'purchase_hook_failed', errorCodeOf(error), accountKeyOf(delivery))
+      logEvent(this.logger, 'purchase_hook_failed', errorCodeOf(error), accountKey)
       return null
     }
+    let next: unknown
     try {
       const answer = await this.store.acknowledge(
-        purchase.source,
-        purchase.purchaseId,
-        kind,
-        delivery.n,
+        facts.source,
+        facts.purchaseId,
+        facts.kind,
+        facts.n,
         this.clock.now().toISOString()
       )
       if (!answer.acknowledged) return null
+      for (const keys of this.#running) keys.add(facts.key)
       // A store that answers no row here hands back `undefined`, which ends the chain like `null`.
-      const next: PendingPurchaseDelivery | null | undefined = answer.next
-      return next ?? null
+      next = answer.next
     } catch (error) {
-      logEvent(
-        this.logger,
-        'purchase_acknowledge_failed',
-        errorCodeOf(error),
-        accountKeyOf(delivery)
-      )
+      logEvent(this.logger, 'purchase_acknowledge_failed', errorCodeOf(error), accountKey)
       return null
     }
+    if (next === null || next === undefined) return null
+    if (follows(facts, next)) return next
+    logEvent(
+      this.logger,
+      'purchase_read_failed',
+      SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+      accountKey
+    )
+    return null
   }
 }

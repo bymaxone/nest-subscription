@@ -42,6 +42,8 @@ export interface RunControl {
   cursor: string | null
   /** The `pendingCursor` after the last page of pending changes the run finished. */
   pendingCursor: string | null
+  /** The `purchaseCursor` after the last page of owed purchases the run offered, or as given. */
+  purchaseCursor: string | null
 }
 
 /** The options of one reconciliation run, without the wait a scheduler may pass. */
@@ -51,6 +53,7 @@ export interface ReconcileCall {
   readonly maxCallsPerSecond?: number
   readonly cursor?: string | null
   readonly pendingCursor?: string | null
+  readonly purchaseCursor?: string | null
 }
 
 /** What one reconciliation run did and where the next one goes on from. */
@@ -59,6 +62,7 @@ export interface ReconcileTally {
   readonly failed: number
   readonly cursor: string | null
   readonly pendingCursor: string | null
+  readonly purchaseCursor: string | null
   /** Present when the source limited the request rate and the run ended for it. */
   readonly rateLimited?: true
 }
