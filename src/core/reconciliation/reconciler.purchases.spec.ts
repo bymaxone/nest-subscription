@@ -360,4 +360,18 @@ describe('Reconciler purchase pass', () => {
 
     expect(calls).toEqual(['a:purchased', 'b:purchased', 'c:purchased'])
   })
+
+  // Scenario: the hook is told the delivery is offered again, since the run offers what a write
+  // left owed.
+  it('offers each purchase to the hook as a redelivery', async () => {
+    const seen: boolean[] = []
+    const { base, reconciler } = build({
+      hook: (delivery) => void seen.push(delivery.redelivery)
+    })
+    await base.recordPurchases(ACCOUNT, [purchase('a', 1)])
+
+    await reconciler.run(RUN)
+
+    expect(seen).toEqual([true])
+  })
 })

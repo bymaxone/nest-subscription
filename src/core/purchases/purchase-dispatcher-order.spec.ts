@@ -209,6 +209,7 @@ describe('PurchaseDispatcher delivery order', () => {
     ['another tenant', delivery('reversed', 1, { tenantId: 't2' })],
     ['a purchase that is null', { ...legal, purchase: null }],
     ['a delivery that is a string', 'reversed'],
+    ['a key that is not a string', { ...legal, key: 5 }],
     ['a delivery that is a number', 5]
   ])('ends the chain on %s', async (name, answer) => {
     const { dispatcher, calls, lines } = build(storeOf([[head]], [], () => answer))

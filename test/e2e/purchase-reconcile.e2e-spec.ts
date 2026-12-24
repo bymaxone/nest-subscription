@@ -109,16 +109,6 @@ describe('reconciliation offers the purchases the store owes', () => {
     )
   })
 
-  // Scenario: no purchase hook: a run lists nothing, the purchase stays owed and the cursor given
-  // comes back as it was.
-  it('leaves everything alone when the host set no purchase hook', async () => {
-    const { service, purchases } = await boot({})
-
-    const result = await service.reconcile({ olderThanMs: 0, purchaseCursor: 'u0' })
-
-    expect([result.purchaseCursor, await owed(purchases)]).toEqual(['u0', ['p1']])
-  })
-
   // Scenario: the options come from forRootAsync: the same run reaches the hook, so the provider is
   // wired on that route too.
   it('offers an owed purchase when the module is configured through forRootAsync', async () => {

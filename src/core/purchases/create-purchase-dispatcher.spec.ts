@@ -21,7 +21,7 @@ describe('createPurchaseDispatcher', () => {
       ...BASE,
       onPurchase: hook ? () => undefined : null,
       purchaseStore: store ? new InMemoryPurchaseStore() : null
-    } as never)
+    })
 
     expect(dispatcher instanceof PurchaseDispatcher).toBe(built)
     expect(dispatcher === null).toBe(!built)
