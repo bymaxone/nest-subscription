@@ -353,15 +353,13 @@ export class Reconciler {
     let budget = batchSize
     while (budget > 0 && !progress.isAbandoned) {
       const limit = Math.min(PAGE_SIZE, budget)
-      const page = await purchaseStore.listUnacknowledged({
-        limit,
-        cursor: progress.purchaseCursor
-      })
+      const read = (): ReturnType<typeof purchaseStore.listUnacknowledged> =>
+        purchaseStore.listUnacknowledged({ limit, cursor: progress.purchaseCursor })
+      const page = await this.purchases.deliverListed(read, () => progress.isAbandoned)
       if (page.deliveries.length === 0) {
         progress.purchaseCursor = page.nextCursor
         return
       }
-      await this.purchases.deliver(page.deliveries, true, () => progress.isAbandoned)
       if (progress.isAbandoned) return
       budget -= page.deliveries.length
       progress.purchaseCursor = page.nextCursor

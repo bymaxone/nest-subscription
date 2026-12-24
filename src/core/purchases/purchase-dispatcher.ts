@@ -126,6 +126,15 @@ function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
   )
 }
 
+/** The acknowledgements one running call has seen, by key; `listing` while its list is not known. */
+interface Run {
+  readonly keys: Map<unknown, boolean>
+  listing: boolean
+}
+
+/** How many acknowledged keys a call keeps while its listing is pending; the oldest go first. */
+const LISTING_KEY_CAP = 1000
+
 /**
  * Calls the host's purchase hook for the deliveries a store owes and acknowledges what the hook
  * returned for. It exists only when the host configured a hook and a purchase store.
@@ -149,10 +158,11 @@ function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
 export class PurchaseDispatcher {
   readonly #live = new Set<string>()
   /**
-   * One map per `deliver` call that is running: the keys its own list names, each marked once a
-   * chain in this process acknowledged it. A key the call does not name is not recorded.
+   * One record per `deliver` call that is running: the keys its own list names, each marked once a
+   * chain in this process acknowledged it. A key the call does not name is not recorded, except
+   * while `listing` is set, when a `deliverListed` call has no list yet and records every key.
    */
-  readonly #running = new Set<Map<unknown, boolean>>()
+  readonly #running = new Set<Run>()
 
   /**
    * @param hook The host's purchase hook.
@@ -188,22 +198,71 @@ export class PurchaseDispatcher {
    * write and again through a listing, so the host keys its reaction on the delivery key. A
    * delivery that follows an acknowledgement in a chain is always offered as new.
    * @param shouldStop Asked before each purchase is offered; once it answers `true` the call
-   * offers no further one, and a purchase whose chain is running is not interrupted. A check that
-   * throws ends the call, logged as a purchase that could not be read.
+   * offers no further one, and it is asked again before each later delivery of a purchase's chain,
+   * so an abandoned run starts no further delivery: what remains stays owed. A delivery whose hook
+   * is running is not interrupted. A check that throws ends the call, logged as a purchase that could not be read.
    */
   async deliver(
     deliveries: readonly PendingPurchaseDelivery[],
     redelivery: boolean,
     shouldStop?: () => boolean
   ): Promise<void> {
-    const acknowledged = new Map<unknown, boolean>()
-    this.#running.add(acknowledged)
+    const run: Run = { keys: new Map(), listing: false }
+    this.#running.add(run)
+    try {
+      await this.#offer(run, deliveries, redelivery, shouldStop)
+    } finally {
+      this.#running.delete(run)
+    }
+  }
+
+  /**
+   * Reads a listing of owed deliveries and delivers its page as redeliveries, like `deliver`, but
+   * records what a chain of this process acknowledges while the listing is read, so a page that
+   * was already stale when it arrived does not offer again what this process just delivered. The
+   * record is open before `list` is called and is released when the listing settles, so a listing
+   * that never settles keeps its record open: an abandoned run cannot release it, because the
+   * release runs only when the listing settles. While the listing is pending the record keeps the
+   * newest 1000 acknowledged keys; a key that falls out of it is offered again, which the host's
+   * ledger refuses by key. Once the page arrives only the keys it names are kept, and a named key
+   * is never dropped. Across processes, and when an acknowledgement was committed but its answer
+   * was lost, delivery stays at least once with the same key.
+   *
+   * @param list Reads the page; a rejection rejects this call, with nothing offered.
+   * @param shouldStop As in `deliver`.
+   * @returns The page `list` answered.
+   */
+  async deliverListed<Page extends { readonly deliveries: readonly PendingPurchaseDelivery[] }>(
+    list: () => Promise<Page>,
+    shouldStop?: () => boolean
+  ): Promise<Page> {
+    const run: Run = { keys: new Map(), listing: true }
+    this.#running.add(run)
+    try {
+      const page = await list()
+      await this.#offer(run, page.deliveries, true, shouldStop)
+      return page
+    } finally {
+      this.#running.delete(run)
+    }
+  }
+
+  /** Names the keys of a list in `run` and offers the list's purchases one after the other. */
+  async #offer(
+    run: Run,
+    deliveries: readonly PendingPurchaseDelivery[],
+    redelivery: boolean,
+    shouldStop: (() => boolean) | undefined
+  ): Promise<void> {
     try {
       const list: PendingPurchaseDelivery[] = []
       for (const entry of deliveries) list.push(entry)
-      for (const entry of list) {
-        acknowledged.set(keyOf(entry), false)
-      }
+      const named = new Set<unknown>()
+      for (const entry of list) named.add(keyOf(entry))
+      for (const key of [...run.keys.keys()]) if (!named.has(key)) run.keys.delete(key)
+      for (const key of named) if (!run.keys.has(key)) run.keys.set(key, false)
+      run.listing = false
+      const acknowledged = run.keys
       const offered = new Set<string>()
       for (const first of list) {
         if (shouldStop?.() === true) break
@@ -212,15 +271,13 @@ export class PurchaseDispatcher {
           if (!this.#isOwnKey(first)) continue
           if (offered.has(identity) || acknowledged.get(first.key) === true) continue
           offered.add(identity)
-          await this.#chain(first, identity, redelivery)
+          await this.#chain(first, identity, redelivery, shouldStop)
         } catch (error) {
           logEvent(this.logger, 'purchase_read_failed', errorCodeOf(error), null)
         }
       }
     } catch (error) {
       logEvent(this.logger, 'purchase_read_failed', errorCodeOf(error), null)
-    } finally {
-      this.#running.delete(acknowledged)
     }
   }
 
@@ -257,7 +314,8 @@ export class PurchaseDispatcher {
   async #chain(
     first: PendingPurchaseDelivery,
     identity: string,
-    redelivery: boolean
+    redelivery: boolean,
+    shouldStop: (() => boolean) | undefined
   ): Promise<void> {
     if (this.#live.has(identity)) return
     this.#live.add(identity)
@@ -267,9 +325,29 @@ export class PurchaseDispatcher {
       while (delivery !== null) {
         delivery = await this.#once(delivery, again)
         again = false
+        // What remains of the purchase stays owed for the next run.
+        if (delivery !== null && shouldStop?.() === true) break
       }
     } finally {
       this.#live.delete(identity)
+    }
+  }
+
+  /** Marks `key` acknowledged in every running call that names it or has no list yet. */
+  #markAcknowledged(key: string): void {
+    for (const { keys, listing } of this.#running) {
+      if (!listing) {
+        if (keys.has(key)) keys.set(key, true)
+        continue
+      }
+      keys.delete(key)
+      keys.set(key, true)
+      if (keys.size > LISTING_KEY_CAP) {
+        for (const oldest of keys.keys()) {
+          keys.delete(oldest)
+          break
+        }
+      }
     }
   }
 
@@ -308,7 +386,7 @@ export class PurchaseDispatcher {
         this.clock.now().toISOString()
       )
       if (!answer.acknowledged) return null
-      for (const keys of this.#running) if (keys.has(facts.key)) keys.set(facts.key, true)
+      this.#markAcknowledged(facts.key)
       // A store that answers no row here hands back `undefined`, which ends the chain like `null`.
       next = answer.next
     } catch (error) {
