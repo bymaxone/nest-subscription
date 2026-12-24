@@ -140,6 +140,7 @@ describe('SubscriptionAdminService.listDeliveries', () => {
       kind: 'initial_purchase',
       environment: 'production',
       eventTime: T0,
+      outcome: 'processed',
       result: 'accepted',
       accountHashes: ['abcdef012345'],
       accountsRead: 1,
@@ -148,6 +149,20 @@ describe('SubscriptionAdminService.listDeliveries', () => {
       durationMs: 12,
       retained: true
     })
+  })
+
+  // Scenario: one delivery of each outcome; the view keeps the outcome the log wrote and
+  // derives the result from it.
+  it.each([
+    ['processed', 'accepted'],
+    ['ignored', 'accepted'],
+    ['duplicate', 'duplicate'],
+    ['refused', 'refused'],
+    ['failed', 'failed']
+  ] as const)('shows the %s outcome beside the %s result', async (outcome, result) => {
+    const { list } = answering({ deliveries: [delivery({ outcome })], nextCursor: null })
+    const view = await setup(list).listDeliveries({ includeRefused: true })
+    expect(view.items.map((one) => [one.outcome, one.result])).toStrictEqual([[outcome, result]])
   })
 
   // Scenario: a refusal with no event and a tenant.

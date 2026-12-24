@@ -144,6 +144,15 @@ describe('SubscriptionMetrics events', () => {
     expect(lines).toContain('bymax_subscription_webhook_duration_seconds_count 1')
   })
 
+  // Scenario: one refused delivery, which no log need record; the refusal counter still counts it.
+  it('counts a refused webhook', async () => {
+    const { metrics, registry } = registered()
+    await metrics.observer.onWebhook?.({ outcome: 'refused', durationMs: 0, retained: false })
+    const lines = await samples(registry)
+    expect(lines).toContain('bymax_subscription_webhook_events_total{outcome="refused"} 1')
+    expect(lines).toContain('bymax_subscription_webhook_events_total{outcome="processed"} 0')
+  })
+
   // Scenario: one refresh of each kind; the changes of the written one are added up.
   it('counts every way a refresh that read the source can end', async () => {
     const { metrics, registry } = registered()

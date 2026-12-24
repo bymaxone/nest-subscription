@@ -172,6 +172,7 @@ function deliveryView(delivery: WebhookDelivery): WebhookDeliveryView {
     kind: textOrNull(delivery.kind),
     environment,
     eventTime: textOrNull(delivery.eventTime),
+    outcome,
     result: resultOf(outcome),
     ...(tenantId === undefined ? {} : { tenantId }),
     accountHashes: [...accountHashes],
