@@ -365,7 +365,7 @@ describe('a refresher without a purchase reader', () => {
   // snapshot read failed reports its own failure without any purchase read.
   it('refuses a purchases-only read and still reports a failed snapshot', async () => {
     const { app, service, source } = await boot()
-    ;(app.get(SnapshotRefresher) as unknown as { purchaseReader: unknown }).purchaseReader = null
+    expect(Reflect.set(app.get(SnapshotRefresher), 'purchaseReader', null)).toBe(true)
 
     await expect(service.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
