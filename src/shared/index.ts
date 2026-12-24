@@ -36,8 +36,12 @@ export type { SubscriptionChange } from './change.types'
 export type {
   OneTimePurchaseRecord,
   PurchaseAmount,
+  PurchaseEvent,
   PurchasePageRequest,
-  PurchaseReversal
+  PurchaseReversal,
+  PurchaseStart,
+  PurchaseStartRequest,
+  StoredPurchase
 } from './purchase.types'
 export { SUBSCRIPTION_ERROR_CODES } from './error-codes'
 export type { SubscriptionErrorCode } from './error-codes'

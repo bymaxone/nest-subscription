@@ -8,37 +8,14 @@
  */
 import type {
   OneTimePurchaseRecord,
-  PurchaseDeliveryKind
+  PurchaseDeliveryKind,
+  PurchaseEvent,
+  StoredPurchase
 } from '@bymax-one/nest-subscription/shared'
 
 import type { AccountReference } from './source.port'
 
-/**
- * One delivery a purchase owes the host. `n` is its 1-based occurrence among the deliveries of
- * its kind for the purchase; `purchased` happens once, so its `n` is always 1.
- */
-export interface PurchaseEvent {
-  /** What the delivery asks the host to do. */
-  readonly kind: PurchaseDeliveryKind
-  /** The 1-based occurrence of `kind` for this purchase. */
-  readonly n: number
-  /** When the host acknowledged it, or `null` while it is owed. */
-  readonly acknowledgedAt: string | null
-}
-
-/** A purchase as the store holds it: the last record accepted and the deliveries it owes. */
-export interface StoredPurchase {
-  /** The last record the store accepted. A refused read never replaces it. */
-  readonly record: OneTimePurchaseRecord
-  /**
-   * The account the deliveries are credited and debited to: the account that held the purchase in
-   * the read that made `purchased` owed. It never changes afterwards, and it is `null` while the
-   * purchase is `pending`, which may still move.
-   */
-  readonly creditedAccountId: string | null
-  /** The deliveries in the order they must reach the host; each waits for the one before it. */
-  readonly events: readonly PurchaseEvent[]
-}
+export type { PurchaseEvent, StoredPurchase }
 
 /** The next delivery owed for one purchase. */
 export interface PendingPurchaseDelivery {

@@ -4,12 +4,16 @@
  * @layer internal
  */
 import type {
+  PurchaseStart,
+  PurchaseStartRequest,
   NonRenewingPurchaseRecord,
   OneTimePurchaseRecord,
   SubscriptionEnvironment,
   SubscriptionRecord,
   SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
+
+export type { PurchaseStart, PurchaseStartRequest }
 
 /** An account of the host, as every port names it. */
 export interface AccountReference {
@@ -118,22 +122,6 @@ export interface SourceDescription {
   /** The time limit of one request to the source, or `null` when the source states none. */
   readonly requestTimeoutMs: number | null
 }
-
-/** What a caller asks when it starts a purchase. */
-export interface PurchaseStartRequest {
-  /** Where the source sends the person after paying, when it can. */
-  readonly returnUrl?: string | undefined
-}
-
-/**
- * How a purchase can be started. `web` carries a link the person opens; `device_only` says the
- * product can only be bought on the store of the device, named by its origin; `unavailable` says
- * the source offers no way to start it from a server.
- */
-export type PurchaseStart =
-  | { readonly kind: 'web'; readonly url: string; readonly expiresAt: string | null }
-  | { readonly kind: 'device_only'; readonly origin: string }
-  | { readonly kind: 'unavailable' }
 
 /**
  * The one interface every adapter implements. The two adapters the library ships and an adapter a

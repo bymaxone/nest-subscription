@@ -451,6 +451,38 @@ Changes are `started`, `renewed`, `trial_converted`, `will_not_renew`, `will_ren
 - **A change hook must not await `reconcile()`.** Reconciliation delivers pending changes, including the ones this hook is being called for, so a hook that waits for a run waits on its own pending changes and they are delivered again.
 - The hook is never awaited inside the webhook's response deadline.
 
+### Purchase deliveries
+
+A host that sells one-time purchases passes a `purchaseStore` and an `onPurchase` hook. The library records each purchase the source lists and offers the hook one delivery whenever the purchase owes one; it keeps no balance, wallet or ledger and credits nobody. Crediting is the hook's work, in your own ledger.
+
+```ts
+import type { SubscriptionPurchaseDelivery } from '@bymax-one/nest-subscription'
+
+const entries = new Map<string, { accountId: string; units: number }>()
+
+/** The hook the host passes as `onPurchase`. */
+async function onPurchase(delivery: SubscriptionPurchaseDelivery): Promise<void> {
+  // `delivery.key` is the idempotency key of your own ledger entry: insert it once, ignore a repeat.
+  // Here the ledger is a map; in a host it is a table with a unique key on `idempotencyKey`.
+  if (entries.has(delivery.key)) return
+  const sign = delivery.kind === 'reversed' ? -1 : 1
+  entries.set(delivery.key, {
+    accountId: delivery.accountId,
+    units: sign * delivery.purchase.quantity
+  })
+}
+```
+
+- **Kinds.** `purchased` asks you to fulfil, `reversed` to take back and `reinstated` to give again after a reversal. `n` is the 1-based occurrence of the kind for that purchase, so a purchase that is refunded, reinstated and refunded again delivers `reversed` with `n` 1 and then 2. A purchase first seen as already `reversed` owes `purchased` and then `reversed`, so the host's ledger sees the credit before the debit. A `pending` purchase owes nothing until the source reports it `completed`.
+- **At least once, never exactly once.** A delivery is acknowledged in the store only after the hook returns. A hook that throws, a crash between the call and the acknowledgement, and a failed acknowledgement all leave it owed, and a later run offers it again with the same `key` and `redelivery: true`. Two processes over one store can offer the same delivery at once; the store accepts one acknowledgement. Key your reaction on `key`, not on `redelivery`.
+- **The host's ledger guards against a double credit, not this library.** Make the ledger write idempotent on `key`, in the same transaction as the credit.
+- **Order per purchase.** The deliveries of one purchase reach the hook in order, each after the one before was acknowledged. Deliveries of different purchases have no order.
+- **Credit `delivery.accountId`.** It is the account that held the purchase when `purchased` became owed and it never changes afterwards. `delivery.purchase.accountId` is the account of the last read, and differs after a purchase moves to another account.
+- **There is no upper bound on attempts.** A delivery whose hook keeps failing stays owed and is offered again by every run that reaches it. Alert on `bymax_subscription_purchase_unacknowledged` (see [Metrics](#metrics)), not on a count of attempts.
+- **Who waits for the hook.** `reconcile`, `refresh` and `refreshPurchases` wait for it, and a webhook request never does. A reconciliation run offers the purchases still owed and does not wait for a delivery that a different call is already making.
+- **A purchase hook may await `reconcile()`.** The run does not wait for the delivery its caller is making, so the call returns and the delivery stays owed until your hook returns. Put a time limit on the hook all the same, since a hook that never settles holds its callers.
+- **No amount in output.** The purchase carries the amount the source reported, `null` when it reports none. The library never writes it to a log, metric, span, error or observer payload.
+
 An optional **observer** receives `onRefresh`, `onSourceError`, `onStoreError`, `onCacheLookup`, `onGuardDecision`, `onChangeDelivery`, `onWebhook`, `onBackgroundRefreshFailure`, `onReconcile`, `onPurchaseRead` and `onPurchaseDelivery`. Its payloads hold counts, outcomes, durations, error codes and, for a source read, the source's name, and no account identifier and no payload.
 
 ---
@@ -996,7 +1028,7 @@ Credentials and webhook secrets are held in a `Secret`. Serialization, spread an
 
 ### No payment data, and identifiers only as a short hash (SEC06)
 
-The library stores no payment data, no price paid and no raw webhook payload. In a log line an account appears only as a 12-character salted HMAC hash, with a salt made once per process, so a hash cannot be matched to an account across processes. **Limit:** the hash is for correlation, not access control, and two accounts can share one. The snapshot the store holds contains the account identifier and entitlement names, because it must; secure the store like any user table.
+The library stores no card or payment-method data and no raw webhook payload. A host with a `purchaseStore` holds in it the amount and currency the source reports for a one-time purchase, and `null` when the source reports none. An amount is never written to a log, metric, span attribute, error or observer payload. In a log line an account appears only as a 12-character salted HMAC hash, with a salt made once per process, so a hash cannot be matched to an account across processes. **Limit:** the hash is for correlation, not access control, and two accounts can share one. The snapshot the store holds contains the account identifier and entitlement names, because it must; secure the store like any user table.
 
 ### Sandbox purchases (SEC07)
 
@@ -1090,7 +1122,7 @@ The gates every change passes (`pnpm typecheck && pnpm lint && pnpm test && pnpm
 | `SubscriptionError`, `SUBSCRIPTION_ERROR_CODES`, `SubscriptionErrorCode`                                                                                                  | errors           | The one error class and the closed catalogue                                                                                                                       |
 | `Secret`, `SECRET_PLACEHOLDER`, `encodeAccountKey`, `decodeAccountKey`, `hashAccountKey`, the `SUBSCRIPTION_*` injection tokens                                           | support          | Held secrets, account keys and the symbol tokens                                                                                                                   |
 
-`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types, with `RevenueCatWait`. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SubscriptionRateLimitError`, `SUBSCRIPTION_LOG_CODES` and its types, and `ACCOUNT_STATUSES`, `AccountStatus`, `AccountSummary`, `summarizeSnapshot` and `isAccessHeld`; the root exports `ACCOUNT_STATUSES` and `summarizeSnapshot` too. `./admin` exports `SubscriptionAdminModule`, `SubscriptionAdminService`, `SubscriptionAdminActionsService`, their option, parameter, view and audit types, `ADMIN_ACTIONS`, and the `ADMIN_WAIT`, `SUBSCRIPTION_ADMIN_OPTIONS` and `SUBSCRIPTION_ADMIN_AUDIT` tokens, shown under [Admin reads](#-admin-reads). `./shared` and the root also export the `SubscriptionErrorDetails` type.
+`./shared` exports the types and closed value sets of the model (`SubscriptionSnapshot`, `SubscriptionRecord`, `NonRenewingPurchaseRecord`, `EntitlementState`, `EntitlementResolution`, `SubscriptionChange`, `SUBSCRIPTION_STATUSES`, `WILL_RENEW_VALUES`, `SUBSCRIPTION_ORIGINS`, `SUBSCRIPTION_ENVIRONMENTS`, `CHANGE_KINDS`), `createEmptySnapshot`, `resolveEntitlements` and `parseInstant`. `./revenuecat` exports `revenueCatSource`, `signRevenueCatWebhook` and the adapter's option types, with `RevenueCatWait`. `./testing` exports what the [Testing section](#-testing-your-host) lists. `./finance` is reserved for the Bymax Finance adapter and exports nothing yet. `./observability` exports `SubscriptionMetrics`, `SubscriptionTracing`, `SubscriptionObservabilityModule` and `combineSubscriptionObservers`, shown under [Observability](#-observability). `./shared` also exports `SubscriptionRateLimitError`, `SUBSCRIPTION_LOG_CODES` and its types, and `ACCOUNT_STATUSES`, `AccountStatus`, `AccountSummary`, `summarizeSnapshot` and `isAccessHeld`; the root exports `ACCOUNT_STATUSES` and `summarizeSnapshot` too. `./admin` exports `SubscriptionAdminModule`, `SubscriptionAdminService`, `SubscriptionAdminActionsService`, their option, parameter, view and audit types, `ADMIN_ACTIONS`, and the `ADMIN_WAIT`, `SUBSCRIPTION_ADMIN_OPTIONS` and `SUBSCRIPTION_ADMIN_AUDIT` tokens, shown under [Admin reads](#-admin-reads). `./shared` and the root also export the `SubscriptionErrorDetails` type. `./shared` also exports the purchase types `StoredPurchase`, `PurchaseEvent`, `PurchaseStart` and `PurchaseStartRequest`, so a front end can type the answers of `listPurchases` and `startPurchase`.
 
 ### Examples by subpath
 
@@ -1244,6 +1276,7 @@ Every error the library raises is a `SubscriptionError` with one of these codes.
 ## 🚫 What This Library Does NOT Do
 
 - It does not charge anyone, hold card data, render a purchase screen or talk to the App Store or Google Play on the device. Purchases happen in the app and in the billing platform.
+- It keeps no balance, wallet or ledger and credits nobody: a one-time purchase reaches your `onPurchase` hook, and what the hook credits is yours.
 - It does not decide what a subscription is worth in a product. Prices, benefits and limits belong to the host.
 - It is not a billing platform, a product catalogue or a pricing engine.
 - It ships no database client and no migration. The host implements the store port; [`docs/reference-store.md`](docs/reference-store.md) is a reference for PostgreSQL.

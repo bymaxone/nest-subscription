@@ -217,6 +217,24 @@ describe('a refresh offers the purchases its read made owed', () => {
       ['purchased:fake:p2', 'acc_1', 't2']
     ])
   })
+
+  // Scenario: tenant t1 holds a purchase of account acc_1; the same account id under tenant t2
+  // reads an empty page, with and without a limit, and a cursor of t1 does not open t1's page for t2.
+  it('answers an empty page for another tenant that names the same account', async () => {
+    const { service, source } = await boot({ multiTenant: true })
+    const one: AccountReference = { accountId: 'acc_1', tenantId: 't1' }
+    const two: AccountReference = { accountId: 'acc_1', tenantId: 't2' }
+    source.setPurchases(one, [PURCHASE, { ...PURCHASE, purchaseId: 'p9' }])
+    await service.refreshPurchases(one)
+
+    const own = await service.listPurchases(one, { limit: 1 })
+    const other = await service.listPurchases(two)
+    const crossed = await service.listPurchases(two, { cursor: own.nextCursor })
+
+    expect(own.purchases).toHaveLength(1)
+    expect(other).toStrictEqual({ purchases: [], nextCursor: null })
+    expect(crossed.purchases).toStrictEqual([])
+  })
 })
 
 describe('a purchase read that cannot deliver', () => {
