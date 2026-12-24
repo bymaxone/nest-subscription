@@ -1,6 +1,7 @@
 /**
- * @fileoverview Pins the purchase cursor of a run: until a run offers owed purchases, it hands
- * back the cursor it was given, so a host that carries it from run to run loses nothing.
+ * @fileoverview Pins the purchase cursor of a run that offers no purchases, because the host set
+ * no purchase hook: it hands back the cursor it was given, so a host that carries it from run to
+ * run loses nothing.
  * @layer core
  */
 import { ReconciliationLog } from '@bymax-one/nest-subscription/internal'

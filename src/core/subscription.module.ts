@@ -34,6 +34,7 @@ import type {
   SubscriptionModuleOptions
 } from './options/subscription-options.types'
 import { isWebhookRoute } from './options/validate-options'
+import { PurchaseDispatcher } from './purchases/purchase-dispatcher'
 import { PurchaseReader } from './purchases/purchase-reader'
 import { Reconciler } from './reconciliation/reconciler'
 import { SnapshotRefresher } from './refresh/snapshot-refresher'
@@ -189,6 +190,24 @@ const CHANGE_DISPATCHER_PROVIDER: FactoryProvider = {
   inject: [SUBSCRIPTION_OPTIONS, ObserverBridge]
 }
 
+/**
+ * The purchase dispatcher: built when the host set a purchase hook and a purchase store, and
+ * `null` otherwise, so a host without them runs no purchase delivery code.
+ */
+const PURCHASE_DISPATCHER_PROVIDER: FactoryProvider = {
+  provide: PurchaseDispatcher,
+  useFactory: (options: ResolvedSubscriptionOptions): PurchaseDispatcher | null =>
+    options.onPurchase === null || options.purchaseStore === null
+      ? null
+      : new PurchaseDispatcher(
+          options.onPurchase,
+          options.purchaseStore,
+          options.clock,
+          options.logger
+        ),
+  inject: [SUBSCRIPTION_OPTIONS]
+}
+
 /** The wait the receiver's deadline races against: a timer, cleared as soon as the race is decided. */
 const WEBHOOK_WAIT_PROVIDER: FactoryProvider = {
   provide: WEBHOOK_WAIT,
@@ -217,6 +236,7 @@ function assemble(
       SNAPSHOT_CACHE_PROVIDER,
       OBSERVER_BRIDGE_PROVIDER,
       CHANGE_DISPATCHER_PROVIDER,
+      PURCHASE_DISPATCHER_PROVIDER,
       WEBHOOK_WAIT_PROVIDER,
       // A host that collects capability contributions finds the package through this provider.
       SubscriptionCapabilitiesContributor,

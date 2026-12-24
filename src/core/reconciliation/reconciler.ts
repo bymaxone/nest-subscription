@@ -1,8 +1,8 @@
 /**
  * @fileoverview Reconciliation: purges the processed webhook event identifiers older than the
- * retention, delivers the changes still marked as not delivered, then refreshes
- * the accounts whose snapshot is older than a threshold, each in a bounded batch and the second
- * under a rate limit, for the host to call from its own scheduler. A source that limits the request
+ * retention, delivers the changes still marked as not delivered, offers the one-time purchases the
+ * store still owes, then refreshes the accounts whose snapshot is older than a threshold, each in a
+ * bounded batch and the last under a rate limit, for the host to call from its own scheduler. A source that limits the request
  * rate pauses the run, or ends it where it stands. Reconciliation schedules nothing and starts no
  * job; a run does its work when called and returns.
  * @layer core
@@ -35,6 +35,7 @@ import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { ObserverBridge } from '../observer/observer-bridge'
 import type { ReconcileOutcome } from '../observer/observer.types'
 import type { ResolvedSubscriptionOptions } from '../options/subscription-options.types'
+import { PurchaseDispatcher } from '../purchases/purchase-dispatcher'
 import { SnapshotRefresher } from '../refresh/snapshot-refresher'
 import { RateLimiter, type Wait } from './rate-limiter'
 
@@ -57,8 +58,14 @@ export interface ReconcileOptions {
    */
   readonly olderThanMs?: number
   /**
-   * The most accounts one run attempts, a positive whole number. Defaults to 100. It bounds the
-   * accounts whose pending changes are delivered again and, separately, the accounts refreshed.
+   * The most accounts one run attempts, a positive whole number. Defaults to 100. It bounds,
+   * each on its own, the accounts whose pending changes are delivered again, the purchases
+   * offered again, and the accounts refreshed.
+   *
+   * A purchase pass that ends at this bound or on a run that is abandoned goes on from the start
+   * of the page it was on, so a page whose purchases all fail, or a bound smaller than a page of
+   * purchases that stay owed, can keep later purchases from being reached. A smaller `batchSize`
+   * makes the pages smaller and is the way out.
    */
   readonly batchSize?: number
   /**
@@ -157,7 +164,8 @@ export class Reconciler {
     @Inject(SUBSCRIPTION_OPTIONS) private readonly options: ResolvedSubscriptionOptions,
     @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
     @Inject(ObserverBridge) private readonly observer: ObserverBridge,
-    @Inject(ReconciliationLog) private readonly log: ReconciliationLog
+    @Inject(ReconciliationLog) private readonly log: ReconciliationLog,
+    @Inject(PurchaseDispatcher) private readonly purchases: PurchaseDispatcher | null = null
   ) {}
 
   /**
@@ -165,7 +173,8 @@ export class Reconciler {
    * than the retention (a failure of the purge is logged by its code and does not end the run;
    * this is the only place the library purges them, and it starts no timer). Then it delivers again, up to the batch bound, the changes that are
    * still marked as not delivered, as redeliveries with the same keys and no previous snapshot; a
-   * change whose hook call fails stays marked for the next run, and the run goes on. Then it lists
+   * change whose hook call fails stays marked for the next run, and the run goes on. Then it
+   * offers again, up to the batch bound, the purchases the store still owes. Then it lists
    * the accounts fetched before the threshold, refreshes them in order up to the batch bound and
    * the rate, and reports what it did. One account's failure does
    * not end the run. The threshold is fixed when the run starts, so an account refreshed during it
@@ -234,6 +243,7 @@ export class Reconciler {
     await this.#purgeEvents()
     await this.#purgeDeliveries()
     const pendingCursor = await this.#deliverPending(config.batchSize, progress)
+    await this.#offerPurchases(config.batchSize, progress)
     const { limiter, olderThan } = config
     let budget = config.batchSize
     let cursor = config.cursor
@@ -324,6 +334,38 @@ export class Reconciler {
       if (cursor === null) return null
     }
     return cursor
+  }
+
+  /**
+   * Offers again the purchases the store still owes, up to `batchSize` of them, a page at a time,
+   * from the cursor, as redeliveries; nothing is offered when the host set no purchase hook or no
+   * purchase store, and the cursor stays as given. The cursor moves to a page's `nextCursor` once
+   * the page was offered and the run was not abandoned, so a purchase whose hook fails does not
+   * hold the pages after it: it returns after the listing wraps. An abandoned run leaves the
+   * cursor at the start of the page it was on, because a purchase of it may not have been offered.
+   * A page with no delivery ends the pass, as an empty page does the others. The cursor is `null`
+   * once a listing reached its end.
+   */
+  async #offerPurchases(batchSize: number, progress: RunControl): Promise<void> {
+    const { purchaseStore } = this.options
+    if (this.purchases === null || purchaseStore === null) return
+    let budget = batchSize
+    while (budget > 0 && !progress.isAbandoned) {
+      const limit = Math.min(PAGE_SIZE, budget)
+      const page = await purchaseStore.listUnacknowledged({
+        limit,
+        cursor: progress.purchaseCursor
+      })
+      if (page.deliveries.length === 0) {
+        progress.purchaseCursor = page.nextCursor
+        return
+      }
+      await this.purchases.deliver(page.deliveries, true, () => progress.isAbandoned)
+      if (progress.isAbandoned) return
+      budget -= page.deliveries.length
+      progress.purchaseCursor = page.nextCursor
+      if (page.nextCursor === null) return
+    }
   }
 
   /** Applies the defaults and refuses a value out of range. */
