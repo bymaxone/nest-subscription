@@ -5,7 +5,7 @@
  */
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
-import { planPurchaseEvents, type HeldPurchase } from './purchase-events'
+import { nextPurchaseEvent, planPurchaseEvents, type HeldPurchase } from './purchase-events'
 import { MAX_PURCHASE_OCCURRENCES, maxPurchaseIdLength } from './purchase-key'
 import type { PurchaseEvent } from './purchase.port'
 
@@ -289,5 +289,44 @@ describe('planPurchaseEvents', () => {
       accepted: false,
       reason: 'identifier_invalid'
     })
+  })
+})
+
+describe('nextPurchaseEvent', () => {
+  // Scenario: driving the planner one reversal and return at a time walks the order the helper gives.
+  it('agrees with the planner at every step of the longest chain, which has 41 deliveries', () => {
+    let events: readonly PurchaseEvent[] = []
+    const walked: PurchaseEvent[] = []
+    for (let round = 1; round <= MAX_PURCHASE_OCCURRENCES; round += 1) {
+      const toReversed = planPurchaseEvents(holding(events), REVERSED)
+      if (!toReversed.accepted) throw new Error('the planner refused a reversal')
+      events = toReversed.events
+      const toCompleted = planPurchaseEvents(holding(events), record())
+      if (!toCompleted.accepted) throw new Error('the planner refused a return')
+      events = toCompleted.events
+    }
+    walked.push(...events)
+    expect(walked).toHaveLength(1 + 2 * MAX_PURCHASE_OCCURRENCES)
+    for (const [index, event] of walked.entries()) {
+      const after = walked[index + 1]
+      expect(nextPurchaseEvent(event.kind, event.n)).toEqual(
+        after === undefined ? null : { kind: after.kind, n: after.n }
+      )
+    }
+  })
+
+  it.each([
+    ['purchased', 2],
+    ['purchased', 0],
+    ['reversed', 0],
+    ['reversed', -1],
+    ['reversed', 1.5],
+    ['reversed', Number.NaN],
+    ['reversed', MAX_PURCHASE_OCCURRENCES + 1],
+    ['reinstated', MAX_PURCHASE_OCCURRENCES],
+    ['reinstated', 0],
+    ['unknown', 1]
+  ])('has no successor for %s %s', (kind, n) => {
+    expect(nextPurchaseEvent(kind as PurchaseEvent['kind'], n)).toBeNull()
   })
 })
