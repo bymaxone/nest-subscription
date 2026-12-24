@@ -429,6 +429,32 @@ export const recordingCases: readonly PurchaseStoreConformanceCase[] = [
     }
   },
   {
+    name: 'refuses an identifier with a lone surrogate, and stores the rest of the batch',
+    async run(createStore: PurchaseStoreFactory): Promise<void> {
+      const store = await createStore()
+      const high = 'a\ud800b'
+      const low = '\udc00'
+      const pair = 'a\u{1f600}b'
+      assert.deepEqual(
+        [high, low].map((one) => /\p{Cs}/u.test(one)),
+        [true, true]
+      )
+      const result = await store.recordPurchases(ACCOUNT, [
+        purchase(high, at(1)),
+        purchase(pair, at(2)),
+        purchase(low, at(3))
+      ])
+      assert.deepEqual(counted(result), {
+        accepted: 1,
+        refused: [
+          { source: SOURCE, purchaseId: high, reason: 'identifier_invalid' },
+          { source: SOURCE, purchaseId: low, reason: 'identifier_invalid' }
+        ]
+      })
+      assert.deepEqual(await idsOf(store, 10), [pair])
+    }
+  },
+  {
     name: 'names the source of a refused purchase when another source reports the same identifier',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()

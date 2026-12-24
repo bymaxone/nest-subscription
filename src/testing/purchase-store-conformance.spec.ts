@@ -117,18 +117,11 @@ function purchaseKey(one: { readonly source: string; readonly purchaseId: string
   return `${one.source}\u0000${one.purchaseId}`
 }
 
-/** The account as a store sees it that does not tell an empty tenant from none. */
-function accountWithoutEmptyTenant(account: AccountReference): AccountReference {
-  if (account.tenantId !== '') return account
-  const { tenantId: _empty, ...rest } = account
-  return rest
-}
-
-/** The purchase as a store sees it that does not tell an empty tenant from none. */
-function purchaseWithoutEmptyTenant(one: OneTimePurchaseRecord): OneTimePurchaseRecord {
+/** The account or purchase as a store sees it that does not tell an empty tenant from none. */
+function withoutEmptyTenant<T extends { readonly tenantId?: string | undefined }>(one: T): T {
   if (one.tenantId !== '') return one
   const { tenantId: _empty, ...rest } = one
-  return rest
+  return rest as T
 }
 
 /** The names of the cases a store factory fails, leaving out the rewrite cases a spec of their own proves. */
@@ -165,6 +158,17 @@ function withoutIsolation(
 }
 
 const ACCEPT_ALL: RecordPurchasesResult = { accepted: 0, refused: [], owed: [] }
+
+/** A store that counts as accepted, and never reads, a purchase whose identifier holds the character. */
+function acceptingAny(character: RegExp): Breakage {
+  return {
+    record: (real) => async (account, purchases) => {
+      const clean = purchases.filter((one) => !character.test(one.purchaseId))
+      const answer = await real.recordPurchases(account, clean)
+      return { ...answer, accepted: answer.accepted + purchases.length - clean.length }
+    }
+  }
+}
 
 const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
   [
@@ -271,16 +275,8 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
       }
     }
   ],
-  [
-    'a store that accepts a control character in an identifier',
-    {
-      record: (real) => async (account, purchases) => {
-        const clean = purchases.filter((one) => !/\p{Cc}/u.test(one.purchaseId))
-        const answer = await real.recordPurchases(account, clean)
-        return { ...answer, accepted: answer.accepted + purchases.length - clean.length }
-      }
-    }
-  ],
+  ['a store that accepts a control character in an identifier', acceptingAny(/\p{Cc}/u)],
+  ['a store that accepts a lone surrogate in an identifier', acceptingAny(/\p{Cs}/u)],
   ['a store that accepts nothing', { record: () => async () => ACCEPT_ALL }],
   [
     'a store that credits the account the purchase was last reported for',
@@ -335,10 +331,7 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
     'a store that treats an empty tenant as no tenant',
     {
       record: (real) => (account, purchases) =>
-        real.recordPurchases(
-          accountWithoutEmptyTenant(account),
-          purchases.map(purchaseWithoutEmptyTenant)
-        )
+        real.recordPurchases(withoutEmptyTenant(account), purchases.map(withoutEmptyTenant))
     }
   ],
   [
@@ -483,6 +476,7 @@ const CASE = {
   longest: 'accepts an identifier of exactly the longest length and refuses one character more',
   perSource: 'computes the longest identifier from the name of the source of each purchase',
   restOfBatch: 'stores the rest of a batch when it refuses one purchase',
+  surrogate: 'refuses an identifier with a lone surrogate, and stores the rest of the batch',
   refusalSource:
     'names the source of a refused purchase when another source reports the same identifier',
   oneRecord: 'keeps one record for an identifier of one source whichever account reports it',
@@ -548,6 +542,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.lastPage,
     CASE.longest,
     CASE.restOfBatch,
+    CASE.surrogate,
     CASE.refusalSource,
     CASE.oneRecord,
     CASE.reverseCredit,
@@ -644,6 +639,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.pastBound,
     CASE.longest,
     CASE.restOfBatch,
+    CASE.surrogate,
     CASE.refusalSource,
     CASE.tenantChange,
     CASE.tenantAbsent,
@@ -660,6 +656,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.longest,
     CASE.perSource,
     CASE.restOfBatch,
+    CASE.surrogate,
     CASE.refusalSource,
     CASE.tenantChange,
     CASE.tenantAbsent,
@@ -669,6 +666,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.twiceInBatch
   ],
   'a store that accepts a control character in an identifier': [CASE.restOfBatch],
+  'a store that accepts a lone surrogate in an identifier': [CASE.surrogate],
   'a store that accepts nothing': [
     CASE.readBack,
     CASE.paging,
@@ -691,6 +689,7 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.longest,
     CASE.perSource,
     CASE.restOfBatch,
+    CASE.surrogate,
     CASE.refusalSource,
     CASE.oneRecord,
     CASE.updates,

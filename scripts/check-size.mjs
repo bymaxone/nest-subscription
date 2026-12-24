@@ -56,7 +56,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
 // actions.
 // The delivery log is carried by `internal` (the ring), the root (the recording path, the option checks and the retention purge), `admin` (the read), `shared` (the error details) and `testing` (the conformance cases).
-// The `testing` budget is its measured brotli size, 18472 B, plus 28 B.
+// The `testing` budget is its measured brotli size, 18627 B, plus 30 B.
 // The `internal` (the order of a purchase's deliveries) and `admin` (the purchase cursor of a run) budgets are each
 // their measured brotli size plus 30 B: 5091 B and 9528 B. The root budget is its measured brotli size, 32026 B,
 // plus 30 B. The root bundle holds the purchase dispatcher with its listing record, its provider, the reconciler's
@@ -69,7 +69,7 @@ const BUDGETS = [
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 5121 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 11116 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 18500 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 18657 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2718 },
   { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9558 }
 ]

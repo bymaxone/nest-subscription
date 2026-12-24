@@ -18,6 +18,10 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Changed
+
+- `purchaseStoreConformanceCases()` gains a case, 'refuses an identifier with a lone surrogate, and stores the rest of the batch'. A host's own suite can go red after an upgrade if its store accepts an identifier that holds a lone surrogate. The encoder replaces a lone surrogate with U+FFFD, so the write succeeds and two different identifiers can end as the same key, and one purchase could be taken for another. A store built on the shared planner already refuses them and passes.
+
 ### Fixed
 
 - A purchase store whose `recordPurchases` answer lacks `owed` or `refused`, answers nothing, or holds a `refused` entry that is not an object, no longer makes a purchase read throw after the store has written. A field that is not an array is read as empty, an entry of `refused` that is not an object is left out, and the read is logged once as `PURCHASE_READ_FAILED` with `INVALID_INPUT`. A missing `owed` leaves the delivery to a later `reconcile` run that reaches it, so a host that never reconciles does not get it; a missing `refused` means that refusals are not reported, so a purchase the store refused is counted as recorded in the observer's event, and an `owed` the store did return is delivered at once. An answer of nothing reads as no `owed` and no `refused`, with both effects. `owed` and `refused` stay required by the port.
