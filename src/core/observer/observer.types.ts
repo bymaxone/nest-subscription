@@ -180,9 +180,9 @@ export interface ReconcileEvent {
   readonly durationMs: number
   /**
    * How many purchase deliveries the run's listings found still pending, or `null` when no listing
-   * answered: the host set no purchase hook or store, the run ended first, or the run was
-   * abandoned and a run that started after it has already ended. `0` means a listing answered and
-   * was empty. It is what the run listed, not what the store holds: a run lists at most
+   * answered (no purchase hook or store, or the run ended first), or when the run was abandoned
+   * and a run that started after it has already ended. `0` means a listing answered and was
+   * empty. It is what the run listed, not what the store holds: a run lists at most
    * `batchSize` entries, starts at the `purchaseCursor` it was given, and lists one entry per
    * purchase. A delivery found and delivered in the same run is still counted, and an abandoned or
    * failed run reports the pages that answered before it ended.
