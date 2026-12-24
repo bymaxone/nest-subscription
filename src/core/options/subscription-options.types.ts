@@ -204,9 +204,9 @@ export interface SubscriptionOptionsInput {
    * throwing. Needs `purchaseStore`.
    *
    * `refreshPurchases`, which reads no snapshot, waits for this hook before it returns. A refresh
-   * and a reconciliation run wait for it too, and only when they read the snapshot; a webhook
-   * request does not, and a refresh whose snapshot read or write failed does not wait for the
-   * offer. A call does not wait for a delivery that a different flight is already making. A
+   * waits for it too, unless its snapshot read or write failed. A reconciliation run waits for it
+   * while it offers the purchases still owed, and again for each account it refreshes, under the
+   * same condition as a refresh. A webhook request never waits. A call does not wait for a delivery that a different flight is already making. A
    * management operation waits for it before its write and again after it, so a call that has not
    * returned may or may not have written, and may still write once the hook settles. A read
    * taken while it is pending does not show that it will not write: repeat a write only after
