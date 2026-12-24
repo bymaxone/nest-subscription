@@ -109,4 +109,50 @@ describe('the purchase delivery as the observer sees it', () => {
     metrics.registerMetrics(registry)
     expect(await registry.metrics()).toContain('bymax_subscription_purchase_unacknowledged 0\n')
   })
+  // Scenario: the clock throws on the reading before the hook and recovers: the hook is still called
+  // and acknowledged, and the call is reported with a duration of 0.
+  it('reports a duration of 0 when the clock throws before the hook is called', async () => {
+    const capture = createCapture()
+    const purchases = new InMemoryPurchaseStore()
+    const clock = new ManualClock()
+    let armed = false
+    const now = clock.now.bind(clock)
+    clock.now = () => {
+      if (armed) throw new Error('clock down')
+      return now()
+    }
+    const listing = purchases.listUnacknowledged.bind(purchases)
+    purchases.listUnacknowledged = async (...args) => {
+      const page = await listing(...args)
+      armed = true
+      return page
+    }
+    const app = await Test.createTestingModule({
+      imports: [
+        SubscriptionModule.forRoot({
+          source: new FakeSubscriptionSource(),
+          store: new InMemorySubscriptionStore({ logger: () => undefined }),
+          clock,
+          accountResolver: () => null,
+          purchaseStore: purchases,
+          onPurchase: () => {
+            armed = false
+          },
+          observer: capture.observer,
+          logger: { warn: () => undefined }
+        })
+      ]
+    }).compile()
+    await purchases.recordPurchases(ACCOUNT, [PURCHASE])
+
+    await app.get(SubscriptionService).reconcile({ olderThanMs: 0 })
+
+    expect(
+      capture.payloads
+        .filter((entry) => entry.method === 'onPurchaseDelivery')
+        .map((entry) => entry.payload)
+    ).toEqual([
+      { outcome: 'delivered', kind: 'purchased', redelivery: true, durationMs: 0, code: null }
+    ])
+  })
 })
