@@ -296,7 +296,7 @@ describe('SubscriptionMetrics events', () => {
     ])
   })
 
-  // Scenario: a run that listed 3, one that listed nothing, then one that listed no page at all.
+  // Scenario: a run that listed 3, one that listed no page at all, then one that listed nothing.
   it('sets the unacknowledged gauge from a run and leaves it when no listing answered', async () => {
     const { registry, metrics } = registered()
     const run = { outcome: 'completed', refreshed: 0, failed: 0, durationMs: 1 } as const

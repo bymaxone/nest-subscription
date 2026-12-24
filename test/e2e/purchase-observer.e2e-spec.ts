@@ -83,9 +83,9 @@ describe('the purchase delivery as the observer sees it', () => {
     }
   })
 
-  // Scenario: a store that answers a page whose deliveries is not an array: the run finishes and
-  // the gauge keeps its value, as no listing gave a count.
-  it('leaves the gauge alone for a page that is not a list', async () => {
+  // Scenario: a store answers a page whose deliveries is a number: the run finishes and the scrape
+  // reads 0 for the gauge, not NaN.
+  it('finishes the run and reads 0 for a page whose deliveries is a number', async () => {
     const metrics = new SubscriptionMetrics()
     const purchases = Object.assign(new InMemoryPurchaseStore(), {
       listUnacknowledged: () => Promise.resolve({ deliveries: 5, nextCursor: null } as never)

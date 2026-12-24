@@ -1,8 +1,8 @@
 /**
  * @fileoverview Pins what the observer is told of each call of the purchase hook: one report per
- * call with its kind, outcome, redelivery flag, duration and code; nothing built and no clock read
- * without an observer that wants it; and an observer that throws or rejects never stops the
- * acknowledgement.
+ * call with its kind, outcome, redelivery flag, duration and code; no clock reading beyond the
+ * acknowledgement stamp for an observer that does not want the event; and an observer that throws
+ * or rejects never stops the acknowledgement.
  * @layer core
  */
 import {
@@ -135,15 +135,15 @@ describe('PurchaseDispatcher reporting to the observer', () => {
     expect(acknowledged).toStrictEqual([])
   })
 
-  // Scenario: no observer, and an observer with no purchase method: the clock is read for neither.
-  it('builds nothing and reads no clock for an observer that does not want it', async () => {
+  // Scenario: no observer, and an observer with no purchase method: the delivery is acknowledged
+  // and the only clock reading allowed is the acknowledgement stamp.
+  it('acknowledges and reads the clock at most once for an observer that does not want it', async () => {
     const reads = jest.fn()
     for (const observer of [null, { onRefresh: reads }]) {
       const { dispatcher, clock, acknowledged } = build(observer)
       const now = jest.spyOn(clock, 'now')
       await dispatcher.deliver([head('p1')], false)
       expect(acknowledged).toStrictEqual(['p1'])
-      // The only readings are the dispatcher's own acknowledgement stamp.
       expect(now.mock.calls.length).toBeLessThanOrEqual(1)
     }
     expect(reads).not.toHaveBeenCalled()
@@ -164,7 +164,7 @@ describe('PurchaseDispatcher reporting to the observer', () => {
     expect(acknowledged).toStrictEqual(['p1'])
   })
 
-  // Scenario: a hook that never settles reports nothing; a settled one reports once it returns.
+  // Scenario: a hook that never settles has reported nothing after a turn of the event loop.
   it('reports nothing while the hook has not settled', async () => {
     const onPurchaseDelivery = jest.fn()
     const { dispatcher } = build({ onPurchaseDelivery }, () => new Promise<void>(() => undefined))

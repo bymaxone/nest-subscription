@@ -190,7 +190,7 @@ describe('Reconciler reporting purchasesPending', () => {
 
   // Scenario: a store answers null, or a page whose deliveries is a number: a null answer rejects
   // the run with a TypeError, a number contributes no count and the run finishes, and in both the
-  // gauge is never given a number that is not one.
+  // report carries no count.
   it('counts nothing for a null answer and for deliveries that are a number', async () => {
     const nulled = build({ list: () => Promise.resolve(null as unknown as PendingPurchasePage) })
     await expect(nulled.reconciler.run({ ...RUN, batchSize: 5 })).rejects.toBeInstanceOf(TypeError)
@@ -204,7 +204,7 @@ describe('Reconciler reporting purchasesPending', () => {
   })
 
   // Scenario: a run abandoned while its hook hangs ends after a newer run has ended: the newer
-  // run's count stays the latest one, so the late run reports no count (its other counts stay).
+  // run's count stays the latest one, so the late run reports no count.
   it('is null for an abandoned run that ends after a newer run', async () => {
     const control: RunControl = {
       isAbandoned: false,
