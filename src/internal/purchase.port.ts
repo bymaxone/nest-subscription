@@ -89,7 +89,9 @@ export interface RecordPurchasesResult {
    * added a delivery and whose earlier deliveries are all acknowledged. A delivery added behind one
    * that is still unacknowledged is absent and reaches the host as `next` of that one's
    * acknowledgement; a head that was already owed before the batch is left to `listUnacknowledged`.
-   * A batch that changes nothing, and a refused purchase, owe nothing. The order of `owed` and of
+   * A batch that changes nothing, and a refused purchase, owe nothing. Each delivery carries the
+   * purchase as stored when the batch ends: a batch that names one purchase twice answers the record
+   * its last occurrence left, not the one the delivery was planned from. The order of `owed` and of
    * `refused` is not part of the contract.
    */
   readonly owed: readonly PendingPurchaseDelivery[]
@@ -146,6 +148,11 @@ export interface PurchaseStore {
    * the first as a change, so it may owe further deliveries. A batch of a completed and then a
    * reversed state owes `reinstated`; one of a reversed and then a completed state owes
    * `reversed` for the second occurrence.
+   *
+   * An accepted write replaces the stored record as a whole: a field the source stops reporting
+   * (an `amount` that goes to `null`) is stored as `null`, and a later `purchasedAt`,
+   * `environment` or `origin` replaces the earlier one, which moves the purchase in both listings.
+   * Nothing in the library stops a source from reporting them differently on a later read.
    *
    * A purchase is one record, whichever account reports it: one reported for another account moves
    * to it, so `listPurchases` follows the account that reported it last, and the account the

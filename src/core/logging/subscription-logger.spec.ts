@@ -156,6 +156,16 @@ describe('logEvent', () => {
       'purchase_read_failed',
       'SUBSCRIPTION_PURCHASE_READ_FAILED',
       'The one-time purchases of an account could not be read or stored, or one was refused'
+    ],
+    [
+      'purchase_hook_failed',
+      'SUBSCRIPTION_PURCHASE_HOOK_FAILED',
+      'The purchase hook failed; its delivery stays owed and is delivered again'
+    ],
+    [
+      'purchase_acknowledge_failed',
+      'SUBSCRIPTION_PURCHASE_ACKNOWLEDGE_FAILED',
+      'The purchase hook returned but its delivery could not be acknowledged; it is delivered again'
     ]
   ])('writes %s as one entry with its code, sentence and error code', (event, code, sentence) => {
     const warn = jest.fn()

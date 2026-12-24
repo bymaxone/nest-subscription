@@ -301,6 +301,8 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
         refused: [{ source: SOURCE, purchaseId: 'p2', reason: 'tenant_changed' }]
       })
       assert.deepEqual(kindsOf(answer.owed), ['purchased:p1:1'])
+      // The delivery carries the purchase as the batch leaves it: the reversal, not the first read.
+      assert.deepEqual(answer.owed[0]?.purchase, reversed(given))
     }
   },
   {

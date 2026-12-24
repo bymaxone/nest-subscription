@@ -20,6 +20,7 @@ import {
   purchaseStoreConformanceCases,
   type PurchaseStoreFactory
 } from './purchase-store-conformance'
+import { rewriteCases } from './purchase-store-conformance.rewrites'
 
 interface Breakage {
   readonly record?: (real: PurchaseStore) => PurchaseStore['recordPurchases']
@@ -130,10 +131,10 @@ function purchaseWithoutEmptyTenant(one: OneTimePurchaseRecord): OneTimePurchase
   return rest
 }
 
-/** The names of the cases a store factory fails. */
+/** The names of the cases a store factory fails, leaving out the rewrite cases a spec of their own proves. */
 async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
   const failed: string[] = []
-  for (const one of purchaseStoreConformanceCases()) {
+  for (const one of purchaseStoreConformanceCases().filter((c) => !rewriteCases.includes(c))) {
     try {
       await one.run(factory)
     } catch {
@@ -372,6 +373,24 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage]> = [
     }
   ],
   ['a store that answers the delivery of another purchase as next', { nextOfAnother: true }],
+  [
+    'a store that answers the first occurrence of a purchase a batch names twice',
+    {
+      record: (real) => async (account, purchases) => {
+        const answer = await real.recordPurchases(account, purchases)
+        const first = new Map(
+          [...purchases].reverse().map((one) => [`${one.source}/${one.purchaseId}`, one] as const)
+        )
+        return {
+          ...answer,
+          owed: answer.owed.map((one) => ({
+            ...one,
+            purchase: first.get(`${one.purchase.source}/${one.purchase.purchaseId}`) ?? one.purchase
+          }))
+        }
+      }
+    }
+  ],
   [
     'a store that drops the account filter once a listing has a cursor',
     { listing: withoutIsolation((seen, asked) => seen.tenantId === asked.tenantId) }
@@ -720,12 +739,16 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   ],
   'a store that delivers a purchase as it first knew it': [CASE.creditMove, CASE.wholePurchase],
   'a store that delivers another product than the one held': [
+    CASE.twiceInBatch,
     CASE.wholePurchase,
     CASE.wholeWrites,
     CASE.wholeNext,
     CASE.wholeFirstReversed
   ],
   'a store that answers the delivery of another purchase as next': [CASE.creditedInAnswers],
+  'a store that answers the first occurrence of a purchase a batch names twice': [
+    CASE.twiceInBatch
+  ],
   'a store that drops the account filter once a listing has a cursor': [
     CASE.everyPage,
     CASE.crossCursor
