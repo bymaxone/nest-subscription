@@ -166,6 +166,11 @@ describe('logEvent', () => {
       'purchase_acknowledge_failed',
       'SUBSCRIPTION_PURCHASE_ACKNOWLEDGE_FAILED',
       'The purchase hook returned but its delivery could not be acknowledged; it may already be acknowledged and is delivered again only if it is still owed'
+    ],
+    [
+      'purchase_key_refused',
+      'SUBSCRIPTION_PURCHASE_KEY_REFUSED',
+      'The store answered a key that does not belong to a purchase delivery; the hook was not called and the delivery stays owed'
     ]
   ])('writes %s as one entry with its code, sentence and error code', (event, code, sentence) => {
     const warn = jest.fn()

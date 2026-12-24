@@ -95,7 +95,8 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ),
     reads
   }
@@ -224,7 +225,8 @@ describe('Reconciler', () => {
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ).run({
       olderThanMs: DAY,
       batchSize: 1000,
@@ -261,7 +263,8 @@ describe('Reconciler', () => {
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ).run({
       olderThanMs: DAY,
       batchSize: 30,
@@ -300,7 +303,8 @@ describe('Reconciler', () => {
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ).run({
       olderThanMs: DAY,
       batchSize: 1,
@@ -377,7 +381,8 @@ describe('Reconciler', () => {
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ).run({
       olderThanMs: DAY,
       maxCallsPerSecond: 4
@@ -568,7 +573,8 @@ describe('Reconciler', () => {
         options,
         null,
         new ObserverBridge(null, clock),
-        new ReconciliationLog()
+        new ReconciliationLog(),
+        null
       ).run({})
     ).rejects.toBe(failure)
   })

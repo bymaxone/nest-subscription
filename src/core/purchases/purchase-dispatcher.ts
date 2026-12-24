@@ -17,7 +17,10 @@ import {
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf, logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
-import type { SubscriptionPurchaseHook } from '../options/subscription-options.types'
+import type {
+  ResolvedSubscriptionOptions,
+  SubscriptionPurchaseHook
+} from '../options/subscription-options.types'
 
 /** The identity of a purchase inside this process: its source and its identifier. */
 function identityOf(delivery: PendingPurchaseDelivery): string {
@@ -72,6 +75,28 @@ function factsOf(delivery: PendingPurchaseDelivery): Facts {
     purchaseId: purchase.purchaseId,
     tenantId: purchase.tenantId
   }
+}
+
+/**
+ * Whether `next` names the same source and purchase as `from`, has the kind and number that
+ * follow it, and carries a string key that is not that delivery's. Any other mismatch is not a
+ * matter of the key.
+ */
+function keyRefused(from: Facts, next: unknown): boolean {
+  const after = nextPurchaseEvent(from.kind, from.n)
+  const candidate = next as Partial<PendingPurchaseDelivery>
+  const { purchase } = candidate
+  return (
+    after !== null &&
+    typeof purchase === 'object' &&
+    purchase !== null &&
+    purchase.source === from.source &&
+    purchase.purchaseId === from.purchaseId &&
+    candidate.kind === after.kind &&
+    candidate.n === after.n &&
+    typeof candidate.key === 'string' &&
+    candidate.key !== purchaseIdempotencyKey(after.kind, from.source, from.purchaseId, after.n)
+  )
 }
 
 /**
@@ -150,31 +175,41 @@ export class PurchaseDispatcher {
    * does not want to wait for the host's reaction, such as a webhook answer, simply does not
    * await it.
    *
-   * @param deliveries The heads the store owes, at most one per purchase, whose keys are read once,
-   * when the call starts: an entry added to the list later is still offered, but its key is not
-   * tracked. A purchase named twice is offered once, by its first entry, and not again by the
-   * second when the first fails. An entry whose key another chain acknowledged while this call ran
-   * is skipped: the host already has it. An empty list calls nothing.
+   * @param deliveries The heads the store owes, at most one per purchase. The list is copied once,
+   * when the call starts: an entry added to it later is not offered by this call, and the keys it
+   * names are tracked from the copy. A head whose key is not the key of its own kind, source,
+   * purchase and number is not offered: it is logged by its own code and stays owed, and the
+   * purchases after it go on. A purchase named twice is offered once, by its first entry, and not
+   * again by the second when the first fails. An entry whose key another chain acknowledged while
+   * this call ran is skipped: the host already has it. An empty list calls nothing.
    * @param redelivery Whether the host may have been offered these before: `false` for what a
    * write just made owed, `true` for what a listing found still owed. It is a statement about the
    * first offer this process knows of, not about the host: a delivery can reach the host through a
    * write and again through a listing, so the host keys its reaction on the delivery key. A
    * delivery that follows an acknowledgement in a chain is always offered as new.
+   * @param shouldStop Asked before each purchase is offered; once it answers `true` the call
+   * offers no further one, and a purchase whose chain is running is not interrupted. A check that
+   * throws ends the call, logged as a purchase that could not be read.
    */
   async deliver(
     deliveries: readonly PendingPurchaseDelivery[],
-    redelivery: boolean
+    redelivery: boolean,
+    shouldStop?: () => boolean
   ): Promise<void> {
     const acknowledged = new Map<unknown, boolean>()
     this.#running.add(acknowledged)
     try {
-      for (const entry of deliveries) {
+      const list: PendingPurchaseDelivery[] = []
+      for (const entry of deliveries) list.push(entry)
+      for (const entry of list) {
         acknowledged.set(keyOf(entry), false)
       }
       const offered = new Set<string>()
-      for (const first of deliveries) {
+      for (const first of list) {
+        if (shouldStop?.() === true) break
         try {
           const identity = identityOf(first)
+          if (!this.#isOwnKey(first)) continue
           if (offered.has(identity) || acknowledged.get(first.key) === true) continue
           offered.add(identity)
           await this.#chain(first, identity, redelivery)
@@ -200,11 +235,22 @@ export class PurchaseDispatcher {
   }
 
   /**
-   * Whether a chain for the purchase runs in this process. Reconciliation skips such a purchase:
-   * its chain is delivering it, and calling the hook again would make it run twice at once.
+   * Whether a head carries the key of its own kind, source, purchase and number. One that does
+   * not is logged by its own code and never offered, so the host's ledger is not handed a key
+   * that belongs to another delivery. The line names the account by hash and no key.
    */
-  isLive(purchase: { readonly source: string; readonly purchaseId: string }): boolean {
-    return this.#live.has(JSON.stringify([purchase.source, purchase.purchaseId]))
+  #isOwnKey(head: PendingPurchaseDelivery): boolean {
+    const facts = factsOf(head)
+    if (facts.key === purchaseIdempotencyKey(facts.kind, facts.source, facts.purchaseId, facts.n)) {
+      return true
+    }
+    logEvent(
+      this.logger,
+      'purchase_key_refused',
+      null,
+      accountKeyOf(facts.accountId, facts.tenantId)
+    )
+    return false
   }
 
   /** Runs the chain of one purchase, unless this process already runs one. */
@@ -271,12 +317,32 @@ export class PurchaseDispatcher {
     }
     if (next === null || next === undefined) return null
     if (follows(facts, next)) return next
-    logEvent(
-      this.logger,
-      'purchase_read_failed',
-      SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
-      accountKey
-    )
+    if (keyRefused(facts, next)) {
+      logEvent(this.logger, 'purchase_key_refused', null, accountKey)
+    } else {
+      logEvent(
+        this.logger,
+        'purchase_read_failed',
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        accountKey
+      )
+    }
     return null
   }
+}
+
+/**
+ * The dispatcher for resolved options: built when the host set both a purchase hook and a
+ * purchase store, and `null` otherwise, so a host without them runs no purchase delivery code.
+ */
+export function createPurchaseDispatcher(
+  options: Pick<ResolvedSubscriptionOptions, 'onPurchase' | 'purchaseStore' | 'clock' | 'logger'>
+): PurchaseDispatcher | null {
+  if (options.onPurchase === null || options.purchaseStore === null) return null
+  return new PurchaseDispatcher(
+    options.onPurchase,
+    options.purchaseStore,
+    options.clock,
+    options.logger
+  )
 }

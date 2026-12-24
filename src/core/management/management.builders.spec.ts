@@ -135,7 +135,8 @@ export function harness(multiTenant = false): Harness {
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ),
     bridge
   )

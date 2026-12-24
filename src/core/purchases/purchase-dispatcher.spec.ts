@@ -248,15 +248,11 @@ describe('PurchaseDispatcher', () => {
     const { owed } = await base.recordPurchases(ACCOUNT, [purchase()])
     const first = dispatcher.deliver(owed, false)
 
-    expect(dispatcher.isLive(purchase())).toBe(true)
-    expect(dispatcher.isLive(purchase({ purchaseId: 'p2' }))).toBe(false)
-    expect(dispatcher.isLive(purchase({ source: 'other' }))).toBe(false)
     await dispatcher.deliver(owed, true)
     release()
     await first
 
     expect(calls).toHaveLength(1)
-    expect(dispatcher.isLive(purchase())).toBe(false)
   })
 
   // A reversal made owed while the chain is ending is dropped by the chain's guard: nothing is
@@ -304,7 +300,6 @@ describe('PurchaseDispatcher', () => {
     const { owed } = await base.recordPurchases(ACCOUNT, [purchase()])
 
     await dispatcher.deliver(owed, false)
-    expect(dispatcher.isLive(purchase())).toBe(false)
     fail = false
     await dispatcher.deliver(await owedNow(base), true)
 
@@ -375,8 +370,6 @@ describe('PurchaseDispatcher', () => {
 
     expect(calls.map((call) => call.purchase.purchaseId)).toEqual(['p1', 'p2'])
     expect(lines).toEqual([])
-    expect(dispatcher.isLive(purchase())).toBe(false)
-    expect(dispatcher.isLive(purchase({ purchaseId: 'p2' }))).toBe(false)
   })
 
   // An acknowledgement the store refused did not take the delivery, so what it names next is not

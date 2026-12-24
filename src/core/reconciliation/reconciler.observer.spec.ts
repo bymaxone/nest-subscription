@@ -54,7 +54,7 @@ async function setup(
     source,
     clock,
     capture,
-    reconciler: new Reconciler(used, clock, refresher, options, null, bridge, log),
+    reconciler: new Reconciler(used, clock, refresher, options, null, bridge, log, null),
     log
   }
 }

@@ -1,8 +1,9 @@
 /**
  * @fileoverview The purchase dispatcher against the shipped in-memory store: a chain delivers a
  * purchase and its reversal in order, a failing hook or acknowledgement leaves the delivery owed
- * and is logged by its code alone, and a purchase with a live chain is reported as live. Nothing in
- * the library calls the dispatcher yet, so the scenarios construct it directly.
+ * and is logged by its code alone, and a second request for a purchase whose hook is running is
+ * dropped. The scenarios construct the dispatcher directly; a reconciliation run reaches it in
+ * purchase-reconcile.e2e-spec.ts.
  * @layer e2e
  */
 import {
@@ -14,6 +15,7 @@ import type {
   OneTimePurchaseRecord,
   SubscriptionLogEntry
 } from '@bymax-one/nest-subscription/shared'
+import { purchaseIdempotencyKey } from '@bymax-one/nest-subscription/internal'
 import type { PurchaseStore } from '@bymax-one/nest-subscription/internal'
 import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription/testing'
 
@@ -109,8 +111,8 @@ describe('the purchase dispatcher', () => {
     expect((await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries).toHaveLength(1)
   })
 
-  // Scenario: a purchase is live while its hook runs, and a second request for it is dropped.
-  it('reports a purchase as live while its hook runs and drops a second request', async () => {
+  // Scenario: a second request for a purchase whose hook is running is dropped.
+  it('drops a second request for a purchase whose hook is running', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
@@ -118,12 +120,10 @@ describe('the purchase dispatcher', () => {
     const { base, dispatcher, calls } = build(() => gate)
     const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
     const running = dispatcher.deliver(owed, false)
-    expect(dispatcher.isLive(PURCHASE)).toBe(true)
     await dispatcher.deliver(owed, true)
     release()
     await running
     expect(calls).toEqual(['purchased:1'])
-    expect(dispatcher.isLive(PURCHASE)).toBe(false)
   })
 
   // Scenario: a store that answers what is not a delivery, or no list, does not make deliver reject.
@@ -311,9 +311,64 @@ describe('the purchase dispatcher', () => {
     )
     await base.recordPurchases(ACCOUNT, [PURCHASE])
     const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
-    const odd = head.map((delivery) => ({ ...delivery, kind: kind as never, n }))
+    // The odd head carries the key of its own kind and number, as the head key rule requires.
+    const odd = head.map((delivery) => ({
+      ...delivery,
+      kind: kind as never,
+      n,
+      key: purchaseIdempotencyKey(kind as never, 'fake', delivery.purchase.purchaseId, n)
+    }))
     await dispatcher.deliver(odd, false)
     expect(calls).toEqual([`${kind}:${String(n)}`])
     expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
+  })
+
+  // Scenario: the store lists a head under the key of another delivery: the hook is not called, the
+  // line carries the refused-key code, and the delivery stays owed.
+  it('refuses a head that carries the key of another delivery', async () => {
+    const { base, dispatcher, calls, lines } = build(() => undefined)
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+
+    await dispatcher.deliver(
+      head.map((delivery) => ({ ...delivery, key: 'reversed:fake:p1:1' })),
+      false
+    )
+
+    expect([calls, lines.map((line) => line.event)]).toEqual([
+      [],
+      [SUBSCRIPTION_LOG_CODES.PURCHASE_KEY_REFUSED]
+    ])
+  })
+
+  // Scenario: an acknowledgement answers the delivery that may follow, under a key that is not its
+  // own: the chain ends after the hook, with the refused-key code.
+  it('ends the chain on a next delivery under the key of another delivery', async () => {
+    const { base, dispatcher, calls, lines } = build(
+      () => undefined,
+      (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async () => ({
+          acknowledged: true,
+          next: {
+            ...(await inner.listUnacknowledged({ limit: 1, cursor: null })).deliveries[0]!,
+            kind: 'reversed',
+            n: 1,
+            key: 'purchased:fake:p1'
+          }
+        })
+      })
+    )
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+
+    await dispatcher.deliver(head, false)
+
+    expect([calls, lines.map((line) => line.event)]).toEqual([
+      ['purchased:1'],
+      [SUBSCRIPTION_LOG_CODES.PURCHASE_KEY_REFUSED]
+    ])
   })
 })

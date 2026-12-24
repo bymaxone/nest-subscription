@@ -81,7 +81,8 @@ function setup(
       options,
       dispatcher,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ),
     lines
   }

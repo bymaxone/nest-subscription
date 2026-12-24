@@ -42,7 +42,9 @@ export const SUBSCRIPTION_LOG_CODES = Object.freeze({
   /** The purchase hook threw or rejected; the delivery stays owed and is delivered again. */
   PURCHASE_HOOK_FAILED: 'SUBSCRIPTION_PURCHASE_HOOK_FAILED',
   /** The purchase hook returned but the delivery could not be acknowledged; it is delivered again. */
-  PURCHASE_ACKNOWLEDGE_FAILED: 'SUBSCRIPTION_PURCHASE_ACKNOWLEDGE_FAILED'
+  PURCHASE_ACKNOWLEDGE_FAILED: 'SUBSCRIPTION_PURCHASE_ACKNOWLEDGE_FAILED',
+  /** The store answered a key that does not belong to the delivery; the hook is not called and the delivery stays owed. */
+  PURCHASE_KEY_REFUSED: 'SUBSCRIPTION_PURCHASE_KEY_REFUSED'
 } as const)
 
 /** One of the values of {@link SUBSCRIPTION_LOG_CODES}. */

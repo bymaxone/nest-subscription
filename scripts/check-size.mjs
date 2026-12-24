@@ -48,7 +48,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // request builder shares with it.
 // The `shared` bundle holds the one `SubscriptionError`, the rate limit subclass of it, the instant parser and the entitlement resolution; every other bundle
 // imports `shared` by package specifier and carries no copy of it.
-// The `shared` bundle also holds the stable log codes, and the root the calls to the tracer port. The
+// The `shared` bundle also holds the stable log codes (its budget is the measured brotli size, 4030 B, plus 30 B), and the root the calls to the tracer port. The
 // `observability` bundle holds the metrics contributor, the observer combiner and the spans; its peers
 // stay outside it.
 // The `shared` bundle holds the account summary and the access predicate; the `internal` bundle holds
@@ -57,14 +57,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // actions.
 // The delivery log is carried by `internal` (the ring), the root (the recording path, the option checks and the retention purge), `admin` (the read), `shared` (the error details) and `testing` (the conformance cases).
 // The `testing` budget is its measured brotli size, 18472 B, plus 28 B.
-// The root (the delivery chain's successor check and the purchase cursor of a run), `internal` (the order of
-// a purchase's deliveries) and `admin` (the purchase cursor of a run) budgets are each their measured brotli
-// size plus 30 B: 27388 B, 5031 B and 9528 B.
+// The `internal` (the order of a purchase's deliveries) and `admin` (the purchase cursor of a run) budgets are each
+// their measured brotli size plus 30 B: 5031 B and 9528 B. The root budget is its measured brotli size, 29477 B,
+// plus 30 B. The root bundle holds the purchase dispatcher, its provider and the reconciler's purchase pass.
 // The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 27418 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 4021 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 29507 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 4060 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 5061 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 11116 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },

@@ -123,7 +123,8 @@ function setup(holds: Holds): Built {
     options,
     dispatcher,
     observer,
-    log
+    log,
+    null
   )
   return { reconciler, source, store, clock, log, held, calls }
 }
