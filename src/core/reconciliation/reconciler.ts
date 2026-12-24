@@ -165,7 +165,7 @@ export class Reconciler {
     @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
     @Inject(ObserverBridge) private readonly observer: ObserverBridge,
     @Inject(ReconciliationLog) private readonly log: ReconciliationLog,
-    @Inject(PurchaseDispatcher) private readonly purchases: PurchaseDispatcher | null = null
+    @Inject(PurchaseDispatcher) private readonly purchases: PurchaseDispatcher | null
   ) {}
 
   /**

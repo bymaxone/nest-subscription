@@ -322,4 +322,53 @@ describe('the purchase dispatcher', () => {
     expect(calls).toEqual([`${kind}:${String(n)}`])
     expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
   })
+
+  // Scenario: the store lists a head under the key of another delivery: the hook is not called, the
+  // line carries the refused-key code, and the delivery stays owed.
+  it('refuses a head that carries the key of another delivery', async () => {
+    const { base, dispatcher, calls, lines } = build(() => undefined)
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+
+    await dispatcher.deliver(
+      head.map((delivery) => ({ ...delivery, key: 'reversed:fake:p1:1' })),
+      false
+    )
+
+    expect([calls, lines.map((line) => line.event)]).toEqual([
+      [],
+      [SUBSCRIPTION_LOG_CODES.PURCHASE_KEY_REFUSED]
+    ])
+  })
+
+  // Scenario: an acknowledgement answers the delivery that may follow, under a key that is not its
+  // own: the chain ends after the hook, with the refused-key code.
+  it('ends the chain on a next delivery under the key of another delivery', async () => {
+    const { base, dispatcher, calls, lines } = build(
+      () => undefined,
+      (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async () => ({
+          acknowledged: true,
+          next: {
+            ...(await inner.listUnacknowledged({ limit: 1, cursor: null })).deliveries[0]!,
+            kind: 'reversed',
+            n: 1,
+            key: 'purchased:fake:p1'
+          }
+        })
+      })
+    )
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+
+    await dispatcher.deliver(head, false)
+
+    expect([calls, lines.map((line) => line.event)]).toEqual([
+      ['purchased:1'],
+      [SUBSCRIPTION_LOG_CODES.PURCHASE_KEY_REFUSED]
+    ])
+  })
 })

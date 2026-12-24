@@ -104,7 +104,7 @@ function setup(multiTenant = false) {
     options,
     refresher,
     null,
-    new Reconciler(store, clock, refresher, options, null, bridge, new ReconciliationLog()),
+    new Reconciler(store, clock, refresher, options, null, bridge, new ReconciliationLog(), null),
     bridge
   )
   const wait: DeadlineWait = () => new Promise<void>(() => undefined)

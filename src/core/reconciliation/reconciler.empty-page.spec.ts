@@ -46,7 +46,8 @@ function build(listStaleKeys: SubscriptionStore['listStaleKeys']): {
       options,
       null,
       bridge,
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     )
   }
 }

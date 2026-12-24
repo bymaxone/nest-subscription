@@ -91,7 +91,7 @@ function setup(
     options,
     refresher,
     null,
-    new Reconciler(store, clock, refresher, options, null, bridge, new ReconciliationLog()),
+    new Reconciler(store, clock, refresher, options, null, bridge, new ReconciliationLog(), null),
     new ObserverBridge(options.observer, clock)
   )
 }

@@ -57,7 +57,8 @@ function setup(deliveryLog?: WebhookDeliveryLog): SubscriptionService {
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ),
     new ObserverBridge(options.observer, clock)
   )

@@ -111,7 +111,8 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
       options,
       null,
       new ObserverBridge(null, clock),
-      new ReconciliationLog()
+      new ReconciliationLog(),
+      null
     ),
     reads
   }
@@ -205,7 +206,8 @@ function withHook(
     options,
     dispatcher,
     observer,
-    new ReconciliationLog()
+    new ReconciliationLog(),
+    null
   )
   return { source, store, view, clock, lines, reconciler }
 }

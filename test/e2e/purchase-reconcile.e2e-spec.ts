@@ -5,6 +5,7 @@
  * @layer e2e
  */
 import { Test } from '@nestjs/testing'
+import { RUN_CONTROL, type RunControl } from '@bymax-one/nest-subscription/internal'
 import { SubscriptionModule, SubscriptionService } from '@bymax-one/nest-subscription'
 import {
   SUBSCRIPTION_ERROR_CODES,
@@ -139,5 +140,55 @@ describe('reconciliation offers the purchases the store owes', () => {
     await expect(boot({ onPurchase: () => undefined }, 'forRoot', false)).rejects.toMatchObject({
       code: SUBSCRIPTION_ERROR_CODES.CONFIG_INVALID
     })
+  })
+
+  // Scenario: more purchases are owed than a page holds: one run goes on to the next page and
+  // offers every one of them.
+  it('goes on to the next page within one run', async () => {
+    const calls: string[] = []
+    const { service, purchases } = await boot({
+      onPurchase: (delivery: { purchase: { purchaseId: string } }) =>
+        void calls.push(delivery.purchase.purchaseId)
+    })
+    const more = Array.from({ length: 120 }, (_, index) => ({
+      ...PURCHASE,
+      purchaseId: `m${String(index)}`
+    }))
+    await purchases.recordPurchases(ACCOUNT, more)
+
+    const result = await service.reconcile({ olderThanMs: 0, batchSize: 500 })
+
+    expect([calls.length, result.purchaseCursor, (await owed(purchases)).length]).toEqual([
+      121,
+      null,
+      0
+    ])
+  })
+
+  // Scenario: the run is abandoned while the hook runs: the pass offers no further purchase and
+  // the cursor stays where the run began.
+  it('stops offering when the run is abandoned during a hook', async () => {
+    const run: RunControl = {
+      isAbandoned: false,
+      refreshed: 0,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      purchaseCursor: null
+    }
+    const calls: string[] = []
+    const { service, purchases } = await boot({
+      onPurchase: (delivery: { purchase: { purchaseId: string } }) => {
+        calls.push(delivery.purchase.purchaseId)
+        run.isAbandoned = true
+      }
+    })
+    await purchases.recordPurchases(ACCOUNT, [{ ...PURCHASE, purchaseId: 'p2' }])
+
+    await service.reconcile({ olderThanMs: 0, [RUN_CONTROL]: run } as Parameters<
+      typeof service.reconcile
+    >[0])
+
+    expect([calls.length, run.purchaseCursor, (await owed(purchases)).length]).toEqual([1, null, 1])
   })
 })

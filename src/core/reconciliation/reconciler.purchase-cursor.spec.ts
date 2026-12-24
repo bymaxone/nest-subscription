@@ -24,7 +24,16 @@ function setup(): Reconciler {
   const options = resolveOptions({ source, store, clock, accountResolver: () => null })
   const observer = new ObserverBridge(null, clock)
   const refresher = new SnapshotRefresher(source, store, clock, null, null, observer)
-  return new Reconciler(store, clock, refresher, options, null, observer, new ReconciliationLog())
+  return new Reconciler(
+    store,
+    clock,
+    refresher,
+    options,
+    null,
+    observer,
+    new ReconciliationLog(),
+    null
+  )
 }
 
 describe('Reconciler purchase cursor', () => {
