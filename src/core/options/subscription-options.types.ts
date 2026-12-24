@@ -122,8 +122,10 @@ export interface SubscriptionOptionsInput {
    * A refresh, a management operation and a reconciliation run wait for this hook, and for the
    * purchase hook, before they return; a webhook request does not. A hook that never settles holds
    * them. A management operation waits before its write and again after it, so a call that has
-   * not returned may or may not have written, and may still write once the hook settles; read the
-   * record again before repeating the write. The hook should put a time limit on its own work.
+   * not returned may or may not have written, and may still write once the hook settles. A read
+   * taken while it is pending does not show that it will not write: repeat a write only after the
+   * first call has settled and the record was read again. The hook should put a time limit on its
+   * own work, since that is what makes the call settle.
    */
   readonly onChange?: SubscriptionChangeHook
   /**
@@ -201,13 +203,16 @@ export interface SubscriptionOptionsInput {
    * be idempotent on the delivery's `key`, since it is called again until it returns without
    * throwing. Needs `purchaseStore`.
    *
-   * A refresh, `refreshPurchases` and a reconciliation run that read the snapshot wait for this
-   * hook before they return; a webhook request does not, and a refresh whose snapshot read or
-   * write failed does not wait for the offer. A call does not wait for a delivery
-   * that a different flight is already making. A management operation waits for it before its write and
-   * again after it, so a call that has not returned may or may not have written, and may still
-   * write once the hook settles; read the record again before repeating the write. A hook that
-   * never settles holds those callers, so it should put a time limit on its own work.
+   * `refreshPurchases`, which reads no snapshot, waits for this hook before it returns. A refresh
+   * and a reconciliation run wait for it too, and only when they read the snapshot; a webhook
+   * request does not, and a refresh whose snapshot read or write failed does not wait for the
+   * offer. A call does not wait for a delivery that a different flight is already making. A
+   * management operation waits for it before its write and again after it, so a call that has not
+   * returned may or may not have written, and may still write once the hook settles. A read
+   * taken while it is pending does not show that it will not write: repeat a write only after
+   * the first call has settled and the record was read again. A hook that never settles holds
+   * those callers, so it should put a time limit on its own work, since that is what makes the
+   * call settle.
    */
   readonly onPurchase?: SubscriptionPurchaseHook
   /**
