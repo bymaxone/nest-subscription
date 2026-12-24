@@ -9,6 +9,7 @@ import type { PurchaseStore } from '@bymax-one/nest-subscription/internal'
 
 import { accountCases } from './purchase-store-conformance.accounts'
 import { recordingCases } from './purchase-store-conformance.recording'
+import { rewriteCases } from './purchase-store-conformance.rewrites'
 import { wholeCases } from './purchase-store-conformance.whole'
 
 /** Gives each case a fresh, empty store. */
@@ -25,7 +26,8 @@ export interface PurchaseStoreConformanceCase {
 const cases: readonly PurchaseStoreConformanceCase[] = [
   ...recordingCases,
   ...accountCases,
-  ...wholeCases
+  ...wholeCases,
+  ...rewriteCases
 ]
 
 /**

@@ -149,6 +149,11 @@ export interface PurchaseStore {
    * reversed state owes `reinstated`; one of a reversed and then a completed state owes
    * `reversed` for the second occurrence.
    *
+   * An accepted write replaces the stored record as a whole: a field the source stops reporting
+   * (an `amount` that goes to `null`) is stored as `null`, and a later `purchasedAt`,
+   * `environment` or `origin` replaces the earlier one, which moves the purchase in both listings.
+   * Nothing in the library stops a source from reporting them differently on a later read.
+   *
    * A purchase is one record, whichever account reports it: one reported for another account moves
    * to it, so `listPurchases` follows the account that reported it last, and the account the
    * deliveries are credited to never changes once `purchased` is owed. A purchase never changes

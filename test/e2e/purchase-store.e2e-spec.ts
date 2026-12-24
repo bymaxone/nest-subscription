@@ -223,29 +223,33 @@ describe('the in-memory purchase store through the testing subpath', () => {
     await expect(paging?.run(never)).rejects.toThrow()
   })
 
-  // Scenario: a host store that refuses a cursor handed to another account passes the case.
-  it('passes the cross-cursor case with a store that refuses a foreign cursor', async () => {
-    const store = new InMemoryPurchaseStore()
-    const given = new Map<string, string>()
+  // Scenario: a host store that refuses a cursor handed to another account passes both cursor cases.
+  it.each([
+    ['never lists a purchase that is not the account own'],
+    ['never lists a purchase of another account to a cursor given']
+  ])('passes the case "%s" with a store that refuses a foreign cursor', async (start) => {
     let refused = 0
-    const listed = store.listPurchases.bind(store)
-    const holder = (one: Parameters<InMemoryPurchaseStore['listPurchases']>[0]): string =>
-      JSON.stringify([one.accountId, one.tenantId ?? null])
-    store.listPurchases = async (one, query) => {
-      const owner = query.cursor === null ? undefined : given.get(query.cursor)
-      if (owner !== undefined && owner !== holder(one)) {
-        refused += 1
-        throw new Error('this cursor was given to another account')
+    const refusing = (): InMemoryPurchaseStore => {
+      const store = new InMemoryPurchaseStore()
+      const given = new Map<string, string>()
+      const listed = store.listPurchases.bind(store)
+      const holder = (one: Parameters<InMemoryPurchaseStore['listPurchases']>[0]): string =>
+        JSON.stringify([one.accountId, one.tenantId ?? null])
+      store.listPurchases = async (one, query) => {
+        const owner = query.cursor === null ? undefined : given.get(query.cursor)
+        if (owner !== undefined && owner !== holder(one)) {
+          refused += 1
+          throw new Error('this cursor was given to another account')
+        }
+        const page = await listed(one, query)
+        if (page.nextCursor !== null) given.set(page.nextCursor, holder(one))
+        return page
       }
-      const page = await listed(one, query)
-      if (page.nextCursor !== null) given.set(page.nextCursor, holder(one))
-      return page
+      return store
     }
-    const cross = purchaseStoreConformanceCases().find((one) =>
-      one.name.startsWith('never lists a purchase that is not the account own')
-    )
-    expect(cross).toBeDefined()
-    await expect(cross?.run(() => store)).resolves.toBeUndefined()
+    const found = purchaseStoreConformanceCases().find((one) => one.name.startsWith(start))
+    expect(found).toBeDefined()
+    await expect(found?.run(refusing)).resolves.toBeUndefined()
     expect(refused).toBe(2)
   })
 })

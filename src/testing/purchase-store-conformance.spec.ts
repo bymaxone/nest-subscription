@@ -20,6 +20,7 @@ import {
   purchaseStoreConformanceCases,
   type PurchaseStoreFactory
 } from './purchase-store-conformance'
+import { rewriteCases } from './purchase-store-conformance.rewrites'
 
 interface Breakage {
   readonly record?: (real: PurchaseStore) => PurchaseStore['recordPurchases']
@@ -130,10 +131,10 @@ function purchaseWithoutEmptyTenant(one: OneTimePurchaseRecord): OneTimePurchase
   return rest
 }
 
-/** The names of the cases a store factory fails. */
+/** The names of the cases a store factory fails, leaving out the rewrite cases a spec of their own proves. */
 async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
   const failed: string[] = []
-  for (const one of purchaseStoreConformanceCases()) {
+  for (const one of purchaseStoreConformanceCases().filter((c) => !rewriteCases.includes(c))) {
     try {
       await one.run(factory)
     } catch {
