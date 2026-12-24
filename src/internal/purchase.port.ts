@@ -89,7 +89,9 @@ export interface RecordPurchasesResult {
    * added a delivery and whose earlier deliveries are all acknowledged. A delivery added behind one
    * that is still unacknowledged is absent and reaches the host as `next` of that one's
    * acknowledgement; a head that was already owed before the batch is left to `listUnacknowledged`.
-   * A batch that changes nothing, and a refused purchase, owe nothing. The order of `owed` and of
+   * A batch that changes nothing, and a refused purchase, owe nothing. Each delivery carries the
+   * purchase as stored when the batch ends: a batch that names one purchase twice answers the record
+   * its last occurrence left, not the one the delivery was planned from. The order of `owed` and of
    * `refused` is not part of the contract.
    */
   readonly owed: readonly PendingPurchaseDelivery[]
