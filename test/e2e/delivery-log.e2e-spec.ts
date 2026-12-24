@@ -23,10 +23,12 @@ import {
 } from '@bymax-one/nest-subscription/testing'
 import { Secret, type WebhookDeliveryLog } from '@bymax-one/nest-subscription/internal'
 
+import { DELIVERY_IN_FLIGHT_BOUND } from '../../src/core/webhook/delivery-recorder'
 import {
   ACCOUNT,
   CONTROLLER_ROUTE,
   DIRECT_ROUTE,
+  NOTIFICATION,
   START,
   TENANT_HEADER,
   buildWebhookApp,
@@ -191,6 +193,67 @@ describe('delivery log', () => {
     const reports = app.capture.lines.filter((line) => line.includes('could not be recorded'))
     expect(reports.length).toBeGreaterThanOrEqual(1)
     await app.app.close()
+  })
+
+  // Scenario: record never settles and the clock stays below the webhook deadline; every request
+  // is answered 200, the log is asked for exactly the bound of writes, and the drops of the
+  // backed-up stretch are one line, apart from any deadline line.
+  it('hands the log exactly the bound of writes and logs the drops once', async () => {
+    const pending: (() => void)[] = []
+    const record = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          pending.push(resolve)
+        })
+    )
+    const log: WebhookDeliveryLog = { ...createBoundedDeliveryLog(), record }
+    const { app } = await boot({ deliveryLog: log })
+    const answers: number[] = []
+    const requests = DELIVERY_IN_FLIGHT_BOUND + 100
+    for (let sent = 0; sent < requests; sent += 100) {
+      const batch = await Promise.all(
+        Array.from({ length: 100 }, (_, index) =>
+          send(
+            app,
+            CONTROLLER_ROUTE,
+            signed(app, { ...NOTIFICATION, eventId: `evt-${sent + index}` })
+          )
+        )
+      )
+      answers.push(...batch.map((answer) => answer.status))
+    }
+    const reports = (): string[] =>
+      app.capture.lines.filter((line) => line.includes('could not be recorded'))
+    expect(answers).toHaveLength(requests)
+    expect(new Set(answers)).toStrictEqual(new Set([200]))
+    expect(record).toHaveBeenCalledTimes(DELIVERY_IN_FLIGHT_BOUND)
+    expect(reports()).toHaveLength(1)
+    pending.forEach((settle) => settle())
+    await app.app.close()
+  })
+
+  // Scenario: record is pending and the manual clock has not moved; the answer comes back anyway,
+  // while an instant log gives the same answer.
+  it('answers while record is still pending, as it does with an instant log', async () => {
+    const pending: (() => void)[] = []
+    const record = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          pending.push(resolve)
+        })
+    )
+    const slow = await boot({ deliveryLog: { ...createBoundedDeliveryLog(), record } })
+    const instant = await boot({ deliveryLog: createBoundedDeliveryLog() })
+    const started = slow.app.clock.now().getTime()
+    const answer = await send(slow.app, CONTROLLER_ROUTE, signed(slow.app))
+    const reference = await send(instant.app, CONTROLLER_ROUTE, signed(instant.app))
+    expect(slow.app.clock.now().getTime()).toBe(started)
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(pending).toHaveLength(1)
+    expect(answer).toStrictEqual(reference)
+    pending.forEach((settle) => settle())
+    await slow.app.app.close()
+    await instant.app.app.close()
   })
 
   // Scenario: recordRefusedDeliveries left at its default; only the accepted delivery is kept.

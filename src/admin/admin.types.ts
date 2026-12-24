@@ -8,7 +8,8 @@ import type {
   SnapshotTrigger,
   SourceDescription,
   ReconcileCall,
-  ReconcileTally
+  ReconcileTally,
+  WebhookDeliveryOutcome
 } from '@bymax-one/nest-subscription/internal'
 import type {
   AccountStatus,
@@ -74,6 +75,8 @@ export interface WebhookDeliveryView {
   readonly kind: string | null
   readonly environment: SubscriptionEnvironment | null
   readonly eventTime: string | null
+  /** What the receiver did with the request, as the log words it; `result` is its summary. */
+  readonly outcome: WebhookDeliveryOutcome
   readonly result: DeliveryResult
   readonly tenantId?: string
   /** The hash of each account the event named; it matches no raw identifier by itself. */
