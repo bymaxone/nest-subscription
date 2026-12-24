@@ -93,6 +93,12 @@ interface Flight extends Pick<RefreshResult, 'written' | 'changes'> {
   readonly finish: () => RefreshResult
 }
 
+/** One purchase-only read, and the delivery of what it made owed, started once for all callers. */
+interface PurchaseFlight {
+  readonly read: PurchaseRead
+  readonly delivery: () => Promise<void>
+}
+
 /**
  * The instant a snapshot is ordered by: what the source says, or else when its read started. The
  * start is what orders two reads: one that began earlier may have seen an earlier state, however
@@ -127,6 +133,7 @@ function succeeding(
 @Injectable()
 export class SnapshotRefresher {
   readonly #flights = new SingleFlight<Flight, FlightStages>(() => new FlightStages())
+  readonly #purchaseFlights = new SingleFlight<PurchaseFlight>(() => undefined)
 
   constructor(
     @Inject(SUBSCRIPTION_SOURCE) private readonly source: SubscriptionSource,
@@ -202,6 +209,39 @@ export class SnapshotRefresher {
           }
     )
     return flight.finish()
+  }
+
+  /**
+   * Reads and stores the account's purchases alone, in a read that started after this call, and
+   * offers what the read made owed to the purchase hook; it settles when the hook has returned for
+   * them. The snapshot is not read, so a failing snapshot read cannot fail it, and callers of one
+   * account that arrive together share one read and one delivery.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when there is no purchase
+   * store or the source cannot list, before any source call; with `SUBSCRIPTION_SOURCE_UNAVAILABLE`
+   * and the cause when the source failed; and the store's own failure when the store failed.
+   * A purchase read that stored nothing is not an error.
+   */
+  async refreshPurchases(account: AccountReference): Promise<void> {
+    const flight = await this.#purchaseFlights.runAfter(encodeAccountKey(account), () =>
+      this.#readPurchases(account)
+    )
+    const { stage, cause } = flight.read
+    if (stage === 'skipped') {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE)
+    }
+    if (stage === 'source_error') {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE, { cause })
+    }
+    if (stage === 'store_error') throw cause
+    await flight.delivery()
+  }
+
+  /** One purchase read, with a delivery that starts on its first call and is the same for all. */
+  async #readPurchases(account: AccountReference): Promise<PurchaseFlight> {
+    const read = (await this.purchaseReader?.read(account)) ?? NOT_READ
+    let offered: Promise<void> | undefined
+    return { read, delivery: () => (offered ??= this.#offer(read)) }
   }
 
   /**
@@ -319,13 +359,14 @@ export class SnapshotRefresher {
    * were stored whether or not the snapshot was.
    */
   #joined(base: RefreshResult, read: PurchaseRead): RefreshResult {
-    const offered =
-      this.purchases === null || read.owed.length === 0
-        ? null
-        : this.purchases.deliver(read.owed, false)
-    const delivery =
-      offered === null ? base.delivery : Promise.all([base.delivery, offered]).then(() => undefined)
+    const delivery = Promise.all([base.delivery, this.#offer(read)]).then(() => undefined)
     return { ...base, purchases: read.stage, delivery }
+  }
+
+  /** Starts the delivery of what a read made owed; settles at once when there is nothing to offer. */
+  #offer(read: PurchaseRead): Promise<void> {
+    if (this.purchases === null || read.owed.length === 0) return Promise.resolve()
+    return this.purchases.deliver(read.owed, false)
   }
 
   /**

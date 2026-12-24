@@ -34,6 +34,7 @@ import {
 import {
   SUBSCRIPTION_ERROR_CODES,
   createEmptySnapshot,
+  type OneTimePurchaseRecord,
   type PurchasePageRequest,
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
@@ -324,6 +325,31 @@ export class SubscriptionService implements SubscriptionActions {
       })
     }
     return store.listPurchases(named, query)
+  }
+
+  /**
+   * Reads the account's one-time purchases from the source, stores them, offers each one the read
+   * made owed to the purchase hook and waits for the hook, then returns the newest 100 purchases
+   * the store holds, read after the delivery so the list is current. The snapshot is not
+   * read, so a failing snapshot read does not fail this call. Use {@link SubscriptionService.listPurchases}
+   * for the rest. A purchase the store refused, or a sandbox one the host does not admit, is not
+   * in the list and does not make the call throw.
+   *
+   * Callers of one account that arrive together share one read and one delivery. A hook that never
+   * settles holds the callers that wait for it. When the final read of the store fails the call
+   * throws although the purchases are stored; calling again is safe.
+   *
+   * @throws {SubscriptionError} with `SUBSCRIPTION_PURCHASES_UNAVAILABLE` when the host has no
+   * purchase store or the source cannot list purchases, before any source call; with
+   * `SUBSCRIPTION_INVALID_INPUT` for a blank account or a missing tenant in a multi-tenant host;
+   * with `SUBSCRIPTION_SOURCE_UNAVAILABLE` and the cause when the source failed. A failing store
+   * throws its own error.
+   */
+  async refreshPurchases(account: AccountReference): Promise<readonly OneTimePurchaseRecord[]> {
+    const store = this.#purchaseStore()
+    const { account: named } = this.#entry(account)
+    await this.refresher.refreshPurchases(named)
+    return (await store.listPurchases(named, { limit: 100, cursor: null })).purchases
   }
 
   /**

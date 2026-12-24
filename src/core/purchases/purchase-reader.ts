@@ -33,11 +33,13 @@ export type PurchaseStage = PurchaseReadOutcome | 'skipped'
 export interface PurchaseRead<Stage extends PurchaseStage = PurchaseStage> {
   readonly stage: Stage
   readonly owed: readonly PendingPurchaseDelivery[]
+  /** What a failed read failed with, for a caller that has to throw it; absent on any other stage. */
+  readonly cause?: unknown
 }
 
-/** A read that stored nothing and owes nothing. */
-function readOf<Stage extends PurchaseStage>(stage: Stage): PurchaseRead<Stage> {
-  return { stage, owed: [] }
+/** A read that stored nothing and owes nothing, with what it failed with when it failed. */
+function readOf<Stage extends PurchaseStage>(stage: Stage, cause?: unknown): PurchaseRead<Stage> {
+  return cause === undefined ? { stage, owed: [] } : { stage, owed: [], cause }
 }
 
 /** The instant in UTC, so two stores order the same two purchases the same way. */
@@ -113,14 +115,14 @@ export class PurchaseReader {
     try {
       records = (await readPurchases(account)).map((read) => recordFor(account, read))
     } catch (error) {
-      return readOf(this.#failed('source_error', error, key, counts, started))
+      return readOf(this.#failed('source_error', error, key, counts, started), error)
     }
     const kept = records.filter((record) => this.#admits(record, counts))
     let result: RecordPurchasesResult
     try {
       result = await store.recordPurchases(account, kept)
     } catch (error) {
-      return readOf(this.#failed('store_error', error, key, counts, started))
+      return readOf(this.#failed('store_error', error, key, counts, started), error)
     }
     countStored(kept, result, counts)
     counts.refused = result.refused.filter(
