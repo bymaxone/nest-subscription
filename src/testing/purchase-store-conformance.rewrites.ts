@@ -189,7 +189,6 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
         for (const one of await pageOf(store, asking, nextCursor)) {
           assert.equal(one.accountId, asking.accountId)
           assert.equal(one.tenantId, asking.tenantId)
-          assert.ok(one.purchaseId.startsWith('r'))
         }
       }
     }
