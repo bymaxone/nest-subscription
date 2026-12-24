@@ -8,7 +8,11 @@
 import { Test } from '@nestjs/testing'
 import { SubscriptionModule, SubscriptionService } from '@bymax-one/nest-subscription'
 import type { AccountReference } from '@bymax-one/nest-subscription'
-import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  type OneTimePurchaseRecord
+} from '@bymax-one/nest-subscription/shared'
+import { PurchaseDispatcher } from '../../src/core/purchases/purchase-dispatcher'
 import {
   FakeSubscriptionSource,
   InMemoryPurchaseStore,
@@ -170,5 +174,84 @@ describe('a refresh offers the purchases its read made owed', () => {
     await service.refreshPurchases(two)
 
     expect(calls.map((call) => call.accountId)).toEqual(['acc_1'])
+  })
+
+  // Scenario: the same account id in two tenants, each with its own purchase id; each tenant's
+  // purchase is delivered once under its own key and each tenant's list holds only its own.
+  it('keeps the purchases of two tenants with the same account id apart', async () => {
+    const { service, source, calls } = await boot({ multiTenant: true })
+    const one: AccountReference = { accountId: 'acc_1', tenantId: 't1' }
+    const two: AccountReference = { accountId: 'acc_1', tenantId: 't2' }
+    source.setPurchases(one, [PURCHASE])
+    source.setPurchases(two, [{ ...PURCHASE, purchaseId: 'p2' }])
+
+    const first = await service.refreshPurchases(one)
+    const second = await service.refreshPurchases(two)
+
+    expect(first.map((entry) => entry.purchaseId)).toEqual(['p1'])
+    expect(second.map((entry) => entry.purchaseId)).toEqual(['p2'])
+    expect(calls.map((call) => call.key)).toEqual(['purchased:fake:p1', 'purchased:fake:p2'])
+  })
+})
+
+describe('a purchase read that cannot deliver', () => {
+  // Scenario: the source's purchase read rejects; refreshPurchases rejects as unavailable and no
+  // hook call is made.
+  it('rejects refreshPurchases as source unavailable when the source read fails', async () => {
+    const { service, source, calls } = await boot()
+    source.readPurchases = (): Promise<never> => Promise.reject(new Error('down'))
+
+    await expect(service.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
+    })
+    expect(calls).toHaveLength(0)
+  })
+
+  // Scenario: the source cannot list purchases at all; refreshPurchases says purchases are
+  // unavailable instead of reporting an empty list.
+  it('rejects refreshPurchases as unavailable when the source lists no purchases', async () => {
+    const { service, source } = await boot()
+    ;(source as { readPurchases?: unknown }).readPurchases = undefined
+
+    await expect(service.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
+    })
+  })
+
+  // Scenario: the snapshot read fails; the purchases are still read and offered, and the caller
+  // gets the snapshot failure.
+  it('offers the purchases of a refresh whose snapshot read failed', async () => {
+    const { service, source, calls } = await boot()
+    source.setPurchases(ACCOUNT, [PURCHASE])
+    source.failNextRead(new Error('snapshot down'))
+
+    await expect(service.refresh(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
+    })
+    await tick()
+
+    expect(calls.map((call) => call.key)).toEqual(['purchased:fake:p1'])
+  })
+
+  // Scenario: 1001 purchases are acknowledged by the write path while a reconciliation listing
+  // waits; the module's dispatcher keeps the newest 1000 keys and drops them all when the page is
+  // named.
+  it('bounds what the module dispatcher records while a listing waits', async () => {
+    const { app, purchases } = await boot()
+    const dispatcher = app.get(PurchaseDispatcher)
+    const records = Array.from({ length: 1001 }, (_, at) => ({ ...PURCHASE, purchaseId: `q${at}` }))
+    const { owed } = await purchases.recordPurchases(ACCOUNT, records)
+    let settle: (page: { deliveries: typeof owed; nextCursor: null }) => void = () => undefined
+    const listing = new Promise<{ deliveries: typeof owed; nextCursor: null }>((resolve) => {
+      settle = resolve
+    })
+
+    const listed = dispatcher.deliverListed(() => listing)
+    await dispatcher.deliver(owed, false)
+    expect(dispatcher.recordedKeys).toBe(1000)
+    settle({ deliveries: [], nextCursor: null })
+    await listed
+
+    expect(dispatcher.recordedKeys).toBe(0)
   })
 })

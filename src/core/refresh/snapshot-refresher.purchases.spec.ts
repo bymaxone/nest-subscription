@@ -6,6 +6,7 @@
  */
 import type { AccountReference } from '@bymax-one/nest-subscription/internal'
 import {
+  SUBSCRIPTION_ERROR_CODES,
   SubscriptionRateLimitError,
   createEmptySnapshot,
   type OneTimePurchaseRecord,
@@ -315,5 +316,24 @@ describe('SnapshotRefresher purchase delivery', () => {
     release()
     await expect(older).rejects.toMatchObject({ cause: { message: 'older failed' } })
     await expect(after).resolves.toMatchObject({ written: true })
+  })
+
+  // Scenario: a refresher built without a purchase reader refuses a purchases-only read as
+  // unavailable and does not read the source for purchases.
+  it('refuses refreshPurchases as unavailable when it has no purchase reader', async () => {
+    const { source, store, clock } = setup({ onPurchase: jest.fn() })
+    const bare = new SnapshotRefresher(
+      source,
+      store,
+      clock,
+      null,
+      null,
+      new ObserverBridge(null, clock)
+    )
+    source.listed = [purchase('p1')]
+    await expect(bare.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.PURCHASES_UNAVAILABLE
+    })
+    expect(source.purchaseReads).toBe(0)
   })
 })
