@@ -55,6 +55,8 @@ interface Setup {
   readonly list?: (base: InMemoryPurchaseStore, query: PurchaseDeliveryQuery) => Promise<unknown>
   readonly hook?: (delivery: SubscriptionPurchaseDelivery) => unknown
   readonly dispatcher?: boolean
+  /** The resolved options hold no purchase store, though a dispatcher is given. */
+  readonly noStore?: boolean
 }
 
 /** A purchase store over `base` that records each listing it is asked for. */
@@ -98,7 +100,7 @@ function build(setup: Setup = {}): {
     store: subscriptions,
     clock,
     accountResolver: () => null,
-    purchaseStore: store,
+    ...(setup.noStore === true ? {} : { purchaseStore: store }),
     logger
   })
   const dispatcher = new PurchaseDispatcher(
@@ -317,16 +319,15 @@ describe('Reconciler purchase pass', () => {
   // Scenario: no purchase hook, or no purchase store: nothing is listed and the cursor comes back
   // as it was given.
   it.each([
-    ['no dispatcher', { dispatcher: false }],
-    ['a dispatcher and a store', {}]
-  ])('lists nothing when asked with %s and the cursor is left alone', async (name, setup) => {
+    ['no dispatcher', { dispatcher: false }, ['u0', 0]],
+    ['a dispatcher and no purchase store in the options', { noStore: true }, ['u0', 0]],
+    ['a dispatcher and a store', {}, [null, 1]]
+  ])('with %s the cursor and listings are as expected', async (_name, setup, expected) => {
     const { reconciler, listings } = build(setup)
 
     const result = await reconciler.run({ ...RUN, purchaseCursor: 'u0' })
 
-    expect([result.purchaseCursor, listings.length]).toEqual(
-      name === 'no dispatcher' ? ['u0', 0] : [null, 1]
-    )
+    expect([result.purchaseCursor, listings.length]).toEqual(expected)
   })
 
   // Scenario: the listing throws: the run rejects and the cursor of the run stays as it was given.

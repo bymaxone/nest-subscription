@@ -17,7 +17,10 @@ import {
 import { SUBSCRIPTION_ERROR_CODES } from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf, logEvent, type SubscriptionLogger } from '../logging/subscription-logger'
-import type { SubscriptionPurchaseHook } from '../options/subscription-options.types'
+import type {
+  ResolvedSubscriptionOptions,
+  SubscriptionPurchaseHook
+} from '../options/subscription-options.types'
 
 /** The identity of a purchase inside this process: its source and its identifier. */
 function identityOf(delivery: PendingPurchaseDelivery): string {
@@ -326,4 +329,20 @@ export class PurchaseDispatcher {
     }
     return null
   }
+}
+
+/**
+ * The dispatcher for resolved options: built when the host set both a purchase hook and a
+ * purchase store, and `null` otherwise, so a host without them runs no purchase delivery code.
+ */
+export function createPurchaseDispatcher(
+  options: Pick<ResolvedSubscriptionOptions, 'onPurchase' | 'purchaseStore' | 'clock' | 'logger'>
+): PurchaseDispatcher | null {
+  if (options.onPurchase === null || options.purchaseStore === null) return null
+  return new PurchaseDispatcher(
+    options.onPurchase,
+    options.purchaseStore,
+    options.clock,
+    options.logger
+  )
 }

@@ -34,7 +34,7 @@ import type {
   SubscriptionModuleOptions
 } from './options/subscription-options.types'
 import { isWebhookRoute } from './options/validate-options'
-import { PurchaseDispatcher } from './purchases/purchase-dispatcher'
+import { createPurchaseDispatcher, PurchaseDispatcher } from './purchases/purchase-dispatcher'
 import { PurchaseReader } from './purchases/purchase-reader'
 import { Reconciler } from './reconciliation/reconciler'
 import { SnapshotRefresher } from './refresh/snapshot-refresher'
@@ -196,15 +196,7 @@ const CHANGE_DISPATCHER_PROVIDER: FactoryProvider = {
  */
 const PURCHASE_DISPATCHER_PROVIDER: FactoryProvider = {
   provide: PurchaseDispatcher,
-  useFactory: (options: ResolvedSubscriptionOptions): PurchaseDispatcher | null =>
-    options.onPurchase === null || options.purchaseStore === null
-      ? null
-      : new PurchaseDispatcher(
-          options.onPurchase,
-          options.purchaseStore,
-          options.clock,
-          options.logger
-        ),
+  useFactory: createPurchaseDispatcher,
   inject: [SUBSCRIPTION_OPTIONS]
 }
 
