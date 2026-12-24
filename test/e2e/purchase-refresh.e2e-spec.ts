@@ -92,8 +92,8 @@ describe('a refresh offers the purchases its read made owed', () => {
     expect(owed.deliveries).toEqual([])
   })
 
-  // Scenario: refreshPurchases through the module returns the stored list with the hook called.
-  it('returns the stored purchases from refreshPurchases after the hook ran', async () => {
+  // Scenario: refreshPurchases through the module returns the stored list and the hook was called once.
+  it('returns the stored purchases from refreshPurchases and calls the hook once', async () => {
     const { service, source, calls } = await boot()
     source.setPurchases(ACCOUNT, [PURCHASE])
 

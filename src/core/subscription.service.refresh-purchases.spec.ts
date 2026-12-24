@@ -125,13 +125,37 @@ async function codeOf(call: Promise<unknown>): Promise<string | undefined> {
 }
 
 describe('SubscriptionService.refreshPurchases', () => {
-  // Scenario: the read is stored, the hook is called once and awaited, the delivery is
-  // acknowledged and the list comes back.
+  // Scenario: the hook is held open; refreshPurchases has not settled and the delivery is still
+  // owed, and once the hook returns the list comes back and the delivery is acknowledged.
   it('stores, offers, waits for the hook and returns the list', async () => {
-    const hook = jest.fn()
+    let release: () => void = () => undefined
+    let called: () => void = () => undefined
+    const hookCalled = new Promise<void>((resolve) => {
+      called = resolve
+    })
+    const hook = jest.fn(() => {
+      called()
+      return new Promise<void>((resolve) => {
+        release = resolve
+      })
+    })
     const { source, service, purchases } = setup({ onPurchase: hook })
     source.listed = [purchase('p1')]
-    const list = await service.refreshPurchases(ACCOUNT)
+    let settled = false
+
+    const call = service.refreshPurchases(ACCOUNT).then((list) => {
+      settled = true
+      return list
+    })
+    await hookCalled
+    await new Promise<void>((resolve) => setImmediate(resolve))
+
+    expect(settled).toBe(false)
+    expect(
+      (await purchases?.listUnacknowledged({ limit: 10, cursor: null }))?.deliveries
+    ).toHaveLength(1)
+    release()
+    const list = await call
     expect(hook).toHaveBeenCalledTimes(1)
     expect(list.map((entry) => entry.purchaseId)).toEqual(['p1'])
     expect((await purchases?.listUnacknowledged({ limit: 10, cursor: null }))?.deliveries).toEqual(

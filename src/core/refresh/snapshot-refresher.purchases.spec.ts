@@ -117,8 +117,8 @@ function setup(options: {
 }
 
 describe('SnapshotRefresher purchase delivery', () => {
-  // Scenario: a read that stores a new purchase offers it once, as a first delivery, and the
-  // refresh's delivery settles once the hook has returned and the purchase was acknowledged.
+  // Scenario: a read that stores a new purchase offers it once, as a first delivery, and once the
+  // refresh's delivery has settled the purchase is acknowledged.
   it('offers the purchase the read made owed, once, as a first delivery', async () => {
     const hook = jest.fn()
     const { source, refresher, purchases } = setup({ onPurchase: hook })
