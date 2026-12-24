@@ -188,9 +188,9 @@ describe('Reconciler reporting purchasesPending', () => {
     expect(reports()).toStrictEqual([null])
   })
 
-  // Scenario: a store answers null, or a page whose deliveries is not an array: the run ends as
-  // it did before the count existed (a rejection for null, a finished run for the other), and
-  // the gauge is never given a number that is not one.
+  // Scenario: a store answers null, or a page whose deliveries is not an array: a null answer
+  // rejects the run with a TypeError, a non-array value contributes no count and the run finishes,
+  // and in both the gauge is never given a number that is not one.
   it('counts nothing for a null answer and for deliveries that are not an array', async () => {
     const nulled = build({ list: () => Promise.resolve(null as unknown as PendingPurchasePage) })
     await expect(nulled.reconciler.run({ ...RUN, batchSize: 5 })).rejects.toBeInstanceOf(TypeError)

@@ -292,7 +292,7 @@ describe('ObserverBridge.markPurchaseDelivery', () => {
         if (reads === okReads + 1) throw new Error('clock')
         return new Date(5000)
       }
-    } as unknown as ConstructorParameters<typeof ObserverBridge>[1]
+    } as ConstructorParameters<typeof ObserverBridge>[1]
     const bridge = new ObserverBridge({ onPurchaseDelivery }, clock)
     const started = bridge.markPurchaseDelivery()
     expect(() =>
