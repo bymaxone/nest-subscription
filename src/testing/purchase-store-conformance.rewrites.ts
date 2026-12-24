@@ -131,10 +131,18 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
     name: 'never lists a purchase of another account to a cursor given to an account with a tenant',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
-      const tenanted = ['t2', 't5', 't8', 't11'].map((id, n) =>
-        purchase(id, at(n + 1), { tenantId: TENANT.tenantId })
-      )
+      const tenanted = [
+        purchase('t2', at(2), { tenantId: TENANT.tenantId }),
+        purchase('t5', at(5), { tenantId: TENANT.tenantId }),
+        purchase('t8', at(8), { tenantId: TENANT.tenantId }),
+        purchase('t11', at(11), { tenantId: TENANT.tenantId })
+      ]
       await store.recordPurchases(TENANT, tenanted)
+      const held = await wholeListing(store, TENANT, 10)
+      assert.deepEqual(
+        held.map((one) => one.purchaseId),
+        ['t11', 't8', 't5', 't2']
+      )
       const { nextCursor } = await store.listPurchases(TENANT, { limit: 2, cursor: null })
       assert.notEqual(nextCursor, null)
       assert.deepEqual(await pageIds(store, ACCOUNT, nextCursor), [])
