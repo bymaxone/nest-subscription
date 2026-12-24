@@ -102,6 +102,26 @@ describe('SubscriptionMetrics registration', () => {
     }
   })
 
+  // Scenario: the two purchase metrics say what their numbers do not count, since a reader of the
+  // scrape has nothing else to learn it from.
+  it('states in the help texts what the purchase counter and gauge do not count', async () => {
+    const { registry } = registered()
+    const text = await registry.metrics()
+    expect(text).toContain(
+      '# HELP bymax_subscription_purchase_deliveries_total Calls of the purchase hook by kind ' +
+        '(purchased, reversed, reinstated) and outcome (delivered, failed). It counts calls, not ' +
+        'purchases: a call that returned and whose acknowledgement failed is offered again and ' +
+        'counted again.\n'
+    )
+    expect(text).toContain(
+      '# HELP bymax_subscription_purchase_unacknowledged Purchase deliveries found pending by ' +
+        'the last reconciliation run that listed purchases. Not the store total: a run lists at ' +
+        'most batchSize entries, starts at the purchaseCursor it was given and lists one entry ' +
+        'per purchase; a delivery found and delivered in the same run still counts until the ' +
+        'next run.\n'
+    )
+  })
+
   // Scenario: a host reconciles while it boots, before nest-core calls the contributor.
   it('counts what happened before it was registered', async () => {
     const metrics = new SubscriptionMetrics()
