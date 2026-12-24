@@ -435,6 +435,10 @@ export const recordingCases: readonly PurchaseStoreConformanceCase[] = [
       const high = 'a\ud800b'
       const low = '\udc00'
       const pair = 'a\u{1f600}b'
+      assert.deepEqual(
+        [high, low].map((one) => /\p{Cs}/u.test(one)),
+        [true, true]
+      )
       const result = await store.recordPurchases(ACCOUNT, [
         purchase(high, at(1)),
         purchase(pair, at(2)),
