@@ -128,8 +128,9 @@ export class SubscriptionService implements SubscriptionActions {
    * Reads the account from the source and returns the snapshot the store holds afterwards.
    * Concurrent refreshes of one account share one source call, and a refresh joins a read of the
    * account already in flight, so the snapshot may have been read before this call (FR24, NFR03).
-   * When the host set a change hook and the refresh stored changes, the call returns after the hook has returned or failed; a failing
-   * hook never fails the refresh.
+   * When the host set a change hook and the refresh stored changes, or set a purchase hook and the
+   * purchase read made deliveries owed, the call returns after the hooks have returned or failed;
+   * a failing hook never fails the refresh.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_SOURCE_UNAVAILABLE` when the source cannot be
    * read, with the stored snapshot untouched, or when the stored snapshot kept changing under the
