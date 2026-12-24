@@ -14,11 +14,16 @@ import {
   type AccountReference,
   type Clock,
   type PendingPurchaseDelivery,
+  type PurchaseRefusal,
   type PurchaseStore,
   type RecordPurchasesResult,
   type SubscriptionSource
 } from '@bymax-one/nest-subscription/internal'
-import { parseInstant, type OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  parseInstant,
+  type OneTimePurchaseRecord
+} from '@bymax-one/nest-subscription/shared'
 
 import { withNamedTenant } from '../account-tenant'
 import { errorCodeOf, logEvent } from '../logging/subscription-logger'
@@ -124,15 +129,22 @@ export class PurchaseReader {
     } catch (error) {
       return readOf(this.#failed('store_error', error, key, counts, started), error)
     }
-    countStored(kept, result, counts)
-    counts.refused = result.refused.filter(
-      (refusal) => refusal.reason !== 'status_regressed'
-    ).length
+    const { refused, owed, wellFormed } = shapeOf(result)
+    countStored(kept, refused, counts)
+    counts.refused = refused.filter((refusal) => refusal.reason !== 'status_regressed').length
     if (counts.refused > 0) {
       logEvent(this.options.logger, 'purchase_read_failed', null, key)
     }
+    if (!wellFormed) {
+      logEvent(
+        this.options.logger,
+        'purchase_read_failed',
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        key
+      )
+    }
     this.observer.purchaseRead({ outcome: 'written', source: this.source.name, ...counts }, started)
-    return { stage: 'written', owed: result.owed }
+    return { stage: 'written', owed }
   }
 
   /** Whether the host admits the purchase; a sandbox one is left out unless it admits those. */
@@ -153,6 +165,26 @@ export class PurchaseReader {
     logEvent(this.options.logger, 'purchase_read_failed', errorCodeOf(error), key)
     this.observer.purchaseRead({ outcome, source: this.source.name, ...counts }, started)
     return outcome
+  }
+}
+
+/**
+ * What a store's answer holds, read defensively: the store has already written, so an answer that
+ * is missing, or whose `refused` or `owed` is not an array (a store written against an older shape),
+ * must not throw. A field that is not an array counts as empty, and `wellFormed` says whether
+ * every field was one.
+ */
+function shapeOf(result: RecordPurchasesResult | null | undefined): {
+  readonly refused: readonly PurchaseRefusal[]
+  readonly owed: readonly PendingPurchaseDelivery[]
+  readonly wellFormed: boolean
+} {
+  const refused: unknown = result?.refused
+  const owed: unknown = result?.owed
+  return {
+    refused: Array.isArray(refused) ? (refused as readonly PurchaseRefusal[]) : [],
+    owed: Array.isArray(owed) ? (owed as readonly PendingPurchaseDelivery[]) : [],
+    wellFormed: Array.isArray(refused) && Array.isArray(owed)
   }
 }
 
@@ -187,11 +219,11 @@ class PurchaseKeys {
  */
 function countStored(
   kept: readonly OneTimePurchaseRecord[],
-  result: RecordPurchasesResult,
+  refusals: readonly PurchaseRefusal[],
   counts: Counts
 ): void {
   const refused = new PurchaseKeys()
-  for (const refusal of result.refused) refused.add(refusal)
+  for (const refusal of refusals) refused.add(refusal)
   const counted = new PurchaseKeys()
   for (const record of [...kept].reverse()) {
     if (refused.has(record) || !counted.add(record)) continue

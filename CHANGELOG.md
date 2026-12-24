@@ -18,6 +18,10 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ## [Unreleased]
 
+### Fixed
+
+- A purchase store whose `recordPurchases` answer lacks `owed` or `refused`, or answers nothing, no longer makes a purchase read throw after the store has written. The answer is read as owing and refusing nothing and logged once as `PURCHASE_READ_FAILED` with `INVALID_INPUT`; the delivery is then offered by the next `reconcile` run, so a host that never reconciles does not get it. `owed` and `refused` stay required by the port.
+
 ### Added
 
 - Observability of the purchase delivery chain. `SubscriptionObserver` gains `onPurchaseDelivery`, called once for each call of the purchase hook with its `kind` (`purchased`, `reversed` or `reinstated`), `outcome` (`delivered` when the hook returned, `failed` when it threw or rejected), `redelivery`, `durationMs` and `code`; it counts calls, not purchases, since a delivery is offered again while it is still owed. When the clock throws on either reading `durationMs` is `0` and the call is still reported. `ReconcileEvent` gains `purchasesPending`, the number of pending deliveries the run's listings found, or `null` when no listing answered or the run was abandoned and a later run had already ended. `SubscriptionMetrics` gains the counter `bymax_subscription_purchase_deliveries_total{kind,outcome}` and the gauge `bymax_subscription_purchase_unacknowledged`, the latest `purchasesPending` that was not `null`, which is not the store's total. No payload holds an account, tenant, purchase, product, amount or source name. **Apply to a derived backend:** code that builds a `ReconcileEvent` by hand adds `purchasesPending`; a test that asserts the whole list `createCapture()` records sees `onPurchaseDelivery` entries, and `combineSubscriptionObservers` returns a type with one more member.
