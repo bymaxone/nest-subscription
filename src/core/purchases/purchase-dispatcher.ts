@@ -68,10 +68,10 @@ function factsOf(delivery: PendingPurchaseDelivery): Facts {
  * Whether `next` is the delivery that may follow the one described by `from`: the same purchase,
  * tenant and account, and the kind and number the order of a purchase's deliveries gives next.
  * Anything else a store answers, a repeated delivery, another purchase or a value that is not a
- * delivery, cannot follow, which also bounds a chain to the longest a purchase can have.
+ * delivery, cannot follow, which also bounds a chain to the longest a purchase can have. The
+ * caller has already ended the chain on `null` and `undefined`, so `next` is neither.
  */
 function follows(from: Facts, next: unknown): next is PendingPurchaseDelivery {
-  if (typeof next !== 'object' || next === null) return false
   const candidate = next as Partial<PendingPurchaseDelivery>
   const after = nextPurchaseEvent(from.kind, from.n)
   const { purchase } = candidate
