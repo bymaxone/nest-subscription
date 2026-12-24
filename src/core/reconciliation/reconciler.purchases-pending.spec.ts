@@ -56,6 +56,13 @@ interface Setup {
   readonly noPurchases?: boolean
 }
 
+/** The `purchasesPending` of each `onReconcile` the capture saw, in order. */
+function pendingReports(capture: ReturnType<typeof createCapture>): unknown[] {
+  return capture.payloads
+    .filter((entry) => entry.method === 'onReconcile')
+    .map((entry) => (entry.payload as { purchasesPending: number | null }).purchasesPending)
+}
+
 /** A reconciler over an in-memory purchase store with the reports of its runs captured. */
 function build(setup: Setup = {}): {
   base: InMemoryPurchaseStore
@@ -102,11 +109,7 @@ function build(setup: Setup = {}): {
     new ReconciliationLog(),
     setup.noPurchases === true ? null : dispatcher
   )
-  const reports = (): unknown[] =>
-    capture.payloads
-      .filter((entry) => entry.method === 'onReconcile')
-      .map((entry) => (entry.payload as { purchasesPending: number | null }).purchasesPending)
-  return { base, reconciler, reports }
+  return { base, reconciler, reports: () => pendingReports(capture) }
 }
 
 describe('Reconciler reporting purchasesPending', () => {
