@@ -57,17 +57,13 @@ interface Setup {
   readonly dispatcher?: boolean
 }
 
-/** A reconciler over an in-memory purchase store, with what the hook was given and what was logged. */
-function build(setup: Setup = {}): {
-  base: InMemoryPurchaseStore
-  reconciler: Reconciler
-  calls: string[]
-  lines: SubscriptionLogEntry[]
-  listings: PurchaseDeliveryQuery[]
-} {
-  const base = new InMemoryPurchaseStore()
-  const listings: PurchaseDeliveryQuery[] = []
-  const store: PurchaseStore = {
+/** A purchase store over `base` that records each listing it is asked for. */
+function recordingStore(
+  base: InMemoryPurchaseStore,
+  listings: PurchaseDeliveryQuery[],
+  setup: Setup
+): PurchaseStore {
+  return {
     recordPurchases: (account, purchases) => base.recordPurchases(account, purchases),
     listPurchases: (account, query) => base.listPurchases(account, query),
     acknowledge: (source, purchaseId, kind, n, at) =>
@@ -78,6 +74,19 @@ function build(setup: Setup = {}): {
         base.listUnacknowledged(query)) as Promise<PendingPurchasePage>
     }
   }
+}
+
+/** A reconciler over an in-memory purchase store, with what the hook was given and what was logged. */
+function build(setup: Setup = {}): {
+  base: InMemoryPurchaseStore
+  reconciler: Reconciler
+  calls: string[]
+  lines: SubscriptionLogEntry[]
+  listings: PurchaseDeliveryQuery[]
+} {
+  const base = new InMemoryPurchaseStore()
+  const listings: PurchaseDeliveryQuery[] = []
+  const store = recordingStore(base, listings, setup)
   const calls: string[] = []
   const lines: SubscriptionLogEntry[] = []
   const logger = { warn: (entry: SubscriptionLogEntry) => void lines.push(entry) }

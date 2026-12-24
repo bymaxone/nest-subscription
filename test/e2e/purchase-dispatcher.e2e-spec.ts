@@ -1,8 +1,9 @@
 /**
  * @fileoverview The purchase dispatcher against the shipped in-memory store: a chain delivers a
  * purchase and its reversal in order, a failing hook or acknowledgement leaves the delivery owed
- * and is logged by its code alone, and a purchase with a live chain is reported as live. Nothing in
- * the library calls the dispatcher yet, so the scenarios construct it directly.
+ * and is logged by its code alone, and a second request for a purchase whose hook is running is
+ * dropped. The scenarios construct the dispatcher directly; a reconciliation run reaches it in
+ * purchase-reconcile.e2e-spec.ts.
  * @layer e2e
  */
 import {
@@ -14,6 +15,7 @@ import type {
   OneTimePurchaseRecord,
   SubscriptionLogEntry
 } from '@bymax-one/nest-subscription/shared'
+import { purchaseIdempotencyKey } from '@bymax-one/nest-subscription/internal'
 import type { PurchaseStore } from '@bymax-one/nest-subscription/internal'
 import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription/testing'
 
@@ -309,7 +311,13 @@ describe('the purchase dispatcher', () => {
     )
     await base.recordPurchases(ACCOUNT, [PURCHASE])
     const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
-    const odd = head.map((delivery) => ({ ...delivery, kind: kind as never, n }))
+    // The odd head carries the key of its own kind and number, as the head key rule requires.
+    const odd = head.map((delivery) => ({
+      ...delivery,
+      kind: kind as never,
+      n,
+      key: purchaseIdempotencyKey(kind as never, 'fake', delivery.purchase.purchaseId, n)
+    }))
     await dispatcher.deliver(odd, false)
     expect(calls).toEqual([`${kind}:${String(n)}`])
     expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
