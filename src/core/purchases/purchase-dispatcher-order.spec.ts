@@ -169,14 +169,10 @@ describe('PurchaseDispatcher delivery order', () => {
   const head = delivery('purchased', 1)
   const legal = delivery('reversed', 1)
 
-  // The answers whose kind and number are right and whose key is not that delivery's: they are
-  // logged by the code of a refused key; every other answer is logged as a purchase not read.
-  const KEY_REFUSALS = new Set([
-    'the key just acknowledged',
-    'the key of a later delivery',
-    'another purchase',
-    'another source'
-  ])
+  // The answers that name the same source and purchase, with the right kind and number and a key
+  // that is not that delivery's: they are logged by the code of a refused key; every other answer
+  // is logged as a purchase not read.
+  const KEY_REFUSALS = new Set(['the key just acknowledged', 'the key of a later delivery'])
 
   // Every answer other than the legal successor ends the chain with one coded line and no payload.
   it.each([
@@ -204,6 +200,10 @@ describe('PurchaseDispatcher delivery order', () => {
       }
     ],
     ['another purchase', delivery('reversed', 1, { purchaseId: 'p2' })],
+    [
+      'another purchase under a foreign key',
+      { ...delivery('reversed', 1, { purchaseId: 'p2' }), key: head.key }
+    ],
     ['another source', delivery('reversed', 1, { source: 'other' })],
     ['another account', { ...legal, accountId: 'acc-2' }],
     ['another tenant', delivery('reversed', 1, { tenantId: 't2' })],

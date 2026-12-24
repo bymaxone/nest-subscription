@@ -74,12 +74,21 @@ function factsOf(delivery: PendingPurchaseDelivery): Facts {
   }
 }
 
-/** Whether `next` has the kind and number that follow `from` and a key that is not that delivery's. */
+/**
+ * Whether `next` names the same source and purchase as `from`, has the kind and number that
+ * follow it, and carries a string key that is not that delivery's. Any other mismatch is not a
+ * matter of the key.
+ */
 function keyRefused(from: Facts, next: unknown): boolean {
   const after = nextPurchaseEvent(from.kind, from.n)
   const candidate = next as Partial<PendingPurchaseDelivery>
+  const { purchase } = candidate
   return (
     after !== null &&
+    typeof purchase === 'object' &&
+    purchase !== null &&
+    purchase.source === from.source &&
+    purchase.purchaseId === from.purchaseId &&
     candidate.kind === after.kind &&
     candidate.n === after.n &&
     typeof candidate.key === 'string' &&

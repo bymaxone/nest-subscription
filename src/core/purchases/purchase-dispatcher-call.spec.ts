@@ -13,12 +13,11 @@ import {
   type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
 import {
-  SUBSCRIPTION_ERROR_CODES,
   SUBSCRIPTION_LOG_CODES,
   type OneTimePurchaseRecord,
   type SubscriptionLogEntry
 } from '@bymax-one/nest-subscription/shared'
-import { ManualClock } from '@bymax-one/nest-subscription/testing'
+import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription/testing'
 
 import type { SubscriptionPurchaseDelivery } from '../options/subscription-options.types'
 import { PurchaseDispatcher } from './purchase-dispatcher'
@@ -60,12 +59,12 @@ function build(
   const calls: string[] = []
   const acknowledged: string[] = []
   const lines: SubscriptionLogEntry[] = []
-  const store = {
+  const store: PurchaseStore = Object.assign(new InMemoryPurchaseStore(), {
     acknowledge: (_source: string, purchaseId: string) => {
       acknowledged.push(purchaseId)
       return Promise.resolve({ acknowledged: true, next: answer(purchaseId) })
     }
-  } as unknown as PurchaseStore
+  })
   const dispatcher = new PurchaseDispatcher(
     (call) => {
       calls.push(call.purchase.purchaseId)
@@ -174,6 +173,5 @@ describe('PurchaseDispatcher.deliver head key', () => {
     await dispatcher.deliver([head('p1')], true)
 
     expect([calls, lines]).toEqual([['p1'], [REFUSED_LINE]])
-    expect(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT).toBeDefined()
   })
 })

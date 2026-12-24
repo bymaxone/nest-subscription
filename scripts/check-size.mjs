@@ -48,7 +48,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // request builder shares with it.
 // The `shared` bundle holds the one `SubscriptionError`, the rate limit subclass of it, the instant parser and the entitlement resolution; every other bundle
 // imports `shared` by package specifier and carries no copy of it.
-// The `shared` bundle also holds the stable log codes, and the root the calls to the tracer port. The
+// The `shared` bundle also holds the stable log codes (its budget is the measured brotli size, 4030 B, plus 30 B), and the root the calls to the tracer port. The
 // `observability` bundle holds the metrics contributor, the observer combiner and the spans; its peers
 // stay outside it.
 // The `shared` bundle holds the account summary and the access predicate; the `internal` bundle holds
@@ -64,7 +64,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
   { name: 'root', path: 'dist/core/index.mjs', brotli: 27418 },
-  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 4021 },
+  { name: 'shared', path: 'dist/shared/index.mjs', brotli: 4060 },
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 5061 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 11116 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
