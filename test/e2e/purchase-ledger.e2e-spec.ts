@@ -9,7 +9,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { Test } from '@nestjs/testing'
-import { SubscriptionModule, SubscriptionService } from '@bymax-one/nest-subscription'
+import {
+  SUBSCRIPTION_ERROR_CODES,
+  SubscriptionModule,
+  SubscriptionService
+} from '@bymax-one/nest-subscription'
 import type { AccountReference, SubscriptionTracer } from '@bymax-one/nest-subscription'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 import {
@@ -172,7 +176,9 @@ describe('a purchase that never completed', () => {
     app.source.setPurchases(ACCOUNT, [])
     await app.service.refreshPurchases(ACCOUNT)
     Object.assign(app.source, { readPurchases: () => Promise.reject(new Error('source down')) })
-    await expect(app.service.refreshPurchases(ACCOUNT)).rejects.toThrow()
+    await expect(app.service.refreshPurchases(ACCOUNT)).rejects.toMatchObject({
+      code: SUBSCRIPTION_ERROR_CODES.SOURCE_UNAVAILABLE
+    })
     await app.service.reconcile({ olderThanMs: 0 })
 
     expect(app.offers).toEqual([])

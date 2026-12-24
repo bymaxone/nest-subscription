@@ -55,6 +55,27 @@ interface Outputs {
   readonly texts: string[]
 }
 
+/** A tracer that keeps every span name with the result it returned. */
+function recordingTracer(spans: string[]): SubscriptionTracer {
+  return {
+    trace: (name, run) =>
+      run().then((result) => {
+        spans.push(JSON.stringify({ name, result }))
+      })
+  }
+}
+
+/** Runs a step and keeps what it threw, serialised, as one more output of the scenario. */
+function settler(outputs: Outputs): (run: () => Promise<unknown>) => Promise<void> {
+  return async (run) => {
+    try {
+      await run()
+    } catch (error) {
+      outputs.texts.push(JSON.stringify(error, Object.getOwnPropertyNames(error as object)))
+    }
+  }
+}
+
 /** An application over the fakes, with a hook that can be made to fail and a store that can be wrapped. */
 async function boot(
   hook: (delivery: { purchase: OneTimePurchaseRecord }) => unknown,
@@ -63,12 +84,7 @@ async function boot(
   const capture = createCapture()
   const metrics = new SubscriptionMetrics()
   const spans: string[] = []
-  const tracer: SubscriptionTracer = {
-    trace: (name, run) =>
-      run().then((result) => {
-        spans.push(JSON.stringify({ name, result }))
-      })
-  }
+  const tracer = recordingTracer(spans)
   const source = new FakeSubscriptionSource()
   const base = new InMemoryPurchaseStore()
   const purchases = wrap(base)
@@ -91,13 +107,7 @@ async function boot(
   metrics.registerMetrics(registry)
   source.setPurchases(ACCOUNT, [PURCHASE])
   const outputs: Outputs = { texts: [] }
-  const settle = async (run: () => Promise<unknown>): Promise<void> => {
-    try {
-      await run()
-    } catch (error) {
-      outputs.texts.push(JSON.stringify(error, Object.getOwnPropertyNames(error as object)))
-    }
-  }
+  const settle = settler(outputs)
   return {
     service: app.get(SubscriptionService),
     source,
