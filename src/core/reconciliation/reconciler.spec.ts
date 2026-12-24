@@ -59,7 +59,10 @@ function account(n: number): AccountReference {
 }
 
 /** A reconciler over a fresh source, store and clock. */
-function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {}): {
+function setup(
+  extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {},
+  wrap: (store: SubscriptionStore) => SubscriptionStore = (store) => store
+): {
   source: FakeSubscriptionSource
   store: InMemorySubscriptionStore
   clock: ManualClock
@@ -68,11 +71,18 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
 } {
   const source = new FakeSubscriptionSource()
   const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const view = wrap(store)
   const clock = new ManualClock(T0)
-  const options = resolveOptions({ source, store, clock, accountResolver: () => null, ...extra })
+  const options = resolveOptions({
+    source,
+    store: view,
+    clock,
+    accountResolver: () => null,
+    ...extra
+  })
   const refresher = new SnapshotRefresher(
     source,
-    store,
+    view,
     clock,
     null,
     null,
@@ -89,7 +99,7 @@ function setup(extra: { multiTenant?: boolean; maxSnapshotAgeMs?: number } = {})
     store,
     clock,
     reconciler: new Reconciler(
-      store,
+      view,
       clock,
       refresher,
       options,
@@ -141,6 +151,28 @@ function advancing(clock: ManualClock): (ms: number) => Promise<void> {
 }
 
 describe('Reconciler', () => {
+  // Scenario: a store that answers an empty page with a cursor (it would end the listing only on
+  // its fourth answer): the pass ends in this run with that cursor, asks the store once, refreshes
+  // nothing and does not report the limiter as the reason.
+  it('ends the run on an empty page that has a next cursor, and returns that cursor', async () => {
+    let asked = 0
+    const { source, reconciler } = setup({}, (base) =>
+      delegating(base, {
+        listStaleKeys: async () => {
+          asked += 1
+          return { keys: [], nextCursor: asked > 3 ? null : 'beyond' }
+        }
+      })
+    )
+    const result = await reconciler.run({ batchSize: 5 })
+    expect([result.cursor, result.rateLimited, asked, source.readCount(account(1))]).toStrictEqual([
+      'beyond',
+      undefined,
+      1,
+      0
+    ])
+  })
+
   // Scenario: three accounts a day and a half old, two an hour old; a threshold of a day.
   it('refreshes only the accounts older than the threshold', async () => {
     const { source, store, clock, reconciler } = setup()

@@ -45,6 +45,10 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 - An identifier that holds a lone surrogate (a half of a surrogate pair, which has no UTF-8 form) is refused at every boundary where it would feed a hash or a store or cache key, so two identifiers can no longer share a key by differing only in that half. `SUBSCRIPTION_INVALID_INPUT` is thrown for such an account or tenant by every call that takes an account reference, by the admin `accountId` and `tenantId` filters, by the webhook context's tenant and by the RevenueCat adapter's request paths. A webhook whose event id or account ids hold one is answered like any refused webhook, and a RevenueCat subscription or purchase whose id holds one reads as absent. No new error code. A key already stored for such an identifier reads as absent and is never migrated.
 
+### Fixed
+
+- Reconciliation no longer loops on a store that answers a page with no key and a next cursor, for the pending changes and for the stale snapshots. Such a page spends none of the batch, so the run kept asking until it was abandoned. The pass now ends in that run and returns the page's cursor (`pendingCursor` or `cursor`). A host whose store answers a sparse empty page therefore needs another run to go on, where before the same run continued.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

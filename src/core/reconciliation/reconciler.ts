@@ -250,7 +250,10 @@ export class Reconciler {
       budget -= page.keys.length
       cursor = page.nextCursor
       progress.cursor = cursor
-      if (cursor === null) return resultOf(progress, cursor, pendingCursor)
+      // A page with no key spends none of the batch, so a store that kept answering one with a
+      // next cursor would hold the run: the pass ends here and the cursor is the page's.
+      if (cursor === null || page.keys.length === 0)
+        return resultOf(progress, cursor, pendingCursor)
     }
   }
 
