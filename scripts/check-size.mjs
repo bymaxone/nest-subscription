@@ -57,17 +57,20 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // actions.
 // The delivery log is carried by `internal` (the ring), the root (the recording path, the option checks and the retention purge), `admin` (the read), `shared` (the error details) and `testing` (the conformance cases).
 // The `testing` budget is its measured brotli size, 18472 B, plus 28 B.
+// The delivery chain's successor check and the purchase cursor of a run grew three rows, each set to its
+// measured brotli size plus 30 B: root 27388 B, `internal` 5031 B (the order of a purchase's deliveries) and
+// `admin` 9528 B (the purchase cursor of a run).
 // The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
 const BUDGETS = [
-  { name: 'root', path: 'dist/core/index.mjs', brotli: 27381 },
+  { name: 'root', path: 'dist/core/index.mjs', brotli: 27418 },
   { name: 'shared', path: 'dist/shared/index.mjs', brotli: 4021 },
-  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 4982 },
+  { name: 'internal', path: 'dist/internal/index.mjs', brotli: 5061 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 11116 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
   { name: 'testing', path: 'dist/testing/index.mjs', brotli: 18500 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2366 },
-  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9512 }
+  { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9558 }
 ]
 
 const fmt = (n) => `${(n / 1024).toFixed(2)} kB`
