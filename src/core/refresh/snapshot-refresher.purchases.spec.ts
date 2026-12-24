@@ -113,7 +113,7 @@ function setup(options: {
     reader,
     offered
   )
-  return { source, store, failing, purchases, clock, refresher }
+  return { source, store, failing, purchases, clock, refresher, offered }
 }
 
 describe('SnapshotRefresher purchase delivery', () => {
@@ -262,6 +262,38 @@ describe('SnapshotRefresher purchase delivery', () => {
     await flush()
     expect(both.map((outcome) => outcome.status)).toEqual(['rejected', 'rejected'])
     expect(hook).toHaveBeenCalledTimes(1)
+  })
+
+  // Scenario: two callers share one failing flight; the dispatcher is asked once, not once per
+  // caller, and not at all when the read made nothing owed.
+  it('asks the dispatcher once for a failing flight, and not when nothing is owed', async () => {
+    const hook = jest.fn()
+    const { source, refresher, offered } = setup({ onPurchase: hook })
+    const deliver = jest.spyOn(offered!, 'deliver')
+    source.listed = [purchase('p1')]
+    source.failNextRead(new Error('source down'))
+    await Promise.allSettled([refresher.refresh(ACCOUNT), refresher.refresh(ACCOUNT)])
+    await flush()
+    expect(deliver).toHaveBeenCalledTimes(1)
+
+    deliver.mockClear()
+    source.listed = []
+    source.failNextRead(new Error('source down'))
+    await expect(refresher.refresh(ACCOUNT)).rejects.toBeDefined()
+    await flush()
+    expect(deliver).not.toHaveBeenCalled()
+  })
+
+  // Scenario: a read that stores nothing new leaves the dispatcher alone, as the host without a
+  // purchase hook is left.
+  it('does not ask the dispatcher when the read made nothing owed', async () => {
+    const hook = jest.fn()
+    const { source, refresher, offered } = setup({ onPurchase: hook })
+    const deliver = jest.spyOn(offered!, 'deliver')
+    source.listed = []
+    const result = await refresher.refresh(ACCOUNT)
+    await result.delivery
+    expect(deliver).not.toHaveBeenCalled()
   })
 
   // Scenario: a hook that refreshes its own account after a failed snapshot starts a new read of

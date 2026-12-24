@@ -271,7 +271,41 @@ describe('PurchaseDispatcher stop signal', () => {
   })
 })
 
+describe('PurchaseDispatcher stop signal questions', () => {
+  // Scenario: the stop signal is asked once before a purchase and after a delivery only while a
+  // next delivery exists; a chain that ends is not asked again.
+  it('does not ask the stop signal once the chain has ended', async () => {
+    const only = delivery('purchased', 1)
+    const { dispatcher } = build(storeOf([[only]]))
+    const asked = jest.fn(() => false)
+
+    await dispatcher.deliver([only], false, asked)
+
+    expect(asked).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('PurchaseDispatcher record size', () => {
+  // Scenario: a plain call records only the keys it was given: a key another call acknowledges
+  // while its hook is slow does not enter its record, as it would for a listing not yet read.
+  it('keeps the record of a call that was given its list to its own keys', async () => {
+    const chain = chainOf()
+    const other = delivery('purchased', 1, { purchaseId: 'p2' })
+    const slow = pending()
+    const { dispatcher } = build(storeOf([chain]), (call) =>
+      call.purchase.purchaseId === 'p1' ? slow.list() : undefined
+    )
+
+    const held = dispatcher.deliver([chain[0]!], false)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(dispatcher.recordedKeys).toBe(1)
+    await dispatcher.deliver([other], false)
+    expect(dispatcher.recordedKeys).toBe(1)
+    slow.settle(stale([]))
+    await held
+    expect(dispatcher.recordedKeys).toBe(0)
+  })
+
   // Scenario: a call that has named its page holds only the page's keys; a key acknowledged by
   // another call during a slow hook, which the page does not name, does not grow the record, and
   // one it names is marked.
