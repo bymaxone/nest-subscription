@@ -42,7 +42,7 @@ interface Call {
   readonly key: string
   readonly redelivery: boolean
   readonly accountId: string
-  readonly purchase: { readonly tenantId?: string | undefined }
+  readonly purchase: { readonly tenantId?: string | undefined; readonly quantity: number }
 }
 
 /** An application whose hook records its calls and, while `held` is set, waits for `release`. */
@@ -91,6 +91,23 @@ describe('a refresh offers the purchases its read made owed', () => {
     ])
     const owed = await purchases.listUnacknowledged({ limit: 10, cursor: null })
     expect(owed.deliveries).toEqual([])
+  })
+
+  // Scenario: the source lists one purchase of three units: one record, one delivery, none the next read.
+  it('stores one record and offers one delivery for a purchase of three units, and none again', async () => {
+    const { service, source, calls } = await boot()
+    source.setPurchases(ACCOUNT, [{ ...PURCHASE, quantity: 3 }])
+
+    await service.refresh(ACCOUNT)
+    await tick()
+    await service.refresh(ACCOUNT)
+    await tick()
+
+    const stored = await service.listPurchases(ACCOUNT)
+    expect(stored.purchases.map((one) => [one.purchaseId, one.quantity])).toEqual([['p1', 3]])
+    expect(calls.map((call) => [call.key, call.purchase.quantity])).toEqual([
+      ['purchased:fake:p1', 3]
+    ])
   })
 
   // Scenario: refreshPurchases through the module returns the stored list and the hook was called once.
