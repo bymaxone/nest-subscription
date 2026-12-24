@@ -62,10 +62,10 @@ export interface ReconcileOptions {
    * each on its own, the accounts whose pending changes are delivered again, the purchases
    * offered again, and the accounts refreshed.
    *
-   * A purchase pass that ends at this bound or on a run that is abandoned goes on from the start
-   * of the page it was on, so a page whose purchases all fail, or a bound smaller than a page of
-   * purchases that stay owed, can keep later purchases from being reached. A smaller `batchSize`
-   * makes the pages smaller and is the way out.
+   * A run abandoned inside a page of purchases leaves `purchaseCursor` at the start of that page,
+   * because an opaque cursor cannot point inside a page. If every run is abandoned there and the
+   * first purchases of the page keep failing, the later ones are not reached; a smaller
+   * `batchSize` ends the page sooner and is the way out.
    */
   readonly batchSize?: number
   /**
@@ -181,8 +181,9 @@ export class Reconciler {
    * is not met again.
    *
    * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for an option out of range,
-   * before anything is listed or read. A failure of the store's listing, of pending changes or of
-   * stale snapshots, rejects the run.
+   * before anything is listed or read. A failure of the store's listing, of pending changes, of
+   * the purchases still owed or of stale snapshots, rejects the run; a failure of the purchases
+   * listing ends the run before the stale snapshots are refreshed, because that pass comes first.
    */
   async run(
     input: ReconcileOptions & { readonly [RUN_CONTROL]?: RunControl }
