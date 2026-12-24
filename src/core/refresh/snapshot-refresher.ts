@@ -33,7 +33,8 @@ import { SnapshotCache } from '../cache/snapshot-cache'
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
 import { diffSnapshots } from '../notifications/diff-snapshots'
 import { ObserverBridge } from '../observer/observer-bridge'
-import { PurchaseReader, type PurchaseStage } from '../purchases/purchase-reader'
+import { PurchaseDispatcher } from '../purchases/purchase-dispatcher'
+import { PurchaseReader, type PurchaseRead, type PurchaseStage } from '../purchases/purchase-reader'
 import { FlightStages, type FlightProgress } from './flight-stages'
 import { SingleFlight } from './single-flight'
 
@@ -65,9 +66,11 @@ export interface RefreshResult {
    */
   readonly changes: readonly SubscriptionChange[]
   /**
-   * Settles when the host's hook has been called for those changes and they were cleared, or the
-   * call failed. It never rejects, and it is already running when the refresh resolves: a caller
-   * that does not want to wait for the host's reaction, such as a webhook answer, ignores it.
+   * Settles when the host's hooks have been called for those changes and for the one-time
+   * purchases the read made owed, and each delivery was cleared or failed. The two start together
+   * and neither waits for the other. It never rejects, and it is already running when the refresh
+   * resolves: a caller that does not want to wait for the host's reaction, such as a webhook
+   * answer, ignores it.
    */
   readonly delivery: Promise<void>
   /**
@@ -76,6 +79,9 @@ export interface RefreshResult {
    */
   readonly purchases: PurchaseStage
 }
+
+/** A purchase read that did not happen: nothing was read, so nothing is owed. */
+const NOT_READ: PurchaseRead = { stage: 'skipped', owed: [] }
 
 /**
  * What one flight of a refresh yields: what the observer needs, and `finish`, which builds the
@@ -129,7 +135,8 @@ export class SnapshotRefresher {
     @Inject(SnapshotCache) private readonly cache: SnapshotCache | null,
     @Inject(ChangeDispatcher) private readonly dispatcher: ChangeDispatcher | null,
     @Inject(ObserverBridge) private readonly observer: ObserverBridge,
-    @Inject(PurchaseReader) private readonly purchaseReader: PurchaseReader | null = null
+    @Inject(PurchaseReader) private readonly purchaseReader: PurchaseReader | null = null,
+    @Inject(PurchaseDispatcher) private readonly purchases: PurchaseDispatcher | null = null
   ) {}
 
   /** The number of accounts being refreshed now. */
@@ -254,13 +261,28 @@ export class SnapshotRefresher {
       started,
       result.changes.length
     )
-    return this.#withPurchases(result, await (this.purchaseReader?.read(account) ?? 'skipped'))
+    return this.#withPurchases(result, (await this.purchaseReader?.read(account)) ?? NOT_READ)
   }
 
   /** The flight with the outcome of its purchase read added to the result it builds. */
-  #withPurchases(flight: Flight, purchases: PurchaseStage): Flight {
+  #withPurchases(flight: Flight, read: PurchaseRead): Flight {
     let result: RefreshResult | undefined
-    return { ...flight, finish: () => (result ??= { ...flight.finish(), purchases }) }
+    return { ...flight, finish: () => (result ??= this.#joined(flight.finish(), read)) }
+  }
+
+  /**
+   * The result with the purchase deliveries started beside the change delivery, once, and one
+   * `delivery` that settles when both have. A superseded snapshot still delivers: the purchases
+   * were stored whether or not the snapshot was.
+   */
+  #joined(base: RefreshResult, read: PurchaseRead): RefreshResult {
+    const offered =
+      this.purchases === null || read.owed.length === 0
+        ? null
+        : this.purchases.deliver(read.owed, false)
+    const delivery =
+      offered === null ? base.delivery : Promise.all([base.delivery, offered]).then(() => undefined)
+    return { ...base, purchases: read.stage, delivery }
   }
 
   /**
