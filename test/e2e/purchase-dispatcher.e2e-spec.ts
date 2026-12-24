@@ -18,6 +18,7 @@ import type { PurchaseStore } from '@bymax-one/nest-subscription/internal'
 import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription/testing'
 
 import { PurchaseDispatcher } from '../../src/core/purchases/purchase-dispatcher'
+import type { PendingPurchaseDelivery } from '@bymax-one/nest-subscription/internal'
 import type { SubscriptionPurchaseDelivery } from '../../src/core/options/subscription-options.types'
 
 const ACCOUNT = { accountId: 'acc-1' }
@@ -219,6 +220,96 @@ describe('the purchase dispatcher', () => {
     const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
     await dispatcher.deliver(head, false)
     expect(calls).toEqual(['purchased:1'])
+    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
+  })
+
+  // Scenario: a purchase taken back twice is delivered through both rounds, each in order.
+  it('delivers a second reversal after the reinstatement', async () => {
+    const { base, dispatcher, calls } = build(() => undefined)
+    const reversal = { kind: 'refunded' as const, at: PURCHASE.purchasedAt }
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    await base.recordPurchases(ACCOUNT, [{ ...PURCHASE, status: 'reversed', reversal }])
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    await base.recordPurchases(ACCOUNT, [{ ...PURCHASE, status: 'reversed', reversal }])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    await dispatcher.deliver(head, false)
+    expect(calls).toEqual(['purchased:1', 'reversed:1', 'reinstated:1', 'reversed:2'])
+  })
+
+  // Scenario: an entry named twice, and one another chain acknowledged meanwhile, are offered once.
+  it('offers a delivery once however often a call names it', async () => {
+    const queue: PendingPurchaseDelivery[] = []
+    const { base, dispatcher, calls } = build(
+      () => undefined,
+      (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async (source, purchaseId, kind, n, at) => {
+          const done = await inner.acknowledge(source, purchaseId, kind, n, at)
+          if (done.next !== null) queue.push(done.next)
+          return done
+        }
+      })
+    )
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    await base.recordPurchases(ACCOUNT, [
+      { ...PURCHASE, status: 'reversed', reversal: { kind: 'refunded', at: PURCHASE.purchasedAt } }
+    ])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    queue.push(...head, ...head)
+    await dispatcher.deliver(queue, false)
+    expect(calls).toEqual(['purchased:1', 'reversed:1'])
+  })
+
+  // Scenario: an answer that is not a delivery at all ends the chain with a coded line.
+  it.each([null, 'next', 7])(
+    'refuses a next that is %j when it is not a delivery',
+    async (next) => {
+      const { base, dispatcher, lines } = build(
+        () => undefined,
+        (inner) => ({
+          recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+          listPurchases: (account, query) => inner.listPurchases(account, query),
+          listUnacknowledged: (query) => inner.listUnacknowledged(query),
+          acknowledge: async (source, purchaseId, kind, n, at) => ({
+            ...(await inner.acknowledge(source, purchaseId, kind, n, at)),
+            next: next as never
+          })
+        })
+      )
+      await base.recordPurchases(ACCOUNT, [PURCHASE])
+      const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+      await dispatcher.deliver(head, false)
+      expect(lines.length).toBe(next === null ? 0 : 1)
+    }
+  )
+
+  // Scenario: a delivery no purchase can have, by kind or by number, can be followed by nothing.
+  it.each([
+    ['moved', 1],
+    ['purchased', 2],
+    ['purchased', 1.5],
+    ['reversed', 21],
+    ['reinstated', 20]
+  ])('ends the chain after a %s delivery numbered %j', async (kind, n) => {
+    const { base, dispatcher, calls, lines } = build(
+      () => undefined,
+      (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async () => ({
+          acknowledged: true,
+          next: (await inner.listUnacknowledged({ limit: 1, cursor: null })).deliveries[0] ?? null
+        })
+      })
+    )
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    const odd = head.map((delivery) => ({ ...delivery, kind: kind as never, n }))
+    await dispatcher.deliver(odd, false)
+    expect(calls).toEqual([`${kind}:${String(n)}`])
     expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED])
   })
 })
