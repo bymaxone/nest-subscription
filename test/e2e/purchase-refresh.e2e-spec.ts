@@ -298,6 +298,62 @@ describe('a purchase read that cannot deliver', () => {
   })
 })
 
+describe('a chain offered by a reconciliation run', () => {
+  const REVERSED = {
+    ...PURCHASE,
+    status: 'reversed' as const,
+    reversal: { kind: 'refunded' as const, at: null }
+  }
+
+  // Scenario: both deliveries of a reversed purchase were interrupted; a reconciliation run offers
+  // the purchase and then its reversal, in order, as redeliveries.
+  it('offers an interrupted chain to the end when the run is not abandoned', async () => {
+    let fail = true
+    const { service, source, calls } = await boot({
+      onPurchase: (delivery: Call) => {
+        calls.push(delivery)
+        if (fail) throw new Error('interrupted')
+      }
+    })
+    source.setPurchases(ACCOUNT, [REVERSED])
+    await service.refresh(ACCOUNT)
+    await tick()
+    fail = false
+    calls.length = 0
+
+    await service.reconcile({ olderThanMs: 0 })
+
+    expect(calls.map((call) => call.key)).toEqual(['purchased:fake:p1', 'reversed:fake:p1:1'])
+  })
+
+  // Scenario: the caller's stop signal turns true after the first delivery; the chain stops there and
+  // the reversal stays owed.
+  it('stops a chain at the caller signal and leaves the rest owed', async () => {
+    const { app, purchases, calls } = await boot()
+    const { owed } = await purchases.recordPurchases(ACCOUNT, [REVERSED])
+
+    await app.get(PurchaseDispatcher).deliver(owed, false, () => calls.length >= 1)
+
+    expect(calls.map((call) => call.key)).toEqual(['purchased:fake:p1'])
+    const left = await purchases.listUnacknowledged({ limit: 10, cursor: null })
+    expect(left.deliveries.map((entry) => entry.kind)).toEqual(['reversed'])
+  })
+})
+
+describe('a purchase store that fails', () => {
+  // Scenario: the purchase store rejects the write; refreshPurchases rejects with the store's own
+  // error and offers nothing.
+  it('rejects refreshPurchases with the store error', async () => {
+    const { service, source, purchases, calls } = await boot()
+    source.setPurchases(ACCOUNT, [PURCHASE])
+    const failure = new Error('store down')
+    purchases.recordPurchases = (): Promise<never> => Promise.reject(failure)
+
+    await expect(service.refreshPurchases(ACCOUNT)).rejects.toBe(failure)
+    expect(calls).toHaveLength(0)
+  })
+})
+
 describe('a refresher without a purchase reader', () => {
   // Scenario: with no reader, a purchases-only read is refused as unavailable and a refresh whose
   // snapshot read failed reports its own failure without any purchase read.
