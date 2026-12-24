@@ -23,6 +23,7 @@ import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription
 
 import type { SubscriptionPurchaseDelivery } from '../options/subscription-options.types'
 import { PurchaseDispatcher } from './purchase-dispatcher'
+import { ObserverBridge } from '../observer/observer-bridge'
 
 const T0 = '2026-01-01T00:00:00.000Z'
 const ACCOUNT: AccountReference = { accountId: 'acc-1' }
@@ -79,7 +80,8 @@ async function harness(
     hook,
     store,
     new ManualClock('2026-02-02T00:00:00Z'),
-    logger
+    logger,
+    new ObserverBridge(null, new ManualClock())
   )
   return { dispatcher, base, calls, lines }
 }

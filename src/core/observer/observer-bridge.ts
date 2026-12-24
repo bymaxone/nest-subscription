@@ -6,7 +6,10 @@
  * @layer core
  */
 import type { Clock } from '@bymax-one/nest-subscription/internal'
-import type { SubscriptionErrorCode } from '@bymax-one/nest-subscription/shared'
+import type {
+  PurchaseDeliveryKind,
+  SubscriptionErrorCode
+} from '@bymax-one/nest-subscription/shared'
 
 import { errorCodeOf } from '../logging/subscription-logger'
 import type {
@@ -17,6 +20,7 @@ import type {
   RefreshOutcome,
   SubscriptionObserver,
   SubscriptionSpanName,
+  PurchaseDeliveryOutcome,
   PurchaseReadEvent,
   SubscriptionSpanOutcome,
   SubscriptionSpanResult,
@@ -43,7 +47,8 @@ const PICK: ObserverPickers = {
   onBackgroundRefreshFailure: (observer: SubscriptionObserver) =>
     observer.onBackgroundRefreshFailure,
   onReconcile: (observer: SubscriptionObserver) => observer.onReconcile,
-  onPurchaseRead: (observer: SubscriptionObserver) => observer.onPurchaseRead
+  onPurchaseRead: (observer: SubscriptionObserver) => observer.onPurchaseRead,
+  onPurchaseDelivery: (observer: SubscriptionObserver) => observer.onPurchaseDelivery
 }
 
 /** How a rejected operation ends when the call site names nothing more precise. */
@@ -180,11 +185,57 @@ export class ObserverBridge {
   }
 
   /** Reports a reconciliation run that ended. */
-  reconcile(outcome: ReconcileOutcome, refreshed: number, failed: number, startedAt: number): void {
+  reconcile(
+    outcome: ReconcileOutcome,
+    refreshed: number,
+    failed: number,
+    startedAt: number,
+    purchasesPending: number | null
+  ): void {
     const hook = this.#hook(PICK.onReconcile)
     if (hook !== undefined) {
-      this.#run(hook, { outcome, refreshed, failed, durationMs: this.#since(startedAt) })
+      this.#run(hook, {
+        outcome,
+        refreshed,
+        failed,
+        durationMs: this.#since(startedAt),
+        purchasesPending
+      })
     }
+  }
+
+  /**
+   * The clock reading to measure a purchase hook call from; `0`, with the clock untouched, when
+   * the observer does not want {@link ObserverBridge.purchaseDelivery}, and `NaN` when the clock
+   * threw, which {@link ObserverBridge.purchaseDelivery} reports as a duration of 0.
+   */
+  markPurchaseDelivery(): number {
+    let at = Number.NaN
+    try {
+      at = this.#hook(PICK.onPurchaseDelivery) === undefined ? 0 : this.clock.now().getTime()
+    } catch {
+      // A clock that throws must not stop the purchase hook from being called; `at` stays NaN.
+    }
+    return at
+  }
+
+  /** Reports a call of the host's purchase hook. */
+  purchaseDelivery(
+    outcome: PurchaseDeliveryOutcome,
+    kind: PurchaseDeliveryKind,
+    redelivery: boolean,
+    startedAt: number,
+    code: SubscriptionErrorCode | null
+  ): void {
+    const hook = this.#hook(PICK.onPurchaseDelivery)
+    if (hook === undefined) return
+    let durationMs = 0
+    try {
+      if (!Number.isNaN(startedAt)) durationMs = this.#since(startedAt)
+    } catch {
+      // A clock that throws gives a duration of 0 and still reports the call.
+    }
+    this.#run(hook, { outcome, kind, redelivery, durationMs, code })
   }
 
   /** Reports a read of an account's one-time purchases. */

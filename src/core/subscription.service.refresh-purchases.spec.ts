@@ -91,7 +91,7 @@ function setup(
   const dispatcher =
     hook === undefined || purchaseStore === null
       ? null
-      : new PurchaseDispatcher(hook, purchaseStore, clock, createCapture().logger)
+      : new PurchaseDispatcher(hook, purchaseStore, clock, createCapture().logger, bridge)
   const refresher = new SnapshotRefresher(
     source,
     store,

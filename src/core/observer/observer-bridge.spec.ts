@@ -35,8 +35,14 @@ const EVENTS: ReadonlyArray<{
   },
   {
     name: 'onReconcile',
-    report: (bridge, at) => bridge.reconcile('completed', 3, 1, at),
-    payload: { outcome: 'completed', refreshed: 3, failed: 1, durationMs: 40 }
+    report: (bridge, at) => bridge.reconcile('completed', 3, 1, at, null),
+    payload: {
+      outcome: 'completed',
+      refreshed: 3,
+      failed: 1,
+      durationMs: 40,
+      purchasesPending: null
+    }
   },
   {
     name: 'onCacheLookup',
@@ -82,6 +88,18 @@ const EVENTS: ReadonlyArray<{
       reversed: 0,
       sandboxSkipped: 3,
       refused: 2
+    }
+  },
+  {
+    name: 'onPurchaseDelivery',
+    report: (bridge, at) =>
+      bridge.purchaseDelivery('failed', 'reinstated', true, at, 'SUBSCRIPTION_SOURCE_UNAVAILABLE'),
+    payload: {
+      outcome: 'failed',
+      kind: 'reinstated',
+      redelivery: true,
+      durationMs: 40,
+      code: 'SUBSCRIPTION_SOURCE_UNAVAILABLE'
     }
   },
   {
@@ -240,5 +258,53 @@ describe('ObserverBridge webhook report after the answer', () => {
     clock.advance(5000)
     bridge.webhook('failed', startedAt, answeredAt, true)
     expect(received).toHaveBeenCalledWith({ outcome: 'failed', durationMs: 30, retained: true })
+  })
+})
+
+describe('ObserverBridge.markPurchaseDelivery', () => {
+  // Scenario: an observer that does not want purchase deliveries costs no clock reading for them.
+  it('reads no clock when the observer lacks onPurchaseDelivery or there is no observer', () => {
+    const { clock, readings } = countingClock()
+    expect(new ObserverBridge({ onRefresh: jest.fn() }, clock).markPurchaseDelivery()).toBe(0)
+    expect(new ObserverBridge(null, clock).markPurchaseDelivery()).toBe(0)
+    expect(readings()).toBe(0)
+  })
+
+  // Scenario: an observer that wants them gets a real reading.
+  it('reads the clock when the observer has onPurchaseDelivery', () => {
+    const { clock, readings } = countingClock()
+    const bridge = new ObserverBridge({ onPurchaseDelivery: jest.fn() }, clock)
+    expect(bridge.markPurchaseDelivery()).toBeGreaterThan(0)
+    expect(readings()).toBe(1)
+  })
+
+  // Scenario: a clock that throws on the reading that starts the call, or on the one that ends it,
+  // gives a duration of 0 and the call is still reported once, as the dispatcher's hook ran.
+  it.each([
+    ['the first reading', 0],
+    ['the second reading', 1]
+  ])('reports a duration of 0 when the clock fails on %s', (_when, okReads) => {
+    const onPurchaseDelivery = jest.fn()
+    let reads = 0
+    const clock = {
+      now: (): Date => {
+        reads += 1
+        if (reads === okReads + 1) throw new Error('clock')
+        return new Date(5000)
+      }
+    } as ConstructorParameters<typeof ObserverBridge>[1]
+    const bridge = new ObserverBridge({ onPurchaseDelivery }, clock)
+    const started = bridge.markPurchaseDelivery()
+    expect(() =>
+      bridge.purchaseDelivery('delivered', 'purchased', false, started, null)
+    ).not.toThrow()
+    expect(onPurchaseDelivery).toHaveBeenCalledTimes(1)
+    expect(onPurchaseDelivery).toHaveBeenCalledWith({
+      outcome: 'delivered',
+      kind: 'purchased',
+      redelivery: false,
+      durationMs: 0,
+      code: null
+    })
   })
 })

@@ -66,7 +66,7 @@ describe('WebhookProcessor with a purchase hook', () => {
     })
     const bridge = new ObserverBridge(options.observer, clock)
     const hook = jest.fn(() => new Promise<void>(() => undefined))
-    const dispatcher = new PurchaseDispatcher(hook, purchases, clock, capture.logger)
+    const dispatcher = new PurchaseDispatcher(hook, purchases, clock, capture.logger, bridge)
     const refresher = new SnapshotRefresher(
       source,
       store,

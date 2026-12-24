@@ -23,6 +23,7 @@ import { ManualClock } from '@bymax-one/nest-subscription/testing'
 
 import type { SubscriptionPurchaseDelivery } from '../options/subscription-options.types'
 import { PurchaseDispatcher } from './purchase-dispatcher'
+import { ObserverBridge } from '../observer/observer-bridge'
 
 const RECORD: OneTimePurchaseRecord = {
   purchaseId: 'p1',
@@ -113,7 +114,8 @@ function build(
     },
     store,
     new ManualClock('2026-02-02T00:00:00Z'),
-    { warn: (entry) => void lines.push(entry) }
+    { warn: (entry) => void lines.push(entry) },
+    new ObserverBridge(null, new ManualClock())
   )
   return { dispatcher, calls, lines }
 }

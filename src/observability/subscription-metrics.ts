@@ -41,8 +41,9 @@ function observing(collectors: SubscriptionCollectors): SubscriptionObserver {
       collectors.webhookDuration.observe(durationMs / MS_PER_SECOND)
     },
     onBackgroundRefreshFailure: () => collectors.backgroundFailures.inc(),
-    onReconcile: ({ outcome, refreshed, failed }): void => {
+    onReconcile: ({ outcome, refreshed, failed, purchasesPending }): void => {
       collectors.runs.inc({ outcome })
+      if (purchasesPending !== null) collectors.purchaseUnacknowledged.set(purchasesPending)
       collectors.accounts.inc({ outcome: 'refreshed' }, refreshed)
       collectors.accounts.inc({ outcome: 'failed' }, failed)
     },
@@ -52,7 +53,9 @@ function observing(collectors: SubscriptionCollectors): SubscriptionObserver {
       collectors.purchases.inc({ outcome: 'pending' }, pending)
       collectors.purchases.inc({ outcome: 'reversed' }, reversed)
       collectors.purchases.inc({ outcome: 'sandbox_skipped' }, sandboxSkipped)
-    }
+    },
+    onPurchaseDelivery: ({ kind, outcome }): void =>
+      collectors.purchaseDeliveries.inc({ kind, outcome })
   }
 }
 

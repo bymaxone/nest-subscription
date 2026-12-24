@@ -47,11 +47,17 @@ export class ReconciliationLog {
   }
 
   /**
-   * Replaces the record with a run that just ended. An abandoned run is left out when a run that
-   * started after it is already on record: its caller stopped waiting for it.
+   * Whether a run that ends now is one its caller stopped waiting for while a run that started
+   * after it is already on record. Such a run is left out of the record and of what it reports
+   * beyond its own counts.
    */
+  isSuperseded(ticket: number, isAbandoned: boolean): boolean {
+    return isAbandoned && ticket < this.#recorded
+  }
+
+  /** Replaces the record with a run that just ended, unless {@link ReconciliationLog.isSuperseded}. */
   record(run: ReconciliationRun, ticket: number, isAbandoned: boolean): void {
-    if (isAbandoned && ticket < this.#recorded) return
+    if (this.isSuperseded(ticket, isAbandoned)) return
     this.#recorded = Math.max(this.#recorded, ticket)
     this.#last = Object.freeze({ ...run })
   }

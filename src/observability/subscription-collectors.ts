@@ -4,11 +4,13 @@
  * message is ever one.
  * @layer observability
  */
-import { Counter, Histogram } from '@prometheus-io/client'
+import { Counter, Gauge, Histogram } from '@prometheus-io/client'
 
 import type {
   CacheOutcome,
   ChangeDeliveryOutcome,
+  PurchaseDeliveryKind,
+  PurchaseDeliveryOutcome,
   PurchaseReadOutcome,
   ReconcileOutcome,
   RefreshOutcome,
@@ -62,6 +64,19 @@ const PURCHASE_OUTCOMES = {
   sandbox_skipped: true
 } as const
 
+/** Every kind of delivery the purchase hook is called with. */
+const PURCHASE_DELIVERY_KIND_SERIES = {
+  purchased: true,
+  reversed: true,
+  reinstated: true
+} as const satisfies Record<PurchaseDeliveryKind, true>
+
+/** Every outcome of a call of the purchase hook. */
+const PURCHASE_DELIVERY_OUTCOME_SERIES = {
+  delivered: true,
+  failed: true
+} as const satisfies Record<PurchaseDeliveryOutcome, true>
+
 /** What became of an account in a reconciliation run. */
 const ACCOUNT_OUTCOMES = { refreshed: true, failed: true } as const
 
@@ -84,6 +99,38 @@ function counter(
   return built
 }
 
+/** The purchase hook's calls by kind and outcome, on no registry, each series at zero. */
+function purchaseDeliveryCounter(): Counter<'kind' | 'outcome'> {
+  const built = new Counter<'kind' | 'outcome'>({
+    name: 'bymax_subscription_purchase_deliveries_total',
+    help:
+      'Calls of the purchase hook by kind (purchased, reversed, reinstated) and outcome ' +
+      '(delivered, failed). It counts calls, not purchases: a delivery is offered again while it ' +
+      'is still owed and each call is counted.',
+    labelNames: ['kind', 'outcome'],
+    registers: []
+  })
+  for (const kind of Object.keys(PURCHASE_DELIVERY_KIND_SERIES)) {
+    for (const outcome of Object.keys(PURCHASE_DELIVERY_OUTCOME_SERIES)) {
+      built.inc({ kind, outcome }, 0)
+    }
+  }
+  return built
+}
+
+/** The pending purchase deliveries the last reconciliation run found, on no registry. */
+function unacknowledgedGauge(): Gauge {
+  return new Gauge({
+    name: 'bymax_subscription_purchase_unacknowledged',
+    help:
+      'Purchase deliveries found pending by the last reconciliation run that listed purchases. ' +
+      'Not the store total: a run lists at most batchSize entries, starts at the purchaseCursor ' +
+      'it was given and lists one entry per purchase; a delivery found and delivered in the same ' +
+      'run still counts until the next run.',
+    registers: []
+  })
+}
+
 /** A histogram of seconds on no registry, with the default buckets and no label. */
 function histogram(name: string, help: string): Histogram {
   return new Histogram({ name: `bymax_subscription_${name}`, help, registers: [] })
@@ -104,6 +151,8 @@ export interface SubscriptionCollectors {
   readonly accounts: OutcomeCounter
   readonly purchaseReads: OutcomeCounter
   readonly purchases: OutcomeCounter
+  readonly purchaseDeliveries: Counter<'kind' | 'outcome'>
+  readonly purchaseUnacknowledged: Gauge
 }
 
 /** The collectors of the webhook receiver and of refreshes. */
@@ -177,6 +226,8 @@ export function createCollectors(): SubscriptionCollectors {
       'purchases_total',
       'One-time purchases by outcome (recorded, pending, reversed, sandbox_skipped).',
       PURCHASE_OUTCOMES
-    )
+    ),
+    purchaseDeliveries: purchaseDeliveryCounter(),
+    purchaseUnacknowledged: unacknowledgedGauge()
   }
 }

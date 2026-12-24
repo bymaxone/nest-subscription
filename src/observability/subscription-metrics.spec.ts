@@ -50,7 +50,14 @@ const AT_REST: readonly string[] = [
   ),
   ...['recorded', 'pending', 'reversed', 'sandbox_skipped'].map(
     (outcome) => `bymax_subscription_purchases_total{outcome="${outcome}"} 0`
-  )
+  ),
+  ...['purchased', 'reversed', 'reinstated'].flatMap((kind) =>
+    ['delivered', 'failed'].map(
+      (outcome) =>
+        `bymax_subscription_purchase_deliveries_total{kind="${kind}",outcome="${outcome}"} 0`
+    )
+  ),
+  'bymax_subscription_purchase_unacknowledged 0'
 ]
 
 describe('SubscriptionMetrics registration', () => {
@@ -86,11 +93,32 @@ describe('SubscriptionMetrics registration', () => {
       'bymax_subscription_reconcile_runs_total counter',
       'bymax_subscription_reconcile_accounts_total counter',
       'bymax_subscription_purchase_reads_total counter',
-      'bymax_subscription_purchases_total counter'
+      'bymax_subscription_purchases_total counter',
+      'bymax_subscription_purchase_deliveries_total counter',
+      'bymax_subscription_purchase_unacknowledged gauge'
     ])
     for (const [name] of described.map((line) => line.split(' '))) {
       expect(text).toMatch(new RegExp(`^# HELP ${name} \\S.{20,}$`, 'm'))
     }
+  })
+
+  // Scenario: the two purchase metrics say what their numbers do not count, since a reader of the
+  // scrape has nothing else to learn it from.
+  it('states in the help texts what the purchase counter and gauge do not count', async () => {
+    const { registry } = registered()
+    const text = await registry.metrics()
+    expect(text).toContain(
+      '# HELP bymax_subscription_purchase_deliveries_total Calls of the purchase hook by kind ' +
+        '(purchased, reversed, reinstated) and outcome (delivered, failed). It counts calls, not ' +
+        'purchases: a delivery is offered again while it is still owed and each call is counted.\n'
+    )
+    expect(text).toContain(
+      '# HELP bymax_subscription_purchase_unacknowledged Purchase deliveries found pending by ' +
+        'the last reconciliation run that listed purchases. Not the store total: a run lists at ' +
+        'most batchSize entries, starts at the purchaseCursor it was given and lists one entry ' +
+        'per purchase; a delivery found and delivered in the same run still counts until the ' +
+        'next run.\n'
+    )
   })
 
   // Scenario: a host reconciles while it boots, before nest-core calls the contributor.
@@ -191,13 +219,15 @@ describe('SubscriptionMetrics events', () => {
       outcome: 'completed',
       refreshed: 5,
       failed: 1,
-      durationMs: 10
+      durationMs: 10,
+      purchasesPending: null
     })
     await metrics.observer.onReconcile?.({
       outcome: 'failed',
       refreshed: 2,
       failed: 0,
-      durationMs: 10
+      durationMs: 10,
+      purchasesPending: null
     })
     const lines = await samples(registry)
     expect(lines).toContain('bymax_subscription_reconcile_runs_total{outcome="completed"} 1')
@@ -240,6 +270,42 @@ describe('SubscriptionMetrics events', () => {
       'bymax_subscription_purchases_total{outcome="reversed"} 1',
       'bymax_subscription_purchases_total{outcome="sandbox_skipped"} 5'
     ])
+  })
+
+  // Scenario: three calls of the purchase hook, two that returned and one that failed.
+  it('counts the calls of the purchase hook by kind and outcome', async () => {
+    const { registry, metrics } = registered()
+    const call = { redelivery: false, durationMs: 1, code: null } as const
+    await metrics.observer.onPurchaseDelivery?.({
+      ...call,
+      kind: 'purchased',
+      outcome: 'delivered'
+    })
+    await metrics.observer.onPurchaseDelivery?.({
+      ...call,
+      kind: 'purchased',
+      outcome: 'delivered'
+    })
+    await metrics.observer.onPurchaseDelivery?.({ ...call, kind: 'reinstated', outcome: 'failed' })
+    const lines = await samples(registry)
+    expect(
+      lines.filter((l) => /purchase_deliveries_total/.test(l) && !l.endsWith(' 0'))
+    ).toStrictEqual([
+      'bymax_subscription_purchase_deliveries_total{kind="purchased",outcome="delivered"} 2',
+      'bymax_subscription_purchase_deliveries_total{kind="reinstated",outcome="failed"} 1'
+    ])
+  })
+
+  // Scenario: a run that listed 3, one that listed no page at all, then one that listed nothing.
+  it('sets the unacknowledged gauge from a run and leaves it when no listing answered', async () => {
+    const { registry, metrics } = registered()
+    const run = { outcome: 'completed', refreshed: 0, failed: 0, durationMs: 1 } as const
+    await metrics.observer.onReconcile?.({ ...run, purchasesPending: 3 })
+    expect(await samples(registry)).toContain('bymax_subscription_purchase_unacknowledged 3')
+    await metrics.observer.onReconcile?.({ ...run, purchasesPending: null })
+    expect(await samples(registry)).toContain('bymax_subscription_purchase_unacknowledged 3')
+    await metrics.observer.onReconcile?.({ ...run, purchasesPending: 0 })
+    expect(await samples(registry)).toContain('bymax_subscription_purchase_unacknowledged 0')
   })
 
   // Scenario: a host's adapter has any name it likes, which must not add series.

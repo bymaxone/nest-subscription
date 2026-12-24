@@ -21,6 +21,7 @@ import { InMemoryPurchaseStore, ManualClock } from '@bymax-one/nest-subscription
 
 import type { SubscriptionPurchaseDelivery } from '../options/subscription-options.types'
 import { PurchaseDispatcher } from './purchase-dispatcher'
+import { ObserverBridge } from '../observer/observer-bridge'
 
 /** The `purchased` delivery of the purchase `id`, with the key of its own unless one is given. */
 function head(id: string, key?: string): PendingPurchaseDelivery {
@@ -72,7 +73,8 @@ function build(
     },
     store,
     new ManualClock('2026-02-02T00:00:00Z'),
-    { warn: (entry) => void lines.push(entry) }
+    { warn: (entry) => void lines.push(entry) },
+    new ObserverBridge(null, new ManualClock())
   )
   return { dispatcher, calls, acknowledged, lines }
 }
