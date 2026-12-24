@@ -206,7 +206,8 @@ export class ObserverBridge {
 
   /**
    * The clock reading to measure a purchase hook call from; `0`, with the clock untouched, when
-   * the observer does not want {@link ObserverBridge.purchaseDelivery}.
+   * the observer does not want {@link ObserverBridge.purchaseDelivery}, and `NaN` when the clock
+   * threw, which {@link ObserverBridge.purchaseDelivery} reports as a duration of 0.
    */
   markPurchaseDelivery(): number {
     let at = 0
@@ -214,6 +215,7 @@ export class ObserverBridge {
       if (this.#hook(PICK.onPurchaseDelivery) !== undefined) at = this.clock.now().getTime()
     } catch {
       // A clock that throws must not stop the purchase hook from being called.
+      at = Number.NaN
     }
     return at
   }
@@ -226,14 +228,15 @@ export class ObserverBridge {
     startedAt: number,
     code: SubscriptionErrorCode | null
   ): void {
+    const hook = this.#hook(PICK.onPurchaseDelivery)
+    if (hook === undefined) return
+    let durationMs = 0
     try {
-      const hook = this.#hook(PICK.onPurchaseDelivery)
-      if (hook !== undefined) {
-        this.#run(hook, { outcome, kind, redelivery, durationMs: this.#since(startedAt), code })
-      }
+      if (!Number.isNaN(startedAt)) durationMs = this.#since(startedAt)
     } catch {
-      // A clock that throws must not cost the acknowledgement of a purchase the hook received.
+      // A clock that throws gives a duration of 0 and still reports the call.
     }
+    this.#run(hook, { outcome, kind, redelivery, durationMs, code })
   }
 
   /** Reports a read of an account's one-time purchases. */

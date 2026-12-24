@@ -278,17 +278,33 @@ describe('ObserverBridge.markPurchaseDelivery', () => {
     expect(readings()).toBe(1)
   })
 
-  // Scenario: a clock that throws gives 0 and reports nothing, instead of throwing to the caller.
-  it('contains a clock that throws, when marking and when reporting', () => {
+  // Scenario: a clock that throws on the reading that starts the call, or on the one that ends it,
+  // gives a duration of 0 and the call is still reported once, as the dispatcher's hook ran.
+  it.each([
+    ['the first reading', 0],
+    ['the second reading', 1]
+  ])('reports a duration of 0 when the clock fails on %s', (_when, okReads) => {
     const onPurchaseDelivery = jest.fn()
+    let reads = 0
     const clock = {
       now: (): Date => {
-        throw new Error('clock')
+        reads += 1
+        if (reads === okReads + 1) throw new Error('clock')
+        return new Date(5000)
       }
     } as unknown as ConstructorParameters<typeof ObserverBridge>[1]
     const bridge = new ObserverBridge({ onPurchaseDelivery }, clock)
-    expect(bridge.markPurchaseDelivery()).toBe(0)
-    expect(() => bridge.purchaseDelivery('delivered', 'purchased', false, 0, null)).not.toThrow()
-    expect(onPurchaseDelivery).not.toHaveBeenCalled()
+    const started = bridge.markPurchaseDelivery()
+    expect(() =>
+      bridge.purchaseDelivery('delivered', 'purchased', false, started, null)
+    ).not.toThrow()
+    expect(onPurchaseDelivery).toHaveBeenCalledTimes(1)
+    expect(onPurchaseDelivery).toHaveBeenCalledWith({
+      outcome: 'delivered',
+      kind: 'purchased',
+      redelivery: false,
+      durationMs: 0,
+      code: null
+    })
   })
 })

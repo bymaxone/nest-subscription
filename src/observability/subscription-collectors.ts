@@ -105,8 +105,8 @@ function purchaseDeliveryCounter(): Counter<'kind' | 'outcome'> {
     name: 'bymax_subscription_purchase_deliveries_total',
     help:
       'Calls of the purchase hook by kind (purchased, reversed, reinstated) and outcome ' +
-      '(delivered, failed). It counts calls, not purchases: a call that returned and whose ' +
-      'acknowledgement failed is offered again and counted again.',
+      '(delivered, failed). It counts calls, not purchases: a delivery is offered again while it ' +
+      'is still owed and each call is counted.',
     labelNames: ['kind', 'outcome'],
     registers: []
   })

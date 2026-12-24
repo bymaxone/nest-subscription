@@ -202,4 +202,66 @@ describe('Reconciler reporting purchasesPending', () => {
     await odd.reconciler.run({ ...RUN, batchSize: 5 })
     expect(odd.reports()).toStrictEqual([null])
   })
+
+  // Scenario: a run abandoned while its hook hangs ends after a newer run has ended: the newer
+  // run's count stays the latest one, so the late run reports no count (its other counts stay).
+  it('is null for an abandoned run that ends after a newer run', async () => {
+    const control: RunControl = {
+      isAbandoned: false,
+      refreshed: 0,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      purchaseCursor: null
+    }
+    let release = (): void => undefined
+    let calls = 0
+    const { base, reconciler, reports } = build({
+      hook: () => {
+        calls += 1
+        if (calls > 1) return undefined
+        control.isAbandoned = true
+        return new Promise<void>((resolve) => {
+          release = resolve
+        })
+      }
+    })
+    await base.recordPurchases(ACCOUNT, [purchase('a', 1)])
+    const late = reconciler.run({ ...RUN, batchSize: 5, [RUN_CONTROL]: control })
+    await new Promise((resolve) => setImmediate(resolve))
+    await reconciler.run({ ...RUN, batchSize: 5 })
+    release()
+    await late
+    const seen = reports()
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).toBeGreaterThanOrEqual(1)
+    expect(seen[1]).toBeNull()
+  })
+
+  // Scenario: the same abandoned run with no newer run on record reports what it found.
+  it('keeps the count of an abandoned run when no newer run is on record', async () => {
+    const control: RunControl = {
+      isAbandoned: false,
+      refreshed: 0,
+      failed: 0,
+      cursor: null,
+      pendingCursor: null,
+      purchaseCursor: null
+    }
+    let release = (): void => undefined
+    const { base, reconciler, reports } = build({
+      hook: () => {
+        control.isAbandoned = true
+        return new Promise<void>((resolve) => {
+          release = resolve
+        })
+      }
+    })
+    await base.recordPurchases(ACCOUNT, [purchase('a', 1)])
+    const late = reconciler.run({ ...RUN, batchSize: 5, [RUN_CONTROL]: control })
+    await new Promise((resolve) => setImmediate(resolve))
+    release()
+    await late
+    expect(reports()).toStrictEqual([1])
+  })
 })

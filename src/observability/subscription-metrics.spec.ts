@@ -110,8 +110,7 @@ describe('SubscriptionMetrics registration', () => {
     expect(text).toContain(
       '# HELP bymax_subscription_purchase_deliveries_total Calls of the purchase hook by kind ' +
         '(purchased, reversed, reinstated) and outcome (delivered, failed). It counts calls, not ' +
-        'purchases: a call that returned and whose acknowledgement failed is offered again and ' +
-        'counted again.\n'
+        'purchases: a delivery is offered again while it is still owed and each call is counted.\n'
     )
     expect(text).toContain(
       '# HELP bymax_subscription_purchase_unacknowledged Purchase deliveries found pending by ' +

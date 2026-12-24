@@ -215,7 +215,8 @@ export class Reconciler {
       outcome = 'completed'
       return result
     } finally {
-      this.observer.reconcile(outcome, progress.refreshed, progress.failed, started, found.count)
+      const pending = this.log.isSuperseded(ticket, progress.isAbandoned) ? null : found.count
+      this.observer.reconcile(outcome, progress.refreshed, progress.failed, started, pending)
       this.#remember(outcome, progress, ticket, config.startedAtMs)
     }
   }
