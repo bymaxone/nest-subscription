@@ -60,16 +60,16 @@ async function flush(): Promise<void> {
   for (let turn = 0; turn < 5; turn += 1) await new Promise<void>((done) => setImmediate(done))
 }
 
-/** An application whose purchase hook stays pending until `release` is called. */
+/** An application whose purchase hook, and once `hold.changeArmed` is set its change hook, stays pending. */
 async function boot(): Promise<{
   service: SubscriptionService
   source: FakeSubscriptionSource
   clock: ManualClock
-  hold: { calls: number; release: () => void }
+  hold: { calls: number; changeCalls: number; changeArmed: boolean; release: () => void }
 }> {
   const source = new FakeSubscriptionSource()
   const clock = new ManualClock(START)
-  const hold = { calls: 0, release: (): void => undefined }
+  const hold = { calls: 0, changeCalls: 0, changeArmed: false, release: (): void => undefined }
   const module = await Test.createTestingModule({
     imports: [
       SubscriptionModule.forRoot({
@@ -78,6 +78,11 @@ async function boot(): Promise<{
         clock,
         accountResolver: () => null,
         purchaseStore: new InMemoryPurchaseStore(),
+        onChange: (): Promise<void> | undefined => {
+          if (!hold.changeArmed) return undefined
+          hold.changeCalls += 1
+          return new Promise<void>(() => undefined)
+        },
         onPurchase: () => {
           hold.calls += 1
           return new Promise<void>((done) => {
@@ -95,6 +100,27 @@ async function boot(): Promise<{
   })
   await service.refresh(OWNER)
   return { service, source, clock, hold }
+}
+
+/** The source accepts a stopRenewal on the record of the fixture. */
+function acceptStopRenewal(source: FakeSubscriptionSource): void {
+  source.setCapabilities('play_store', { operations: ['stop_renewal'], managementReference: null })
+  source.setOperationResult('stop_renewal', 'play_store', { outcome: 'accepted' })
+}
+
+/** Makes the source change the record on its own as soon as the write reaches it. */
+function changeOnWrite(
+  source: FakeSubscriptionSource,
+  clock: ManualClock,
+  change: () => void
+): void {
+  const write = source.stopRenewal.bind(source)
+  source.stopRenewal = async (...args): ReturnType<typeof write> => {
+    const result = await write(...args)
+    clock.advance(1000)
+    change()
+    return result
+  }
 }
 
 describe('the purchase hook and the callers that wait for it (e2e)', () => {
@@ -164,5 +190,68 @@ describe('the purchase hook and the callers that wait for it (e2e)', () => {
       failed: 1
     })
     hold.release()
+  })
+
+  // Scenario: the change hook hangs on the change the read-back shows. The write has already reached
+  // the source, so the call is pending although a write was made.
+  it('holds a management call on the change hook of its read-back after the write was sent', async () => {
+    const { service, source, clock, hold } = await boot()
+    acceptStopRenewal(source)
+    changeOnWrite(source, clock, () =>
+      source.setAccount(OWNER, {
+        ...createEmptySnapshot({ accountId: 'acc_1', source: 'fake', fetchedAt: START }),
+        subscriptions: [{ ...SUBSCRIPTION, willRenew: 'no' }],
+        sourceUpdatedAt: START
+      })
+    )
+    hold.changeArmed = true
+    let settled = false
+    void service.stopRenewal(OWNER, 'sub-1').then(() => {
+      settled = true
+    })
+    await flush()
+    expect({ hookCalls: hold.changeCalls, writes: source.stopRenewalCalls, settled }).toEqual({
+      hookCalls: 1,
+      writes: 1,
+      settled: false
+    })
+  })
+
+  // Scenario: the purchase hook hangs on a purchase that only the read-back lists. The write has
+  // already reached the source, so the call is pending although a write was made.
+  it('holds a management call on the purchase hook of its read-back after the write was sent', async () => {
+    const { service, source, clock, hold } = await boot()
+    acceptStopRenewal(source)
+    changeOnWrite(source, clock, () => source.setPurchases(OWNER, [PURCHASE]))
+    let settled = false
+    void service.stopRenewal(OWNER, 'sub-1').then(() => {
+      settled = true
+    })
+    await flush()
+    expect({ hookCalls: hold.calls, writes: source.stopRenewalCalls, settled }).toEqual({
+      hookCalls: 1,
+      writes: 1,
+      settled: false
+    })
+  })
+
+  // Scenario: a first call is held on the hook of a purchase its read listed. A second call does not
+  // wait for that delivery, so it writes and returns, and the first call writes too once the hook
+  // settles: a call that has not returned may still write.
+  it('lets a second call write past a delivery a pending call is still waiting on', async () => {
+    const { service, source, hold } = await boot()
+    acceptStopRenewal(source)
+    source.setPurchases(OWNER, [PURCHASE])
+    let first = false
+    const one = service.stopRenewal(OWNER, 'sub-1').then(() => {
+      first = true
+    })
+    await flush()
+    expect({ writes: source.stopRenewalCalls, first }).toEqual({ writes: 0, first: false })
+    await service.stopRenewal(OWNER, 'sub-1')
+    expect({ writes: source.stopRenewalCalls, first }).toEqual({ writes: 1, first: false })
+    hold.release()
+    await one
+    expect({ writes: source.stopRenewalCalls, first }).toEqual({ writes: 2, first: true })
   })
 })

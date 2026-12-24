@@ -437,9 +437,9 @@ export class Reconciler {
       else await limiter.acquire(wait)
       try {
         const { delivery } = await this.refresher.refresh(account, 'reconciliation')
-        // The hooks of a snapshot that was read are awaited, so the run leaves none of them running
-        // when it returns. A refresh whose snapshot read failed throws before this point; it
-        // started the purchase offer and does not wait for it.
+        // This run awaits the hooks of the snapshot it read. A delivery another call is already
+        // making is not awaited here. A refresh whose snapshot read or write failed throws before
+        // this point; it started the purchase offer and does not wait for it.
         await delivery
         progress.refreshed += 1
         return false

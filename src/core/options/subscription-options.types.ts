@@ -121,8 +121,9 @@ export interface SubscriptionOptionsInput {
    *
    * A refresh, a management operation and a reconciliation run wait for this hook, and for the
    * purchase hook, before they return; a webhook request does not. A hook that never settles holds
-   * them, and a management operation that waits for it has not reached the source with its write,
-   * so the hook should put a time limit on its own work.
+   * them. A management operation waits before its write and again after it, so a call that has
+   * not returned may or may not have written, and may still write once the hook settles; read the
+   * record again before repeating the write. The hook should put a time limit on its own work.
    */
   readonly onChange?: SubscriptionChangeHook
   /**
@@ -201,11 +202,12 @@ export interface SubscriptionOptionsInput {
    * throwing. Needs `purchaseStore`.
    *
    * A refresh, `refreshPurchases` and a reconciliation run that read the snapshot wait for this
-   * hook before they return; a webhook request does not, and a refresh whose snapshot read failed
-   * starts the offer and does not wait for it. A management operation waits for it before it
-   * writes. A hook that never settles holds those callers, and keeps `stopRenewal`, `resume`,
-   * `changeProduct`, `extend` and `refund` from reaching the source, so the hook should put a time
-   * limit on its own work.
+   * hook before they return; a webhook request does not, and a refresh whose snapshot read or
+   * write failed starts the offer and does not wait for it. A call does not wait for a delivery
+   * another call is already making. A management operation waits for it before its write and
+   * again after it, so a call that has not returned may or may not have written, and may still
+   * write once the hook settles; read the record again before repeating the write. A hook that
+   * never settles holds those callers, so it should put a time limit on its own work.
    */
   readonly onPurchase?: SubscriptionPurchaseHook
   /**
