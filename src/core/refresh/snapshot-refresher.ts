@@ -204,24 +204,67 @@ export class SnapshotRefresher {
     return flight.finish()
   }
 
-  /** The work of one flight inside its span, so one read of the source has one span. */
-  #traced(
+  /**
+   * The work of one flight inside its span, so one read of the source has one span. A flight whose
+   * snapshot read or write failed still reads the purchases, after the failure and in the same
+   * flight, and resolves to a flight that rethrows the failure when it is finished: the delivery
+   * of what the read made owed starts there, once, after the flight was released.
+   */
+  async #traced(
     key: string,
     account: AccountReference,
     trigger: SnapshotTrigger,
     stages: FlightStages
   ): Promise<Flight> {
     let failure: 'source_error' | 'store_error' = 'source_error'
-    return this.observer.trace(
-      'subscription.refresh',
-      () =>
-        this.#refreshOnce(key, account, trigger, stages, () => {
-          failure = 'store_error'
-          stages.reached()
-        }),
-      (flight) => (flight.written ? 'written' : 'superseded'),
-      () => failure
-    )
+    let afterFailure: PurchaseRead = NOT_READ
+    try {
+      return await this.observer.trace(
+        'subscription.refresh',
+        () =>
+          this.#refreshOnce(key, account, trigger, stages, () => {
+            failure = 'store_error'
+            stages.reached()
+          }).catch(async (error: unknown): Promise<never> => {
+            afterFailure = await this.#readAfterFailure(error, account)
+            throw error
+          }),
+        (flight) => (flight.written ? 'written' : 'superseded'),
+        () => failure
+      )
+    } catch (error) {
+      return this.#failed(error, afterFailure)
+    }
+  }
+
+  /**
+   * The purchase read that follows a failed snapshot, so one failing read does not hide what the
+   * other read found. A source that is rate limiting is not asked again: the purchase read would
+   * be refused too, and the limit is the one thing the caller has to wait out.
+   */
+  async #readAfterFailure(error: unknown, account: AccountReference): Promise<PurchaseRead> {
+    if (error instanceof SubscriptionRateLimitError) return NOT_READ
+    return (await this.purchaseReader?.read(account)) ?? NOT_READ
+  }
+
+  /**
+   * A flight that failed: finishing it starts the delivery of the purchases the read made owed,
+   * once however many callers share it, and throws the failure those callers are owed. The
+   * callers do not wait for the delivery, and a failed purchase read never replaces the error.
+   */
+  #failed(error: unknown, read: PurchaseRead): Flight {
+    let offered = false
+    return {
+      written: false,
+      changes: NO_CHANGES,
+      finish: (): never => {
+        if (!offered && this.purchases !== null && read.owed.length > 0) {
+          void this.purchases.deliver(read.owed, false)
+        }
+        offered = true
+        throw error
+      }
+    }
   }
 
   /**

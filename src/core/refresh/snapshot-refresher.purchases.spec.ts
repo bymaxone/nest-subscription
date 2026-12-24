@@ -6,6 +6,7 @@
  */
 import type { AccountReference } from '@bymax-one/nest-subscription/internal'
 import {
+  SubscriptionRateLimitError,
   createEmptySnapshot,
   type OneTimePurchaseRecord,
   type SubscriptionSnapshot
@@ -15,7 +16,8 @@ import {
   InMemoryPurchaseStore,
   InMemorySubscriptionStore,
   ManualClock,
-  createCapture
+  createCapture,
+  createFailingStore
 } from '@bymax-one/nest-subscription/testing'
 
 import { ChangeDispatcher } from '../notifications/change-dispatcher'
@@ -59,8 +61,10 @@ function snapshotAt(sourceUpdatedAt: string): SubscriptionSnapshot {
 /** A source that lists the purchases it was given. */
 class ListingSource extends FakeSubscriptionSource {
   listed: readonly OneTimePurchaseRecord[] = []
+  purchaseReads = 0
 
   override readPurchases(): Promise<readonly OneTimePurchaseRecord[]> {
+    this.purchaseReads += 1
     return Promise.resolve(this.listed)
   }
 }
@@ -76,7 +80,8 @@ function setup(options: {
   onChange?: () => unknown
 }) {
   const source = new ListingSource()
-  const store = new InMemorySubscriptionStore({ logger: () => undefined })
+  const failing = createFailingStore(new InMemorySubscriptionStore({ logger: () => undefined }))
+  const store = failing
   const purchases = new InMemoryPurchaseStore()
   const clock = new ManualClock(T0)
   const capture = createCapture()
@@ -107,7 +112,7 @@ function setup(options: {
     reader,
     offered
   )
-  return { source, store, purchases, clock, refresher }
+  return { source, store, failing, purchases, clock, refresher }
 }
 
 describe('SnapshotRefresher purchase delivery', () => {
@@ -204,5 +209,111 @@ describe('SnapshotRefresher purchase delivery', () => {
     expect(
       (await purchases.listUnacknowledged({ limit: 10, cursor: null })).deliveries
     ).toHaveLength(1)
+  })
+
+  // Scenario: the snapshot read fails and the purchase read still stores and offers the purchase,
+  // once, while the caller gets the snapshot error and does not wait for the hook.
+  it('offers the purchase when the snapshot read failed, and rethrows the failure', async () => {
+    const hook = jest.fn()
+    const { source, refresher, purchases } = setup({ onPurchase: hook })
+    const failure = new Error('source down')
+    source.listed = [purchase('p1')]
+    source.failNextRead(failure)
+    await expect(refresher.refresh(ACCOUNT)).rejects.toMatchObject({ cause: failure })
+    await flush()
+    expect(hook).toHaveBeenCalledTimes(1)
+    expect(hook.mock.calls[0][0]).toMatchObject({ key: 'purchased:fake:p1', redelivery: false })
+    expect((await purchases.listUnacknowledged({ limit: 10, cursor: null })).deliveries).toEqual([])
+  })
+
+  // Scenario: the snapshot write fails; the purchase read is still stored and offered.
+  it('offers the purchase when the snapshot write failed', async () => {
+    const hook = jest.fn()
+    const { source, failing, refresher } = setup({ onPurchase: hook })
+    const failure = new Error('store down')
+    source.listed = [purchase('p1')]
+    failing.fail(['putSnapshot'], failure)
+    await expect(refresher.refresh(ACCOUNT)).rejects.toBe(failure)
+    await flush()
+    expect(hook).toHaveBeenCalledTimes(1)
+  })
+
+  // Scenario: both reads fail; the snapshot error comes out, not the purchase one.
+  it('throws the snapshot error when the purchase read fails too', async () => {
+    const hook = jest.fn()
+    const { source, refresher } = setup({ onPurchase: hook })
+    const failure = new Error('source down')
+    source.failNextRead(failure)
+    source.readPurchases = (): Promise<never> => Promise.reject(new Error('purchases down'))
+    await expect(refresher.refresh(ACCOUNT)).rejects.toMatchObject({ cause: failure })
+    await flush()
+    expect(hook).not.toHaveBeenCalled()
+  })
+
+  // Scenario: two callers share one failing flight: one hook call, both get the error.
+  it('offers once and fails both when two callers share a failing flight', async () => {
+    const hook = jest.fn()
+    const { source, refresher } = setup({ onPurchase: hook })
+    const failure = new Error('source down')
+    source.listed = [purchase('p1')]
+    source.failNextRead(failure)
+    const both = await Promise.allSettled([refresher.refresh(ACCOUNT), refresher.refresh(ACCOUNT)])
+    await flush()
+    expect(both.map((outcome) => outcome.status)).toEqual(['rejected', 'rejected'])
+    expect(hook).toHaveBeenCalledTimes(1)
+  })
+
+  // Scenario: a hook that refreshes its own account after a failed snapshot starts a new read of
+  // the source: the failing flight was released before the hook was called.
+  it('lets a hook refresh its own account after a failed snapshot', async () => {
+    let inner: Promise<unknown> = Promise.resolve()
+    const { source, refresher } = setup({
+      onPurchase: () => {
+        inner = refresher.refresh(ACCOUNT)
+        return inner
+      }
+    })
+    source.listed = [purchase('p1')]
+    source.failNextRead(new Error('source down'))
+    await expect(refresher.refresh(ACCOUNT)).rejects.toMatchObject({
+      cause: { message: 'source down' }
+    })
+    await flush()
+    await inner
+    expect(source.readCount(ACCOUNT)).toBe(2)
+  })
+
+  // Scenario: a rate-limited snapshot read makes no purchase read.
+  it('does not read the purchases after a rate-limited snapshot', async () => {
+    const { source, refresher } = setup({ onPurchase: jest.fn() })
+    source.failNextRead(new SubscriptionRateLimitError(1000))
+    await expect(refresher.refresh(ACCOUNT)).rejects.toBeInstanceOf(SubscriptionRateLimitError)
+    expect(source.purchaseReads).toBe(0)
+  })
+
+  // Scenario: a host without a purchase hook still stores what the read found after a failure.
+  it('stores the purchases after a failed snapshot when no hook is set', async () => {
+    const { source, refresher, purchases } = setup({})
+    source.listed = [purchase('p1')]
+    source.failNextRead(new Error('source down'))
+    await expect(refresher.refresh(ACCOUNT)).rejects.toMatchObject({
+      cause: { message: 'source down' }
+    })
+    expect(
+      (await purchases.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    ).toHaveLength(1)
+  })
+
+  // Scenario: refreshAfter ignores an older failed flight and still reads after it.
+  it('lets refreshAfter ignore an older failed flight', async () => {
+    const { source, refresher } = setup({ onPurchase: jest.fn() })
+    source.listed = [purchase('p1')]
+    const release = source.delayNextRead()
+    source.failNextRead(new Error('older failed'))
+    const older = refresher.refresh(ACCOUNT)
+    const after = refresher.refreshAfter(ACCOUNT, 'webhook')
+    release()
+    await expect(older).rejects.toMatchObject({ cause: { message: 'older failed' } })
+    await expect(after).resolves.toMatchObject({ written: true })
   })
 })
