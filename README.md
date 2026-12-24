@@ -533,7 +533,7 @@ No label holds an account, a tenant, an event identifier or a source name. Every
 
 `purchase_deliveries_total` counts calls of the hook, not purchases: a call that returned and whose acknowledgement then failed is offered again by a later run and counted again. A hook that never settles is not counted until it does. A `failed` call is one that threw or rejected.
 
-`purchase_unacknowledged` is what the last reconciliation run that listed purchases found pending, not the store's total. A run lists at most `batchSize` entries and starts at the `purchaseCursor` it was given. A delivery found and delivered in the same run still counts until the next run. A run that listed nothing, because the host set no purchase hook or store or because the run ended before a listing answered, leaves the gauge as it was; the same figure is `purchasesPending` of the `onReconcile` event, `null` in those two cases.
+`purchase_unacknowledged` is what the last reconciliation run that listed purchases found pending, not the store's total. A run lists at most `batchSize` entries and starts at the `purchaseCursor` it was given and lists one entry per purchase. A delivery found and delivered in the same run still counts until the next run. A run that listed nothing, because the host set no purchase hook or store or because the run ended before a listing answered, leaves the gauge as it was; the same figure is `purchasesPending` of the `onReconcile` event, `null` in those two cases.
 
 ### Spans
 
