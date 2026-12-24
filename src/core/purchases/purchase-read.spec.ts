@@ -281,6 +281,7 @@ describe('the purchase read stage of a refresh', () => {
       recordPurchases: (): Promise<RecordPurchasesResult> =>
         Promise.resolve({
           accepted: 0,
+          owed: [],
           refused: [{ source: 'fake', purchaseId: 'p1', reason: 'occurrence_limit' }]
         })
     })
@@ -299,7 +300,7 @@ describe('the purchase read stage of a refresh', () => {
     const recording = delegating({
       recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> => {
         seen.push([...purchases])
-        return Promise.resolve({ accepted: purchases.length, refused: [] })
+        return Promise.resolve({ accepted: purchases.length, owed: [], refused: [] })
       }
     })
     const { source, refresher } = harness({ purchaseStore: recording })
@@ -324,6 +325,7 @@ describe('the purchase read stage of a refresh', () => {
         recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
           Promise.resolve({
             accepted: purchases.length - reasons.length,
+            owed: [],
             refused: reasons.map((reason, index) => ({
               source: purchases[index]?.source ?? '',
               purchaseId: purchases[index]?.purchaseId ?? '',
@@ -347,6 +349,7 @@ describe('the purchase read stage of a refresh', () => {
       recordPurchases: (_account, purchases): Promise<RecordPurchasesResult> =>
         Promise.resolve({
           accepted: purchases.length - 1,
+          owed: [],
           refused: [{ source: 'other', purchaseId: 'p1', reason: 'occurrence_limit' }]
         })
     })
@@ -374,6 +377,7 @@ describe('the purchase read stage of a refresh', () => {
             recorded === 1
               ? {
                   accepted: 1,
+                  owed: [],
                   refused: [
                     {
                       source: 'fake',
@@ -382,7 +386,7 @@ describe('the purchase read stage of a refresh', () => {
                     }
                   ]
                 }
-              : { accepted: 2, refused: [] }
+              : { accepted: 2, owed: [], refused: [] }
           )
       })
       const { source, capture, refresher } = harness({ purchaseStore: refusing })

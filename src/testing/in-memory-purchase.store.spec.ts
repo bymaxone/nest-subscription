@@ -65,6 +65,7 @@ describe('InMemoryPurchaseStore', () => {
     )
     expect(result).toEqual({
       accepted: 0,
+      owed: [],
       refused: ids.map((purchaseId) => ({
         source: base({}).source,
         purchaseId,
@@ -104,7 +105,7 @@ describe('InMemoryPurchaseStore', () => {
     ])
     Object.assign(first.purchases[0] as object, { status: 'reversed' })
     Object.assign((first.purchases[0] as { amount: object }).amount, { value: '7.00' })
-    const pending = await store.listUnacknowledged(10)
+    const pending = (await store.listUnacknowledged({ limit: 10, cursor: null })).deliveries
     expect(pending[0]?.purchase).toEqual({
       ...base({ purchaseId: 'p1' }),
       amount: { value: '1.00', currency: 'USD' }
@@ -136,9 +137,9 @@ describe('InMemoryPurchaseStore', () => {
   // Scenario: acknowledging what was never recorded changes nothing.
   it('answers false for a delivery of a purchase it does not hold', async () => {
     const store: PurchaseStore = new InMemoryPurchaseStore()
-    expect(await store.acknowledge('s', 'nope', 'purchased', 1, '2026-01-01T00:00:00.000Z')).toBe(
-      false
-    )
+    expect(
+      await store.acknowledge('s', 'nope', 'purchased', 1, '2026-01-01T00:00:00.000Z')
+    ).toEqual({ acknowledged: false, next: null })
   })
 
   // Scenario: ties on the instant are broken by the greater source and then the greater id.

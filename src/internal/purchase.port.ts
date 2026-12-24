@@ -84,6 +84,39 @@ export interface RecordPurchasesResult {
   readonly accepted: number
   /** The purchases that were not, with the reason. */
   readonly refused: readonly PurchaseRefusal[]
+  /**
+   * The delivery this batch made owed, at most one per purchase: the head of a purchase whose write
+   * added a delivery and whose earlier deliveries are all acknowledged. A delivery added behind one
+   * that is still unacknowledged is absent and reaches the host as `next` of that one's
+   * acknowledgement; a head that was already owed before the batch is left to `listUnacknowledged`.
+   * A batch that changes nothing, and a refused purchase, owe nothing. The order of `owed` and of
+   * `refused` is not part of the contract.
+   */
+  readonly owed: readonly PendingPurchaseDelivery[]
+}
+
+/** A page request over the owed deliveries. */
+export interface PurchaseDeliveryQuery {
+  /** At most this many deliveries; a positive integer. */
+  readonly limit: number
+  /** The `nextCursor` of the previous page, or `null` for the first. */
+  readonly cursor: string | null
+}
+
+/** One page of owed deliveries, oldest purchase first. */
+export interface PendingPurchasePage {
+  /** The deliveries of the page, at most one per purchase. */
+  readonly deliveries: readonly PendingPurchaseDelivery[]
+  /** The cursor of the next page, or `null` at the end. Opaque to the caller. */
+  readonly nextCursor: string | null
+}
+
+/** What `acknowledge` did with one delivery. */
+export interface AcknowledgePurchaseResult {
+  /** `true` when the delivery was owed and is now acknowledged; `false` when it was not. */
+  readonly acknowledged: boolean
+  /** The delivery that is now owed for the same purchase, or `null` when there is none. */
+  readonly next: PendingPurchaseDelivery | null
 }
 
 /** One page of an account's purchases, newest first. */
@@ -107,7 +140,12 @@ export interface PurchaseStore {
   /**
    * Stores what the source reported for one account, in one batch. Each purchase is judged alone:
    * a refused one leaves its stored state untouched and appears in `refused`, and the rest of the
-   * batch is stored. Calling it again with the same batch changes nothing and owes no delivery.
+   * batch is stored. Calling it again with a batch that names each purchase once changes nothing and
+   * owes no delivery. A batch that names one purchase in two states is not idempotent: once its
+   * deliveries are acknowledged, the same batch again reads the later state as the stored one and
+   * the first as a change, so it may owe further deliveries. A batch of a completed and then a
+   * reversed state owes `reinstated`; one of a reversed and then a completed state owes
+   * `reversed` for the second occurrence.
    *
    * A purchase is one record, whichever account reports it: one reported for another account moves
    * to it, so `listPurchases` follows the account that reported it last, and the account the
@@ -117,25 +155,51 @@ export interface PurchaseStore {
    * read owes nothing and changes nothing, and the tenant that holds the purchase can still report
    * it later, judged as usual. A host that reconciles by hand after `tenant_changed` must make its
    * correction idempotent with a later delivery of the same purchase.
+   *
+   * The write of a batch and the `owed` it answers are one atomic step, and so are the mark of
+   * `acknowledge` and its `next`: a store over a database runs each in one transaction, so a
+   * delivery is never owed without being stored, and is never answered twice as new.
+   *
+   * Transactions are not enough: under READ COMMITTED, `acknowledge` could read its `next` while a
+   * concurrent `recordPurchases` inserts the reversal, which still sees the earlier delivery as
+   * unacknowledged, and then neither answers the reversal. A database store serialises
+   * `recordPurchases` and `acknowledge` per purchase, by locking the purchase row before it reads
+   * the events it plans from, not only before it writes. A first read has no row to lock, so the
+   * store inserts the row first with `ON CONFLICT DO NOTHING`: a row back means it made the
+   * purchase and plans with none held, and no row back means it exists, so the store locks it,
+   * reads its events and plans with the held row. It answers in `owed` only a delivery it inserted,
+   * and each carries the purchase as this write stored it, never the row held before it.
+   * A batch locks one row per purchase: process them sorted by `(source, purchaseId)`, or two
+   * batches that name the same purchases in opposite orders can deadlock. See
+   * `docs/reference-store.md`.
    */
   recordPurchases(
     account: AccountReference,
     purchases: readonly OneTimePurchaseRecord[]
   ): Promise<RecordPurchasesResult>
 
-  /** Lists an account's purchases, newest first, by keyset. */
+  /**
+   * Lists an account's purchases, newest first, by keyset. The account filter always comes from the
+   * argument, never from the cursor.
+   */
   listPurchases(account: AccountReference, query: PurchaseQuery): Promise<PurchasePage>
 
   /**
-   * Lists the next owed delivery of each purchase that owes one, across every account, oldest
-   * purchase first, at most `limit`. A delivery appears only when every earlier one of its
-   * purchase was acknowledged.
+   * Lists the next owed delivery of each purchase that owes one, across every account, by keyset
+   * on `(purchasedAt, source, purchaseId)`, oldest first. A delivery appears only when every earlier
+   * one of its purchase was acknowledged. A page that cannot be delivered does not hide the next:
+   * the caller passes `nextCursor` on, and starts again from `null` after the last page.
    */
-  listUnacknowledged(limit: number): Promise<readonly PendingPurchaseDelivery[]>
+  listUnacknowledged(query: PurchaseDeliveryQuery): Promise<PendingPurchasePage>
 
   /**
-   * Marks one delivery acknowledged at `at`. Answers `true` when it was owed and is now
-   * acknowledged, and `false` when it was already acknowledged or does not exist.
+   * Marks one delivery acknowledged at `at`. `acknowledged` is `true` when it was owed and is now
+   * acknowledged, and `false` when it was already acknowledged, does not exist, or is stored but is
+   * not the next one owed for its purchase, with `next` `null`. `next` is the delivery that follows
+   * it for the same purchase, read in the same step.
+   *
+   * `acknowledge` and `listUnacknowledged` take no tenant: they are for the library's own
+   * dispatcher, never for a request handler.
    */
   acknowledge(
     source: string,
@@ -143,5 +207,5 @@ export interface PurchaseStore {
     kind: PurchaseDeliveryKind,
     n: number,
     at: string
-  ): Promise<boolean>
+  ): Promise<AcknowledgePurchaseResult>
 }

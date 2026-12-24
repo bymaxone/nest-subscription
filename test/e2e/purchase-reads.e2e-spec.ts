@@ -267,6 +267,7 @@ describe('purchase reads in a running application', () => {
     refusing.recordPurchases = () =>
       Promise.resolve({
         accepted: 0,
+        owed: [],
         refused: [{ source: 'fake', purchaseId: 'p1', reason: 'occurrence_limit' }]
       })
     const outcomes: string[] = []

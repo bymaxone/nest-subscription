@@ -9,7 +9,10 @@ import {
   purchaseIdempotencyKey,
   type HeldPurchase,
   type AccountReference,
+  type AcknowledgePurchaseResult,
   type PendingPurchaseDelivery,
+  type PendingPurchasePage,
+  type PurchaseDeliveryQuery,
   type PurchaseEvent,
   type PurchasePage,
   type PurchaseQuery,
@@ -97,6 +100,27 @@ function nextOwed(events: readonly PurchaseEvent[]): PurchaseEvent | undefined {
   return events.find((event) => event.acknowledgedAt === null)
 }
 
+/**
+ * The delivery an owed event asks for, as a list of none or one: none when there is no event or
+ * the purchase has no credited account yet, so every caller drops the absence the same way.
+ */
+function deliveryOf(
+  stored: StoredPurchase,
+  event: PurchaseEvent | undefined
+): PendingPurchaseDelivery[] {
+  const { record, creditedAccountId } = stored
+  if (event === undefined || creditedAccountId === null) return []
+  return [
+    {
+      key: purchaseIdempotencyKey(event.kind, record.source, record.purchaseId, event.n),
+      kind: event.kind,
+      n: event.n,
+      accountId: creditedAccountId,
+      purchase: copyOf(record)
+    }
+  ]
+}
+
 /** What the planner needs to know of a stored purchase, or `null` when there is none. */
 function heldOf(stored: StoredPurchase | undefined): HeldPurchase | null {
   return stored === undefined
@@ -117,10 +141,12 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     purchases: readonly OneTimePurchaseRecord[]
   ): Promise<RecordPurchasesResult> {
     const refused: PurchaseRefusal[] = []
+    const created = new Map<string, number>()
     let accepted = 0
     for (const record of purchases) {
       const key = keyOf(record.source, record.purchaseId)
-      const plan = planPurchaseEvents(heldOf(this.#purchases.get(key)), record)
+      const held = this.#purchases.get(key)
+      const plan = planPurchaseEvents(heldOf(held), record)
       if (plan.accepted) {
         this.#purchases.set(key, {
           record: copyOf(record),
@@ -128,11 +154,17 @@ export class InMemoryPurchaseStore implements PurchaseStore {
           creditedAccountId: plan.creditedAccountId
         })
         accepted += 1
+        const head = plan.events.findIndex((event) => event.acknowledgedAt === null)
+        if (head >= (held?.events.length ?? 0)) created.set(key, head)
       } else {
         refused.push({ source: record.source, purchaseId: record.purchaseId, reason: plan.reason })
       }
     }
-    return Promise.resolve({ accepted, refused })
+    const owed = [...created].flatMap(([key, head]) => {
+      const stored = this.#purchases.get(key) as StoredPurchase
+      return deliveryOf(stored, stored.events[head])
+    })
+    return Promise.resolve({ accepted, refused, owed })
   }
 
   listPurchases(account: AccountReference, query: PurchaseQuery): Promise<PurchasePage> {
@@ -150,22 +182,21 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     })
   }
 
-  listUnacknowledged(limit: number): Promise<readonly PendingPurchaseDelivery[]> {
-    const pending: PendingPurchaseDelivery[] = []
-    for (const { record, events, creditedAccountId } of [...this.#purchases.values()].sort((a, b) =>
-      newestFirst(b.record, a.record)
-    )) {
-      const event = nextOwed(events)
-      if (creditedAccountId === null || event === undefined) continue
-      pending.push({
-        key: purchaseIdempotencyKey(event.kind, record.source, record.purchaseId, event.n),
-        kind: event.kind,
-        n: event.n,
-        accountId: creditedAccountId,
-        purchase: copyOf(record)
-      })
-    }
-    return Promise.resolve(pending.slice(0, limit))
+  listUnacknowledged(query: PurchaseDeliveryQuery): Promise<PendingPurchasePage> {
+    const position = positionOf(query.cursor)
+    const heads = [...this.#purchases.values()]
+      .sort((a, b) => newestFirst(b.record, a.record))
+      .filter((stored) => position === undefined || newestFirst(stored.record, position) < 0)
+      .flatMap((stored) =>
+        deliveryOf(stored, nextOwed(stored.events)).map((delivery) => ({ stored, delivery }))
+      )
+    const page = heads.slice(0, query.limit)
+    const last = page.at(-1)
+    return Promise.resolve({
+      deliveries: page.map((head) => head.delivery),
+      nextCursor:
+        heads.length > query.limit && last !== undefined ? cursorOf(last.stored.record) : null
+    })
   }
 
   acknowledge(
@@ -174,18 +205,21 @@ export class InMemoryPurchaseStore implements PurchaseStore {
     kind: PurchaseDeliveryKind,
     n: number,
     at: string
-  ): Promise<boolean> {
+  ): Promise<AcknowledgePurchaseResult> {
     const key = keyOf(source, purchaseId)
     const stored = this.#purchases.get(key)
-    if (stored === undefined) return Promise.resolve(false)
-    const event = nextOwed(stored.events)
-    if (event === undefined || event.kind !== kind || event.n !== n) {
-      return Promise.resolve(false)
+    const event = stored && nextOwed(stored.events)
+    if (stored === undefined || event === undefined || event.kind !== kind || event.n !== n) {
+      return Promise.resolve({ acknowledged: false, next: null })
     }
     const events = stored.events.map((one) =>
       one === event ? { ...one, acknowledgedAt: at } : one
     )
-    this.#purchases.set(key, { ...stored, events })
-    return Promise.resolve(true)
+    const updated = { ...stored, events }
+    this.#purchases.set(key, updated)
+    return Promise.resolve({
+      acknowledged: true,
+      next: deliveryOf(updated, nextOwed(events))[0] ?? null
+    })
   }
 }

@@ -30,7 +30,10 @@ export {
 export { planPurchaseEvents } from './purchase-events'
 export type { HeldPurchase, PurchasePlan } from './purchase-events'
 export type {
+  AcknowledgePurchaseResult,
   PendingPurchaseDelivery,
+  PendingPurchasePage,
+  PurchaseDeliveryQuery,
   PurchaseEvent,
   PurchasePage,
   PurchaseQuery,
