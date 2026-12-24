@@ -92,9 +92,11 @@ export interface RecordPurchasesResult {
    * A batch that changes nothing, and a refused purchase, owe nothing. Each delivery carries the
    * purchase as stored when the batch ends: a batch that names one purchase twice answers the record
    * its last occurrence left, not the one the delivery was planned from. The order of `owed` and of
-   * `refused` is not part of the contract. `owed` and `refused` are required: a store written
-   * against an older shape that leaves one out is read as having none, which delays the delivery to
-   * the next reconcile run, and a host that never reconciles does not get it.
+   * `refused` is not part of the contract. `owed` and `refused` are required. A store written
+   * against an older shape that leaves `owed` out is read as owing nothing, which leaves the
+   * delivery to the next reconcile run, and a host that never reconciles does not get it; one that
+   * leaves `refused` out is read as refusing nothing, so a purchase it refused is counted as
+   * recorded in the observer's event.
    */
   readonly owed: readonly PendingPurchaseDelivery[]
 }

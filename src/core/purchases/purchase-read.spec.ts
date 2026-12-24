@@ -493,6 +493,31 @@ describe('a store answer that is not the shape the port promises', () => {
     }
   )
 
+  // Scenario: the store answers a delivery it made owed but leaves `refused` out; the delivery is kept.
+  it('keeps the delivery in owed when refused is missing', async () => {
+    const real = new InMemoryPurchaseStore()
+    const odd = delegating({
+      recordPurchases: async (account, batch) => {
+        const answer = await real.recordPurchases(account, batch)
+        return { accepted: answer.accepted, owed: answer.owed } as RecordPurchasesResult
+      }
+    })
+    const { source, capture, reader } = harness({ purchaseStore: odd })
+    source.setPurchases(ACCOUNT, [purchase()])
+    const read = await reader.read(ACCOUNT)
+    expect([
+      read.stage,
+      read.owed.length,
+      capture.entries.map((entry) => entry.errorCode),
+      reads(capture)
+    ]).toEqual([
+      'written',
+      1,
+      [SUBSCRIPTION_ERROR_CODES.INVALID_INPUT],
+      [expect.objectContaining({ outcome: 'written', refused: 0 })]
+    ])
+  })
+
   // Scenario: a well formed answer logs nothing, so the log line means a malformed one.
   it('logs nothing for an answer of the promised shape', async () => {
     const { source, capture, reader } = harness()

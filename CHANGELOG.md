@@ -20,7 +20,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Fixed
 
-- A purchase store whose `recordPurchases` answer lacks `owed` or `refused`, or answers nothing, no longer makes a purchase read throw after the store has written. A field that is not an array is read as empty, and the read is logged once as `PURCHASE_READ_FAILED` with `INVALID_INPUT`; the delivery is then offered by the next `reconcile` run, so a host that never reconciles does not get it. `owed` and `refused` stay required by the port.
+- A purchase store whose `recordPurchases` answer lacks `owed` or `refused`, or answers nothing, no longer makes a purchase read throw after the store has written. A field that is not an array is read as empty, and the read is logged once as `PURCHASE_READ_FAILED` with `INVALID_INPUT`. A missing `owed` leaves the delivery to the next `reconcile` run, so a host that never reconciles does not get it; a missing `refused` only means that refusals are not reported, and an `owed` the store did return is delivered at once. `owed` and `refused` stay required by the port.
 
 ### Added
 
