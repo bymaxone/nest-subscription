@@ -41,6 +41,7 @@ interface Call {
   readonly key: string
   readonly redelivery: boolean
   readonly accountId: string
+  readonly purchase: { readonly tenantId?: string | undefined }
 }
 
 /** An application whose hook records its calls and, while `held` is set, waits for `release`. */
@@ -191,7 +192,12 @@ describe('a refresh offers the purchases its read made owed', () => {
 
     expect(first.map((entry) => entry.purchaseId)).toEqual(['p1'])
     expect(second.map((entry) => entry.purchaseId)).toEqual(['p2'])
-    expect(calls.map((call) => call.key)).toEqual(['purchased:fake:p1', 'purchased:fake:p2'])
+    expect(first.map((entry) => entry.tenantId)).toEqual(['t1'])
+    expect(second.map((entry) => entry.tenantId)).toEqual(['t2'])
+    expect(calls.map((call) => [call.key, call.accountId, call.purchase.tenantId])).toEqual([
+      ['purchased:fake:p1', 'acc_1', 't1'],
+      ['purchased:fake:p2', 'acc_1', 't2']
+    ])
   })
 })
 
