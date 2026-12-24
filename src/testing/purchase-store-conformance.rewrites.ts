@@ -45,7 +45,7 @@ async function wholeListing(
   store: PurchaseStore,
   account: { readonly accountId: string; readonly tenantId?: string },
   limit: number
-): Promise<OneTimePurchaseRecord[]> {
+): Promise<readonly OneTimePurchaseRecord[]> {
   const found: OneTimePurchaseRecord[] = []
   let cursor: string | null = null
   for (const _page of Array.from({ length: PAGE_BUDGET })) {
@@ -57,16 +57,16 @@ async function wholeListing(
   return assert.fail()
 }
 
-/** The ids a page holds, read with a cursor another account's listing handed out. */
-async function pageIds(
+/** The purchases a page holds, read with a cursor another account's listing handed out. */
+async function pageOf(
   store: PurchaseStore,
   account: { readonly accountId: string; readonly tenantId?: string },
   cursor: string | null
-): Promise<string[]> {
+): Promise<readonly OneTimePurchaseRecord[]> {
   const page = await store
     .listPurchases(account, { limit: 100, cursor })
     .catch(() => ({ purchases: [] as OneTimePurchaseRecord[] }))
-  return page.purchases.map((one) => one.purchaseId)
+  return page.purchases
 }
 
 /** The rewrite cases, in the order the suite runs them. */
@@ -145,8 +145,8 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
       )
       const { nextCursor } = await store.listPurchases(TENANT, { limit: 2, cursor: null })
       assert.notEqual(nextCursor, null)
-      assert.deepEqual(await pageIds(store, ACCOUNT, nextCursor), [])
-      assert.deepEqual(await pageIds(store, OTHER, nextCursor), [])
+      assert.deepEqual(await pageOf(store, ACCOUNT, nextCursor), [])
+      assert.deepEqual(await pageOf(store, OTHER, nextCursor), [])
     }
   }
 ]
