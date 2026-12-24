@@ -124,4 +124,60 @@ describe('the purchase dispatcher', () => {
     expect(calls).toEqual(['purchased:1'])
     expect(dispatcher.isLive(PURCHASE)).toBe(false)
   })
+
+  // Scenario: a store that answers what is not a delivery, or no list, does not make deliver reject.
+  it('logs what it cannot read and still offers the purchases around it', async () => {
+    const { base, dispatcher, calls, lines } = build(() => undefined)
+    const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
+    const [one] = owed
+    const unreadable = {} as unknown as NonNullable<typeof one>
+    const batch = one === undefined ? [] : [unreadable, one]
+    await expect(dispatcher.deliver(batch, false)).resolves.toBeUndefined()
+    await expect(
+      dispatcher.deliver(undefined as unknown as typeof batch, false)
+    ).resolves.toBeUndefined()
+    expect(calls).toEqual(['purchased:1'])
+    expect(lines.map((line) => line.event)).toEqual([
+      SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED,
+      SUBSCRIPTION_LOG_CODES.PURCHASE_READ_FAILED
+    ])
+  })
+
+  // Scenario: a delivery whose account cannot be encoded is still logged, without an account.
+  it('logs a failed hook of an account it cannot encode without naming one', async () => {
+    const { base, dispatcher, lines } = build(() => Promise.reject(new Error('down')))
+    const { owed } = await base.recordPurchases(ACCOUNT, [PURCHASE])
+    await dispatcher.deliver(
+      owed.map((delivery) => ({ ...delivery, accountId: ' ' })),
+      false
+    )
+    expect(lines.map((line) => line.event)).toEqual([SUBSCRIPTION_LOG_CODES.PURCHASE_HOOK_FAILED])
+  })
+
+  // Scenario: a refused acknowledgement and an answer with no next row both end the chain quietly.
+  it.each([
+    ['refuses the acknowledgement', { acknowledged: false }],
+    ['answers no next delivery', { next: undefined as unknown as null }]
+  ])('ends the chain without a log line when the store %s', async (_name, change) => {
+    const { base, dispatcher, calls, lines } = build(
+      () => undefined,
+      (inner) => ({
+        recordPurchases: (account, purchases) => inner.recordPurchases(account, purchases),
+        listPurchases: (account, query) => inner.listPurchases(account, query),
+        listUnacknowledged: (query) => inner.listUnacknowledged(query),
+        acknowledge: async (source, purchaseId, kind, n, at) => ({
+          ...(await inner.acknowledge(source, purchaseId, kind, n, at)),
+          ...change
+        })
+      })
+    )
+    await base.recordPurchases(ACCOUNT, [PURCHASE])
+    await base.recordPurchases(ACCOUNT, [
+      { ...PURCHASE, status: 'reversed', reversal: { kind: 'refunded', at: PURCHASE.purchasedAt } }
+    ])
+    const head = (await base.listUnacknowledged({ limit: 10, cursor: null })).deliveries
+    await dispatcher.deliver(head, false)
+    expect(calls).toEqual(['purchased:1'])
+    expect(lines).toEqual([])
+  })
 })
