@@ -240,6 +240,7 @@ export class PurchaseDispatcher {
     this.#running.add(run)
     try {
       const page = await list()
+      run.listing = false
       await this.#offer(run, page.deliveries, true, shouldStop)
       return page
     } finally {
@@ -261,7 +262,6 @@ export class PurchaseDispatcher {
       for (const entry of list) named.add(keyOf(entry))
       for (const key of [...run.keys.keys()]) if (!named.has(key)) run.keys.delete(key)
       for (const key of named) if (!run.keys.has(key)) run.keys.set(key, false)
-      run.listing = false
       const acknowledged = run.keys
       const offered = new Set<string>()
       for (const first of list) {

@@ -93,6 +93,12 @@ interface Flight extends Pick<RefreshResult, 'written' | 'changes'> {
   readonly finish: () => RefreshResult
 }
 
+/**
+ * What a refresh hands its callers once the observer has seen it: only `finish`. A flight that
+ * failed has nothing else, since its `finish` throws.
+ */
+type FinishedFlight = Pick<Flight, 'finish'>
+
 /** One purchase-only read, and the delivery of what it made owed, started once for all callers. */
 interface PurchaseFlight {
   readonly read: PurchaseRead
@@ -132,7 +138,7 @@ function succeeding(
  */
 @Injectable()
 export class SnapshotRefresher {
-  readonly #flights = new SingleFlight<Flight, FlightStages>(() => new FlightStages())
+  readonly #flights = new SingleFlight<FinishedFlight, FlightStages>(() => new FlightStages())
   readonly #purchaseFlights = new SingleFlight<PurchaseFlight>(() => undefined)
 
   constructor(
@@ -262,7 +268,7 @@ export class SnapshotRefresher {
     account: AccountReference,
     trigger: SnapshotTrigger,
     stages: FlightStages
-  ): Promise<Flight> {
+  ): Promise<FinishedFlight> {
     let failure: 'source_error' | 'store_error' = 'source_error'
     let afterFailure: PurchaseRead = NOT_READ
     try {
@@ -299,11 +305,9 @@ export class SnapshotRefresher {
    * once however many callers share it, and throws the failure those callers are owed. The
    * callers do not wait for the delivery, and a failed purchase read never replaces the error.
    */
-  #failed(error: unknown, read: PurchaseRead): Flight {
+  #failed(error: unknown, read: PurchaseRead): FinishedFlight {
     let offered = false
     return {
-      written: false,
-      changes: NO_CHANGES,
       finish: (): never => {
         if (!offered && this.purchases !== null && read.owed.length > 0) {
           void this.purchases.deliver(read.owed, false)
