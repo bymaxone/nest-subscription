@@ -261,6 +261,20 @@ describe('the delivery log conformance suite', () => {
       'pages through deliveries of one instant without skipping or repeating one'
     ],
     [
+      'a log that gives its cursor as an array and takes it back as one',
+      broken({
+        ask: (query) => {
+          const given: unknown = query.cursor
+          return Array.isArray(given) ? { ...query, cursor: given[0] as string } : query
+        },
+        answer: (page) => ({
+          ...page,
+          nextCursor: page.nextCursor === null ? null : ([page.nextCursor] as never)
+        })
+      }),
+      'pages through deliveries of one instant without skipping or repeating one'
+    ],
+    [
       'a log that gives a cursor after the last page',
       broken({ answer: (page) => ({ ...page, nextCursor: 'more' }) }),
       'gives no cursor after a last page of exactly the limit'

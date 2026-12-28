@@ -138,8 +138,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   clearingAnUnknownChangeKeyFails: [CASE.clearsNamed, CASE.clearUnknown],
   clearingResetsTheSnapshot: [CASE.clearsNamed],
   clearingCreatesAnEntry: [CASE.clearUnknown],
-  staleListingHandsOutAnArrayCursor: [CASE.stalePaged],
-  pendingListingHandsOutAnArrayCursor: [CASE.pendingPaged],
+  staleListingHandsOutAnArrayCursor: [CASE.stalePaged, CASE.staleCursorStable],
+  pendingListingHandsOutAnArrayCursor: [CASE.pendingPaged, CASE.pendingCursorStable],
   pendingListingNeverEnds: [CASE.pendingPaged, CASE.pendingCursorStable, CASE.pendingUnlisted],
   pendingListingRepeatsAKey: [CASE.pendingPaged, CASE.pendingCursorStable],
   staleListingRepeatsAKey: [CASE.stalePaged, CASE.staleCursorStable],
@@ -253,6 +253,12 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
     CASE.listedByOrigin
   ],
   accountListingEndsOnAFullPage: [CASE.listedLastPage],
+  accountListingHandsOutAnArrayCursor: [
+    CASE.listedInKeyOrder,
+    CASE.listedWhileRewritten,
+    CASE.listedByStatus,
+    CASE.listedByOrigin
+  ],
   accountListingNeverEnds: [
     CASE.listedInKeyOrder,
     CASE.listedLastPage,

@@ -21,6 +21,7 @@ import {
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
+import { assertCursorType } from './purchase-store-conformance.support'
 import type { StoreConformanceCase, StoreFactory } from './store-conformance'
 
 /** The instant `n` seconds after a fixed origin. */
@@ -106,6 +107,7 @@ async function drain(
   for (const _page of PAGE_BUDGET) {
     const page = await list({ ...query, cursor })
     assert.ok(page.rows.length <= query.limit, 'a page holds more rows than the limit')
+    assertCursorType(page.nextCursor)
     all.push(...page.rows)
     if (page.nextCursor === null) return all
     cursor = page.nextCursor
@@ -150,6 +152,7 @@ const pagingCases: readonly StoreConformanceCase[] = [
       const list = listing(store)
       if (list === null) return
       const first = await list({ limit: 2, cursor: null })
+      assertCursorType(first.nextCursor)
       await write(store, { accountId: 'a', instant: T2 })
       await write(store, { accountId: 'd', instant: T2 })
       const rest = await drain(list, { limit: 2 }, first.nextCursor)

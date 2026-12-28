@@ -391,14 +391,17 @@ export class Reconciler {
     if (typeof given !== 'object' || given === null) {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     }
-    const olderThanMs = input.olderThanMs ?? this.options.maxSnapshotAgeMs
+    const olderThanMs: unknown = input.olderThanMs ?? this.options.maxSnapshotAgeMs
     const batchSize = input.batchSize ?? DEFAULT_RECONCILE_BATCH_SIZE
     const startedAtMs = this.clock.now().getTime()
-    const threshold = new Date(startedAtMs - olderThanMs)
     const cursors: readonly unknown[] = [input.cursor, input.pendingCursor, input.purchaseCursor]
-    if (cursors.some((one) => one !== undefined && one !== null && typeof one !== 'string')) {
+    if (
+      typeof olderThanMs !== 'number' ||
+      cursors.some((one) => one !== undefined && one !== null && typeof one !== 'string')
+    ) {
       throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     }
+    const threshold = new Date(startedAtMs - olderThanMs)
     if (
       !Number.isInteger(batchSize) ||
       batchSize < 1 ||

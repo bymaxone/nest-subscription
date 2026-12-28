@@ -20,8 +20,14 @@ const MAX_PRODUCT_LENGTH = 255
 const MAX_RETURN_URL_LENGTH = 2048
 const WHITESPACE = /\s/u
 
+/** Whether an optional argument is absent, `null` or an object that is not an array. */
+function isOptionalRecord(value: unknown): boolean {
+  return (value ?? null) === null || (typeof value === 'object' && !Array.isArray(value))
+}
+
 /** The query for a page request, or `undefined` when the limit or the cursor is out of range. */
 export function checkPage(request: PurchasePageRequest | undefined): PurchaseQuery | undefined {
+  if (!isOptionalRecord(request)) return undefined
   const limit = request?.limit ?? DEFAULT_PAGE_LIMIT
   const cursor = request?.cursor ?? null
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) return undefined
@@ -54,10 +60,7 @@ export function checkStart(
   ) {
     return false
   }
-  const asked: unknown = request
-  if (asked !== undefined && (typeof asked !== 'object' || Array.isArray(asked))) {
-    return false
-  }
+  if (!isOptionalRecord(request)) return false
   const link: unknown = request?.returnUrl
   return link === undefined || (typeof link === 'string' && isReturnLink(link))
 }

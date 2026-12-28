@@ -325,6 +325,7 @@ const pendingCases: readonly StoreConformanceCase[] = [
         if (cursor === null) break
         const page = await store.listKeysWithPendingChanges(3, cursor)
         rest.push(...page.keys)
+        assertCursorType(page.nextCursor)
         cursor = page.nextCursor
       }
       assert.equal(cursor, null, NEVER_ENDS)
@@ -637,6 +638,7 @@ const staleCases: readonly StoreConformanceCase[] = [
         if (cursor === null) break
         const page = await store.listStaleKeys(T5, 3, cursor)
         rest.push(...page.keys)
+        assertCursorType(page.nextCursor)
         cursor = page.nextCursor
       }
       assert.equal(cursor, null, NEVER_ENDS)

@@ -173,6 +173,27 @@ describe('Reconciler cursors that are not strings', () => {
     ]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
   })
 
+  // Scenario: a host forwards a time that is a string, a boolean or an array, which JavaScript reads as a number, so `''`, `false` and `[]` count as 0 and every account is stale; the run stops at once. `batchSize` and `maxCallsPerSecond` already refuse a value that is not a whole number, so their rows pin that.
+  it.each([
+    ['olderThanMs', ''],
+    ['olderThanMs', '5'],
+    ['olderThanMs', false],
+    ['olderThanMs', []],
+    ['batchSize', '5'],
+    ['batchSize', true],
+    ['maxCallsPerSecond', '5'],
+    ['maxCallsPerSecond', true]
+  ])('refuses %s of %p before asking the store or the source', async (name, value) => {
+    const { source, store, reconciler } = build()
+    const listing = jest.spyOn(store, 'listStaleKeys')
+    const error = await reconciler.run({ [name]: value } as never).catch((e: unknown) => e)
+    expect([
+      error instanceof SubscriptionError ? error.code : error,
+      listing.mock.calls.length,
+      source.totalReads
+    ]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
+  })
+
   // Scenario: null and undefined mean no cursor, so each listing is read from its first page; a
   // stale account, an account with pending changes and an owed purchase are each seeded in it.
   describe.each([
