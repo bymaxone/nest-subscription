@@ -22,6 +22,8 @@ const AMOUNT = 'stores no amount when the source stops reporting one, in the lis
 const LATER =
   'takes the instant, environment and origin the source reports, later or earlier, and lists in the new order'
 const PAGES = 'answers every field of a purchase on each page of a listing, not only the first'
+const BIG =
+  'lists the newest 100 of more than 100 purchases of one account among the rows of other accounts and tenants, and the rest next'
 const CURSOR =
   'never lists a purchase of another account to a cursor given to an account with a tenant'
 const WHOLE =
@@ -439,14 +441,14 @@ const SHORT_STORES: ReadonlyArray<readonly [string, PurchaseStoreFactory, readon
         [
           `a store that filters after the LIMIT, reading ${where === 'none' ? 'every account' : 'the account id'} and ending its cursor on the ${end} rows`,
           lateFiltered({ where, end }),
-          where === 'none' && end === 'own' ? [EVERY, OWN, CURSOR] : [EVERY, CURSOR]
+          where === 'none' && end === 'own' ? [EVERY, OWN, BIG, CURSOR] : [EVERY, BIG, CURSOR]
         ] as const
     )
   ),
   [
     'a store that filters after the LIMIT only for an asker without a tenant',
     lateFiltered({ where: 'none', end: 'raw', only: 'plain' }),
-    [EVERY]
+    [EVERY, BIG]
   ],
   [
     'a store that filters after the LIMIT only for an asker with a tenant',
@@ -456,7 +458,7 @@ const SHORT_STORES: ReadonlyArray<readonly [string, PurchaseStoreFactory, readon
   [
     'a store that drops the last purchase of every page with a cursor',
     broken({ page: shortPage }),
-    [NEWEST, RESUMED, EVERY, INSTANT, ENDED, PAGES, CURSOR]
+    [NEWEST, RESUMED, EVERY, INSTANT, ENDED, PAGES, BIG, CURSOR]
   ],
   [
     'a store that goes short only on a page after the first',
@@ -476,7 +478,7 @@ describe('the rewrite conformance cases', () => {
     expect(await failures(broken({ refuse: true }))).toEqual([])
   })
 
-  // Scenario: a listing that always answers another cursor after a full page fails the cases that read it whole, and the suite ends.
+  // Scenario: a listing that puts a cursor on every page, full or short, fails the cases that read it whole, and the suite ends.
   it('are failed, and not hung, by a store whose listing never ends', async () => {
     const never = broken({ page: (page) => ({ ...page, nextCursor: 'again' }) })
     expect(await failures(never)).toEqual(expect.arrayContaining([AMOUNT, LATER, PAGES]))

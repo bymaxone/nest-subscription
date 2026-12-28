@@ -63,6 +63,7 @@ export { isSnapshotFor } from './snapshot-fit'
 export { toSnapshotView } from './snapshot-view'
 export type { AgedSnapshot } from './snapshot-view'
 export { hasTenant } from './tenant'
+export { isPlainText, isPurchaseCursor } from './purchase-cursor'
 export { isWellFormed } from './well-formed'
 export {
   SUBSCRIPTION_ACTIONS,

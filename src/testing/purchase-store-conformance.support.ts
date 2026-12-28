@@ -9,7 +9,8 @@ import {
   type AccountReference,
   type PendingPurchaseDelivery,
   type PurchaseStore,
-  type RecordPurchasesResult
+  type RecordPurchasesResult,
+  isPurchaseCursor
 } from '@bymax-one/nest-subscription/internal'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
@@ -30,6 +31,19 @@ export const PAGE_BUDGET = 50
 
 /** What a page that hands out a cursor must hold, in the failure of a short one. */
 export const FULL_PAGE = 'a page with a cursor holds exactly the limit'
+
+/** What the service refuses in a cursor, as the failure of a store that hands out another says. */
+export const CURSOR_RULE =
+  'a cursor holds 1 to 2048 characters, with no control character and no lone surrogate'
+
+/**
+ * Fails a page that hands out a cursor and is not a page a reader can continue from: a cursor the
+ * service would refuse, or a page that holds fewer purchases than the limit.
+ */
+export function assertContinues(cursor: string, held: number, limit: number): void {
+  assert.ok(isPurchaseCursor(cursor), CURSOR_RULE)
+  assert.equal(held, limit, FULL_PAGE)
+}
 
 /** The instant `n` seconds after a fixed origin. */
 export function at(n: number): string {
@@ -147,7 +161,8 @@ export async function flip(
 
 /**
  * The ids of an account's purchases, newest first, read through pages of the given size. A page
- * that hands out a cursor must hold exactly `limit` purchases, so a short page with a cursor fails.
+ * that hands out a cursor must hold exactly `limit` purchases and a cursor the service accepts, so
+ * a short page with a cursor, or a cursor it would refuse, fails.
  */
 export async function idsOf(
   store: PurchaseStore,
@@ -162,7 +177,7 @@ export async function idsOf(
     ids.push(...answer.purchases.map((one) => one.purchaseId))
     cursor = answer.nextCursor
     if (cursor === null) return ids
-    assert.equal(answer.purchases.length, limit, FULL_PAGE)
+    assertContinues(cursor, answer.purchases.length, limit)
   }
   return assert.fail()
 }

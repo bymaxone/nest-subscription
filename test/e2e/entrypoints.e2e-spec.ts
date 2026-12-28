@@ -91,6 +91,8 @@ const INTERNAL_NAMES = [
   'ReconciliationLog',
   'ageOf',
   'hasTenant',
+  'isPlainText',
+  'isPurchaseCursor',
   'isSnapshotFor',
   'isStale',
   'isWellFormed',
@@ -135,7 +137,7 @@ describe('entry points', () => {
     expect(Object.keys(core).sort()).toEqual([...ROOT_NAMES].sort())
     expect(Object.values(core)).toHaveLength(37)
     expect(Object.keys(internal).sort()).toEqual([...INTERNAL_NAMES].sort())
-    expect(Object.values(internal)).toHaveLength(44)
+    expect(Object.values(internal)).toHaveLength(46)
     expect(core.SubscriptionError).toBe(shared.SubscriptionError)
     expect(internal.SubscriptionError).toBe(shared.SubscriptionError)
   })
