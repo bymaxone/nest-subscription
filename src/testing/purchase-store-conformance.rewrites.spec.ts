@@ -22,6 +22,12 @@ const LATER =
 const PAGES = 'answers every field of a purchase on each page of a listing, not only the first'
 const CURSOR =
   'never lists a purchase of another account to a cursor given to an account with a tenant'
+const WHOLE =
+  'answers the whole purchase in owed, the owed listing and the listing, after each accepted write'
+const MOVED =
+  'lists a purchase moved in the same state under its new account only, whole, owing nothing'
+const PENDING =
+  'keeps a pending purchase with the tenant that reported it, and refuses another tenant'
 const OWN =
   'never lists a purchase that is not the account own to a cursor another account was given'
 
@@ -38,6 +44,14 @@ interface Breakage {
   readonly refuse?: boolean
   /** The account whose purchases a listing answers, given who asks and who was given the cursor. */
   readonly rows?: (asking: AccountReference, owner: AccountReference) => AccountReference
+  /**
+   * Lists the purchases of the accounts it picks among the asker's own, as a wrong filter would,
+   * either on the first page or on a later page of a listing the asker was given the cursor of.
+   */
+  readonly leak?: {
+    readonly page: 'first' | 'later'
+    readonly picks: (other: AccountReference, asking: AccountReference) => boolean
+  }
 }
 
 /** The later of two instants. */
@@ -50,24 +64,89 @@ function identity(one: OneTimePurchaseRecord): string {
   return `${one.source}\u0000${one.purchaseId}`
 }
 
+/** The key an account is held under. */
+function accountKey(account: AccountReference): string {
+  return `${account.accountId}\u0000${account.tenantId ?? ''}`
+}
+
+/** The account a purchase is held under. */
+function accountOf(one: OneTimePurchaseRecord): AccountReference {
+  return one.tenantId === undefined
+    ? { accountId: one.accountId }
+    : { accountId: one.accountId, tenantId: one.tenantId }
+}
+
+/** The cursor the in-memory store hands out for the purchase a page ends with. */
+function cursorAfter(one: OneTimePurchaseRecord): string {
+  return Buffer.from([one.purchasedAt, one.source, one.purchaseId].join('\u0000')).toString(
+    'base64url'
+  )
+}
+
+/** Whether `left` is listed before `right`: the newest first, then by source and identifier. */
+function listedBefore(left: OneTimePurchaseRecord, right: OneTimePurchaseRecord): number {
+  const order = (one: string, two: string): number => (one < two ? -1 : one > two ? 1 : 0)
+  return (
+    order(right.purchasedAt, left.purchasedAt) ||
+    order(right.source, left.source) ||
+    order(right.purchaseId, left.purchaseId)
+  )
+}
+
+/**
+ * A page that holds the asker's purchases and those of the other accounts picked, merged in
+ * listing order and cut to the limit, as a store with a wrong WHERE would answer it.
+ */
+async function leakedPage(
+  real: PurchaseStore,
+  accounts: readonly AccountReference[],
+  query: { readonly limit: number; readonly cursor: string | null }
+): Promise<PurchasePage> {
+  const whole = { limit: Number.MAX_SAFE_INTEGER, cursor: query.cursor }
+  const listings = await Promise.all(accounts.map((one) => real.listPurchases(one, whole)))
+  const merged = listings.flatMap((one) => one.purchases).sort(listedBefore)
+  const purchases = merged.slice(0, query.limit)
+  const last = purchases.at(-1)
+  return {
+    purchases,
+    nextCursor: merged.length > query.limit && last !== undefined ? cursorAfter(last) : null
+  }
+}
+
 /** A store that wraps the in-memory one and breaks it as described. */
 function broken(breakage: Breakage): PurchaseStoreFactory {
   return () => {
     const real = new InMemoryPurchaseStore()
     const held = new Map<string, OneTimePurchaseRecord>()
     const issued = new Map<string, AccountReference>()
+    const known = new Map<string, AccountReference>()
     const store: PurchaseStore = {
       recordPurchases: (account, purchases) => {
         const written = purchases.map(
           (one) => breakage.write?.(one, held.get(identity(one))) ?? one
         )
         for (const one of written) held.set(identity(one), one)
+        for (const one of written) known.set(accountKey(accountOf(one)), accountOf(one))
         return real.recordPurchases(account, written)
       },
       listPurchases: async (account, query) => {
         const owner = query.cursor === null ? undefined : issued.get(query.cursor)
         if (breakage.refuse === true && owner !== undefined && owner !== account) {
           throw new Error('a cursor of another account')
+        }
+        const leak = breakage.leak
+        const given = owner !== undefined && accountKey(owner) === accountKey(account)
+        if (
+          leak !== undefined &&
+          account.tenantId !== undefined &&
+          (leak.page === 'first' ? query.cursor === null : given)
+        ) {
+          const picked = [...known.values()].filter(
+            (one) => accountKey(one) !== accountKey(account) && leak.picks(one, account)
+          )
+          const leaked = await leakedPage(real, [account, ...picked], query)
+          if (leaked.nextCursor !== null) issued.set(leaked.nextCursor, account)
+          return leaked
         }
         const asked = owner === undefined ? account : (breakage.rows?.(account, owner) ?? account)
         const page = await real.listPurchases(asked, query)
@@ -216,6 +295,38 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
     {
       rows: (asking, owner) =>
         asking.tenantId === undefined && owner.tenantId !== undefined ? owner : asking
+    },
+    [CURSOR]
+  ],
+  [
+    'a store that lists the other accounts of the tenant on the first page of a listing',
+    { leak: { page: 'first', picks: (other, asking) => other.tenantId === asking.tenantId } },
+    [WHOLE, MOVED, CURSOR]
+  ],
+  [
+    'a store that lists the account under other tenants on the first page of a listing',
+    {
+      leak: {
+        page: 'first',
+        picks: (other, asking) =>
+          other.accountId === asking.accountId && other.tenantId !== undefined
+      }
+    },
+    [PENDING, CURSOR]
+  ],
+  [
+    'a store that lists the other accounts of the tenant on a later page of its own listing',
+    { leak: { page: 'later', picks: (other, asking) => other.tenantId === asking.tenantId } },
+    [CURSOR]
+  ],
+  [
+    'a store that lists the account under other tenants on a later page of its own listing',
+    {
+      leak: {
+        page: 'later',
+        picks: (other, asking) =>
+          other.accountId === asking.accountId && other.tenantId !== undefined
+      }
     },
     [CURSOR]
   ]
