@@ -16,7 +16,7 @@ import {
   purchaseStoreConformanceCases,
   type PurchaseStoreFactory
 } from './purchase-store-conformance'
-import { at, purchase } from './purchase-store-conformance.support'
+import { ACCOUNT, FULL_PAGE, at, idsOf, purchase } from './purchase-store-conformance.support'
 
 const AMOUNT = 'stores no amount when the source stops reporting one, in the listing and in owed'
 const LATER =
@@ -510,6 +510,16 @@ describe('the rewrite conformance cases', () => {
   // Scenario: a page that hands out a cursor holds the limit, so a short one fails the readers.
   it.each(SHORT_STORES)('are failed by %s', async (name, factory, expected) => {
     expect({ name, failed: await failures(factory) }).toEqual({ name, failed: expected })
+  })
+
+  // Scenario: the reader that finds a short page with a cursor says what the page breaks.
+  it('tells the author of a store with a short page what the page breaks', async () => {
+    const store = await broken({ page: shortPage })()
+    await store.recordPurchases(
+      ACCOUNT,
+      [1, 2, 3].map((n) => purchase(`p${String(n)}`, at(n)))
+    )
+    await expect(idsOf(store, 2)).rejects.toThrow(FULL_PAGE)
   })
 
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.
