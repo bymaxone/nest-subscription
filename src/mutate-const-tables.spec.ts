@@ -232,6 +232,8 @@ describe('mutate-const-tables', () => {
     expect(seen(root)).toHaveLength(0)
   })
 
+  // An `--only` that selects nothing tested nothing, so it must fail loudly and name the text instead of
+  // reading as a clean run.
   it.each([
     ['a path that does not exist', 'no-such-path'],
     ['a file with no `as const` table', 'plain']
@@ -248,6 +250,7 @@ describe('mutate-const-tables', () => {
     expect(seen(root)).toHaveLength(0)
   })
 
+  // A clean run says how much it covered, so a run over fewer files than expected is visible.
   it('should count the killed mutants and the files on success', () => {
     const root = repo({ 'src/one.ts': TABLE, 'src/two.ts': TABLE.replace('T', 'U') }, [
       'a: 1',
@@ -262,6 +265,7 @@ describe('mutate-const-tables', () => {
     )
   })
 
+  // The count is worded for one: a singular total must not read "1 mutants in 1 files".
   it('should count one file and one mutant in the singular', () => {
     const root = repo({ 'src/one.ts': "export const T = ['a'] as const\n" }, ["'a'"])
 
