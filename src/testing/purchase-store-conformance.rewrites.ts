@@ -182,6 +182,7 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
         ['t11', 't8', 't5', 't2']
       )
       const { nextCursor } = await store.listPurchases(TENANT, { limit: 2, cursor: null })
+      assert.notEqual(nextCursor, null)
       assert.deepEqual(await pageOf(store, ACCOUNT, nextCursor), [])
       assert.deepEqual(await pageOf(store, OTHER, nextCursor), [])
       for (const asking of [sameTenant, OTHER_TENANT]) {

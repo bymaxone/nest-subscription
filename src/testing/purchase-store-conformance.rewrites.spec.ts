@@ -42,6 +42,8 @@ interface Breakage {
   ) => OneTimePurchaseRecord
   /** Rewrites a page, given the cursor it was asked for. */
   readonly page?: (page: PurchasePage, cursor: string | null) => PurchasePage
+  /** Answers a listing of an account with a tenant whole and with no cursor, once the limit is 2 or more. */
+  readonly whole?: boolean
   /** Refuses a cursor another account was given. */
   readonly refuse?: boolean
   /** The account whose purchases a listing answers, given who asks and who was given the cursor. */
@@ -115,6 +117,19 @@ async function leakedPage(
   }
 }
 
+/** Every purchase of the account from the cursor on, in one page with no cursor to go on. */
+async function wholePage(
+  real: PurchaseStore,
+  account: AccountReference,
+  cursor: string | null
+): Promise<PurchasePage> {
+  const { purchases } = await real.listPurchases(account, {
+    limit: Number.MAX_SAFE_INTEGER,
+    cursor
+  })
+  return { purchases, nextCursor: null }
+}
+
 /** A store that wraps the in-memory one and breaks it as described. */
 function broken(breakage: Breakage): PurchaseStoreFactory {
   return () => {
@@ -150,6 +165,9 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
           if (leaked.nextCursor !== null) issued.set(leaked.nextCursor, account)
           return leaked
         }
+        if (breakage.whole === true && account.tenantId !== undefined && query.limit >= 2) {
+          return wholePage(real, account, query.cursor)
+        }
         const asked = owner === undefined ? account : (breakage.rows?.(account, owner) ?? account)
         const page = await real.listPurchases(asked, query)
         if (page.nextCursor !== null) issued.set(page.nextCursor, account)
@@ -177,6 +195,11 @@ async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
 }
 
 const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> = [
+  [
+    'a store that answers the listing of an account with a tenant whole, with no cursor, from a limit of 2',
+    { whole: true },
+    [CURSOR]
+  ],
   [
     'a store that keeps the earlier amount when the new one is none',
     { write: (one, held) => ({ ...one, amount: one.amount ?? held?.amount ?? null }) },
