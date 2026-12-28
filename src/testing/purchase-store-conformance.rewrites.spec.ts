@@ -428,11 +428,11 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
   ]
 ]
 
-/** A store that hands out a cursor on a page that holds fewer purchases than the limit. */
-const SHORT = (page: PurchasePage): PurchasePage =>
+/** The page with its last purchase dropped when it carries a cursor, so it holds fewer than the limit. */
+const shortPage = (page: PurchasePage): PurchasePage =>
   page.nextCursor === null ? page : { ...page, purchases: page.purchases.slice(0, -1) }
 
-const SHORT_PAGES: ReadonlyArray<readonly [string, PurchaseStoreFactory, readonly string[]]> = [
+const SHORT_STORES: ReadonlyArray<readonly [string, PurchaseStoreFactory, readonly string[]]> = [
   ...(['none', 'account'] as const).flatMap((where) =>
     (['raw', 'own'] as const).map(
       (end) =>
@@ -454,13 +454,13 @@ const SHORT_PAGES: ReadonlyArray<readonly [string, PurchaseStoreFactory, readonl
     [EVERY, CURSOR]
   ],
   [
-    'a store that hands out a cursor on a short page and has no other account at all',
-    broken({ page: SHORT }),
+    'a store that drops the last purchase of every page with a cursor',
+    broken({ page: shortPage }),
     [NEWEST, RESUMED, EVERY, INSTANT, ENDED, PAGES, CURSOR]
   ],
   [
     'a store that goes short only on a page after the first',
-    broken({ page: (page, cursor) => (cursor === null ? page : SHORT(page)) }),
+    broken({ page: (page, cursor) => (cursor === null ? page : shortPage(page)) }),
     [NEWEST, EVERY, INSTANT, PAGES]
   ]
 ]
@@ -508,7 +508,7 @@ describe('the rewrite conformance cases', () => {
   )
 
   // Scenario: a page that hands out a cursor holds the limit, so a short one fails the readers.
-  it.each(SHORT_PAGES)('are failed by %s', async (name, factory, expected) => {
+  it.each(SHORT_STORES)('are failed by %s', async (name, factory, expected) => {
     expect({ name, failed: await failures(factory) }).toEqual({ name, failed: expected })
   })
 
