@@ -30,6 +30,8 @@ import {
 
 /** The helpers the entry points share through the internal bundle, which the root does not offer. */
 const HELPERS: ReadonlySet<string> = new Set([
+  'isPlainText',
+  'isPurchaseCursor',
   'isPurchaseIdWithinKey',
   'isSnapshotFor',
   'isSourceName',

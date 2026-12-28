@@ -41,6 +41,8 @@ const NAMES = [
   'encodeAccountKey',
   'hasTenant',
   'hashAccountKey',
+  'isPlainText',
+  'isPurchaseCursor',
   'isPurchaseIdWithinKey',
   'isSnapshotFor',
   'isSourceName',

@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict'
 
-import type { PurchaseStore } from '@bymax-one/nest-subscription/internal'
+import type { AccountReference, PurchaseStore } from '@bymax-one/nest-subscription/internal'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
 import type {
@@ -19,7 +19,7 @@ import {
   ACCOUNT,
   OTHER,
   OTHER_TENANT,
-  FULL_PAGE,
+  assertContinues,
   PAGE_BUDGET,
   TENANT,
   at,
@@ -45,7 +45,8 @@ function distinct(
 
 /**
  * Every purchase of an account, read through pages of the given size, whole. A page that hands out
- * a cursor must hold exactly `limit` purchases, so a short page with a cursor fails.
+ * a cursor must hold exactly `limit` purchases and a cursor the service accepts, so a short page
+ * with a cursor, or a cursor it would refuse, fails.
  */
 async function wholeListing(
   store: PurchaseStore,
@@ -59,7 +60,7 @@ async function wholeListing(
     found.push(...answer.purchases)
     cursor = answer.nextCursor
     if (cursor === null) return found
-    assert.equal(answer.purchases.length, limit, FULL_PAGE)
+    assertContinues(cursor, answer.purchases.length, limit)
   }
   return assert.fail()
 }
@@ -156,6 +157,30 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
           ])
           .reverse()
       )
+    }
+  },
+  {
+    name: 'lists the newest 100 of more than 100 purchases of one account among the rows of other accounts and tenants, and the rest next',
+    async run(createStore: PurchaseStoreFactory): Promise<void> {
+      const store = await createStore()
+      const own = Array.from({ length: 120 }, (_one, n) => purchase(`o${String(n)}`, at(2 * n)))
+      await store.recordPurchases(ACCOUNT, own)
+      const rivals: readonly AccountReference[] = [OTHER, TENANT, OTHER_TENANT]
+      for (const [k, rival] of rivals.entries()) {
+        await store.recordPurchases(
+          rival,
+          Array.from({ length: 40 }, (_one, n) =>
+            purchase(`r${String(k)}-${String(n)}`, at(2 * n + 1), { ...rival })
+          )
+        )
+      }
+      const newest = [...own].reverse()
+      const first = await store.listPurchases(ACCOUNT, { limit: 100, cursor: null })
+      assert.deepEqual(first.purchases, newest.slice(0, 100))
+      assert.notEqual(first.nextCursor, null)
+      const second = await store.listPurchases(ACCOUNT, { limit: 100, cursor: first.nextCursor })
+      assert.deepEqual(second.purchases, newest.slice(100))
+      assert.equal(second.nextCursor, null)
     }
   },
   {

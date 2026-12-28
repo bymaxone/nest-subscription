@@ -107,7 +107,13 @@ export interface AcknowledgePurchaseResult {
 export interface PurchasePage {
   /** The purchases of the page. */
   readonly purchases: readonly OneTimePurchaseRecord[]
-  /** The cursor of the next page, or `null` at the end, as `PurchaseQuery.limit` says. Opaque. */
+  /**
+   * The cursor of the next page, or `null` at the end, as `PurchaseQuery.limit` says. Opaque to the
+   * caller, but not free-form: it holds 1 to 2048 characters, counted as `String.length`, with no
+   * control character and no lone surrogate. `SubscriptionService.listPurchases` refuses any other
+   * cursor before the store is asked, so a store whose cursor breaks the rule makes its own second
+   * page unreadable.
+   */
   readonly nextCursor: string | null
 }
 

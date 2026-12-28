@@ -91,6 +91,8 @@ const INTERNAL_NAMES = [
   'ReconciliationLog',
   'ageOf',
   'hasTenant',
+  'isPlainText',
+  'isPurchaseCursor',
   'isSnapshotFor',
   'isStale',
   'isWellFormed',
