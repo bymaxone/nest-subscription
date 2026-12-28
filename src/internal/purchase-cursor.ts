@@ -19,9 +19,10 @@ export function isPlainText(text: string): boolean {
 /**
  * Whether a cursor of a purchase listing is acceptable: a string of 1 to 2048 characters, counted
  * as `String.length`, with no control character and no lone surrogate. The service refuses any
- * other value before the store is asked, so a store whose `nextCursor` breaks the rule makes its
- * own second page unreadable. The parameter is `unknown` because a host may forward a query value
- * that is not a string, such as the array of `?cursor=a&cursor=b`.
+ * other cursor before the store is asked, `null` and `undefined` being the first page, so a store
+ * whose `nextCursor` breaks the rule makes its own second page unreadable. The parameter is
+ * `unknown` because a host may forward a query value that is not a string, such as the array of
+ * `?cursor=a&cursor=b`.
  */
 export function isPurchaseCursor(cursor: unknown): cursor is string {
   return (

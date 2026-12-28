@@ -47,11 +47,13 @@ export function checkStart(
   request: { readonly returnUrl?: string | undefined } | undefined
 ): boolean {
   if (
+    typeof productReference !== 'string' ||
     productReference.trim().length === 0 ||
     productReference.length > MAX_PRODUCT_LENGTH ||
     !isPlainText(productReference)
   ) {
     return false
   }
-  return request?.returnUrl === undefined || isReturnLink(request.returnUrl)
+  const link: unknown = request?.returnUrl
+  return link === undefined || (typeof link === 'string' && isReturnLink(link))
 }
