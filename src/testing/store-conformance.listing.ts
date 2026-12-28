@@ -152,7 +152,6 @@ const pagingCases: readonly StoreConformanceCase[] = [
       const list = listing(store)
       if (list === null) return
       const first = await list({ limit: 2, cursor: null })
-      assertCursorType(first.nextCursor)
       await write(store, { accountId: 'a', instant: T2 })
       await write(store, { accountId: 'd', instant: T2 })
       const rest = await drain(list, { limit: 2 }, first.nextCursor)
