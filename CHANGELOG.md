@@ -22,6 +22,10 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 - **The purchase-store conformance kit now fails a store that leaks another account's or another tenant's purchase on a page after the first.** The case that checks a cursor given to an account with a tenant now reads that account's listing two purchases at a time. A store that lists another account of the tenant, or the same account under another tenant, on a later page of that listing now fails `purchaseStoreConformanceCases()`, and so does one that does it on the first page of such a listing. A store that passed before can fail now. Such a failure is a real leak between accounts, not a change of the contract: the port already requires every page to be filtered by account and tenant. A store that does so still passes.
 
+### Changed
+
+- **The text of the purchase store port now states the page rule that the conformance kit already required.** `PurchaseQuery.limit` said "at most"; a page of `listPurchases` holds exactly `limit` purchases unless fewer remain, and `nextCursor` is `null` on the page that holds the last purchase and not `null` before it. `refreshPurchases` reads one page, so a short page would drop purchases without an error. `docs/reference-store.md` adds how to write the query (filter before the `LIMIT`, read `limit + 1` rows). Documentation comments only, with no runtime change: a store that passes `purchaseStoreConformanceCases()` needs no change.
+
 ## [1.5.0] - 2026-12-24
 
 ### Upgrading from 1.4.0
