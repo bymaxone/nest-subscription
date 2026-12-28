@@ -28,6 +28,9 @@ export const SOURCE = 'conformance'
 /** The pages a listing may take to end before it is judged never to end. */
 export const PAGE_BUDGET = 50
 
+/** What a page that hands out a cursor must hold, in the failure of a short one. */
+export const FULL_PAGE = 'a page with a cursor holds exactly the limit'
+
 /** The instant `n` seconds after a fixed origin. */
 export function at(n: number): string {
   return new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString()
@@ -142,7 +145,10 @@ export async function flip(
   }
 }
 
-/** The ids of an account's purchases, newest first, read through pages of the given size. */
+/**
+ * The ids of an account's purchases, newest first, read through pages of the given size. A page
+ * that hands out a cursor must hold exactly `limit` purchases, so a short page with a cursor fails.
+ */
 export async function idsOf(
   store: PurchaseStore,
   limit: number,
@@ -156,6 +162,7 @@ export async function idsOf(
     ids.push(...answer.purchases.map((one) => one.purchaseId))
     cursor = answer.nextCursor
     if (cursor === null) return ids
+    assert.equal(answer.purchases.length, limit, FULL_PAGE)
   }
   return assert.fail()
 }

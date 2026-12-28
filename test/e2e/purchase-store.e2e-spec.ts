@@ -210,11 +210,15 @@ describe('the in-memory purchase store through the testing subpath', () => {
     })
   })
 
-  // Scenario: the paging case gives up on a store that always answers a cursor.
+  // Scenario: the paging case gives up on a store that always answers a full page and a cursor.
   it('fails the suite for a store whose listing never ends', async () => {
     const never = (): InMemoryPurchaseStore => {
       const store = new InMemoryPurchaseStore()
-      store.listPurchases = () => Promise.resolve({ purchases: [], nextCursor: 'again' })
+      store.listPurchases = (_account, query) =>
+        Promise.resolve({
+          purchases: Array.from({ length: query.limit }, () => PURCHASE),
+          nextCursor: 'again'
+        })
       return store
     }
     for (const start of [

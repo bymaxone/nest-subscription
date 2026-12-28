@@ -19,6 +19,7 @@ import {
   ACCOUNT,
   OTHER,
   OTHER_TENANT,
+  FULL_PAGE,
   PAGE_BUDGET,
   TENANT,
   at,
@@ -42,7 +43,10 @@ function distinct(
   })
 }
 
-/** Every purchase of an account, read through pages of the given size, whole. */
+/**
+ * Every purchase of an account, read through pages of the given size, whole. A page that hands out
+ * a cursor must hold exactly `limit` purchases, so a short page with a cursor fails.
+ */
 async function wholeListing(
   store: PurchaseStore,
   account: { readonly accountId: string; readonly tenantId?: string },
@@ -55,6 +59,7 @@ async function wholeListing(
     found.push(...answer.purchases)
     cursor = answer.nextCursor
     if (cursor === null) return found
+    assert.equal(answer.purchases.length, limit, FULL_PAGE)
   }
   return assert.fail()
 }
