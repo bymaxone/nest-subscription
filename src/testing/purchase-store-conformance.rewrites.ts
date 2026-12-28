@@ -163,24 +163,22 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
     name: 'lists the newest 100 of more than 100 purchases of one account among the rows of other accounts and tenants, and the rest next',
     async run(createStore: PurchaseStoreFactory): Promise<void> {
       const store = await createStore()
-      const own = Array.from({ length: 120 }, (_one, n) => purchase(`o${String(n)}`, at(2 * n)))
+      const own = Array.from({ length: 120 }, (_one, n) => purchase(`o${String(n)}`, at(n)))
       await store.recordPurchases(ACCOUNT, own)
       const rivals: readonly AccountReference[] = [OTHER, TENANT, OTHER_TENANT]
       for (const [k, rival] of rivals.entries()) {
         await store.recordPurchases(
           rival,
           Array.from({ length: 40 }, (_one, n) =>
-            purchase(`r${String(k)}-${String(n)}`, at(2 * n + 1), { ...rival })
+            purchase(`r${String(k)}-${String(n)}`, at(n), { ...rival })
           )
         )
       }
       const newest = [...own].reverse()
       const first = await store.listPurchases(ACCOUNT, { limit: 100, cursor: null })
-      assert.deepEqual(first.purchases, newest.slice(0, 100))
-      assert.notEqual(first.nextCursor, null)
+      assert.deepEqual([first.purchases, first.nextCursor !== null], [newest.slice(0, 100), true])
       const second = await store.listPurchases(ACCOUNT, { limit: 100, cursor: first.nextCursor })
-      assert.deepEqual(second.purchases, newest.slice(100))
-      assert.equal(second.nextCursor, null)
+      assert.deepEqual([second.purchases, second.nextCursor], [newest.slice(100), null])
     }
   },
   {
