@@ -117,6 +117,20 @@ describe('encodeAccountKey', () => {
     )
   })
 
+  // Scenario: a host hands over an identifier that is not a string; it is refused, not thrown at as a TypeError.
+  it.each([
+    ['an array account', { accountId: ['a'] }],
+    ['a number account', { accountId: 5 }],
+    ['a null account', { accountId: null }],
+    ['an array tenant', { tenantId: ['t'], accountId: 'a' }],
+    ['a number tenant', { tenantId: 5, accountId: 'a' }],
+    ['a null tenant', { tenantId: null, accountId: 'a' }]
+  ])('refuses %s with SUBSCRIPTION_INVALID_INPUT', (_name, account) => {
+    expect(() => encodeAccountKey(account as never)).toThrow(
+      expect.objectContaining({ code: 'SUBSCRIPTION_INVALID_INPUT' })
+    )
+  })
+
   // Scenario: both would encode to the same UTF-8, so neither may produce a key at all.
   it('keeps two identifiers that differ only by a lone surrogate from sharing a key', () => {
     const keys = ['x\ud800', 'x\udfff'].map((accountId) => {

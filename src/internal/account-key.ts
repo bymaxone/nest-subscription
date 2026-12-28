@@ -29,16 +29,17 @@ function field(marker: string, value: string): string {
  * characters the identifiers hold. An account with no tenant never shares a key with an account
  * that has one, including a tenant that is the empty string.
  *
- * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the account identifier is
- * empty or blank, or when it or the tenant holds a lone surrogate: such an identifier has no UTF-8
+ * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` when the account identifier or the
+ * tenant is not a string, when the account identifier is empty or blank, or when it or the tenant holds a lone surrogate: such an identifier has no UTF-8
  * form, so a hash or a host's store would write the same bytes for two different identifiers.
  */
 export function encodeAccountKey(account: AccountReference): string {
   const { tenantId, accountId } = account
   if (
+    typeof accountId !== 'string' ||
     accountId.trim().length === 0 ||
     !isWellFormed(accountId) ||
-    (tenantId !== undefined && !isWellFormed(tenantId))
+    (tenantId !== undefined && (typeof tenantId !== 'string' || !isWellFormed(tenantId)))
   ) {
     throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
   }

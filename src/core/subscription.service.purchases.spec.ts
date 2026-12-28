@@ -280,6 +280,31 @@ describe('SubscriptionService.startPurchase', () => {
     expect(start).toEqual({ kind: 'unavailable' })
   })
 
+  // Scenario: a host forwards a product or a return link that is not a string; the call is refused as invalid input on the purchase, not with a TypeError.
+  it.each([
+    ['an array product', ['pack'], undefined],
+    ['a number product', 5, undefined],
+    ['a null product', null, undefined],
+    ['an array return link', 'pack', { returnUrl: ['https://app.example/back'] }],
+    ['a number return link', 'pack', { returnUrl: 5 }],
+    ['a null return link', 'pack', { returnUrl: null }]
+  ])(
+    'refuses %s with the purchase named, before the source is asked',
+    async (_name, product, request) => {
+      const source = new StartingSource()
+      const call = setup(new InMemoryPurchaseStore(), source).startPurchase(
+        ACCOUNT,
+        product as never,
+        request as never
+      )
+      expect([await codeOf(call), await fieldOf(call), source.calls.length]).toEqual([
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        'purchase',
+        0
+      ])
+    }
+  )
+
   // Scenario: a start with a blank or too long product, or a bad return link; the call is refused before the source is asked.
   it.each([
     ['a blank product', '  ', undefined],
@@ -378,5 +403,38 @@ describe('SubscriptionService.startPurchase', () => {
       setup(new InMemoryPurchaseStore(), source, true).startPurchase(account, 'pack')
     )
     expect([code, source.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
+  })
+})
+
+describe('SubscriptionService with an account identifier that is not a string', () => {
+  // Scenario: a host hands over an array, a number or null as the account identifier; every call that takes an account refuses it as invalid input and asks nothing.
+  it.each([
+    ['getSnapshot', (s: SubscriptionService, a: AccountReference) => s.getSnapshot(a)],
+    ['refresh', (s: SubscriptionService, a: AccountReference) => s.refresh(a)],
+    ['listPurchases', (s: SubscriptionService, a: AccountReference) => s.listPurchases(a)],
+    ['refreshPurchases', (s: SubscriptionService, a: AccountReference) => s.refreshPurchases(a)],
+    ['hasEntitlement', (s: SubscriptionService, a: AccountReference) => s.hasEntitlement(a, 'pro')],
+    ['getCapabilities', (s: SubscriptionService, a: AccountReference) => s.getCapabilities(a, 'r')],
+    [
+      'getManagementReference',
+      (s: SubscriptionService, a: AccountReference) => s.getManagementReference(a, 'r')
+    ],
+    ['stopRenewal', (s: SubscriptionService, a: AccountReference) => s.stopRenewal(a, 'r')],
+    ['resume', (s: SubscriptionService, a: AccountReference) => s.resume(a, 'r')],
+    [
+      'changeProduct',
+      (s: SubscriptionService, a: AccountReference) => s.changeProduct(a, 'r', 'p')
+    ],
+    ['refund', (s: SubscriptionService, a: AccountReference) => s.refund(a, 'r')],
+    ['startPurchase', (s: SubscriptionService, a: AccountReference) => s.startPurchase(a, 'pack')]
+  ])('refuses it in %s as invalid input before the source is asked', async (_name, call) => {
+    for (const accountId of [['a'], 5, null]) {
+      const source = new StartingSource()
+      const result = call(setup(new InMemoryPurchaseStore(), source), { accountId } as never)
+      expect([await codeOf(result), source.calls.length]).toEqual([
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        0
+      ])
+    }
   })
 })
