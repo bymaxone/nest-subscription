@@ -37,10 +37,10 @@ export const CURSOR_RULE =
   'a cursor holds 1 to 2048 characters, with no control character and no lone surrogate'
 
 /**
- * Fails a page that hands out a cursor and is not a page a reader can continue from: a cursor the
- * service would refuse, or a page that holds fewer purchases than the limit.
+ * Fails a page that is not one a reader can continue from: a missing cursor, a cursor the service
+ * would refuse, or a page that holds fewer purchases than the limit.
  */
-export function assertContinues(cursor: string, held: number, limit: number): void {
+export function assertContinues(cursor: string | null, held: number, limit: number): void {
   assert.ok(isPurchaseCursor(cursor), CURSOR_RULE)
   assert.equal(held, limit, FULL_PAGE)
 }
