@@ -228,10 +228,13 @@ describe('reconciliation', () => {
     ['a rate of zero', { maxCallsPerSecond: 0 }],
     ['a batch of zero', { batchSize: 0 }],
     ['a negative threshold', { olderThanMs: -1 }],
-    ['a threshold older than any instant', { olderThanMs: Number.MAX_VALUE }]
+    ['a threshold older than any instant', { olderThanMs: Number.MAX_VALUE }],
+    ['a cursor that is an array', { cursor: ['a'] }],
+    ['a pending cursor that is a number', { pendingCursor: 5 }],
+    ['a purchase cursor that is an object', { purchaseCursor: { length: 1 } }]
   ])('refuses %s with the invalid-input code', async (_name, options) => {
     const { app, service, source } = await boot(1)
-    const error = await service.reconcile(options).catch((e: unknown) => e)
+    const error = await service.reconcile(options as never).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(SubscriptionError)
     expect((error as SubscriptionError).code).toBe(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
     expect(source.totalReads).toBe(0)
