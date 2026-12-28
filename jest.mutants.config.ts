@@ -1,8 +1,9 @@
 /**
  * Jest configuration for `scripts/mutate-const-tables.mjs`: `jest.config.ts` with the type check of
- * ts-jest turned off. A removed property that other code reads would fail the type check and count
- * as killed, which Stryker would not, so only a failed assertion may kill a mutant. With
- * diagnostics on, a type error fails the test:
+ * ts-jest turned off. With diagnostics on, a removed property that other code reads fails the type
+ * check, the suite then fails to run, and the script lists that mutant as LOAD-FAILURE, which is
+ * not a kill and has to be proven by hand; Stryker would not count it either. With diagnostics
+ * off, only a failed assertion kills a mutant:
  * https://kulshekhar.github.io/ts-jest/docs/getting-started/options/diagnostics
  * Keep the module mapping in step with `jest.config.ts`.
  *
