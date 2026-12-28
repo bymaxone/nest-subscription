@@ -476,9 +476,9 @@ describe('the rewrite conformance cases', () => {
     expect(await failures(broken({ refuse: true }))).toEqual([])
   })
 
-  // Scenario: a listing that never ends fails the cases that read it whole, and the suite ends.
+  // Scenario: a listing that always answers another cursor after a full page fails the cases that read it whole, and the suite ends.
   it('are failed, and not hung, by a store whose listing never ends', async () => {
-    const never = broken({ page: () => ({ purchases: [], nextCursor: 'again' }) })
+    const never = broken({ page: (page) => ({ ...page, nextCursor: 'again' }) })
     expect(await failures(never)).toEqual(expect.arrayContaining([AMOUNT, LATER, PAGES]))
   })
 
