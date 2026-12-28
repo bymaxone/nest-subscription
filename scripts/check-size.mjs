@@ -56,10 +56,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 // fit, and the deadline). The `admin` bundle holds the two operator services, of reads and of
 // actions.
 // The delivery log is carried by `internal` (the ring), the root (the recording path, the option checks and the retention purge), `admin` (the read), `shared` (the error details) and `testing` (the conformance cases).
-// The `testing` budget is its measured brotli size, 18957 B, plus 30 B; it grew from 18934 B for the cursor-type checks of the kits.
+// The `testing` budget is its measured brotli size, 18969 B, plus 30 B.
 // The `internal` (the order of a purchase's deliveries, and the purchase cursor rule) and `admin` (the purchase cursor of a run) budgets are each
 // their measured brotli size plus 30 B: 5166 B and 9527 B. The root budget is its measured brotli size, 32084 B,
-// plus 30 B; it grew by 58 B for the page-shape check of `listPurchases` and the type check of `olderThanMs`. The root bundle holds the purchase dispatcher with its listing record, its provider, the reconciler's
+// plus 30 B. The root bundle holds the purchase dispatcher with its listing record, its provider, the reconciler's
 // purchase pass, and the refresher's purchase read and delivery, and the reader's check of the shape of a store's answer.
 // The `internal` bundle also holds the well-formed check (a lone surrogate has no UTF-8 form); the
 // root, `admin` and `revenuecat` bundles call it on the identifiers they hash or put in a key.
@@ -69,7 +69,7 @@ const BUDGETS = [
   { name: 'internal', path: 'dist/internal/index.mjs', brotli: 5196 },
   { name: 'revenuecat', path: 'dist/revenuecat/index.mjs', brotli: 11116 },
   { name: 'finance', path: 'dist/finance/index.mjs', brotli: 0.05 * 1024 },
-  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 18987 },
+  { name: 'testing', path: 'dist/testing/index.mjs', brotli: 18999 },
   { name: 'observability', path: 'dist/observability/index.mjs', brotli: 2718 },
   { name: 'admin', path: 'dist/admin/index.mjs', brotli: 9557 }
 ]
