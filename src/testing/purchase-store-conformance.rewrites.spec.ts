@@ -30,6 +30,11 @@ const MOVED =
   'lists a purchase moved in the same state under its new account only, whole, owing nothing'
 const PENDING =
   'keeps a pending purchase with the tenant that reported it, and refuses another tenant'
+const NEWEST = 'lists purchases newest first and pages without skipping or repeating one'
+const RESUMED = 'resumes a listing after a purchase that left the account, without repeating one'
+const INSTANT = 'pages the purchases of one instant, none skipped or repeated'
+const ENDED = 'ends a listing at the page that holds the last purchase, and not before'
+const EVERY = 'keeps the purchases of two accounts and two tenants apart on every page'
 const OWN =
   'never lists a purchase that is not the account own to a cursor another account was given'
 
@@ -173,6 +178,72 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
         if (page.nextCursor !== null) issued.set(page.nextCursor, account)
         return breakage.page?.(page, query.cursor) ?? page
       },
+      listUnacknowledged: (query) => real.listUnacknowledged(query),
+      acknowledge: (source, purchaseId, kind, n, at) =>
+        real.acknowledge(source, purchaseId, kind, n, at)
+    }
+    return store
+  }
+}
+
+/** What a store that filters after its LIMIT does. */
+interface LateFilter {
+  /** The rows it reads before the LIMIT: every account's, or those of the asker's account id. */
+  readonly where: 'none' | 'account'
+  /** The row its cursor ends on: the last row read, or the last row of the asker. */
+  readonly end: 'raw' | 'own'
+  /** Filters late only for an asker with a tenant, or only for one without; both when absent. */
+  readonly only?: 'tenant' | 'plain'
+}
+
+/** The page of a store that reads the LIMIT first and drops the rows that are not the asker's. */
+async function latePage(
+  real: PurchaseStore,
+  known: ReadonlyMap<string, AccountReference>,
+  asking: AccountReference,
+  query: { readonly limit: number; readonly cursor: string | null },
+  late: LateFilter
+): Promise<PurchasePage> {
+  const read = [...known.values()].filter(
+    (one) => late.where === 'none' || one.accountId === asking.accountId
+  )
+  const listings = await Promise.all(
+    read.map((one) => real.listPurchases(one, { limit: Number.MAX_SAFE_INTEGER, cursor: null }))
+  )
+  const rows = listings.flatMap((one) => one.purchases).sort(listedBefore)
+  const [purchasedAt = '', source = '', purchaseId = ''] =
+    query.cursor === null ? [] : Buffer.from(query.cursor, 'base64url').toString().split('\u0000')
+  const after = rows.filter(
+    (one) =>
+      query.cursor === null ||
+      listedBefore(one, { purchasedAt, source, purchaseId } as OneTimePurchaseRecord) > 0
+  )
+  const own = (one: OneTimePurchaseRecord): boolean =>
+    encodeAccountKey(accountOf(one)) === encodeAccountKey(asking)
+  const raw = after.slice(0, query.limit)
+  const rest = after.slice(query.limit)
+  const last = (late.end === 'raw' ? raw : raw.filter(own)).at(-1)
+  const more = late.end === 'raw' ? rest.length > 0 : rest.some(own)
+  return {
+    purchases: raw.filter(own),
+    nextCursor: more && last !== undefined ? cursorAfter(last) : null
+  }
+}
+
+/** A store that wraps the in-memory one and filters late, as described. */
+function lateFiltered(late: LateFilter): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    const known = new Map<string, AccountReference>()
+    const store: PurchaseStore = {
+      recordPurchases: (account, purchases) => {
+        for (const one of purchases) known.set(encodeAccountKey(accountOf(one)), accountOf(one))
+        return real.recordPurchases(account, purchases)
+      },
+      listPurchases: (account, query) =>
+        late.only === undefined || (late.only === 'tenant') === (account.tenantId !== undefined)
+          ? latePage(real, known, account, query, late)
+          : real.listPurchases(account, query),
       listUnacknowledged: (query) => real.listUnacknowledged(query),
       acknowledge: (source, purchaseId, kind, n, at) =>
         real.acknowledge(source, purchaseId, kind, n, at)
@@ -357,6 +428,43 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
   ]
 ]
 
+/** A store that hands out a cursor on a page that holds fewer purchases than the limit. */
+const SHORT = (page: PurchasePage): PurchasePage =>
+  page.nextCursor === null ? page : { ...page, purchases: page.purchases.slice(0, -1) }
+
+const SHORT_PAGES: ReadonlyArray<readonly [string, PurchaseStoreFactory, readonly string[]]> = [
+  ...(['none', 'account'] as const).flatMap((where) =>
+    (['raw', 'own'] as const).map(
+      (end) =>
+        [
+          `a store that filters after the LIMIT, reading ${where === 'none' ? 'every account' : 'the account id'} and ending its cursor on the ${end} rows`,
+          lateFiltered({ where, end }),
+          where === 'none' && end === 'own' ? [EVERY, OWN, CURSOR] : [EVERY, CURSOR]
+        ] as const
+    )
+  ),
+  [
+    'a store that filters after the LIMIT only for an asker without a tenant',
+    lateFiltered({ where: 'none', end: 'raw', only: 'plain' }),
+    [EVERY]
+  ],
+  [
+    'a store that filters after the LIMIT only for an asker with a tenant',
+    lateFiltered({ where: 'none', end: 'raw', only: 'tenant' }),
+    [EVERY, CURSOR]
+  ],
+  [
+    'a store that hands out a cursor on a short page and has no other account at all',
+    broken({ page: SHORT }),
+    [NEWEST, RESUMED, EVERY, INSTANT, ENDED, PAGES, CURSOR]
+  ],
+  [
+    'a store that goes short only on a page after the first',
+    broken({ page: (page, cursor) => (cursor === null ? page : SHORT(page)) }),
+    [NEWEST, EVERY, INSTANT, PAGES]
+  ]
+]
+
 describe('the rewrite conformance cases', () => {
   // Scenario: the reference store keeps every guarantee.
   it('are passed by the in-memory store', async () => {
@@ -398,6 +506,11 @@ describe('the rewrite conformance cases', () => {
       expect(page.purchases.map((one) => one.purchaseId)).toEqual(['theirs', 'mine'])
     }
   )
+
+  // Scenario: a page that hands out a cursor holds the limit, so a short one fails the readers.
+  it.each(SHORT_PAGES)('are failed by %s', async (name, factory, expected) => {
+    expect({ name, failed: await failures(factory) }).toEqual({ name, failed: expected })
+  })
 
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.
   it.each(BREAKAGES)('are failed by %s', async (name, breakage, expected) => {
