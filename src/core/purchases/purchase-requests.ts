@@ -54,6 +54,14 @@ export function checkStart(
   ) {
     return false
   }
+  const asked: unknown = request
+  if (
+    asked !== undefined &&
+    asked !== null &&
+    (typeof asked !== 'object' || Array.isArray(asked))
+  ) {
+    return false
+  }
   const link: unknown = request?.returnUrl
   return link === undefined || (typeof link === 'string' && isReturnLink(link))
 }

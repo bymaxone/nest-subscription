@@ -36,6 +36,11 @@ export const FULL_PAGE = 'a page with a cursor holds exactly the limit'
 export const CURSOR_RULE =
   'a cursor holds 1 to 2048 characters, with no control character and no lone surrogate'
 
+/** Fails a cursor that is neither a string nor `null`, which no reader can pass back. */
+export function assertCursorType(cursor: unknown): void {
+  assert.ok(cursor === null || typeof cursor === 'string', CURSOR_RULE)
+}
+
 /**
  * Fails a page that is not one a reader can continue from: a missing cursor, a cursor the service
  * would refuse, or a page that holds fewer purchases than the limit.

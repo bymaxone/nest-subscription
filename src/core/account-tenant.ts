@@ -32,9 +32,14 @@ export function stringTenantOf(tenantId: unknown): string | undefined {
  * The account without its tenant when the tenant is absent, empty or blank; a named tenant
  * is kept exactly as given, never trimmed.
  *
- * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for a tenant that is neither a
- * string nor absent.
+ * @throws {SubscriptionError} with `SUBSCRIPTION_INVALID_INPUT` for an account that is not an
+ * object, such as the `undefined` or `null` a loose caller passes, and for a tenant that is
+ * neither a string nor absent.
  */
 export function withNamedTenant(account: AccountReference): AccountReference {
+  const asked: unknown = account
+  if (typeof asked !== 'object' || asked === null) {
+    throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+  }
   return hasTenant(stringTenantOf(account.tenantId)) ? account : { accountId: account.accountId }
 }

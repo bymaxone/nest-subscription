@@ -26,6 +26,7 @@ import {
   reversed,
   completed,
   kindsOf,
+  assertCursorType,
   counted,
   listOwed,
   owedOf,
@@ -316,6 +317,7 @@ export const accountCases: readonly PurchaseStoreConformanceCase[] = [
       ])
       const first = await store.listUnacknowledged({ limit: 1, cursor: null })
       assert.deepEqual(kindsOf(first.deliveries), ['purchased:p1:1'])
+      assertCursorType(first.nextCursor)
       // The first purchase leaves the listing before the next page, so a cursor that counts
       // rows from the start would skip a delivery here.
       assert.equal(

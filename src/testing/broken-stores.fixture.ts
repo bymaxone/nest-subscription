@@ -515,6 +515,18 @@ function skippingAKeyPerPage(list: Listing): Listing {
   }
 }
 
+/** A listing whose cursor is an array holding the real cursor, which it takes back as it gave it. */
+function arrayCursor(list: Listing): Listing {
+  return async (limit, cursor) => {
+    const given: unknown = cursor
+    const page = await list(limit, Array.isArray(given) ? (given[0] as string) : cursor)
+    return {
+      keys: page.keys,
+      nextCursor: page.nextCursor === null ? null : ([page.nextCursor] as never)
+    }
+  }
+}
+
 /** The stores whose paged listings are mishandled. */
 const listingDefects: Readonly<Record<string, () => SubscriptionStore>> = {
   staleListingIgnoresLimit: () => {
@@ -534,6 +546,21 @@ const listingDefects: Readonly<Record<string, () => SubscriptionStore>> = {
     const base = good()
     return withDefect(base, {
       listKeysWithPendingChanges: (limit, cursor) => base.listStaleKeys(FAR_FUTURE, limit, cursor)
+    })
+  },
+  staleListingHandsOutAnArrayCursor: () => {
+    const base = good()
+    return withDefect(base, {
+      listStaleKeys: (olderThan, limit, cursor) =>
+        arrayCursor((l, c) => base.listStaleKeys(olderThan, l, c))(limit, cursor)
+    })
+  },
+  pendingListingHandsOutAnArrayCursor: () => {
+    const base = good()
+    return withDefect(base, {
+      listKeysWithPendingChanges: arrayCursor((limit, cursor) =>
+        base.listKeysWithPendingChanges(limit, cursor)
+      )
     })
   },
   pendingListingNeverEnds: () => {

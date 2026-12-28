@@ -138,6 +138,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   clearingAnUnknownChangeKeyFails: [CASE.clearsNamed, CASE.clearUnknown],
   clearingResetsTheSnapshot: [CASE.clearsNamed],
   clearingCreatesAnEntry: [CASE.clearUnknown],
+  staleListingHandsOutAnArrayCursor: [CASE.stalePaged],
+  pendingListingHandsOutAnArrayCursor: [CASE.pendingPaged],
   pendingListingNeverEnds: [CASE.pendingPaged, CASE.pendingCursorStable, CASE.pendingUnlisted],
   pendingListingRepeatsAKey: [CASE.pendingPaged, CASE.pendingCursorStable],
   staleListingRepeatsAKey: [CASE.stalePaged, CASE.staleCursorStable],

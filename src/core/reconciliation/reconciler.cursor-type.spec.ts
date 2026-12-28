@@ -157,6 +157,22 @@ describe('Reconciler cursors that are not strings', () => {
     }
   )
 
+  // Scenario: a host passes options that are not an object, such as null or a string; the run stops at once, while no options at all keep the defaults.
+  it.each([
+    ['null', null],
+    ['a string', 'x'],
+    ['a number', 3]
+  ])('refuses %s as the options before asking the store or the source', async (_name, options) => {
+    const { source, store, reconciler } = build()
+    const listing = jest.spyOn(store, 'listStaleKeys')
+    const error = await reconciler.run(options as never).catch((e: unknown) => e)
+    expect([
+      error instanceof SubscriptionError ? error.code : error,
+      listing.mock.calls.length,
+      source.totalReads
+    ]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
+  })
+
   // Scenario: null and undefined mean no cursor, so each listing is read from its first page; a
   // stale account, an account with pending changes and an owed purchase are each seeded in it.
   describe.each([
