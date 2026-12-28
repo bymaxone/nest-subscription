@@ -17,11 +17,17 @@ export function isPlainText(text: string): boolean {
 }
 
 /**
- * Whether a cursor of a purchase listing is acceptable: 1 to 2048 characters, counted as
- * `String.length`, with no control character and no lone surrogate. The service refuses any other
- * cursor before the store is asked, so a store whose `nextCursor` breaks the rule makes its own
- * second page unreadable.
+ * Whether a cursor of a purchase listing is acceptable: a string of 1 to 2048 characters, counted
+ * as `String.length`, with no control character and no lone surrogate. The service refuses any
+ * other value before the store is asked, so a store whose `nextCursor` breaks the rule makes its
+ * own second page unreadable. The parameter is `unknown` because a host may forward a query value
+ * that is not a string, such as the array of `?cursor=a&cursor=b`.
  */
-export function isPurchaseCursor(cursor: string): boolean {
-  return cursor.length > 0 && cursor.length <= MAX_PURCHASE_CURSOR_LENGTH && isPlainText(cursor)
+export function isPurchaseCursor(cursor: unknown): cursor is string {
+  return (
+    typeof cursor === 'string' &&
+    cursor.length > 0 &&
+    cursor.length <= MAX_PURCHASE_CURSOR_LENGTH &&
+    isPlainText(cursor)
+  )
 }

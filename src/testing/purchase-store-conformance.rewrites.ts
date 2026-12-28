@@ -177,6 +177,7 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
       const newest = [...own].reverse()
       const first = await store.listPurchases(ACCOUNT, { limit: 100, cursor: null })
       assert.deepEqual(first.purchases, newest.slice(0, 100))
+      assertContinues(first.nextCursor, first.purchases.length, 100)
       const second = await store.listPurchases(ACCOUNT, { limit: 100, cursor: first.nextCursor })
       assert.deepEqual([second.purchases, second.nextCursor], [newest.slice(100), null])
     }

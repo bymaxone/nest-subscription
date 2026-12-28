@@ -31,6 +31,17 @@ describe('isPurchaseCursor', () => {
     expect(isPurchaseCursor(cursor)).toBe(false)
   })
 
+  // Scenario: a host forwards a query value that is not a string; the rule refuses it and does not throw.
+  it.each([
+    ['an array', ['a', 'b']],
+    ['an object with a length', { length: 1 }],
+    ['a number', 5],
+    ['null', null],
+    ['undefined', undefined]
+  ])('refuses %s without throwing', (_label, cursor) => {
+    expect(isPurchaseCursor(cursor)).toBe(false)
+  })
+
   // Scenario: the bound counts code units, so 1025 astral characters (2050 units) are refused.
   it('counts String.length, not code points', () => {
     expect(isPurchaseCursor('😀'.repeat(1024))).toBe(true)

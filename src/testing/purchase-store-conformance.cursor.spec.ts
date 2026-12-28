@@ -42,8 +42,8 @@ function capped(cap: number): PurchaseStoreFactory {
   }
 }
 
-/** A store over the in-memory one whose cursor is the real one as `shape` writes it. */
-function shaped(shape: (real: string) => string): PurchaseStoreFactory {
+/** A store over the in-memory one whose cursor is the real one as `shape` writes it for a page of `limit`. */
+function shaped(shape: (real: string, limit: number) => string): PurchaseStoreFactory {
   return () => {
     const real = new InMemoryPurchaseStore()
     const given = new Map<string, string>()
@@ -53,7 +53,7 @@ function shaped(shape: (real: string) => string): PurchaseStoreFactory {
         const cursor = query.cursor === null ? null : (given.get(query.cursor) ?? query.cursor)
         const page = await real.listPurchases(account, { ...query, cursor })
         if (page.nextCursor === null) return page
-        const out = shape(page.nextCursor)
+        const out = shape(page.nextCursor, query.limit)
         given.set(out, page.nextCursor)
         return { ...page, nextCursor: out }
       },
@@ -77,7 +77,7 @@ const CURSOR =
   'never lists a purchase of another account to a cursor given to an account with a tenant'
 
 /** The cases that read a listing through its cursors, which a cursor the service refuses fails. */
-const READERS = [NEWEST, EVERY, INSTANT, PAGES, CURSOR]
+const READERS = [NEWEST, EVERY, INSTANT, PAGES, BIG, CURSOR]
 
 describe('the cursor and page-size conformance cases', () => {
   // Scenario: a cursor as long as the rule allows is still a cursor, so a store that hands out one passes.
@@ -88,6 +88,11 @@ describe('the cursor and page-size conformance cases', () => {
   // Scenario: each store breaks one thing, and the kit names the cases that read it.
   it.each([
     ['a store that clamps a page to 50 purchases', capped(50), [BIG]],
+    [
+      'a store whose cursor breaks the rule only on a page of 100',
+      shaped((real, limit) => (limit === 100 ? `${real}\u0000` : real)),
+      [BIG]
+    ],
     ['a store whose cursor ends in a NUL', shaped((real) => `${real}\u0000`), READERS],
     [
       'a store whose cursor holds 2049 characters',
@@ -98,7 +103,7 @@ describe('the cursor and page-size conformance cases', () => {
     [
       'a store whose cursor is empty',
       shaped(() => ''),
-      [NEWEST, EVERY, INSTANT, ENDED, PAGES, CURSOR]
+      [NEWEST, EVERY, INSTANT, ENDED, PAGES, BIG, CURSOR]
     ]
   ] as const)('are failed by %s', async (name, factory, expected) => {
     expect({ name, failed: await failures(factory) }).toEqual({ name, failed: expected })

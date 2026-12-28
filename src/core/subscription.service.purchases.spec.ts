@@ -169,6 +169,25 @@ describe('SubscriptionService.listPurchases', () => {
     expect([code, spy.mock.calls.length]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0])
   })
 
+  // Scenario: a host forwards a query value that is not a string, such as `?cursor=a&cursor=b`; the call is refused as invalid input on the page, not with a TypeError, and the store is never asked.
+  it.each([
+    ['an array', ['a', 'b']],
+    ['an object with a length', { length: 1 }],
+    ['a number', 5]
+  ])(
+    'refuses %s as a cursor with the page named, before the store is asked',
+    async (_name, cursor) => {
+      const purchases = new InMemoryPurchaseStore()
+      const spy = jest.spyOn(purchases, 'listPurchases')
+      const call = setup(purchases).listPurchases(ACCOUNT, { cursor: cursor as never })
+      expect([await codeOf(call), await fieldOf(call), spy.mock.calls.length]).toEqual([
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        'page',
+        0
+      ])
+    }
+  )
+
   // Scenario: a bad limit; the error names the page as the refused parameter.
   it('names the page as the refused parameter', async () => {
     expect(
