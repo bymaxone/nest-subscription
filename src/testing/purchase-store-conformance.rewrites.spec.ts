@@ -16,7 +16,7 @@ import {
   purchaseStoreConformanceCases,
   type PurchaseStoreFactory
 } from './purchase-store-conformance'
-import { ACCOUNT, FULL_PAGE, at, idsOf, purchase } from './purchase-store-conformance.support'
+import { ACCOUNT, at, idsOf, purchase } from './purchase-store-conformance.support'
 
 const AMOUNT = 'stores no amount when the source stops reporting one, in the listing and in owed'
 const LATER =
@@ -519,7 +519,7 @@ describe('the rewrite conformance cases', () => {
       ACCOUNT,
       [1, 2, 3].map((n) => purchase(`p${String(n)}`, at(n)))
     )
-    await expect(idsOf(store, 2)).rejects.toThrow(FULL_PAGE)
+    await expect(idsOf(store, 2)).rejects.toThrow('a page with a cursor holds exactly the limit')
   })
 
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.
