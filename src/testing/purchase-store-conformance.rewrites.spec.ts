@@ -3,10 +3,11 @@
  * and each deliberately broken store fails exactly the case that states what it breaks.
  * @layer testing
  */
-import type {
-  AccountReference,
-  PurchasePage,
-  PurchaseStore
+import {
+  encodeAccountKey,
+  type AccountReference,
+  type PurchasePage,
+  type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
@@ -15,6 +16,7 @@ import {
   purchaseStoreConformanceCases,
   type PurchaseStoreFactory
 } from './purchase-store-conformance'
+import { at, purchase } from './purchase-store-conformance.support'
 
 const AMOUNT = 'stores no amount when the source stops reporting one, in the listing and in owed'
 const LATER =
@@ -64,11 +66,6 @@ function identity(one: OneTimePurchaseRecord): string {
   return `${one.source}\u0000${one.purchaseId}`
 }
 
-/** The key an account is held under. */
-function accountKey(account: AccountReference): string {
-  return `${account.accountId}\u0000${account.tenantId ?? ''}`
-}
-
 /** The account a purchase is held under. */
 function accountOf(one: OneTimePurchaseRecord): AccountReference {
   return one.tenantId === undefined
@@ -76,7 +73,12 @@ function accountOf(one: OneTimePurchaseRecord): AccountReference {
     : { accountId: one.accountId, tenantId: one.tenantId }
 }
 
-/** The cursor the in-memory store hands out for the purchase a page ends with. */
+/**
+ * The cursor the in-memory store hands out for the purchase a page ends with. It joins three
+ * fields with a NUL, as that store does, which stays unambiguous because none of the first two can
+ * hold one: `purchasedAt` is an ISO 8601 instant and `source` a name with no control character,
+ * and `purchaseId`, which may hold anything printable, comes last.
+ */
 function cursorAfter(one: OneTimePurchaseRecord): string {
   return Buffer.from([one.purchasedAt, one.source, one.purchaseId].join('\u0000')).toString(
     'base64url'
@@ -126,7 +128,7 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
           (one) => breakage.write?.(one, held.get(identity(one))) ?? one
         )
         for (const one of written) held.set(identity(one), one)
-        for (const one of written) known.set(accountKey(accountOf(one)), accountOf(one))
+        for (const one of written) known.set(encodeAccountKey(accountOf(one)), accountOf(one))
         return real.recordPurchases(account, written)
       },
       listPurchases: async (account, query) => {
@@ -135,14 +137,14 @@ function broken(breakage: Breakage): PurchaseStoreFactory {
           throw new Error('a cursor of another account')
         }
         const leak = breakage.leak
-        const given = owner !== undefined && accountKey(owner) === accountKey(account)
+        const given = owner !== undefined && encodeAccountKey(owner) === encodeAccountKey(account)
         if (
           leak !== undefined &&
           account.tenantId !== undefined &&
           (leak.page === 'first' ? query.cursor === null : given)
         ) {
           const picked = [...known.values()].filter(
-            (one) => accountKey(one) !== accountKey(account) && leak.picks(one, account)
+            (one) => encodeAccountKey(one) !== encodeAccountKey(account) && leak.picks(one, account)
           )
           const leaked = await leakedPage(real, [account, ...picked], query)
           if (leaked.nextCursor !== null) issued.set(leaked.nextCursor, account)
@@ -354,6 +356,25 @@ describe('the rewrite conformance cases', () => {
     const none = broken({ page: (page) => ({ ...page, nextCursor: null }) })
     expect(await failures(none)).toEqual(expect.arrayContaining([CURSOR]))
   })
+
+  // Scenario: two accounts whose identifiers a delimited join would run into one key are still two accounts, so a store that leaks every account it knows leaks both.
+  it.each([
+    [
+      'a NUL moved between the account and the tenant',
+      { accountId: 'a\u0000b', tenantId: 'c' },
+      { accountId: 'a', tenantId: 'b\u0000c' }
+    ],
+    ['an empty tenant and no tenant', { accountId: 'a', tenantId: '' }, { accountId: 'a' }]
+  ] as const)(
+    'keeps the accounts apart in a wrapped store that differ by %s',
+    async (_name, asker, rival) => {
+      const store = await broken({ leak: { page: 'first', picks: () => true } })()
+      await store.recordPurchases(asker, [purchase('mine', at(1), { ...asker })])
+      await store.recordPurchases(rival, [purchase('theirs', at(2), { ...rival })])
+      const page = await store.listPurchases(asker, { limit: 10, cursor: null })
+      expect(page.purchases.map((one) => one.purchaseId)).toEqual(['theirs', 'mine'])
+    }
+  )
 
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.
   it.each(BREAKAGES)('are failed by %s', async (name, breakage, expected) => {
