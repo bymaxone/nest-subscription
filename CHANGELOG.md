@@ -24,7 +24,7 @@ what moves, and that note is the compatibility contract until strict SemVer begi
 
 ### Changed
 
-- **The text of the purchase store port now states the page rule that the conformance kit already required.** `PurchaseQuery.limit` said "at most"; a page of `listPurchases` holds exactly `limit` purchases unless fewer remain, and `nextCursor` is `null` on the page that holds the last purchase and not `null` before it. `refreshPurchases` reads one page, so a short page would drop purchases without an error. `docs/reference-store.md` adds how to write the query (filter before the `LIMIT`, read `limit + 1` rows). Documentation comments only, with no runtime change: a store that passes `purchaseStoreConformanceCases()` needs no change.
+- **The text of the purchase store port now states the page rule.** `PurchaseQuery.limit` said "at most"; a page of `listPurchases` holds exactly `limit` purchases unless fewer remain, and `nextCursor` is `null` on the page that holds the last purchase and not `null` before it. `refreshPurchases` reads one page, so a short page would drop purchases without an error. `docs/reference-store.md` adds how to write the query (filter before the `LIMIT`, read `limit + 1` rows). Documentation comments only, with no runtime change.
 
 ## [1.5.0] - 2026-12-24
 
