@@ -692,6 +692,23 @@ describe('the method tables a port is recognised by', () => {
     ])
   })
 
+  // Scenario: a delivery log is recognised by its three methods, so a log that lacks any one of
+  // them is refused with the error that names the option, whichever method it lacks.
+  it.each(['record', 'list', 'deleteOlderThan'])(
+    'refuses a delivery log that lacks %s',
+    (method) => {
+      const deliveryLog: Record<string, unknown> = {
+        record: () => undefined,
+        list: () => undefined,
+        deleteOlderThan: () => undefined
+      }
+      delete deliveryLog[method]
+      const error = problems({ ...valid(), deliveryLog })
+      expect(error.code).toBe('SUBSCRIPTION_CONFIG_INVALID')
+      expect(error.message).toBe('An option is invalid. Offending options: deliveryLog.')
+    }
+  )
+
   // Scenario: the same for the optional cache.
   it('lists each method of the cache, in order', () => {
     expect(CACHE_METHODS).toStrictEqual(['get', 'set', 'delete'])

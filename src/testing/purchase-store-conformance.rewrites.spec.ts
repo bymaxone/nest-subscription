@@ -3,10 +3,11 @@
  * and each deliberately broken store fails exactly the case that states what it breaks.
  * @layer testing
  */
-import type {
-  AccountReference,
-  PurchasePage,
-  PurchaseStore
+import {
+  encodeAccountKey,
+  type AccountReference,
+  type PurchasePage,
+  type PurchaseStore
 } from '@bymax-one/nest-subscription/internal'
 import type { OneTimePurchaseRecord } from '@bymax-one/nest-subscription/shared'
 
@@ -15,6 +16,7 @@ import {
   purchaseStoreConformanceCases,
   type PurchaseStoreFactory
 } from './purchase-store-conformance'
+import { at, purchase } from './purchase-store-conformance.support'
 
 const AMOUNT = 'stores no amount when the source stops reporting one, in the listing and in owed'
 const LATER =
@@ -22,6 +24,12 @@ const LATER =
 const PAGES = 'answers every field of a purchase on each page of a listing, not only the first'
 const CURSOR =
   'never lists a purchase of another account to a cursor given to an account with a tenant'
+const WHOLE =
+  'answers the whole purchase in owed, the owed listing and the listing, after each accepted write'
+const MOVED =
+  'lists a purchase moved in the same state under its new account only, whole, owing nothing'
+const PENDING =
+  'keeps a pending purchase with the tenant that reported it, and refuses another tenant'
 const OWN =
   'never lists a purchase that is not the account own to a cursor another account was given'
 
@@ -34,10 +42,20 @@ interface Breakage {
   ) => OneTimePurchaseRecord
   /** Rewrites a page, given the cursor it was asked for. */
   readonly page?: (page: PurchasePage, cursor: string | null) => PurchasePage
+  /** Answers a listing of an account with a tenant whole and with no cursor, once the limit is 2 or more. */
+  readonly whole?: boolean
   /** Refuses a cursor another account was given. */
   readonly refuse?: boolean
   /** The account whose purchases a listing answers, given who asks and who was given the cursor. */
   readonly rows?: (asking: AccountReference, owner: AccountReference) => AccountReference
+  /**
+   * Lists the purchases of the accounts it picks among the asker's own, as a wrong filter would,
+   * either on the first page or on a later page of a listing the asker was given the cursor of.
+   */
+  readonly leak?: {
+    readonly page: 'first' | 'later'
+    readonly picks: (other: AccountReference, asking: AccountReference) => boolean
+  }
 }
 
 /** The later of two instants. */
@@ -50,24 +68,105 @@ function identity(one: OneTimePurchaseRecord): string {
   return `${one.source}\u0000${one.purchaseId}`
 }
 
+/** The account a purchase is held under. */
+function accountOf(one: OneTimePurchaseRecord): AccountReference {
+  return one.tenantId === undefined
+    ? { accountId: one.accountId }
+    : { accountId: one.accountId, tenantId: one.tenantId }
+}
+
+/**
+ * The cursor the in-memory store hands out for the purchase a page ends with. It joins three
+ * fields with a NUL, as that store does, which stays unambiguous because none of the first two can
+ * hold one: `purchasedAt` is an ISO 8601 instant and `source` a name with no control character,
+ * and `purchaseId`, which may hold anything printable, comes last.
+ */
+function cursorAfter(one: OneTimePurchaseRecord): string {
+  return Buffer.from([one.purchasedAt, one.source, one.purchaseId].join('\u0000')).toString(
+    'base64url'
+  )
+}
+
+/** Whether `left` is listed before `right`: the newest first, then by source and identifier. */
+function listedBefore(left: OneTimePurchaseRecord, right: OneTimePurchaseRecord): number {
+  const order = (one: string, two: string): number => (one < two ? -1 : one > two ? 1 : 0)
+  return (
+    order(right.purchasedAt, left.purchasedAt) ||
+    order(right.source, left.source) ||
+    order(right.purchaseId, left.purchaseId)
+  )
+}
+
+/**
+ * A page that holds the asker's purchases and those of the other accounts picked, merged in
+ * listing order and cut to the limit, as a store with a wrong WHERE would answer it.
+ */
+async function leakedPage(
+  real: PurchaseStore,
+  accounts: readonly AccountReference[],
+  query: { readonly limit: number; readonly cursor: string | null }
+): Promise<PurchasePage> {
+  const whole = { limit: Number.MAX_SAFE_INTEGER, cursor: query.cursor }
+  const listings = await Promise.all(accounts.map((one) => real.listPurchases(one, whole)))
+  const merged = listings.flatMap((one) => one.purchases).sort(listedBefore)
+  const purchases = merged.slice(0, query.limit)
+  const last = purchases.at(-1)
+  return {
+    purchases,
+    nextCursor: merged.length > query.limit && last !== undefined ? cursorAfter(last) : null
+  }
+}
+
+/** Every purchase of the account from the cursor on, in one page with no cursor to go on. */
+async function wholePage(
+  real: PurchaseStore,
+  account: AccountReference,
+  cursor: string | null
+): Promise<PurchasePage> {
+  const { purchases } = await real.listPurchases(account, {
+    limit: Number.MAX_SAFE_INTEGER,
+    cursor
+  })
+  return { purchases, nextCursor: null }
+}
+
 /** A store that wraps the in-memory one and breaks it as described. */
 function broken(breakage: Breakage): PurchaseStoreFactory {
   return () => {
     const real = new InMemoryPurchaseStore()
     const held = new Map<string, OneTimePurchaseRecord>()
     const issued = new Map<string, AccountReference>()
+    const known = new Map<string, AccountReference>()
     const store: PurchaseStore = {
       recordPurchases: (account, purchases) => {
         const written = purchases.map(
           (one) => breakage.write?.(one, held.get(identity(one))) ?? one
         )
         for (const one of written) held.set(identity(one), one)
+        for (const one of written) known.set(encodeAccountKey(accountOf(one)), accountOf(one))
         return real.recordPurchases(account, written)
       },
       listPurchases: async (account, query) => {
         const owner = query.cursor === null ? undefined : issued.get(query.cursor)
         if (breakage.refuse === true && owner !== undefined && owner !== account) {
           throw new Error('a cursor of another account')
+        }
+        const leak = breakage.leak
+        const given = owner !== undefined && encodeAccountKey(owner) === encodeAccountKey(account)
+        if (
+          leak !== undefined &&
+          account.tenantId !== undefined &&
+          (leak.page === 'first' ? query.cursor === null : given)
+        ) {
+          const picked = [...known.values()].filter(
+            (one) => encodeAccountKey(one) !== encodeAccountKey(account) && leak.picks(one, account)
+          )
+          const leaked = await leakedPage(real, [account, ...picked], query)
+          if (leaked.nextCursor !== null) issued.set(leaked.nextCursor, account)
+          return leaked
+        }
+        if (breakage.whole === true && account.tenantId !== undefined && query.limit >= 2) {
+          return wholePage(real, account, query.cursor)
         }
         const asked = owner === undefined ? account : (breakage.rows?.(account, owner) ?? account)
         const page = await real.listPurchases(asked, query)
@@ -96,6 +195,11 @@ async function failures(factory: PurchaseStoreFactory): Promise<string[]> {
 }
 
 const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> = [
+  [
+    'a store that answers the listing of an account with a tenant whole, with no cursor, from a limit of 2',
+    { whole: true },
+    [CURSOR]
+  ],
   [
     'a store that keeps the earlier amount when the new one is none',
     { write: (one, held) => ({ ...one, amount: one.amount ?? held?.amount ?? null }) },
@@ -218,6 +322,38 @@ const BREAKAGES: ReadonlyArray<readonly [string, Breakage, readonly string[]]> =
         asking.tenantId === undefined && owner.tenantId !== undefined ? owner : asking
     },
     [CURSOR]
+  ],
+  [
+    'a store that lists the other accounts of the tenant on the first page of a listing',
+    { leak: { page: 'first', picks: (other, asking) => other.tenantId === asking.tenantId } },
+    [WHOLE, MOVED, CURSOR]
+  ],
+  [
+    'a store that lists the account under other tenants on the first page of a listing',
+    {
+      leak: {
+        page: 'first',
+        picks: (other, asking) =>
+          other.accountId === asking.accountId && other.tenantId !== undefined
+      }
+    },
+    [PENDING, CURSOR]
+  ],
+  [
+    'a store that lists the other accounts of the tenant on a later page of its own listing',
+    { leak: { page: 'later', picks: (other, asking) => other.tenantId === asking.tenantId } },
+    [CURSOR]
+  ],
+  [
+    'a store that lists the account under other tenants on a later page of its own listing',
+    {
+      leak: {
+        page: 'later',
+        picks: (other, asking) =>
+          other.accountId === asking.accountId && other.tenantId !== undefined
+      }
+    },
+    [CURSOR]
   ]
 ]
 
@@ -243,6 +379,25 @@ describe('the rewrite conformance cases', () => {
     const none = broken({ page: (page) => ({ ...page, nextCursor: null }) })
     expect(await failures(none)).toEqual(expect.arrayContaining([CURSOR]))
   })
+
+  // Scenario: two accounts whose identifiers a delimited join would run into one key are still two accounts, so a store that leaks every account it knows leaks both.
+  it.each([
+    [
+      'a NUL moved between the account and the tenant',
+      { accountId: 'a\u0000b', tenantId: 'c' },
+      { accountId: 'a', tenantId: 'b\u0000c' }
+    ],
+    ['an empty tenant and no tenant', { accountId: 'a', tenantId: '' }, { accountId: 'a' }]
+  ] as const)(
+    'keeps the accounts apart in a wrapped store that differ by %s',
+    async (_name, asker, rival) => {
+      const store = await broken({ leak: { page: 'first', picks: () => true } })()
+      await store.recordPurchases(asker, [purchase('mine', at(1), { ...asker })])
+      await store.recordPurchases(rival, [purchase('theirs', at(2), { ...rival })])
+      const page = await store.listPurchases(asker, { limit: 10, cursor: null })
+      expect(page.purchases.map((one) => one.purchaseId)).toEqual(['theirs', 'mine'])
+    }
+  )
 
   // Scenario: a store that breaks a guarantee fails the case that states it, and no other.
   it.each(BREAKAGES)('are failed by %s', async (name, breakage, expected) => {

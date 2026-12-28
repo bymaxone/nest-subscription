@@ -176,7 +176,7 @@ export const rewriteCases: readonly PurchaseStoreConformanceCase[] = [
           })
         ])
       }
-      const held = await wholeListing(store, TENANT, 10)
+      const held = await wholeListing(store, TENANT, 2)
       assert.deepEqual(
         held.map((one) => one.purchaseId),
         ['t11', 't8', 't5', 't2']
