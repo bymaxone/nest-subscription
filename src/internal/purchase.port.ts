@@ -107,13 +107,20 @@ export interface AcknowledgePurchaseResult {
 export interface PurchasePage {
   /** The purchases of the page. */
   readonly purchases: readonly OneTimePurchaseRecord[]
-  /** The cursor of the next page, or `null` at the end. Opaque to the caller. */
+  /** The cursor of the next page, or `null` at the end, as `PurchaseQuery.limit` says. Opaque. */
   readonly nextCursor: string | null
 }
 
 /** A page request. */
 export interface PurchaseQuery {
-  /** At most this many purchases; a positive integer. */
+  /**
+   * The size of the page, a positive integer. A page holds exactly this many purchases unless
+   * fewer remain, and its `nextCursor` is `null` on the page that holds the last purchase (also
+   * when that page is full) and not `null` before it. A short page with a cursor is not allowed:
+   * `SubscriptionService.refreshPurchases` reads one page and answers it as the newest purchases
+   * the store holds, so a short page would drop purchases without an error. A store filters by
+   * account and tenant before it applies the limit.
+   */
   readonly limit: number
   /** The `nextCursor` of the previous page, or `null` for the first. */
   readonly cursor: string | null
@@ -169,7 +176,8 @@ export interface PurchaseStore {
 
   /**
    * Lists an account's purchases, newest first, by keyset. The account filter always comes from the
-   * argument, never from the cursor.
+   * argument, never from the cursor. The size of a page and the end of the listing follow
+   * `PurchaseQuery.limit`.
    */
   listPurchases(account: AccountReference, query: PurchaseQuery): Promise<PurchasePage>
 
