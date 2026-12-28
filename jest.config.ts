@@ -11,6 +11,7 @@ const REPOSITORY_SPECS = [
   '<rootDir>/check-api-surface\\.spec\\.ts$',
   '<rootDir>/check-file-length\\.spec\\.ts$',
   '<rootDir>/check-function-length(\\.baseline|\\.key)?\\.spec\\.ts$',
+  '<rootDir>/mutate-const-tables\\.spec\\.ts$',
   '<rootDir>/socket-gate\\.spec\\.ts$'
 ]
 
