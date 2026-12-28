@@ -112,6 +112,25 @@ function setup(multiTenant = false) {
   return { source, store, clock, service, processor }
 }
 
+/** Every method of the service that takes an account, each called with the account given. */
+const ACCOUNT_METHODS: ReadonlyArray<
+  readonly [string, (service: SubscriptionService, account: AccountReference) => Promise<unknown>]
+> = [
+  ['getSnapshot', (s, a) => s.getSnapshot(a)],
+  ['hasEntitlement', (s, a) => s.hasEntitlement(a, 'pro')],
+  ['refresh', (s, a) => s.refresh(a)],
+  ['getCapabilities', (s, a) => s.getCapabilities(a, 'sub-1')],
+  ['getManagementReference', (s, a) => s.getManagementReference(a, 'sub-1')],
+  ['stopRenewal', (s, a) => s.stopRenewal(a, 'sub-1')],
+  ['resume', (s, a) => s.resume(a, 'sub-1')],
+  ['changeProduct', (s, a) => s.changeProduct(a, 'sub-1', 'pro')],
+  ['extend', (s, a) => s.extend(a, 'sub-1', { days: 1 })],
+  ['refund', (s, a) => s.refund(a, 'sub-1')],
+  ['listPurchases', (s, a) => s.listPurchases(a)],
+  ['refreshPurchases', (s, a) => s.refreshPurchases(a)],
+  ['startPurchase', (s, a) => s.startPurchase(a, 'pro')]
+]
+
 describe('the tenant of an account at the entry of the service', () => {
   // Scenario: the webhook of a single-tenant host stores an account whose tenant is blank under
   // the key of an account with none, so the service read of the same account must find it.
@@ -204,6 +223,29 @@ describe('the tenant of an account at the entry of the service', () => {
         expect(error).toBeInstanceOf(SubscriptionError)
         expect(error).toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
       }
+      expect(source.totalReads).toBe(0)
+      expect(await store.getSnapshot(encodeAccountKey(NONE))).toBeNull()
+    }
+  })
+
+  // Scenario: a loose caller passes no account at all, such as the undefined or null a failed lookup gives, to every method that takes one, on a host of either kind.
+  it.each([
+    ['undefined', undefined],
+    ['null', null]
+  ])('refuses %s as the account in every method before anything is read', async (_name, none) => {
+    for (const multiTenant of [false, true]) {
+      const { source, store, service } = setup(multiTenant)
+      const seen: Array<readonly [string, unknown]> = []
+      for (const [method, call] of ACCOUNT_METHODS) {
+        const error: unknown = await call(service, none as never).then(
+          () => undefined,
+          (cause: unknown) => cause
+        )
+        seen.push([method, error instanceof SubscriptionError ? error.code : error])
+      }
+      expect(seen).toEqual(
+        ACCOUNT_METHODS.map(([method]) => [method, SUBSCRIPTION_ERROR_CODES.INVALID_INPUT])
+      )
       expect(source.totalReads).toBe(0)
       expect(await store.getSnapshot(encodeAccountKey(NONE))).toBeNull()
     }

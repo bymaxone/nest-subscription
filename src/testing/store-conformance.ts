@@ -15,6 +15,7 @@ import {
   type SubscriptionSnapshot
 } from '@bymax-one/nest-subscription/shared'
 
+import { assertCursorType } from './purchase-store-conformance.support'
 import { listingCases } from './store-conformance.listing'
 
 /** Gives each case a fresh, empty store. */
@@ -137,6 +138,7 @@ async function collect(list: Lister, limit: number): Promise<string[]> {
   for (const _page of PAGE_BUDGET) {
     const page = await list(cursor)
     assert.ok(page.keys.length <= limit, OVER_LIMIT)
+    assertCursorType(page.nextCursor)
     all.push(...page.keys)
     if (page.nextCursor === null) return all.sort()
     cursor = page.nextCursor

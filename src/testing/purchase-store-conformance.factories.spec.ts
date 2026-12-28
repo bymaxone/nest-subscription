@@ -75,6 +75,30 @@ function pagesOwedByOffset(): PurchaseStoreFactory {
   }
 }
 
+/** A store whose owed listing is right but whose cursor is an array holding the real cursor. */
+function handsOutAnArrayCursorForOwed(): PurchaseStoreFactory {
+  return () => {
+    const real = new InMemoryPurchaseStore()
+    return {
+      recordPurchases: (account, purchases) => real.recordPurchases(account, purchases),
+      listPurchases: (account, query) => real.listPurchases(account, query),
+      listUnacknowledged: async (query) => {
+        const given: unknown = query.cursor
+        const page = await real.listUnacknowledged({
+          ...query,
+          cursor: Array.isArray(given) ? (given[0] as string) : query.cursor
+        })
+        return {
+          ...page,
+          nextCursor: page.nextCursor === null ? null : ([page.nextCursor] as never)
+        }
+      },
+      acknowledge: (source, purchaseId, kind, n, when) =>
+        real.acknowledge(source, purchaseId, kind, n, when)
+    }
+  }
+}
+
 /** A store that answers `owed` for the first write it takes and an empty list for every later one. */
 function owesOnlyOnTheFirstWrite(): PurchaseStoreFactory {
   return () => {
@@ -315,6 +339,11 @@ describe('the purchase store conformance cases against single-guarantee breakage
   // Scenario: a cursor that counts deliveries skips one once an earlier delivery is acknowledged.
   it('are failed by a store that pages the owed deliveries by offset', async () => {
     expect(await failures(pagesOwedByOffset())).toEqual([CASE.cursorPaging])
+  })
+
+  // Scenario: a cursor that is not a string cannot be passed back through a service that refuses it.
+  it('are failed by a store that hands out an owed cursor that is not a string', async () => {
+    expect(await failures(handsOutAnArrayCursorForOwed())).toEqual([CASE.cursorPaging])
   })
 
   // Scenario: a store that answers owed only for its first write hides every later reversal.

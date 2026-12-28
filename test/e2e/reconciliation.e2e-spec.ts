@@ -231,7 +231,9 @@ describe('reconciliation', () => {
     ['a threshold older than any instant', { olderThanMs: Number.MAX_VALUE }],
     ['a cursor that is an array', { cursor: ['a'] }],
     ['a pending cursor that is a number', { pendingCursor: 5 }],
-    ['a purchase cursor that is an object', { purchaseCursor: { length: 1 } }]
+    ['a purchase cursor that is an object', { purchaseCursor: { length: 1 } }],
+    ['options that are null', null],
+    ['options that are a string', 'x']
   ])('refuses %s with the invalid-input code', async (_name, options) => {
     const { app, service, source } = await boot(1)
     const error = await service.reconcile(options as never).catch((e: unknown) => e)

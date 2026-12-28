@@ -110,6 +110,17 @@ describe('purchase reads in a running application', () => {
     await expect(
       service.startPurchase(ACCOUNT, 'pack', { returnUrl: 'http://x.example/back' })
     ).rejects.toMatchObject({ details: { field: 'purchase' } })
+    await expect(service.startPurchase(ACCOUNT, 'pack', 'x' as never)).rejects.toMatchObject({
+      details: { field: 'purchase' }
+    })
+  })
+
+  // Scenario: a caller passes no account at all; the call is refused as invalid input.
+  it('refuses an account that is missing', async () => {
+    const { app } = await boot(startingSource())
+    await expect(
+      app.get(SubscriptionService).getSnapshot(undefined as never)
+    ).rejects.toMatchObject({ code: SUBSCRIPTION_ERROR_CODES.INVALID_INPUT })
   })
 
   // Scenario: a source with a start method gives its link; one without it answers unavailable.

@@ -287,7 +287,11 @@ describe('SubscriptionService.startPurchase', () => {
     ['a null product', null, undefined],
     ['an array return link', 'pack', { returnUrl: ['https://app.example/back'] }],
     ['a number return link', 'pack', { returnUrl: 5 }],
-    ['a null return link', 'pack', { returnUrl: null }]
+    ['a null return link', 'pack', { returnUrl: null }],
+    ['a string request', 'pack', 'https://app.example/back'],
+    ['a number request', 'pack', 5],
+    ['a boolean request', 'pack', true],
+    ['an array request', 'pack', []]
   ])(
     'refuses %s with the purchase named, before the source is asked',
     async (_name, product, request) => {

@@ -387,6 +387,10 @@ export class Reconciler {
 
   /** Applies the defaults and refuses a value out of range. */
   #configure(input: ReconcileOptions): RunConfig {
+    const given: unknown = input
+    if (typeof given !== 'object' || given === null) {
+      throw new SubscriptionError(SUBSCRIPTION_ERROR_CODES.INVALID_INPUT)
+    }
     const olderThanMs = input.olderThanMs ?? this.options.maxSnapshotAgeMs
     const batchSize = input.batchSize ?? DEFAULT_RECONCILE_BATCH_SIZE
     const startedAtMs = this.clock.now().getTime()
