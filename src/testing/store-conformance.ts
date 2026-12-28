@@ -318,6 +318,7 @@ const pendingCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       for (const letter of LETTERS) await seed(store, letter, T1, [C1])
       const first = await store.listKeysWithPendingChanges(3, null)
+      assertCursorType(first.nextCursor)
       for (const key of first.keys) await store.clearPendingChanges(key, [C1.key])
       const rest: string[] = []
       let cursor = first.nextCursor
@@ -627,6 +628,7 @@ const staleCases: readonly StoreConformanceCase[] = [
       const store = await createStore()
       for (const letter of LETTERS) await seed(store, letter, T1, [])
       const first = await store.listStaleKeys(T5, 3, null)
+      assertCursorType(first.nextCursor)
       for (const key of first.keys) {
         const letter = LETTERS.find((candidate) => keyOf(candidate) === key)
         assert.ok(letter !== undefined)

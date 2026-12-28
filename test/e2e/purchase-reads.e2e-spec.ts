@@ -311,7 +311,7 @@ describe('purchase reads in a running application', () => {
       { cursor: '' },
       { cursor: 'a\u0000b' }
     ]
-    for (const page of [...pages, 'x', [{ limit: 1 }]]) {
+    for (const page of [...pages, 'x', false, [{ limit: 1 }]]) {
       await expect(service.listPurchases(ACCOUNT, page as never)).rejects.toMatchObject({
         details: { field: 'page' }
       })

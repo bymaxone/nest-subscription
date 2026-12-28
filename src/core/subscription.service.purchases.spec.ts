@@ -197,11 +197,12 @@ describe('SubscriptionService.listPurchases', () => {
     expect(spy.mock.calls[0]).toEqual(spy.mock.calls[1])
   })
 
-  // Scenario: a host forwards a page that is not an object, such as a string, a number, `true` or an array; the call is refused as invalid input on the page, not read as no options, and the store is never asked. No page at all keeps the defaults.
+  // Scenario: a host forwards a page that is not an object, such as a string, a number, a boolean or an array; the call is refused as invalid input on the page, not read as no options, and the store is never asked. No page at all keeps the defaults.
   it.each([
     ['a string', 'x'],
     ['a number', 3],
     ['true', true],
+    ['false', false],
     ['an array', [{ limit: 1 }]]
   ])(
     'refuses %s as the page with the page named, before the store is asked',
