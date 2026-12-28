@@ -145,6 +145,10 @@ export const listingReadDefects: Readonly<Record<string, () => SubscriptionStore
     const last = page.rows.length === query.limit ? 'more' : null
     return { ...page, nextCursor: page.nextCursor ?? last }
   }),
+  accountListingHandsOutAnArrayCursor: paging((page) => ({
+    ...page,
+    nextCursor: page.nextCursor === null ? null : ([page.nextCursor] as never)
+  })),
   accountListingNeverEnds: paging((page) => ({
     ...page,
     nextCursor: page.nextCursor ?? String(page.rows.length)

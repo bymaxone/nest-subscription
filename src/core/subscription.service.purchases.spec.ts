@@ -188,6 +188,36 @@ describe('SubscriptionService.listPurchases', () => {
     }
   )
 
+  // Scenario: a host passes `null` as the page; it reads as no page, so the store is asked for the same default page as with no argument.
+  it('reads a null page as no page', async () => {
+    const purchases = new InMemoryPurchaseStore()
+    const spy = jest.spyOn(purchases, 'listPurchases')
+    await setup(purchases).listPurchases(ACCOUNT, null as never)
+    await setup(purchases).listPurchases(ACCOUNT)
+    expect(spy.mock.calls[0]).toEqual(spy.mock.calls[1])
+  })
+
+  // Scenario: a host forwards a page that is not an object, such as a string, a number, a boolean or an array; the call is refused as invalid input on the page, not read as no options, and the store is never asked. No page at all keeps the defaults.
+  it.each([
+    ['a string', 'x'],
+    ['a number', 3],
+    ['true', true],
+    ['false', false],
+    ['an array', [{ limit: 1 }]]
+  ])(
+    'refuses %s as the page with the page named, before the store is asked',
+    async (_name, page) => {
+      const purchases = new InMemoryPurchaseStore()
+      const spy = jest.spyOn(purchases, 'listPurchases')
+      const call = setup(purchases).listPurchases(ACCOUNT, page as never)
+      expect([await codeOf(call), await fieldOf(call), spy.mock.calls.length]).toEqual([
+        SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+        'page',
+        0
+      ])
+    }
+  )
+
   // Scenario: a bad limit; the error names the page as the refused parameter.
   it('names the page as the refused parameter', async () => {
     expect(

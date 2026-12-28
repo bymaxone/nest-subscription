@@ -515,14 +515,40 @@ function skippingAKeyPerPage(list: Listing): Listing {
   }
 }
 
-/** A listing whose cursor is an array holding the real cursor, which it takes back as it gave it. */
+/** A listing whose cursor is an array holding the real cursor. */
 function arrayCursor(list: Listing): Listing {
   return async (limit, cursor) => {
-    const given: unknown = cursor
-    const page = await list(limit, Array.isArray(given) ? (given[0] as string) : cursor)
+    const page = await list(limit, cursor)
     return {
       keys: page.keys,
       nextCursor: page.nextCursor === null ? null : ([page.nextCursor] as never)
+    }
+  }
+}
+
+/** A listing whose first page alone gives its cursor as an array holding the real cursor. */
+function arrayFirstCursor(list: Listing): Listing {
+  return async (limit, cursor) => {
+    const page = await list(limit, cursor)
+    return {
+      keys: page.keys,
+      nextCursor:
+        cursor === null && page.nextCursor !== null ? ([page.nextCursor] as never) : page.nextCursor
+    }
+  }
+}
+
+/**
+ * A listing whose pages after the first give their cursor as an array holding the real cursor,
+ * and which reads that array back as the cursor it holds, so only a type check can tell it apart.
+ */
+function arrayLaterCursor(list: Listing): Listing {
+  return async (limit, cursor) => {
+    const page = await list(limit, [cursor].flat()[0] ?? null)
+    return {
+      keys: page.keys,
+      nextCursor:
+        cursor !== null && page.nextCursor !== null ? ([page.nextCursor] as never) : page.nextCursor
     }
   }
 }
@@ -559,6 +585,36 @@ const listingDefects: Readonly<Record<string, () => SubscriptionStore>> = {
     const base = good()
     return withDefect(base, {
       listKeysWithPendingChanges: arrayCursor((limit, cursor) =>
+        base.listKeysWithPendingChanges(limit, cursor)
+      )
+    })
+  },
+  staleListingHandsOutAnArrayFirstCursor: () => {
+    const base = good()
+    return withDefect(base, {
+      listStaleKeys: (olderThan, limit, cursor) =>
+        arrayFirstCursor((l, c) => base.listStaleKeys(olderThan, l, c))(limit, cursor)
+    })
+  },
+  pendingListingHandsOutAnArrayFirstCursor: () => {
+    const base = good()
+    return withDefect(base, {
+      listKeysWithPendingChanges: arrayFirstCursor((limit, cursor) =>
+        base.listKeysWithPendingChanges(limit, cursor)
+      )
+    })
+  },
+  staleListingHandsOutAnArrayLaterCursor: () => {
+    const base = good()
+    return withDefect(base, {
+      listStaleKeys: (olderThan, limit, cursor) =>
+        arrayLaterCursor((l, c) => base.listStaleKeys(olderThan, l, c))(limit, cursor)
+    })
+  },
+  pendingListingHandsOutAnArrayLaterCursor: () => {
+    const base = good()
+    return withDefect(base, {
+      listKeysWithPendingChanges: arrayLaterCursor((limit, cursor) =>
         base.listKeysWithPendingChanges(limit, cursor)
       )
     })

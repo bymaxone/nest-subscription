@@ -13,6 +13,8 @@ import type {
   WebhookDeliveryQuery
 } from '@bymax-one/nest-subscription/internal'
 
+import { assertCursorType } from './purchase-store-conformance.support'
+
 /** Gives each case a fresh, empty log. */
 export type DeliveryLogFactory = () => WebhookDeliveryLog | Promise<WebhookDeliveryLog>
 
@@ -127,6 +129,7 @@ const cases: readonly DeliveryLogConformanceCase[] = [
         const answer = await log.list(query({ limit: 2, cursor }))
         assert.ok(answer.deliveries.length <= 2, 'a page is longer than its limit')
         seen.push(...answer.deliveries.map((one) => one.eventId))
+        assertCursorType(answer.nextCursor)
         cursor = answer.nextCursor
         if (cursor === null) break
       }

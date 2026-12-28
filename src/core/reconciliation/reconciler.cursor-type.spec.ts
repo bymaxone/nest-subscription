@@ -49,6 +49,20 @@ function build(): {
   return { source, store, clock, reconciler }
 }
 
+/**
+ * Runs the reconciler with options and reports what came of it: the error code, how many calls
+ * reached any method of the store, and how many reads reached the source.
+ */
+async function refusal(options: unknown): Promise<[unknown, number, number]> {
+  const { source, store, reconciler } = build()
+  const spies = Object.getOwnPropertyNames(Object.getPrototypeOf(store))
+    .filter((name) => name !== 'constructor' && typeof Reflect.get(store, name) === 'function')
+    .map((name) => jest.spyOn(store, name as keyof InMemorySubscriptionStore))
+  const error = await reconciler.run(options as never).catch((e: unknown) => e)
+  const storeCalls = spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0)
+  return [error instanceof SubscriptionError ? error.code : error, storeCalls, source.totalReads]
+}
+
 /** What a seeded run did: the accounts refreshed, those redelivered, and the purchases offered. */
 interface Seen {
   refreshed: number
@@ -145,14 +159,11 @@ describe('Reconciler cursors that are not strings', () => {
     'refuses a %s that is an array, a number or an object before asking the store or the source',
     async (name) => {
       for (const value of [['x'], 5, { length: 1 }]) {
-        const { source, store, reconciler } = build()
-        const listing = jest.spyOn(store, 'listStaleKeys')
-        const error = await reconciler.run({ [name]: value } as never).catch((e: unknown) => e)
-        expect([
-          error instanceof SubscriptionError ? error.code : error,
-          listing.mock.calls.length,
-          source.totalReads
-        ]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
+        expect(await refusal({ [name]: value })).toEqual([
+          SUBSCRIPTION_ERROR_CODES.INVALID_INPUT,
+          0,
+          0
+        ])
       }
     }
   )
@@ -163,14 +174,21 @@ describe('Reconciler cursors that are not strings', () => {
     ['a string', 'x'],
     ['a number', 3]
   ])('refuses %s as the options before asking the store or the source', async (_name, options) => {
-    const { source, store, reconciler } = build()
-    const listing = jest.spyOn(store, 'listStaleKeys')
-    const error = await reconciler.run(options as never).catch((e: unknown) => e)
-    expect([
-      error instanceof SubscriptionError ? error.code : error,
-      listing.mock.calls.length,
-      source.totalReads
-    ]).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
+    expect(await refusal(options)).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
+  })
+
+  // Scenario: a host forwards a time that is a string, a boolean or an array, which JavaScript reads as a number, so `''`, `false` and `[]` count as 0 and every account is stale; the run stops at once. `batchSize` and `maxCallsPerSecond` already refuse a value that is not a whole number, so their rows pin that.
+  it.each([
+    ['olderThanMs', ''],
+    ['olderThanMs', '5'],
+    ['olderThanMs', false],
+    ['olderThanMs', []],
+    ['batchSize', '5'],
+    ['batchSize', true],
+    ['maxCallsPerSecond', '5'],
+    ['maxCallsPerSecond', true]
+  ])('refuses %s of %p before asking the store or the source', async (name, value) => {
+    expect(await refusal({ [name]: value })).toEqual([SUBSCRIPTION_ERROR_CODES.INVALID_INPUT, 0, 0])
   })
 
   // Scenario: null and undefined mean no cursor, so each listing is read from its first page; a

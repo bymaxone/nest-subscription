@@ -305,8 +305,14 @@ describe('purchase reads in a running application', () => {
   it('refuses every malformed page and purchase request', async () => {
     const { app } = await boot(startingSource())
     const service = app.get(SubscriptionService)
-    for (const page of [{ limit: 1.5 }, { limit: 101 }, { cursor: '' }, { cursor: 'a\u0000b' }]) {
-      await expect(service.listPurchases(ACCOUNT, page)).rejects.toMatchObject({
+    const pages: unknown[] = [
+      { limit: 1.5 },
+      { limit: 101 },
+      { cursor: '' },
+      { cursor: 'a\u0000b' }
+    ]
+    for (const page of [...pages, 'x', false, [{ limit: 1 }]]) {
+      await expect(service.listPurchases(ACCOUNT, page as never)).rejects.toMatchObject({
         details: { field: 'page' }
       })
     }
