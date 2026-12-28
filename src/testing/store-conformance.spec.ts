@@ -142,6 +142,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   pendingListingHandsOutAnArrayCursor: [CASE.pendingPaged, CASE.pendingCursorStable],
   staleListingHandsOutAnArrayFirstCursor: [CASE.stalePaged, CASE.staleCursorStable],
   pendingListingHandsOutAnArrayFirstCursor: [CASE.pendingPaged, CASE.pendingCursorStable],
+  staleListingHandsOutAnArrayLaterCursor: [CASE.stalePaged, CASE.staleCursorStable],
+  pendingListingHandsOutAnArrayLaterCursor: [CASE.pendingPaged, CASE.pendingCursorStable],
   pendingListingNeverEnds: [CASE.pendingPaged, CASE.pendingCursorStable, CASE.pendingUnlisted],
   pendingListingRepeatsAKey: [CASE.pendingPaged, CASE.pendingCursorStable],
   staleListingRepeatsAKey: [CASE.stalePaged, CASE.staleCursorStable],
