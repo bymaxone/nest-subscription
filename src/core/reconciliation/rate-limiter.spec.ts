@@ -96,6 +96,18 @@ describe('RateLimiter', () => {
     expect(waits).toEqual([1000, 600])
   })
 
+  // Scenario: 500 of 1000 slots are taken, and no call scans the taken slots.
+  it('takes a free slot without scanning the slots already taken', () => {
+    const limiter = new RateLimiter(new ManualClock(), 1000, 1000)
+    const scan = jest.spyOn(Array.prototype, 'filter')
+    try {
+      for (let call = 0; call < 500; call += 1) limiter.tryAcquire()
+      expect(scan).not.toHaveBeenCalled()
+    } finally {
+      scan.mockRestore()
+    }
+  })
+
   // Scenario: every one of 200 000 slots is taken, then one more is asked for.
   it('names the wait of a limiter whose window holds hundreds of thousands of slots', () => {
     const clock = new ManualClock()
