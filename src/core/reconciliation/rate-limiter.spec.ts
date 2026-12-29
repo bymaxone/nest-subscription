@@ -108,11 +108,19 @@ describe('RateLimiter', () => {
     }
   })
 
-  // Scenario: every one of 200 000 slots is taken, then one more is asked for.
+  // Scenario: every one of 200 000 slots is taken, then one more is asked for; a scan of the taken
+  // slots while one is free stops the test at once instead of making it take a minute.
   it('names the wait of a limiter whose window holds hundreds of thousands of slots', () => {
     const clock = new ManualClock()
     const limiter = new RateLimiter(clock, 200_000, 1000)
-    for (let slot = 0; slot < 200_000; slot += 1) limiter.tryAcquire()
+    const scan = jest.spyOn(Array.prototype, 'filter').mockImplementation(() => {
+      throw new Error('scanned the taken slots while a slot was free')
+    })
+    try {
+      for (let slot = 0; slot < 200_000; slot += 1) limiter.tryAcquire()
+    } finally {
+      scan.mockRestore()
+    }
     clock.advance(250)
     expect(limiter.tryAcquire()).toBe(750)
   }, 30_000)
