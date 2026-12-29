@@ -96,11 +96,36 @@ describe('RateLimiter', () => {
     expect(waits).toEqual([1000, 600])
   })
 
-  // Scenario: every one of 200 000 slots is taken, then one more is asked for.
+  // Scenario: 500 of 1000 slots are taken with no scan of the taken slots, each call answers 0 and
+  // records its slot, so 500 more fill the window and the next call is told to wait 1000.
+  it('takes a free slot without scanning, and records every slot it takes', () => {
+    const limiter = new RateLimiter(new ManualClock(), 1000, 1000)
+    const scan = jest.spyOn(Array.prototype, 'filter')
+    const first: number[] = []
+    try {
+      for (let call = 0; call < 500; call += 1) first.push(limiter.tryAcquire())
+      expect(scan).not.toHaveBeenCalled()
+    } finally {
+      scan.mockRestore()
+    }
+    const second = Array.from({ length: 500 }, () => limiter.tryAcquire())
+    expect([...first, ...second].every((wait) => wait === 0)).toBe(true)
+    expect(limiter.tryAcquire()).toBe(1000)
+  })
+
+  // Scenario: every one of 200 000 slots is taken, then one more is asked for; a scan of the taken
+  // slots while one is free stops the test at once instead of making it take a minute.
   it('names the wait of a limiter whose window holds hundreds of thousands of slots', () => {
     const clock = new ManualClock()
     const limiter = new RateLimiter(clock, 200_000, 1000)
-    for (let slot = 0; slot < 200_000; slot += 1) limiter.tryAcquire()
+    const scan = jest.spyOn(Array.prototype, 'filter').mockImplementation(() => {
+      throw new Error('scanned the taken slots while a slot was free')
+    })
+    try {
+      for (let slot = 0; slot < 200_000; slot += 1) limiter.tryAcquire()
+    } finally {
+      scan.mockRestore()
+    }
     clock.advance(250)
     expect(limiter.tryAcquire()).toBe(750)
   }, 30_000)
